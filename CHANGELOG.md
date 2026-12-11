@@ -2,7 +2,7 @@
 
 One line per merged pull request, newest first; dates in IST.
 
-- 2026-12-12 [#204](https://github.com/techaust/techaust_platform/pull/204) chore(tools): Sentry on, AWS connection kept off, skills map without artifact-design
+- 2026-12-12 [#204](https://github.com/techaust/techaust_platform/pull/204) chore(tools): Sentry on, AWS connection kept off, skills map without artifact-design; React Router 8.5.4, audit allow-list renewed
 - 2026-11-08 [#202](https://github.com/techaust/techaust_platform/pull/202) fix(ops): SPA robots.txt, 301 for trailing-slash pages, three nightly backup tries
 - 2026-11-08 [#200](https://github.com/techaust/techaust_platform/pull/200) fix(launch): trailing-slash redirects, PayPal placeholder shape, audit test field names
 - 2026-11-08 [#201](https://github.com/techaust/techaust_platform/pull/201) docs: record for 2026-11-08 (production live)
