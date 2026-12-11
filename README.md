@@ -46,15 +46,15 @@ TecHaust Technologies is a GST-registered software and automation business in Ba
 | `portal.techaust.com` | Clients | Accept offers, view and pay invoices, receipts, shared files, requests, profile |
 | `hooks.techaust.com` | Services | Payment and email webhooks, queue consumers, scheduled jobs, PDF rendering |
 
-What the code guarantees:
+Rules the code enforces:
 
-- **Invoices follow Indian GST law.** Numbers are gap-free per series and financial year and assigned only at issue. Database triggers freeze issued documents; corrections go through credit and debit notes. Every tax and legal rule is a setting whose default cites its official source in the [research register](docs/08-research-appendix/C-research-register.md).
+- **Invoices are built to Indian GST rules.** Numbers are gap-free per series and financial year and assigned only at issue. Database triggers freeze issued documents; corrections go through credit and debit notes. Each tax and legal rule is a setting whose default is researched in the [research register](docs/08-research-appendix/C-research-register.md), which also lists the questions still open.
 - **Money is never a float.** Amounts are integer minor units with their currency and rates are basis points; a test fails any floating-point operation in the money modules.
 - **Nothing is marked paid on a redirect.** Razorpay, Stripe and PayPal webhooks are verified on the raw body and recorded once, and the payment is fetched again from the gateway before any ledger write.
 - **Clients see only their own records.** Every portal query is scoped to the client of the signed-in session; another client's record answers 404.
 - **Sign-in is built in-house.** Staff passwords are hashed with Argon2id in the browser and confirmed with a TOTP code; clients sign in with single-use links.
-- **It fits Cloudflare's free plan.** Requests stay within the 10 ms CPU limit, and tests count the database statements of every route.
-- **It is accessible.** WCAG 2.2 AA, checked by colour-contrast tests, axe and Lighthouse in CI.
+- **It is built for Cloudflare's free plan.** The target is at most 7 ms of CPU per request at the 99th percentile, measured on staging, and tests cap the database statements of each request they run.
+- **It is built to be accessible.** The target is WCAG 2.2 AA: colour contrast is tested, and the website is checked with axe and Lighthouse in CI.
 
 ## Architecture
 
@@ -77,8 +77,9 @@ flowchart LR
 
   front -- service bindings --> api & invoices & finance
   portal -- payments --> finance
+  finance -- advance invoice --> invoices
   jobs -- billing and gateway events --> invoices & finance
-  web & front & portal -- queues --> jobs
+  web & front & api & invoices & finance & portal -- queues --> jobs
 
   data[("D1 database<br/>R2 files and PDFs")]
   front & api & invoices & finance & portal & jobs --> data
@@ -105,7 +106,7 @@ Versions are pinned exactly; [docs/05 §2](docs/05-architecture.md) lists each o
 | Admin and portal | React 19.3, React Router 8.5 (data mode), Vite 8, Hono, `@cloudflare/vite-plugin` |
 | Database | D1 (SQLite) with Drizzle ORM 0.45; migrations and integrity triggers in SQL |
 | Email | Amazon SES (Mumbai region) through `aws4fetch` |
-| Payments | Razorpay for clients in India; Stripe and PayPal for clients abroad; one provider interface |
+| Payments | Razorpay for clients in India; Stripe and PayPal for clients abroad |
 | Testing | Vitest 4.1 in the Workers runtime, fast-check, Playwright, axe, Lighthouse CI |
 | Design system | Tailwind v4 theme from one token file; Archivo and IBM Plex Mono, self-hosted |
 
@@ -121,11 +122,11 @@ packages/
   core/       pure domain logic: money, GST engine, numbering, dates, permissions, schemas
   db/         Drizzle schema, migrations, triggers and seed data
   auth/       staff and client sign-in, sessions, TOTP, sign-in links
-  payments/   the payment provider interface and its gateways
+  payments/   placeholder; the gateway code lives in apps/admin/worker/gateway
   email/      email templates and the SES client
   pdf/        document layouts (HTML and print CSS)
-  ui/         design tokens, fonts, React parts and every brand asset
-  testing/    shared fixtures, fake clock and the test budget counter
+  ui/         design tokens, fonts and every brand asset
+  testing/    the D1 budget counter and PDF and PNG test helpers
   config/     shared TypeScript configuration
 scripts/      build guards, checks, database and deployment helpers
 tools/        local tooling: the heavy-command queue, deploy tools
@@ -136,7 +137,7 @@ docs/         requirements, architecture, design, security, runbooks, ADRs
 
 ### Prerequisites
 
-- **Node.js 24.19 or later** (pinned by [`.nvmrc`](.nvmrc) and `engines`)
+- **Node.js 24** (24.19 or later; [`.nvmrc`](.nvmrc) and `engines`)
 - **pnpm 12** (any 12.x switches itself to the pinned 12.9.1)
 - **Git**
 
@@ -214,7 +215,7 @@ flowchart LR
 ```
 
 - **`main` is protected:** every change arrives through a pull request whose `checks` job passed, with linear history and no force-push, admins included.
-- **CI** ([ci.yml](.github/workflows/ci.yml)) holds no secrets, so pull requests from forks are safe. It scans the full history for secrets with gitleaks and fails on any high or critical advisory outside a reviewed, expiring allow-list.
+- **CI** ([ci.yml](.github/workflows/ci.yml)) holds no secrets, so pull requests from forks are safe. It scans the full history for secrets with gitleaks, and a dependency audit fails on any high or critical advisory outside a reviewed, expiring allow-list.
 - **Staging** ([deploy-staging.yml](.github/workflows/deploy-staging.yml)) builds without a Cloudflare token, then deploys the seven Workers in a fixed order, each followed by a health check. Staging is behind Cloudflare Access.
 - **Production** ([deploy-prod.yml](.github/workflows/deploy-prod.yml)) runs only when the owner starts it with a typed confirmation and approves the `production` environment. It bookmarks the database, applies migrations, then deploys and health-checks each Worker.
 - **Backups** ([backup.yml](.github/workflows/backup.yml)) export the production database every night, encrypt it to the owner's public key and store it in Amazon S3 with short-lived OIDC credentials. The restore procedure is in [docs/runbooks/restore.md](docs/runbooks/restore.md).
@@ -251,4 +252,4 @@ This is one company's own business system, maintained by its owner, so outside p
 
 Copyright © 2026 TecHaust Technologies. All rights reserved.
 
-The code is published to be read. Using, copying, changing or redistributing it needs TecHaust's written permission. Third-party components keep their own licences. See [LICENSE](LICENSE).
+The code is published to be read. Using, copying, changing or redistributing it needs TecHaust's written permission. Third-party components (fonts, icon outlines, packages) keep their own licences. See [LICENSE](LICENSE).

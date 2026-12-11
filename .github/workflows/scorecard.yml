@@ -8,7 +8,6 @@ on:
     branches: [main]
   schedule:
     - cron: "27 4 * * 1"
-  branch_protection_rule:
   workflow_dispatch:
 
 permissions: {}
@@ -37,6 +36,7 @@ jobs:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
+          fail_on_publish_error: true
 
       - name: Keep the result for 5 days
         if: always()

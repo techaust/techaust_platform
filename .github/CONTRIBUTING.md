@@ -2,7 +2,7 @@
 
 This repository is the business system of TecHaust Technologies, maintained by its owner. It is public so the code can be read, but it isn't an open-source project.
 
-- **Pull requests from outside TecHaust aren't accepted.** They are closed without review, however good, because the code isn't licensed for outside contributions (see [LICENSE](../LICENSE)).
+- **Pull requests from outside TecHaust aren't accepted.** They are closed without review: this is one company's own system, and it doesn't take outside changes.
 - **Found a security problem?** Report it privately, as [SECURITY.md](SECURITY.md) explains.
 - **Anything else?** See [SUPPORT.md](SUPPORT.md).
 

@@ -19,6 +19,9 @@ change:
 - the packages that pnpm installs, under the licences in their own files;
 - the fonts in packages/ui/fonts, under the SIL Open Font License 1.1
   (packages/ui/fonts/LICENSES.md);
+- the icon outlines drawn from Lucide in apps/web/src/components/Icon.astro
+  and the admin and portal icons.tsx, under the ISC licence, with the
+  Feather icons it derives from under the MIT licence (LICENSES/lucide.txt);
 - the Contributor Covenant text in .github/CODE_OF_CONDUCT.md, under the
   Creative Commons Attribution-ShareAlike 4.0 licence.
 
