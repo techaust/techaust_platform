@@ -28,6 +28,11 @@
       "description": "Full audit A1 5 (owner's yes 2026-10-30): dev tools run in CI and in the build, so their updates are reviewed like any other; nothing is automerged",
       "matchDepTypes": ["devDependencies"],
       "automerge": false
+    },
+    {
+      "description": "Owner, 2026-12-12: .nvmrc keeps the Node major only (\"24\"); apps/web/test/cloud-setup.test.ts holds it to the cloud setup script, and engines bounds the minor. Node updates are a planned task, never an automatic pin.",
+      "matchManagers": ["nvm"],
+      "enabled": false
     }
   ],
   "automerge": false
