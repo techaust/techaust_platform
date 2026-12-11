@@ -2,6 +2,9 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-12 [#207](https://github.com/techaust/techaust_platform/pull/207) chore(deps): astro 7.4.7 [security] (Renovate; the stale vite allow-list entry removed)
+- 2026-12-12 [#205](https://github.com/techaust/techaust_platform/pull/205) chore(deps): vite 8.3.3 [security] (Renovate)
+- 2026-12-12 [#206](https://github.com/techaust/techaust_platform/pull/206) fix(deps): hono 4.13.16 [security] (Renovate)
 - 2026-12-12 [#210](https://github.com/techaust/techaust_platform/pull/210) chore(repo): README, licence, security policy, community files and Scorecard
 - 2026-12-12 [#204](https://github.com/techaust/techaust_platform/pull/204) chore(tools): Sentry on, AWS connection kept off, skills map without artifact-design; React Router 8.5.4, audit allow-list renewed
 - 2026-11-08 [#202](https://github.com/techaust/techaust_platform/pull/202) fix(ops): SPA robots.txt, 301 for trailing-slash pages, three nightly backup tries
