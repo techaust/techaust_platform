@@ -99,7 +99,7 @@ All versions are pinned exactly (no `^`). Renovate will open grouped PRs after a
 | Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.9.1 · 6.0.3 · 4.156.2 · 1.67.0 |
 | Public site | Astro (static output, **no adapter**), build-time images (Sharp) | astro 7.3.5 |
 | APIs | Hono (+ `@hono/standard-validator`) on all four Workers | 4.13.13 (+ 0.4.0) |
-| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) · TanStack Query · react-hook-form + resolvers · Radix UI primitives | 19.3.0 · 8.4.0 · 8.3.2 · 5.104.1 · 7.89.0 + 5.9.1 · latest-pinned |
+| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) · TanStack Query · react-hook-form + resolvers · Radix UI primitives | 19.3.0 · 8.5.4 · 8.3.2 · 5.104.1 · 7.89.0 + 5.9.1 · latest-pinned |
 | Validation | Zod (shared schemas; `zod/mini` in the SPAs where it helps bundle size) | 4.6.5 |
 | Database | Cloudflare D1 + Drizzle ORM / drizzle-kit / drizzle-zod (**not** 1.0 RC) | 0.45.3 / 0.31.11 / 0.8.3 |
 | Auth | In-house `packages/auth`: `@oslojs/otp`, `@oslojs/crypto`, `@oslojs/encoding`, Web Crypto; browser Argon2id via **hash-wasm** | 1.1.0 / 1.0.1 / 1.1.0; hash-wasm 4.12.0 |
