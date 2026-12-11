@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/techaust/techaust_platform/security/advisories/new
+    about: Report privately, never in a public issue (see SECURITY.md).
+  - name: Client support
+    url: https://portal.techaust.com
+    about: Clients use Requests in the portal, or email contact@techaust.com.
+  - name: New work or a quote
+    url: https://techaust.com/contact
+    about: Ask TecHaust about a project.

@@ -2,6 +2,7 @@
   "name": "@techaust/db",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Drizzle schema, SQL migrations (incl. triggers), repositories and seed data for D1.",
   "exports": {

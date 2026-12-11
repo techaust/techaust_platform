@@ -2,6 +2,7 @@
   "name": "@techaust/web",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "node ../../scripts/dev.mjs web",
