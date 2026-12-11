@@ -50,23 +50,6 @@
     "via": ["apps__web>astro>unifont>undici"]
   },
   {
-    "advisory": "GHSA-587h-7wmj-h5pm",
-    "package": "vite",
-    "reason": "Dev and build tools only (vite 8.3.2 under vitest, the admin and portal SPA builds and astro; never inside a Worker bundle; the advisory is the dev server's open-in-editor check on Windows). Fixed in vite 8.3.3; waits for a vitest update. M7.5 (B2) bound it to 8.3.2 and these paths. Re-checked by the lead on 2026-12-12 against the CI audit run of PR #204: the advisory still matches only the versions and dev or build paths bound below; renewed for 90 days on the owner's yes (2026-12-12). First added 2026-10-30. Temporary.",
-    "added": "2026-12-12",
-    "addedBy": "builder, audit-workflows (A1 3); for the lead to confirm; renewed by the lead, owner's yes, 2026-12-12",
-    "expires": "2027-03-11",
-    "versions": ["8.3.2"],
-    "via": [
-      "*>vite",
-      "*>**>vitest>**>vite",
-      "*>@cloudflare/vite-plugin>vite",
-      "*>@vitejs/plugin-react>vite",
-      "apps__web>astro>vite",
-      "apps__web>astro>vitefu>vite"
-    ]
-  },
-  {
     "advisory": "GHSA-ph9p-34f9-6g65",
     "package": "tmp",
     "reason": "Dev tools only (@lhci/cli, Lighthouse CI on the CI runner with no secrets). Fixed in tmp 0.2.6; waits for an @lhci/cli update. Re-checked by the lead on 2026-12-12 against the CI audit run of PR #204: the advisory still matches only the versions and dev or build paths bound below; renewed for 90 days on the owner's yes (2026-12-12). First added 2026-10-30. Temporary.",
