@@ -23,7 +23,7 @@
     "@techaust/core": "workspace:*",
     "@techaust/db": "workspace:*",
     "@techaust/ui": "workspace:*",
-    "hono": "4.13.13"
+    "hono": "4.13.16"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",

@@ -18,7 +18,7 @@
     "@techaust/db": "workspace:*",
     "@techaust/email": "workspace:*",
     "@techaust/pdf": "workspace:*",
-    "hono": "4.13.13"
+    "hono": "4.13.16"
   },
   "devDependencies": {
     "@techaust/config": "workspace:*",
