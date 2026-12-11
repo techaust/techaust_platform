@@ -4,3 +4,11 @@
 *.ai binary
 *.woff2 binary
 *.pdf binary
+
+# GitHub: collapse generated files in diffs and leave them out of the language statistics; docs are documentation.
+packages/ui/generated/** linguist-generated
+packages/ui/brand/** linguist-generated
+packages/db/migrations/meta/** linguist-generated
+apps/*/worker/warm-fixtures/** linguist-generated
+**/__snapshots__/** linguist-generated
+docs/** linguist-documentation

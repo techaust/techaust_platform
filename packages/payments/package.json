@@ -2,6 +2,7 @@
   "name": "@techaust/payments",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "PaymentProvider interface and Razorpay, Stripe, PayPal and manual implementations.",
   "exports": {

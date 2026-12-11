@@ -2,6 +2,7 @@
   "name": "@techaust/email",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Email templates (HTML + text), header sanitising and the SES v2 client.",
   "exports": {

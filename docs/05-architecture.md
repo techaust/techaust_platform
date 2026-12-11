@@ -604,7 +604,7 @@ Budget: about 3 operations per message, with 10k ops/day (≈ 3.3k messages). Ex
 
 ### 12.2 Git workflow
 - Trunk-based: short-lived branches → PR → `main`. Conventional commits. Version tags `vYYYY.MM.DD-N` for production releases.
-- **Branch protection on `main` is ON** (enabled 2026-10-06; free because the repo is public): PR required (0 approvals), the CI `checks` job must pass and be up to date, linear history (squash-merge), conversation resolution, no force-push or deletion, and the rules apply to admins too.
+- **`main` is protected** (enabled 2026-10-06 as branch protection, moved to the repository ruleset `main` on 2026-12-12; free because the repo is public): PR required (0 approvals), the CI `checks` job must pass and be up to date, linear history (squash-merge), conversation resolution, no force-push or deletion, and the rules apply to admins too.
 - If the repo is made **private** again on GitHub Free, branch protection stops being enforced and Actions minutes count against the account (which then had a billing block). Revisit both at that point.
 
 ### 12.3 GitHub Actions workflows
