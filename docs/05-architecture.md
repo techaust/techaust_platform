@@ -111,7 +111,7 @@ All versions are pinned exactly (no `^`). Renovate will open grouped PRs after a
 | Tests | Vitest + **`@cloudflare/vitest-plugin`** (`cloudflareTest()`; tests run inside workerd; **Vitest 5 not supported yet**) · fast-check (property tests) + `@vitest/coverage-v8` (core ≥ 90 % gate) · Playwright + `@axe-core/playwright` · Lighthouse CI | 4.1.11 + 1.5.0 · 4.10.2 + 4.1.11 · 1.63.0 + 4.13.0 |
 | Worker types | Generated per app by **`wrangler types`** → `worker-configuration.d.ts` (git-ignored; runs inside `pnpm typecheck`) | wrangler 4.156.2 |
 | Lint / format | Biome (+ `astro check` for `.astro`) | 2.5.15 |
-| CI | GitHub Actions; actions pinned by commit SHA (`wrangler-action@v4.1.3`, `configure-aws-credentials@v6.3.0` …) | — |
+| CI | GitHub Actions; actions pinned by commit SHA (`wrangler-action@v4.1.3`, `configure-aws-credentials@v6.3.2` …) | — |
 | Backups | `age` CLI | 1.3.2 |
 | Design system build (dev-only, `packages/ui`) | Tailwind v4 (theme compile test) · fonts from Fontsource (Archivo, IBM Plex Mono) · subsetting/outlines: subset-font + harfbuzzjs + fontverter, metrics: fontkitten · rasters: sharp · print PDFs: `@cantoo/pdf-lib` · print CMYK: LittleCMS via Pillow (one-off Windows script) | 4.3.3 · 5.3.0 / 5.3.0 · 2.9.0 + 1.6.2 + 2.0.0, 1.0.3 · 0.35.5 · 2.11.1 |
 
