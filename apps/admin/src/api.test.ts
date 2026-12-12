@@ -15,6 +15,7 @@ import {
   stepUpActive,
   uploadFile,
 } from "./api.ts";
+import { fetchSupplierCopy } from "./lib/invoices-api.ts";
 import { pollStatementPdf } from "./lib/reports-api.ts";
 
 const json = (status: number, body: unknown) =>
@@ -338,6 +339,45 @@ describe("one rule for an error answer: request, the upload and the statement PD
     await expect(uploadFile(scope, file(), "a".repeat(64), () => {})).rejects.toMatchObject({
       code: "network",
     });
+  });
+
+  it("admin-10 C23: an upload's refusal keeps its fields and details, as a request's does", async () => {
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      fakeXhr(
+        429,
+        JSON.stringify({
+          error: { code: "too_soon", message: "Wait", details: { retryAfterS: 30, reason: "busy" } },
+          request_id: "r1",
+          fields: [{ path: "file", message: "Bad" }],
+        }),
+      ),
+    );
+    const e = (await uploadFile(scope, file(), "a".repeat(64), () => {}).catch(
+      (x: unknown) => x,
+    )) as RequestError;
+    expect(e).toBeInstanceOf(RequestError);
+    expect(e.extra.details).toEqual({ retryAfterS: 30, reason: "busy" });
+    expect(e.extra.reason).toBe("busy");
+    expect(e.fields).toEqual([{ path: "file", message: "Bad" }]);
+  });
+
+  it("admin-10 C22: a 401 on the fetch-based PDF reads ends the session, as every other read does", async () => {
+    const ended = vi.fn();
+    const off = onUnauthenticated(ended);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(401, { error: { code: "unauthenticated", message: "x" } })),
+    );
+    await pollStatementPdf("c1", "s1").catch(() => undefined);
+    expect(ended).toHaveBeenCalledTimes(1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(401, { error: { code: "unauthenticated", message: "x" } })),
+    );
+    expect(await fetchSupplierCopy("inv-401")).toEqual({ state: "failed" });
+    expect(ended).toHaveBeenCalledTimes(2);
+    off();
   });
 
   it("the statement PDF: a 502 page is an error under code internal with the PDF's line, never network", async () => {

@@ -228,6 +228,9 @@ function LeadView({
   };
   const note = drafts.note;
   const setNote = (text: string) => draft({ type: "note", text });
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const notePosting = useRef(false);
   const [lost, setLost] = useState(false);
   const [replying, setReplying] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -355,6 +358,11 @@ function LeadView({
       document.getElementById("lead-note")?.focus();
       return;
     }
+    // admin-10 C19: one note per press (a double click or a second Enter would post it twice: notes are append-only)
+    if (notePosting.current) return;
+    notePosting.current = true;
+    setNoteBusy(true);
+    setNoteError(null);
     try {
       await api.addLeadNote(lead.id, text);
       setNote("");
@@ -363,7 +371,14 @@ function LeadView({
       toast("success", "Note added.");
       reload();
     } catch (err) {
-      toast("error", `The note wasn't saved. ${errorText(err)}`);
+      // C17: the text stays in the box and the reason stays under it (the toast is its echo)
+      const said = `The note wasn't saved. ${errorText(err)}`;
+      setNoteError(said);
+      toast("error", said);
+      focusLater("lead-note");
+    } finally {
+      notePosting.current = false;
+      setNoteBusy(false);
     }
   }
 
@@ -718,7 +733,7 @@ function LeadView({
             noteForm={
               canWrite ? (
                 <form className="lead-note" onSubmit={addNote} noValidate>
-                  <FormField id="lead-note" label="Add a note">
+                  <FormField id="lead-note" label="Add a note" error={noteError}>
                     {(a) => (
                       <textarea
                         {...a}
@@ -729,7 +744,12 @@ function LeadView({
                       />
                     )}
                   </FormField>
-                  <button type="submit" className="btn btn--secondary" disabled={!note.trim()}>
+                  <button
+                    type="submit"
+                    className="btn btn--secondary"
+                    disabled={!note.trim() || noteBusy}
+                    aria-busy={noteBusy || undefined}
+                  >
                     <Plus />
                     Add note
                   </button>

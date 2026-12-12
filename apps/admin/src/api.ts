@@ -1273,6 +1273,17 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
     break;
   }
   if (res.ok) return data;
+  const error = requestErrorOf(res.status, data);
+  if (signedIn) noteUnauthenticated(res.status, error.code);
+  throw error;
+}
+
+/**
+ * The error an answer that isn't 2xx carries, with every detail the screens read (admin-10 C23: one parser for `send` and the XHR uploads, so an upload's
+ * refusal keeps `fields` and `extra.details`: `retryAfterS`, `reason`, …). The server answered, so it is never "offline".
+ */
+export function requestErrorOf(status: number, raw: unknown): RequestError {
+  const data = (typeof raw === "object" && raw !== null ? raw : {}) as ApiErrorBody;
   // The server answered, so this is never "offline" (final sweep A15): `answerError`.
   const e = answerError(data);
   // The worker's `error.details` (`err(..., details)`): `advance_lut_missing` sends `{ fy }`, `debit_tax_only_invalid` `{ reason }`. The last day of
@@ -1288,7 +1299,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ? { stated, dueDays: details.dueDays }
       : undefined;
   const error = new RequestError(
-    res.status,
+    status,
     e.code,
     e.message,
     data.request_id ?? null,
@@ -1322,8 +1333,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ...(Array.isArray(data.reasons) ? { reasons: strings(data.reasons) } : {}),
     },
   );
-  if (signedIn) noteUnauthenticated(res.status, e.code);
-  throw error;
+  return error;
 }
 
 /** M6.1: the payment routes' `error.details` keys the screens read (string or number values only; nothing else is copied). */
@@ -1758,10 +1768,10 @@ export function uploadFile(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4)
-      const e = answerError(data);
+      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4); admin-10 C23: with its details
+      const e = requestErrorOf(xhr.status, data);
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -2573,9 +2583,9 @@ export function uploadPaymentDoc(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -2653,9 +2663,9 @@ export function uploadSignedDeed(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));

@@ -6,7 +6,7 @@ import type { IssueBlockerCode, VoidBlockerCode } from "@techaust/core/invoices"
 import { hasSupplierCopy } from "@techaust/core/pdf-jobs";
 import type { Role } from "@techaust/core/permissions";
 import type { Currency } from "../api.ts";
-import { qs, request } from "../api.ts";
+import { noteUnauthenticated, qs, request } from "../api.ts";
 import { allowed } from "./access.ts";
 import type {
   ApprovalInfo,
@@ -481,10 +481,10 @@ async function askSupplierCopy(id: string): Promise<SupplierCopyResult> {
   // Sweep finding 11 (B3): a copy still being made answers 202 `{state: "making"}`, so the browser logs no error for it. A 409 `pdf_pending` is not
   // "being made" (FX-4, early check M1): nothing will make the copy until the original has its PDF, so the screen says that instead of "Preparing" forever.
   if (res.status === 202) return { state: "pending" };
-  if (res.status === 409) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
-    if (body.error?.code === "pdf_pending") return { state: "no_original" };
-  }
+  const body = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+  if (res.status === 409 && body.error?.code === "pdf_pending") return { state: "no_original" };
+  // admin-10 C22: a session that ended shows the sign-in screen, as every other read does
+  noteUnauthenticated(res.status, body.error?.code ?? "");
   return { state: "failed" };
 }
 
