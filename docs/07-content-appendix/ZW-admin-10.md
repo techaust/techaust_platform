@@ -1,6 +1,6 @@
 # 07-ZW: admin-10 (project-10 stream A), admin screen copy
 
-Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). **S12–S18 approved as written by the main session's lead under the same delegation, 2026-12-12 16:50 IST** (S13: the fallback line whenever the next number can't be read with certainty, never a guessed number; S17: a tab name already plural is used as it is); the lead decisions with no new words (live C2, C8, C9) accepted. Any further staff lines come in one batch near the end of the second live pass. **S19–S28 (S-M2) are drafted and go in that batch.** Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
+Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). **S12–S18 approved as written by the main session's lead under the same delegation, 2026-12-12 16:50 IST** (S13: the fallback line whenever the next number can't be read with certainty, never a guessed number; S17: a tab name already plural is used as it is); the lead decisions with no new words (live C2, C8, C9) accepted. Any further staff lines come in one batch near the end of the second live pass. **Batch 4 for the main session (2026-12-12): S6's correction, S19–S28 (S-M2) and S30–S41 (the second live pass).** Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
 
 Run file: [admin-10](../runs/admin-10.md).
 
@@ -81,6 +81,38 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - **S28** a member with no password set (break-glass in progress): "Your password can't be changed until the owner finishes resetting your account."
   - **S29** a change made elsewhere at the same moment: the shared stale line "Someone else saved this at the same moment. Reload and try again." (no new words)
   - Recommendation: approve S19–S28 as written.
+- **S6, correction (batch 4):** the approved 07-ZH line is "Extension recorded." (not "Extension saved."), so S6 reads: "Extension recorded, but the bank's letter didn't upload: {reason} Attach it again from the extension."
+  - Recommendation: approve the correction.
+- **S30** (second live pass M4, Q1) The Payments panel's "Refund" button refunds one of this invoice's payments, not the credit; it moves out of the "Credit held" box into the payments heading row.
+  - Current: "Refund"
+  - Proposed: "Refund a payment"
+- **S31** (M8, Q2) A "Needs review" item for a link we don't know shows the gateway's ids, so the money can be traced before it is marked resolved.
+  - Proposed: labels "Payment ID" (as the panel already writes it) and "Link ID", then "Find it in {Gateway}'s dashboard by these IDs before you mark it resolved."
+- **S32** (M10, Q3) The accepted offer's side panel heading (the document has its own "Acceptance" section, so two regions had one name).
+  - Current: "Acceptance" · Proposed: "Acceptance record"
+- **S33** (M11, Q4) After converting, the way to the new draft is a button.
+  - Current: "Open it" · Proposed: "Open the invoice draft" / "Open the proforma draft" (by what was made)
+- **S34** (M12, Q5) Converting names what it makes (a proforma in advance mode), one wording for every role.
+  - Current: "Create an invoice draft from {document}?", "Invoice draft created.", "Converted to a draft invoice. Open it", Sales: "Converted to an invoice draft."
+  - Proposed: "Create a proforma draft from {document}?" / "Create an invoice draft from {document}?"; "Proforma draft created." / "Invoice draft created."; the record's line for every role: "Converted to a proforma draft." / "Converted to an invoice draft." with S33's button.
+- **S35** (Q6) Lifting a legal hold has its own hint (today it reuses the setting hint).
+  - Proposed: "Why the hold can end, for example the case is closed. Kept in the hold's history."
+- **S36** (Q7, Q8) Before a document has its number.
+  - Send preview, today "Estimate: {title} (… v1)" and "Number … v1": the ellipsis becomes "(numbered when sent)".
+  - Issue proforma, today "TH/PI/2627/" and an empty dashed box: S13's lines for a proforma: "This proforma gets the next number in its series, {next number} unless another proforma is issued first, and the date {date}." Fallback: "This proforma gets the next number in its series and the date {date}." Never a guessed number.
+- **S37** (Q9) Reconciliation › Fetch now with nothing that day.
+  - Current: "Razorpay has no settlements for that day." · Proposed: "Razorpay has no settlements for {date}."
+- **S38** (Q10) The "not ticked" list says which day its 7 days count from. Lead decision: they count from the day the payment was **confirmed** (the tick follows the Owner's check), which is what the code does today.
+  - Current: "Confirmed bank payments not yet ticked as seen in the bank statement after 7 days."
+  - Proposed: "Confirmed bank payments not yet ticked as seen in the bank statement 7 days after they were confirmed."
+- **S39** (Q11) A converted proforma's admin view labels its statutory line, so it doesn't read as a contradiction beside "Tax invoice … issued". The line on the proforma itself is unchanged (statutory).
+  - Proposed label before it: "Printed on the proforma:"
+- **S40** (M13) Data tools under a legal hold say so before anything is pressed; the erase and anonymise buttons are off.
+  - Proposed: "This {lead | contact} is under a legal hold, so it can't be erased or anonymised until the hold is lifted."
+- **S41** (M7, WCAG 3.3.4) A refund shows its amount grouped under the field as it is typed, and asks once before it is recorded.
+  - Read-back under the amount: the amount as the admin writes money (for example "₹9,87,65,432.10").
+  - Review line in the dialog before the final button: "You're refunding {amount} by {way}. Check the amount before you go on." The existing buttons stay.
+- Recommendation: approve S6's correction and S30–S41 as written; S19–S28 (S-M2, above) are in this batch too.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
