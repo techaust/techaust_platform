@@ -302,6 +302,8 @@ Please say when each is on main (or which you'd rather portal-10 leave as a foll
 
 **Main session (2026-12-12 16:40 IST):** all three accepted as worded; the PC builder adds them on `fix/pc-10-core` as separate commits; the PC's core PR merges before portal-10's. Portal-10 takes origin/main in when told, then finishes the jobs and email side (it may build against the exact key names meanwhile).
 
+**Main session (2026-12-12, later):** on `fix/pc-10-core`: 7a26ec2f (`paid`, `bank` keys), 4a703c45 (`refused_at` in `RECEIPT_PDF_PENDING_SQL`), dc45d2f9 (`\.pdf$`). The PC builder also fills `paid` and `bank` in `apps/jobs/src/invoice-mail.ts` `documentData` with tests (its branch stays green alone). Portal-10 does **not** edit `documentData`; it does the X29/X30 wording in `packages/email/src/billing.ts` after the PC PR is on main, and the jobs `REFUSED_MARK_SQL`/`STOPPED_MARK_SQL` writes in `apps/jobs/src/receipts.ts`.
+
 ## Builder report
 
 ## Designer report
