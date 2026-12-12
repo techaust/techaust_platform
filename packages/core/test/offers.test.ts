@@ -14,6 +14,7 @@ import {
   firstNameOf,
   headRatesBp,
   isDeclineReason,
+  istIsoTime,
   mintOfferToken,
   normaliseTypedName,
   OFFER_EMAIL_CLOSING,
@@ -131,6 +132,10 @@ describe("todayIst and effectiveOfferStatus", () => {
   it("the IST day turns at 18:30 UTC", () => {
     expect(todayIst(Date.UTC(2026, 10, 30, 18, 29, 59, 999))).toBe("2026-11-30");
     expect(todayIst(Date.UTC(2026, 10, 30, 18, 30, 0))).toBe("2026-12-01");
+  });
+  it("istIsoTime is re-exported beside todayIst: the same IST turn, as HH:MM", () => {
+    expect(istIsoTime(Date.UTC(2026, 10, 30, 18, 29, 59, 999))).toBe("23:59");
+    expect(istIsoTime(Date.UTC(2026, 10, 30, 18, 30, 0))).toBe("00:00");
   });
   it("sent and viewed expire after the last valid day, not on it", () => {
     for (const status of ["sent", "viewed"]) {

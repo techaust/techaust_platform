@@ -83,6 +83,8 @@ export const confirmationLinkExpiry = (acceptedAt: number): number =>
 
 /** Today in IST as `YYYY-MM-DD`: what `valid_until` is compared with (core `istIsoDay`, re-exported under the name its callers use). */
 export const todayIst: (nowMs: number) => string = istIsoDay;
+/** The IST wall-clock time as `HH:MM` (core `istIsoTime`), beside `todayIst` so callers that import the day from here take the time from here too. */
+export { istIsoTime } from "./dates.ts";
 
 export type ClientOfferStatus = "sent" | "viewed" | "accepted" | "declined" | "expired" | "revised";
 
