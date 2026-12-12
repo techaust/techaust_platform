@@ -3,41 +3,44 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-11-08, early morning (IST), end of the day session: production is live and checked; the fixes from the production check are deployed; the first scheduled backup ran.** The next conversation starts with "start the day" (or "continue"); [runs/prod-check-2026-11-08](runs/prod-check-2026-11-08.md) and [runs/p7-launch](runs/p7-launch.md) (the newest "Handover") hold the detail.
+**2026-12-12, early morning (IST), end of the day session: the repository is set up to standard (#210), three security updates are live on production, Renovate's first PRs are handled, and a second production deploy of `main` waits for the owner's approval.** The next conversation starts with "start the day" (or "continue"); [13](13-decisions.md) (the 2026-12-12 rows) holds the decisions.
 
 ## Done
-- **#200 deployed** (`deploy-prod.yml` run 42416188549, owner's approval): the old paths with a trailing slash answer 301; the beacon is on website pages only.
-- **Web Analytics fixed** (owner's yes): the site's `enabled: false` had stopped collection altogether; switched to manual snippet (`auto_install: false`, same token); visits recorded again from 21:59 UTC (03:29 IST).
-- **Deep production check** (owner's request, read-only): website (35 sitemap pages and 16 quote-form links, every link and asset, robots, sitemap, security.txt, RSS, llms.txt, redirects, 404, headers, the form APIs, Turnstile, 375 px), admin and portal (headers, noindex, cross-site refusal, a route on each of the four admin Workers), hooks, DNS and email records, TLS, and Cloudflare (Workers vs configs, domains, secrets by name, crons, queues, D1 90 migrations, R2 private, Turnstile widgets, errors). All as expected apart from the items fixed in #202.
-- **#202 merged and deployed** (run 42425133667, owner's approval): admin and portal ship their own plain `robots.txt` that leaves crawling open (the noindex header keeps them out of search); website addresses with a trailing slash answer 301; the nightly backup is tried at 21:10, 23:10 and 01:10 UTC with a `gate` job. Review APPROVE (1 medium, 8 low; 7 fixed, 2 kept with reasons). Checked live after the deploy.
-- **First scheduled backup:** the 23:10 UTC try started at 00:26 UTC (76 minutes late; the 21:10 try never started); the gate read the run list and backed up; `daily/techaust-prod-20261108T002659Z.tar` (348,160 bytes) uploaded and checked, and November's monthly finance copy made (run 42429761313).
-- **Repository scan** (owner's question): no secret, client data or real tax or bank number in any of the 3,455 commits (CI's gitleaks plus a pattern search: only public Turnstile site keys and made-up test values); the owner's own name, phone and address are the published business contacts.
-- **GitHub secret scanning and push protection on** (owner's yes); 0 alerts.
-- **Clean-up:** 14 old worktrees, their leftover folders and 27 merged local branches removed; only `main` remains (plus this record's worktree until its PR merges).
-- **Record:** CLAUDE.md (robots, redirects, backups, Web Analytics, rule 6), docs/08, runbooks environments and restore, both run files, CHANGELOG (#200–#202), 13 (four rows in #202).
+- **GitHub and Cloudflare re-checked** after the Cloudflare GitHub app was uninstalled by accident: the Workers and Pages app reinstalled for `techaust_platform` only (link only, no Workers Builds); the old Workers Builds tokens deleted; wrangler signed in to TecHaust.
+- **Tools (#204):** Sentry on, the AWS connection kept off, `artifact-design` removed from the docs; React Router 8.5.4 and the dependency audit's allow-list renewed (11 entries to 2027-03-11, ws GHSA-37g9 for 90 days).
+- **Repository standards (#210, owner's yes, reviewed APPROVE after one send-back):** a new README, `LICENSE` (all rights reserved) and `LICENSES/lucide.txt`, `.github/` SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, SUPPORT, CODEOWNERS, issue and PR templates, `.gitattributes`, `"license": "UNLICENSED"` in every package, and the OpenSSF Scorecard workflow. GitHub's community checklist reads 100 %.
+- **GitHub settings (owner's yes):** private vulnerability reporting, Dependabot alerts, CodeQL default setup; About, topics and the social image; squash-only merges, branches deleted after merge, "Update branch"; `main` moved from classic protection to the ruleset `main` (the signed-commit rule added, then removed on the owner's word because it blocked squash merges of unsigned PR commits); the Renovate app installed for `techaust_platform` only (the Mend dashboard's sign-in not granted).
+- **Security updates (owner's yes):** Hono 4.13.16 (#206), Vite 8.3.3 (#205), Astro 7.4.7 (#207; the stale vite allow-list entry removed). **Deployed to production** (run 48887173022, owner's approval): all seven Workers deployed and health-checked.
+- **Renovate's routine PRs (owner's yes to the lead's suggestions):** #211 (pin `.nvmrc`) closed and Renovate's `nvm` manager turned off (#216); #212 (AWS credentials action v6.3.2) taken with the backup test's pin updated; #214 (axe 4.14.1) merged; #213 (Astro 7.4.14) held, because the website build fails on it.
+- **Checked live after the merges (00:25 UTC, read-only):** the four health endpoints answer `ok` for production; all 35 sitemap pages 200, a missing page 404, a trailing-slash address 301; HSTS, CSP and nosniff headers present; staging deployed every merge.
+- **Clean-up:** the `repo-standards` and `rec9-side` worktrees and four merged local branches removed.
+- **Record:** CLAUDE.md (Astro 7.4, Renovate under "Supply chain"), README, docs 05 (pins, Renovate), 08 (§3.5), 13 (2026-12-12 rows), CHANGELOG (#204 to #216).
 
 ## In progress
-- **This record's PR** (`docs/record-2026-11-08-day`, worktree `../rec9-side`): auto-merge on; remove the worktree after it merges.
-- **The 01:10 UTC backup try** had not run at the end of the session; its gate should skip (a daily copy exists since 20:30 UTC). Check that run's gate line ("uploaded and checked a daily copy since …: this try is skipped").
+- **Production deploy of `main` at 6450b7e5** ([run 48904816689](https://github.com/techaust/techaust_platform/actions/runs/48904816689), started at the owner's request): waits for the owner's approval of the `production` environment. It changes no Worker code (only the backup workflow, a test tool, Renovate's settings and docs changed since run 48887173022), so approving it is optional.
+- **Tonight's backup:** the 21:10 and 23:10 UTC tries had not started by 00:25 UTC (GitHub's schedule; see Open follow-ups); the 01:10 try is the first with configure-aws-credentials v6.3.2. Check its "Check the uploaded object" step.
+- **This record's PR** (`docs/record-2026-12-12-day`, worktree `../rec-day`): auto-merge on; remove the worktree after it merges.
 
 ## Next
-1. **Re-check:** last night's 01:10 UTC try skipped; DNSSEC reads `active` (at 21:30 UTC the .com servers had no DS record yet and Cloudflare showed `pending`; switched on 19:33 UTC; if still `pending` after 24 hours, look into it).
-2. **The owner's first sign-in:** `pnpm.cmd invite --email <their staff address> --role owner --production` in the repo folder (their own `wrangler login`; type PRODUCTION), then enrolment and production Settings (GSTIN, Udyam, bank, signature PNG, LUT FY 2026-27 ARN, "Email on documents", payment terms, gateway modes = test, series numbers if any FY 2026-27 document was issued outside the system), then Catalogue › Publish. Then read the admin CPU again (one 7.3 ms request during the first deploy; 6.2 ms or less since).
-3. **The contact-form test** from the owner's phone: the lead arrives and the acknowledgement email is sent (also proves SES production access and the production email queue).
-4. **Gateway TEST webhooks** to `hooks.techaust.com/{razorpay,stripe,paypal}`: first check staging's open checkouts (payments L4), then the real webhook secrets (`tools/set-random-secret.ps1 … -Environment production`: Razorpay random `-Clipboard`; Stripe and PayPal `-Mode paste`). One test event per gateway shows "processed".
-5. Search Console (sitemap), a free uptime monitor, Sentry and the AWS connection back on (Q11).
-6. L11, the two-week watch, from 2026-11-08. L9 (live payments) when the owner says so.
+1. **Check:** tonight's backup run (above) succeeded with the new AWS action; if no try ran at all, run `gh workflow run backup.yml`.
+2. **Renovate #213 (Astro 7.4.14):** find why the build fails (`Cannot find the built path for /src/layouts/BaseLayout.astro?astro&type=script…` while rendering /404) as its own task, or wait for a later Astro release.
+3. **Carried from 2026-11-08 (not checked this session):** the owner's first production sign-in and Settings (`pnpm.cmd invite --email <their staff address> --role owner --production`), the contact-form test from a phone, the gateway TEST webhooks, Search Console, an uptime monitor, DNSSEC `active`.
+4. **Sentry:** sign Sentry in through `/mcp`, then check the Sentry and AWS connections.
+5. L11, the two-week watch, and L9 (live payments) when the owner says so.
 
 ## Waits on the owner
-- **The first sign-in and Settings** (Next 2), the contact-form test (Next 3), the gateway dashboards for the webhooks (Next 4).
-- **Speed check from a phone:** open `https://techaust.com/cdn-cgi/trace` on mobile data and read `colo=` (BOM, DEL, MAA or CCU = India).
-- **Auto-fix** on PRs this session couldn't switch it on for (#200, #202, this record's PR): the PR bar's switch, if wanted.
-- **After launch:** Search Console, an uptime monitor, signing the AWS connection in to TecHaust.
-- **Dated duties:** the October IFF by 13 Nov (only if needed); the October EDF by 30 Nov (only if needed); the FY 2026-27 LUT before the next export invoice; DMARC `p=none` → `quarantine` after 2–4 weeks of clean reports (from about 22 Nov), then the HSTS preload review.
+- **Approve or leave the production deploy** run 48904816689 (optional; above).
+- **The first sign-in and Settings,** the contact-form test, the gateway dashboards for the webhooks (Next 3).
+- **The OpenSSF Best Practices badge** (free registration at bestpractices.dev, in the owner's name) if wanted for the Scorecard.
+- **Dated duties:** the 13 Nov IFF and the 30 Nov EDF dates have passed (only if needed: confirm they were filed or not needed); the FY 2026-27 LUT before the next export invoice; DMARC `p=none` → `quarantine` (due from about 22 Nov), then the HSTS preload review.
 - **Live payments (L9):** live accounts and keys, then the go-live order in `docs/runbooks/payment-gateways.md`.
 - **Model menu:** Opus 5.5, high, for every conversation.
 
 ## Open follow-ups
+- **2026-12-12, new:**
+  - **OpenSSF Scorecard 5/10** (first run): Vulnerabilities 0 (counts allow-listed dev advisories), SAST 0 (CodeQL only from today; rises over 30 commits), Maintained 0 (under 90 days old), Code-Review and Branch-Protection low (one maintainer), Dangerous-Workflow 0 kept (13, 2026-12-12). Re-read in January.
+  - **Renovate:** a PR carrying our commit isn't rebased by Renovate (`gh pr update-branch`); Auto-fix can't be turned on for Renovate's PRs (not opened by the owner's account).
+  - **Commit message of #204** cites NFR-9 instead of NFR-5 (the PR title is right; not amended, no force-push).
 - **2026-11-08, new (the production check; [runs/prod-check-2026-11-08](runs/prod-check-2026-11-08.md)):**
   - **GitHub's schedule is unreliable:** the catalogue job's 30-minute schedule ran every 4–7 hours; the backup's 21:10 try never started and the 23:10 try came 76 minutes late. Watch a week of nights; if all three tries keep failing to start, a trigger from the jobs Worker's own cron (needs a GitHub token as a production secret, owner's choice) is the next step.
   - **Kept from the review:** a by-hand run or re-run from 20:30 UTC (02:00 IST) counts as that night's copy; non-existent addresses with a trailing slash now pass through a 301 before the 404.
