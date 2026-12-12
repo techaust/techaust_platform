@@ -278,6 +278,7 @@ function DocumentScreen(props: {
             wholeRupees={doc.wholeRupees === true}
             lastPaidAt={doc.online?.lastPaid?.at ?? null}
             pay={source.pay}
+            link={props.link}
             onProcessing={refresh}
           />
         ) : null

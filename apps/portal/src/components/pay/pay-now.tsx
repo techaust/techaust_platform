@@ -6,7 +6,7 @@
 // (ADR 0008). M6.4: a USD document offers two ways, in the server's `providers` order: "Pay by card" (Stripe) then "Pay with PayPal" (07-ZN lines 1 to 3; the
 // same amount dialog, the shared floor and 07-ZM line 6's maximum); a press the server refuses because a payment already waits says the line of the gateway
 // holding it (early check 2 finding 5), as information, and "Continue" steps back.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type PayLink, RequestError } from "../../api.ts";
 import { COPY } from "../../copy.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
@@ -18,6 +18,7 @@ import {
   moneyText,
   type PayGateway,
   partAmount,
+  payFailureText,
   rememberPay,
   upperOf,
 } from "../../lib/pay.ts";
@@ -54,14 +55,19 @@ type Props = {
   pay: (amountMinor: number, provider: PayGateway) => Promise<PayLink>;
   /** Leaves for the gateway (the page's `location.assign`; a test passes its own). */
   leave?: (url: string) => void;
+  /** P-C2: the emailed "View & pay" page (a 404 is the link that ended; a 429 says to open the link again). */
+  link?: boolean;
 };
 
 /** The button, and its dialog. */
 export function PayNow(props: Props) {
   const [open, setOpen] = useState(false);
+  // P-C15: while the request is out, Escape doesn't close the dialog (the form reports its busy state up to the Modal).
+  const [busy, setBusy] = useState(false);
   const processing = useRef(false);
   const close = () => {
     setOpen(false);
+    setBusy(false);
     if (processing.current) {
       processing.current = false;
       props.onProcessing?.();
@@ -77,10 +83,11 @@ export function PayNow(props: Props) {
       >
         {WORDS[props.provider].button}
       </button>
-      <Modal open={open} title={PAY_ZI.howMuch} onClose={close}>
+      <Modal open={open} title={PAY_ZI.howMuch} onClose={close} busy={busy}>
         {open && (
           <AmountForm
             {...props}
+            onBusy={setBusy}
             onCancel={close}
             onProcessing={() => {
               processing.current = true;
@@ -111,7 +118,9 @@ export function PayWays(
   );
 }
 
-function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => void }) {
+function AmountForm(
+  props: Props & { onCancel: () => void; onProcessing: () => void; onBusy: (busy: boolean) => void },
+) {
   const id = useId();
   const words = WORDS[props.provider];
   const currency = currencyOf(props.provider);
@@ -128,6 +137,8 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
   // M6.4: a payment already waits (409 `payment_processing`): its gateway's line is information, not an error, and there is nothing to continue to.
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { onBusy } = props;
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   const input = useRef<HTMLInputElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
   const full = show(props.balanceMinor);
@@ -183,15 +194,8 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
       const holding = e instanceof RequestError && e.status === 409 && e.code === "payment_processing";
       setWaiting(holding);
       if (holding) props.onProcessing();
-      setFailure(
-        e instanceof RequestError && e.code === "network"
-          ? COPY.network
-          : e instanceof RequestError && e.message
-            ? e.message
-            : props.provider === "paypal"
-              ? PAY_ZN.unavailable
-              : PAY_ZI.unavailable,
-      );
+      // P-C2: only the codes the server words in approved lines keep its message; the rest are mapped (never "Not found" or "Request refused").
+      setFailure(payFailureText(e, { provider: props.provider, link: props.link === true }));
       requestAnimationFrame(() => failureRef.current?.focus());
     }
   }

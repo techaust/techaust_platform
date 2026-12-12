@@ -84,3 +84,23 @@ describe("payFailureText [POR-06]", () => {
     expect([...named].sort()).toEqual([...PAY_WORDED_CODES].sort());
   });
 });
+
+describe("P-C2, P-C15 wiring [POR-06]", () => {
+  const sources = import.meta.glob(
+    ["../components/pay/pay-now.tsx", "../components/pay/paid-notice.tsx", "../screens/m71/profile.tsx"],
+    { query: "?raw", import: "default", eager: true },
+  ) as Record<string, string>;
+  const src = (name: string) => Object.entries(sources).find(([k]) => k.endsWith(name))?.[1] ?? "";
+
+  it("the Pay dialog words a refusal through payFailureText with the page's link flag, never the raw message", () => {
+    const pay = src("pay-now.tsx");
+    expect(pay).toContain("payFailureText(e, { provider: props.provider, link: props.link === true })");
+    expect(pay).not.toMatch(/e\.message\s*\n?\s*\?\s*e\.message/);
+  });
+
+  it("Pay, I've paid and New request pass their busy state to the Modal, so Escape can't close them mid-request", () => {
+    expect(src("pay-now.tsx")).toMatch(/<Modal [^>]*busy=\{busy\}/);
+    expect(src("paid-notice.tsx")).toMatch(/<Modal [^>]*busy=\{busy\}/);
+    expect(src("profile.tsx")).toMatch(/<Modal [^>]*busy=\{requestBusy\}/);
+  });
+});

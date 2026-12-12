@@ -5,7 +5,7 @@
 // (ADM-PAY-12; Researched 2026-10-28, 08-C RB-07: a UTR is a reference, not a credential), and the hint says not to type them. Every refusal is worded from
 // its code (C15). The same dialog on the signed-in page and on the emailed "View & pay" link (the token goes in the body only).
 import { NOTICE_NOTE_MAX } from "@techaust/core/portal";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { PaidNotice, PaidNoticeInput } from "../../api.ts";
 import { ZP } from "../../copy-zp.ts";
 import { todayIst } from "../../lib/invoices.ts";
@@ -29,18 +29,25 @@ type Props = {
 /** The button and its dialog. */
 export function PaidNoticeButton(props: Props) {
   const [open, setOpen] = useState(false);
+  // P-C15: while the notice is being sent, Escape doesn't close the dialog.
+  const [busy, setBusy] = useState(false);
+  const close = () => {
+    setOpen(false);
+    setBusy(false);
+  };
   return (
     <>
       <button type="button" className="btn btn--secondary" onClick={() => setOpen(true)}>
         {ZP.paid}
       </button>
-      <Modal open={open} title={ZP.paidTitle} onClose={() => setOpen(false)}>
+      <Modal open={open} title={ZP.paidTitle} onClose={close} busy={busy}>
         {open && (
           <NoticeForm
             {...props}
-            onCancel={() => setOpen(false)}
+            onBusy={setBusy}
+            onCancel={close}
             onSent={() => {
-              setOpen(false);
+              close();
               props.onSent();
             }}
           />
@@ -52,12 +59,14 @@ export function PaidNoticeButton(props: Props) {
 
 const ORDER: (keyof NoticeErrors)[] = ["amount", "paidOn", "reference", "note"];
 
-function NoticeForm(props: Props & { onCancel: () => void }) {
+function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolean) => void }) {
   const id = useId();
   const today = todayIst();
   const [form, setForm] = useState({ amount: "", paidOn: "", reference: "", note: "" });
   const [errors, setErrors] = useState<NoticeErrors>({});
   const [busy, setBusy] = useState(false);
+  const { onBusy } = props;
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   const dates = useUnreadDates<"paidOn">();
   const failureRef = useRef<HTMLDivElement>(null);
   const sign = props.currency === "USD" ? "$" : "₹";

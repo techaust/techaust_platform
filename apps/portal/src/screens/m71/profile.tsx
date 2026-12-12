@@ -245,6 +245,12 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
   const [busy, setBusy] = useState(false);
   const [moreProblem, setMoreProblem] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // P-C15: while the request is being sent, Escape doesn't close the dialog.
+  const [requestBusy, setRequestBusy] = useState(false);
+  const closeRequest = () => {
+    setOpen(false);
+    setRequestBusy(false);
+  };
   const [sent, setSent] = useState(false);
   const sentRef = useRef<HTMLDivElement>(null);
   async function more() {
@@ -300,13 +306,14 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
           {moreProblem}
         </p>
       )}
-      <Modal open={open} title={ZP.newRequest} onClose={() => setOpen(false)}>
+      <Modal open={open} title={ZP.newRequest} onClose={closeRequest} busy={requestBusy}>
         {open && (
           <RequestForm
-            onCancel={() => setOpen(false)}
+            onBusy={setRequestBusy}
+            onCancel={closeRequest}
             onSent={(r) => {
               setItems((was) => [r, ...was]);
-              setOpen(false);
+              closeRequest();
               setSent(true);
               requestAnimationFrame(() => sentRef.current?.focus());
             }}
@@ -339,13 +346,19 @@ function RequestRow({ r }: { r: RequestItem }) {
   );
 }
 
-function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => void }) {
+function RequestForm(props: {
+  onCancel: () => void;
+  onSent: (r: RequestItem) => void;
+  onBusy: (busy: boolean) => void;
+}) {
   const id = useId();
   const [kind, setKind] = useState<string | null>(null);
   const [details, setDetails] = useState("");
   const [errors, setErrors] = useState<{ kind?: string; details?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { onBusy } = props;
+  useEffect(() => onBusy(busy), [busy, onBusy]);
   const firstRadio = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLTextAreaElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
