@@ -27,8 +27,11 @@ import { LoadProblemScreen } from "../../components/load-problem.tsx";
 import { More } from "../../components/more.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
-import { N, WORDS } from "../../copy-documents.ts";
+import { WORDS } from "../../copy-documents.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
+import { todayIst } from "../../lib/invoices.ts";
+import { startText } from "../../lib/m71.ts";
 import { moneyText } from "../../lib/money.ts";
 import { dateText } from "../../lib/offers.ts";
 import { usePaged } from "../../lib/paged.ts";
@@ -70,7 +73,7 @@ export function ProjectsScreen(props: { projects: ProjectItem[]; more?: ReactNod
         </PageTitle>
       </header>
       {props.projects.length === 0 ? (
-        <EmptyLine icon={<FolderKanban size={24} />}>{N.soon.projects}</EmptyLine>
+        <EmptyLine icon={<FolderKanban size={24} />}>{ZX_COPY.projectsEmpty}</EmptyLine>
       ) : (
         <ul className="drows m71-plist">
           {props.projects.map((p) => (
@@ -84,7 +87,7 @@ export function ProjectsScreen(props: { projects: ProjectItem[]; more?: ReactNod
                   <ProjectPill status={p.status} />
                 </span>
                 <span className="m71-plist__dates">
-                  {p.startDate && <span>{ZP.started(dateText(p.startDate))}</span>}
+                  {p.startDate && <span>{startText(p.startDate, todayIst(), dateText)}</span>}
                   {p.targetDate && <span>{ZP.target(dateText(p.targetDate))}</span>}
                 </span>
               </Link>
@@ -183,7 +186,7 @@ export function ProjectScreen(props: { page: ProjectPage }) {
         </PageTitle>
         <div className="m71-project__meta">
           <ProjectPill status={p.status} />
-          {p.startDate && <span>{ZP.started(dateText(p.startDate))}</span>}
+          {p.startDate && <span>{startText(p.startDate, todayIst(), dateText)}</span>}
           {p.targetDate && <span>{ZP.target(dateText(p.targetDate))}</span>}
         </div>
       </header>

@@ -16,8 +16,7 @@ export const ZP = {
   /** C3. */
   receiptsTitle: P("Recent receipts"),
   allReceipts: P("All receipts"),
-  receiptsEmpty: P("Receipts for your payments appear here."),
-  /** C4 (07-N's projects line is the empty state). */
+  /** C4 (the empty state is 07-ZX X3). */
   projectsTitle: P("Your projects"),
   /** C5. */
   sharedTitle: P("Shared with you"),

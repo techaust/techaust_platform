@@ -39,7 +39,7 @@ export function DocCard(props: { doc: OfferItem; href: string }) {
         <div>
           <dt>{WORDS.doc.number}</dt>
           <dd>
-            <DocNumber text={doc.numberDisplay} />
+            <DocNumber text={doc.numberDisplay ?? "–"} />
           </dd>
         </div>
         <div>

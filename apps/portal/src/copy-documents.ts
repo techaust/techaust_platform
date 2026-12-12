@@ -83,9 +83,6 @@ export const N = {
   decidedEmpty: "Proposals and estimates you accept or decline are kept here.",
   backToList: "All proposals and estimates",
   alsoTitle: "Also in your portal",
-  soon: {
-    projects: "Your projects and their milestones will appear here.",
-  },
 
   // §2 The proposal page.
   inScope: "In scope",

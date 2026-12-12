@@ -160,3 +160,11 @@ export function requestState(r: { status: string; outcome: string | null; closed
     outcome: r.outcome === "done" ? ZP.done : r.outcome === "declined" ? ZP.declined : null,
   };
 }
+
+/**
+ * P-V8 (07-ZX X4): a project's start, "Starts {date}" while the day is after today in IST, else "Started {date}" (07-ZP). `iso` is the stored
+ * `YYYY-MM-DD`; `today` the IST day (`todayIst`), so the two compare as text.
+ */
+export function startText(iso: string, today: string, dateText: (iso: string) => string): string {
+  return iso > today ? ZX_COPY.startsOn(dateText(iso)) : ZP.started(dateText(iso));
+}
