@@ -6,7 +6,7 @@
 // widget's current token once, and the widget is reset after every attempt that didn't succeed (tokens are single
 // use). The password's client hash is reused from memory (lib/password-sign-in.ts), never hashed twice or stored.
 import type { TurnstileWidget } from "@techaust/auth/client";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, errorText, hashPassword, RequestError } from "../api.ts";
 import { TurnstileBox } from "../components/turnstile.tsx";
 import { Card, CodeField, Field, Notice } from "../components/ui.tsx";
@@ -37,8 +37,7 @@ export function SignIn() {
   const [error, setError] = useState<{ text: string; locked: boolean } | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [show, setShow] = useState(false);
-  // Focus goes to the one field of each step (its label and hint are read out); after "Start again", to the email.
-  const [restarted, setRestarted] = useState(false);
+  // Focus goes to the one field of each step (its label and hint are read out); the email on arrival and after "Start again".
   // The Turnstile check: off until the server asks for it, then on for the rest of this page. `nudge` re-announces
   // the line when an attempt had no token to send.
   const [check, setCheck] = useState(false);
@@ -46,8 +45,16 @@ export function SignIn() {
   const widget = useRef<TurnstileWidget | null>(null);
   const [signIn] = useState(() => passwordSignIn({ salt: api.salt, hash: hashPassword, login: api.login }));
 
-  const fail = (err: unknown) =>
+  // admin-10 L3 (WCAG 2.4.3): a refusal takes the focus once it is drawn, so it is read and the next Tab goes on from it
+  const errorBox = useRef<HTMLDivElement>(null);
+  const [errorSaid, setErrorSaid] = useState(0);
+  useEffect(() => {
+    if (errorSaid > 0) errorBox.current?.focus();
+  }, [errorSaid]);
+  const fail = (err: unknown) => {
     setError({ text: errorText(err), locked: err instanceof RequestError && err.code === "locked" });
+    setErrorSaid((n) => n + 1);
+  };
 
   /** M7.5 (L34): the code and recovery steps' refusals; a spent sign-in (`challenge_used`) goes back to the password step with its line. */
   function failCode(err: unknown) {
@@ -55,6 +62,7 @@ export function SignIn() {
     if (!r.restart) return fail(err);
     startAgain();
     setError({ text: r.text, locked: false });
+    setErrorSaid((n) => n + 1);
   }
 
   function go(next: Step) {
@@ -69,7 +77,6 @@ export function SignIn() {
     setChallenge(null);
     setPassword("");
     signIn.forget();
-    setRestarted(true);
     go("password");
   }
 
@@ -123,6 +130,8 @@ export function SignIn() {
     if (!challenge) return;
     if (code.length !== 6) {
       setFieldError("Enter the 6 digits from your authenticator app.");
+      // admin-10 D12: the field with the error takes the focus, so its line is read
+      document.getElementById("code")?.focus();
       return;
     }
     setBusy(true);
@@ -143,6 +152,7 @@ export function SignIn() {
     if (!challenge) return;
     if (recovery.replace(/[\s-]/g, "").length !== 16) {
       setFieldError("A recovery code has 16 letters and numbers, like ABCD-EFGH-JKLM-NPQR.");
+      document.getElementById("recovery-code")?.focus();
       return;
     }
     setBusy(true);
@@ -161,7 +171,7 @@ export function SignIn() {
     <Card title={HEADINGS[step]}>
       {endedNote && step === "password" && !error && <Notice tone="info">{endedNote}</Notice>}
       {error && (
-        <Notice tone="error">
+        <Notice tone="error" ref={errorBox}>
           {error.text}
           {error.locked && (
             <span className="notice__more">
@@ -189,7 +199,8 @@ export function SignIn() {
             autoComplete="username"
             spellCheck={false}
             autoCapitalize="none"
-            autoFocus={restarted}
+            // admin-10 L19: the sign-in starts in its first field (and again after "Start again")
+            autoFocus
           />
           <Field
             id="password"

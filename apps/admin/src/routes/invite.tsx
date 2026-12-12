@@ -5,6 +5,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api, errorText, hashPassword, RequestError, type User } from "../api.ts";
+import { useRefusalFocus } from "../components/dialog.tsx";
 import { QrCode } from "../components/qr-code.tsx";
 import { RecoveryCodes } from "../components/recovery-codes.tsx";
 import { Card, CodeField, CopyButton, Field, Notice, useFocusOnChange } from "../components/ui.tsx";
@@ -163,6 +164,7 @@ function DetailsStep(props: {
   const [nameError, setNameError] = useState<string | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(props.notice ?? null);
+  const refusal = useRefusalFocus();
   const [phase, setPhase] = useState<"idle" | "checking" | "hashing">("idle");
   const inputs = personalWords(name, props.invite.email);
   const inputsKey = inputs.join(" ");
@@ -195,6 +197,8 @@ function DetailsStep(props: {
     const short = lengthProblem(password);
     if (short || n) {
       setPwError(short);
+      // admin-10 D12: the first field with an error takes the focus, so its line is read
+      document.getElementById(n ? "name" : "new-password")?.focus();
       return;
     }
     setPhase("checking");
@@ -202,6 +206,7 @@ function DetailsStep(props: {
       const verdict = await evaluatePassword(password, inputs);
       if (!verdict.ok) {
         setPwError(verdict.problems.join(" "));
+        document.getElementById("new-password")?.focus();
         return;
       }
       setPwError(null);
@@ -212,6 +217,7 @@ function DetailsStep(props: {
       props.onDone(enrol);
     } catch (err) {
       setError(errorText(err));
+      refusal.show();
     } finally {
       setPhase("idle");
     }
@@ -223,7 +229,11 @@ function DetailsStep(props: {
       <p>
         You're setting up <strong>{props.invite.email}</strong>.
       </p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error" ref={refusal.ref}>
+          {error}
+        </Notice>
+      )}
       <Field
         id="name"
         label="Your name"
@@ -236,6 +246,8 @@ function DetailsStep(props: {
         autoComplete="name"
         error={nameError}
         maxLength={100}
+        // admin-10 L19: the first step starts in its first field, as the later steps start at their heading
+        autoFocus
       />
       <Field
         id="new-password"
@@ -321,11 +333,14 @@ function AppStep(props: {
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // admin-10 L3: a refusal takes the focus once drawn (the busy button let go of it)
+  const refusal = useRefusalFocus();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (code.length !== 6) {
       setFieldError("Enter the 6 digits your authenticator app shows for TecHaust.");
+      document.getElementById("enrol-code")?.focus();
       return;
     }
     setBusy(true);
@@ -341,6 +356,7 @@ function AppStep(props: {
         return;
       }
       setError(errorText(err));
+      refusal.show();
     } finally {
       setBusy(false);
     }
@@ -380,7 +396,11 @@ function AppStep(props: {
           <CopyButton text={props.enrol.secret} label="Copy key" />
         </div>
       </details>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error" ref={refusal.ref}>
+          {error}
+        </Notice>
+      )}
       <CodeField
         id="enrol-code"
         label="Code from the app"
