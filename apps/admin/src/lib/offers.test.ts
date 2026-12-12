@@ -179,7 +179,7 @@ describe("the email preview is the email packages/email sends", () => {
         );
         expect(EMAIL_PREVIEW.replaces(1)).toBeNull();
         expect(one.text).not.toContain("This is version");
-        expect(sent.text).toContain(`${EMAIL_PREVIEW.button}: ${base.url}`);
+        expect(sent.text).toContain(`${EMAIL_PREVIEW.button}:\n${base.url}`);
         expect(sent.text).toContain(attached === "1" ? EMAIL_PREVIEW.attached : EMAIL_PREVIEW.linked);
         expect(sent.text).toContain(EMAIL_PREVIEW.questions);
       });

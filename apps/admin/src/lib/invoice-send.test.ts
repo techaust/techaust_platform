@@ -382,7 +382,7 @@ describe("the dialog's email preview says what the template says", () => {
         if (note) expect(body.paragraphs.join(" ")).toContain("Reason: Price correction (rate typed wrong).");
         if (type === "credit_note")
           expect(body.paragraphs.join(" ")).toContain("The amount due on the invoice is now ₹11,800.00.");
-        expect(r.text).toContain(`${body.button}: https://portal.example.test/i#t=SAMPLE`);
+        expect(r.text).toContain(`${body.button}:\nhttps://portal.example.test/i#t=SAMPLE`);
         expect(r.text).toContain(body.closing);
         expect(`${r.from.name} <${r.from.address}>`).toBe("TecHaust Technologies <billing@techaust.com>");
       });
