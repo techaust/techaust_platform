@@ -1,4 +1,4 @@
-Status: audit running (code read done: C1–C27, D1–D26; live sweep running)
+Status: WAITING ON MAIN SESSION (07-ZW S1–S8 staff lines); builder b1 running; live sweep running
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -23,9 +23,25 @@ Cloud session `admin-10`, branch `design/admin-10` from `origin/main` (e4902fc6)
 
 **Agents:** at most 2 at once, at most 1 with a browser (`TECHAUST_PORT_OFFSET=0`); sub-branches `fix/admin-10-<step>`.
 
+### Fix step b1 (builder): logic and state, Tier A parts first
+
+Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The live sweep's findings (L*) come later and go mostly to the designer; this step takes the logic and state findings of the code read and the security stream. Every finding below is described in full under "Audit"; fix each, with a test wherever the rule is testable (worker tests in workerd; pure `src/lib` modules in the same pool; e2e only where nothing else can prove it). Commit per item or small group (`fix(admin): … [ADM-…]`), at least every 20 minutes, and push the sub-branch.
+
+**Order (Tier A first, then stop for the analyst's early check):**
+1. **Worker (Tier A):** S-L3 (`/auth/salt` fake parameters derived like the fake salt, or a test pinning stored defaults to `DEFAULT_PARAMS`: pick the derivation if it is small and keeps the timing the same, else the test, and say which); S-L1 (refund id shape per gateway in the admin route, 400 with a named code, `encodeURIComponent` in the three gateway clients; tests per gateway); S-M1 (`X-Frame-Options: DENY` in `apps/admin/public/_headers` `/*`; `scripts/check-spa-headers.mjs` requires it **for admin only**, as a per-app rule that the PC and portal-10 can extend; a `?raw` test of the admin file like `apps/portal/worker/headers.test.ts`).
+2. **SPA, Tier A (money, payments, staff auth, deletion):** C3 (sign-out failure stays signed in and says so: 07-ZW S2), C6 (stale "Show more" answers dropped after a reset; credit-held and reconciliation), C7 and C8 (invoice editor autosave stops on a refused save and shares the documents editor's in-flight bookkeeping), C9 (step-up expiry cleared on sign-out and a new sign-in), C27, D1, D2, D3 (07-ZW S5), D4 (a 409 `stale_version` reloads the panel's data, then says so), D5, D6, D7 (reuse the approved `PAY_ERRORS` lines), D10, D14, D16, D22, D23. Logic only: where the fix needs a visible state (an inline error, focus), use the existing shared parts (`FormField`, `ErrorSummary`, `LoadFailed`, `states.tsx`) and leave new visual design to the designer.
+3. **Stop and report** for the analyst's early check of steps 1–2 (`git diff origin/design/admin-10...fix/admin-10-b1`).
+4. **After GO, SPA, Tier B:** C4 (dialog `close` event keeps React state in step; Escape while busy), C2 logic (Ctrl+K / Cmd+K replaces "/", 07-ZW S1; the hint text as "[Placeholder]" until S1 is approved), C10 (a loader's own exception is a screen error, not "offline"), C11 logic (server refusal vs network: 07-ZW S3), C13 and D19 (dead lines removed: 07-ZW S4), C14 (ids from `useId`), C15, C16 and C18 (one shared "Show more" pager hook over `lib/keyset-pages.ts`, with busy state, a guard against double clicks, stale-answer drop, and an inline error with Try again; move the fifteen hand-rolled pagers onto it), C19 (lead note busy), C21, C22 (a 401 on fetch-based PDF reads goes to sign-in), C23 (uploads keep `details`), C24 (one money formatter name), D9, D15, D17, D18, D20 (07-ZW S7).
+
+**Copy:** only lines in 07-ZW; an unapproved line shows "[Placeholder]" in code until the main session approves it (the lead tells you). Never invent other words; report what is missing.
+
+**Fence:** never edit `packages/*`, `apps/web`, `apps/portal`, `apps/jobs`, `.github`, migrations, CLAUDE.md, 12, 13, CHANGELOG. If a fix needs one, stop that item and report the exact change.
+
+**Done for b1:** every item fixed or reported with a reason; `pnpm --filter @techaust/admin typecheck`, `pnpm --filter @techaust/admin test` and `pnpm lint` (once, at the end) green through `bash tools/heavy.sh --log …`; the four admin Worker byte counts from the build's `worker-budget.mjs` in the report (delete `dist/*/.dev.vars` before `check-spa-headers` locally); the report appended to this run file under "Builder report b1" with files, commands and results, what wasn't verified, open questions.
+
 ## Questions for the owner
 
-(none yet)
+(none for the owner yet; the staff lines 07-ZW S1–S8 wait for the main session's approval under the owner's delegation)
 
 ## Audit
 
@@ -361,6 +377,8 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 
 | Date | Decision | Who | Where |
 |---|---|---|---|
+| 2026-12-12 | Admin global search opens with Ctrl+K (Cmd+K on a Mac); the one-key "/" shortcut is removed (WCAG 2.1.4: a single-character shortcut must be switchable or remappable; a modifier key needs no setting) | Lead | `apps/admin/src/components/shell/global-search.tsx`, 07-ZW S1 |
+| 2026-12-12 | Fix order for stream A: the builder takes the code read's logic and state findings and the security stream's admin items (Tier A first, analyst early check), then the designer takes the visual and accessibility findings with the live sweep's | Lead | [admin-10](runs/admin-10.md) |
 
 ## Proposed CLAUDE.md text
 
