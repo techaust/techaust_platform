@@ -383,7 +383,8 @@ describe("the dialog's email preview says what the template says", () => {
         if (type === "credit_note")
           expect(body.paragraphs.join(" ")).toContain("The amount due on the invoice is now ₹11,800.00.");
         expect(r.text).toContain(`${body.button}:\nhttps://portal.example.test/i#t=SAMPLE`);
-        expect(r.text).toContain(body.closing);
+        // 07-ZX X32/X53: the plain text says "link" where the HTML (and this preview) says "button"
+        expect(r.text.replaceAll("with the link below", "with the button below")).toContain(body.closing);
         expect(`${r.from.name} <${r.from.address}>`).toBe("TecHaust Technologies <billing@techaust.com>");
       });
     }
