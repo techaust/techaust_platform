@@ -35,7 +35,13 @@ type Member = { id: string; email: string; name: string; role: string; status: s
 
 const HOUR_MS = 3_600_000;
 const ACTIONS = ["alert.new_device", "alert.2fa_change", "alert.lockout"] as const;
-const CHANGES = ["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner"] as const;
+const CHANGES = [
+  "recovery_code_used",
+  "recovery_codes_regenerated",
+  "reset_by_owner",
+  // portal-10 D-N1: the owner's 2026-12-12 "Change my password" (admin writes `alert.2fa_change` with this `summary.change`, Q5)
+  "password_changed",
+] as const;
 type Summary = { ua?: unknown; country?: unknown; city?: unknown; change?: unknown };
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);

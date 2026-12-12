@@ -2,7 +2,7 @@
 // sample data, and the words checked against 07 §8 and the owner-approved 07-G, sentence by sentence. The snapshots are
 // files, so a reviewer can open the HTML in a browser. [POR-01, ADM-AUTH-06, ADM-AUTH-09, ADM-MAIL-01]
 import { describe, expect, it } from "vitest";
-import { FOOTER, NOT_YOU, renderEmail, WHY } from "../src/index.ts";
+import { FOOTER, NOT_YOU, NOT_YOU_PASSWORD_OWNER, renderEmail, WHY } from "../src/index.ts";
 
 const OPTS = { assetBase: "https://assets.example.test/brand/" };
 const TIME = "23 Oct 2026, 14:05 IST";
@@ -45,6 +45,14 @@ const CASES = {
     { ...who, time: TIME, change: "recovery_codes_regenerated" },
   ],
   "staff-2fa-reset-by-owner": ["staff.2fa_change", { ...who, time: TIME, change: "reset_by_owner" }],
+  "staff-2fa-password-changed": [
+    "staff.2fa_change",
+    { ...who, time: TIME, change: "password_changed", role: "staff" },
+  ],
+  "staff-2fa-password-changed-owner": [
+    "staff.2fa_change",
+    { ...who, time: TIME, change: "password_changed", role: "owner" },
+  ],
   "staff-lockout": ["staff.lockout", { ...who, time: TIME, role: "staff" }],
   "staff-lockout-owner": [
     "staff.lockout_owner",
@@ -129,8 +137,38 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
     );
   });
 
-  it("2FA change: no device or place line in any of the three, even when the data carried one", () => {
-    for (const change of ["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner"]) {
+  it("portal-10 D-N1: password changed, 07-ZX ZX-S1 and ZX-S2 word for word; a member's 07-G line, an owner's ZX-S3", () => {
+    const body = [
+      `Hi Sample, the password for your TecHaust admin account was changed on ${TIME}, and you were signed out on your other devices.`,
+      "If you made this change, you don't need to do anything.",
+    ];
+    expect(render("staff-2fa-password-changed").text).toBe(
+      [...body, "Not you? Contact the owner immediately.", STAFF_END].join("\n\n"),
+    );
+    expect(NOT_YOU_PASSWORD_OWNER).toBe(
+      "Not you? Your old password no longer works. Follow the incident runbook at once to reset your password and two-step sign-in.",
+    );
+    const owner = render("staff-2fa-password-changed-owner");
+    expect(owner.text).toBe([...body, NOT_YOU_PASSWORD_OWNER, STAFF_END].join("\n\n"));
+    // the 07-G owner line can't help here (the old password is gone), so it is never printed
+    expect(owner.text).not.toContain(NOT_YOU.owner);
+    expect(owner.html).not.toContain("Sign out everywhere");
+    expect(owner.subject).toBe("Security change on your account");
+    // the time bold and kept on one line in HTML, the "Not you?" block set apart
+    expect(owner.html).toContain(
+      `<strong style="font-weight:600;white-space:nowrap;">${TIME.replace(/ (?=Oct|2026|IST)/g, "&nbsp;")}</strong>`,
+    );
+    expect(owner.html).toContain("Your old password no longer works. Follow the incident runbook at once");
+    expect(render("staff-2fa-password-changed").html).toContain("Contact the owner immediately.");
+  });
+
+  it("2FA change: no device or place line in any of the four, even when the data carried one", () => {
+    for (const change of [
+      "recovery_code_used",
+      "recovery_codes_regenerated",
+      "reset_by_owner",
+      "password_changed",
+    ]) {
       const r = renderEmail(
         "staff.2fa_change",
         { ...who, time: TIME, change, device: "Chrome on Windows", location: "Kolkata, India" },

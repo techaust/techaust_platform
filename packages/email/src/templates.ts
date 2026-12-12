@@ -374,7 +374,11 @@ export type NewDeviceData = {
   location: string;
   role?: string;
 };
-export type TwoFaChange = "recovery_code_used" | "recovery_codes_regenerated" | "reset_by_owner";
+export type TwoFaChange =
+  | "recovery_code_used"
+  | "recovery_codes_regenerated"
+  | "reset_by_owner"
+  | "password_changed";
 export type TwoFaChangeData = {
   name: string;
   first_name: string;
@@ -407,6 +411,13 @@ export const NOT_YOU = {
 } as const;
 
 const notYouFor = (role: string | undefined) => (role === "owner" ? NOT_YOU.owner : NOT_YOU.member);
+
+/**
+ * 07-ZX ZX-S3 (approved by the lead under the owner's delegation, 2026-12-12): the owner's "Not you?" line in the password-changed email only. The owner line
+ * of 07-G ("Sign in now…") can't help when someone else changed the owner's password; a member keeps `NOT_YOU.member`.
+ */
+export const NOT_YOU_PASSWORD_OWNER =
+  "Not you? Your old password no longer works. Follow the incident runbook at once to reset your password and two-step sign-in.";
 
 /** One paragraph of an email: plain text and HTML (already escaped), so both versions say the same words. */
 export type Para = { text: string; html: string };
@@ -619,7 +630,7 @@ export function staffNewDevice(d: NewDeviceData, opts: LayoutOptions): Rendered 
 }
 
 /**
- * Security change on the account (07-G, three bodies by `change`). Only the change and the time: never a device or a place
+ * Security change on the account (07-G, three bodies by `change`; the fourth, `password_changed`, is 07-ZX ZX-S1 to ZX-S3, portal-10 D-N1). Only the change and the time: never a device or a place
  * (for an owner's reset those would be the owner's). An unknown change throws (the consumer logs it failed; jobs never
  * queues one).
  */
@@ -663,6 +674,19 @@ export function staffTwoFaChange(d: TwoFaChangeData, opts: LayoutOptions): Rende
           ),
           para("If you didn't expect this, contact the owner."),
         ],
+      });
+    case "password_changed":
+      // 07-ZX ZX-S1 and ZX-S2, then the member's 07-G line or, for an owner, ZX-S3
+      return securityEmail(subject, opts, {
+        before: [
+          withTime(
+            `${hi}the password for your TecHaust admin account was changed on `,
+            d.time,
+            ", and you were signed out on your other devices.",
+          ),
+          para("If you made this change, you don't need to do anything."),
+        ],
+        notYou: d.role === "owner" ? NOT_YOU_PASSWORD_OWNER : NOT_YOU.member,
       });
     default:
       throw new Error("Unknown 2FA change");

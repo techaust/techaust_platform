@@ -4,7 +4,13 @@
 // are recording fakes.
 import { env as realEnv } from "cloudflare:workers";
 import { type EmailMessage, emailMessage, uuidv7 } from "@techaust/core";
-import type { SendInput, Transport } from "@techaust/email";
+import {
+  NOT_YOU,
+  NOT_YOU_PASSWORD_OWNER,
+  renderEmail,
+  type SendInput,
+  type Transport,
+} from "@techaust/email";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emailLogId, processDeadLetter, processEmail } from "../src/email.ts";
 import { handleQueue } from "../src/queue.ts";
@@ -214,7 +220,7 @@ describe("a new-device alert [ADM-AUTH-09]", () => {
 });
 
 describe("a 2FA-change alert [ADM-AUTH-09]", () => {
-  it.each(["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner"])(
+  it.each(["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner", "password_changed"])(
     "carries change: %s",
     async (change) => {
       const m = await member();
@@ -231,7 +237,12 @@ describe("a 2FA-change alert [ADM-AUTH-09]", () => {
 
   it("carries the time and the first name only: no device and no place (an owner's reset would show the owner's browser)", async () => {
     const m = await member({ name: "Meera Iyer" });
-    for (const change of ["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner"]) {
+    for (const change of [
+      "recovery_code_used",
+      "recovery_codes_regenerated",
+      "reset_by_owner",
+      "password_changed",
+    ]) {
       const { mails } = await expand(
         await alertRow(m.id, {
           action: "alert.2fa_change",
@@ -247,6 +258,31 @@ describe("a 2FA-change alert [ADM-AUTH-09]", () => {
       ]);
       expect(mails[0]?.data.first_name).toBe("Meera");
       expect(JSON.stringify(mails)).not.toMatch(/Kolkata|Chrome|admin\.example/);
+    }
+  });
+
+  it("portal-10 D-N1: a password change tells the member; an owner's email carries ZX-S3, a member's the 07-G member line", async () => {
+    const opts = { assetBase: "https://assets.example.test/brand/" };
+    for (const [role, line] of [
+      ["owner", NOT_YOU_PASSWORD_OWNER],
+      ["staff", NOT_YOU.member],
+    ] as const) {
+      // invited: an alert still reaches them, and the lockout tests below (one shared database) don't count an extra active owner
+      const m = await member({ role, name: "Meera Iyer", status: "invited" });
+      const { result, mails } = await expand(
+        await alertRow(m.id, { action: "alert.2fa_change", summary: { change: "password_changed" } }),
+      );
+      expect(result).toBe("queued");
+      expect(mails).toHaveLength(1);
+      expect(mails[0]).toMatchObject({
+        template: "staff.2fa_change",
+        to: m.email,
+        data: { change: "password_changed", role, first_name: "Meera" },
+      });
+      const r = renderEmail("staff.2fa_change", mails[0]?.data ?? {}, opts);
+      expect(r.text).toContain("Hi Meera, the password for your TecHaust admin account was changed on ");
+      expect(r.text).toContain(line);
+      if (role === "owner") expect(r.text).not.toContain(NOT_YOU.owner);
     }
   });
 

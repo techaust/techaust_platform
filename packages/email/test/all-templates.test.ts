@@ -77,7 +77,7 @@ function cases(): Case[] {
         out.push({ name: `${t}.${stage}`, template: t, data: { ...base, when, offset_days: offset } });
     }
     if (t === "staff.2fa_change")
-      for (const change of ["recovery_code_used", "reset_by_owner"])
+      for (const change of ["recovery_code_used", "reset_by_owner", "password_changed"])
         out.push({ name: `${t}.${change}`, template: t, data: { ...base, change } });
     if (t === "invoice.sent")
       out.push({
@@ -99,9 +99,9 @@ describe("every email template (ADM-MAIL-01)", () => {
   it("has a fixture for every template (a template without one fails here)", () => {
     for (const t of EMAIL_TEMPLATES)
       expect(Object.keys(sampleData(t, WHO, TIME)).length, t).toBeGreaterThan(0);
-    // 5 reminder stages (the fixture's "after" plus four), 3 two-step changes
+    // 5 reminder stages (the fixture's "after" plus four), 4 two-step changes (portal-10 D-N1: password changed)
     expect(all.filter((c) => c.template === "reminder.sent")).toHaveLength(5);
-    expect(all.filter((c) => c.template === "staff.2fa_change")).toHaveLength(3);
+    expect(all.filter((c) => c.template === "staff.2fa_change")).toHaveLength(4);
   });
 
   for (const c of all) {
