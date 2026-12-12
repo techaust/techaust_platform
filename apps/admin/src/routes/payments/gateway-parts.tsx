@@ -36,6 +36,7 @@ import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { CARD_ZM } from "../../lib/copy-zm.ts";
 import { ZN, ZN_UI } from "../../lib/copy-zn.ts";
+import { paidOnLine } from "../../lib/copy-zw.ts";
 import {
   cardBodyText,
   feeCurrencyOf,
@@ -263,6 +264,21 @@ export function OnlineWaiting({
 }
 
 /**
+ * admin-10 M2 (07-ZW S43): the day the newest paid link among `links` was paid, as the admin writes a day ("12 Dec 2026"): the day its payment arrived (the
+ * gateway row of `paidPaymentId`). Null when none was paid, or its payment isn't among the rows.
+ */
+export function paidLinkDay(
+  links: readonly Pick<PaymentLinkRow, "status" | "paidPaymentId" | "createdAt">[],
+  payments: readonly Pick<GatewayPaymentRow, "paymentId" | "receivedOn">[],
+): string | null {
+  const paid = links
+    .filter((l) => l.status === "paid" && l.paidPaymentId)
+    .sort((a, b) => b.createdAt - a.createdAt)[0];
+  const row = paid ? payments.find((g) => g.paymentId === paid.paidPaymentId) : undefined;
+  return row ? day(row.receivedOn) : null;
+}
+
+/**
  * The Payment link card (S17): the live link (amount, expiry, the address with Copy link and Cancel link) or Create payment link, and the earlier links folded
  * away with their chips. Shown while the document can take a link, or once it has had one.
  */
@@ -281,6 +297,8 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
   // A proforma whose online payment waits for its tax invoice still shows its balance: no second link until that invoice is issued (the client paid already).
   const waitingInvoice = p.gateway.payments.some((g) => g.proformaPending);
   const canCreate = can && !live && !making && !waitingInvoice && p.balanceMinor > 0;
+  // admin-10 M2 (07-ZW S43): a card left with only earlier links says when the paid one was paid (the day its payment arrived, from the gateway row)
+  const paidOn = !live && !making && !canCreate ? paidLinkDay(earlier, p.gateway.payments) : null;
 
   async function copy(url: string) {
     try {
@@ -339,7 +357,9 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         </>
       ) : making ? (
         <p className="pay-lines__meta">{moneyText(making.amountMinor, "INR")}</p>
-      ) : earlier.length > 0 && !canCreate ? null : (
+      ) : earlier.length > 0 && !canCreate ? (
+        paidOn && <p className="pay-lines__meta">{paidOnLine(paidOn)}</p>
+      ) : (
         <div className="pay-link__none">
           {earlier.length === 0 && <p className="pay-lines__meta">{GW_UI.noLink}</p>}
           {canCreate && (

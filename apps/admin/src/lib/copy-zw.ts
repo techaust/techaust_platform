@@ -96,7 +96,8 @@ export const PASSWORD_COPY = {
   button: "Change password",
   busy: "Changing your password…",
   mismatch: "The two new passwords don't match.",
-  same: "Choose a password you haven't used here before.",
+  // S24's revision (batch 5, approved 2026-12-13 00:20 IST): only the current password is compared (older ones aren't kept)
+  same: "Choose a password that's different from your current one.",
   wrongCurrent: "That isn't your current password.",
   locked: (wait: string) =>
     `Too many wrong passwords. Your account is locked for ${wait}; try again after that.`,
@@ -136,3 +137,11 @@ export const heldDataTools = (what: "lead" | "contact") =>
 /** S41 (M7): the refund dialog's review line before its final button. */
 export const refundReviewLine = (amount: string, way: string) =>
   `You're refunding ${amount} by ${way}. Check the amount before you go on.`;
+
+// ---- batch 5 (S24's revision above, S42 in lib/audit.ts, S43, S44), approved 2026-12-13 00:20 IST --------------------------------------------------------
+
+/** S43 (second live pass M2): a Payment link card that holds only earlier links, one of them paid, says when it was paid. */
+export const paidOnLine = (date: string) => `Paid on ${date}`;
+
+/** S44 (designer d1): Your account's intro, after "Signed in as {email}.", now that the page also changes the password. */
+export const ACCOUNT_INTRO = "Your password, where you're signed in, and your recovery codes.";
