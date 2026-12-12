@@ -3,7 +3,7 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-12, early morning (IST), end of the day session: the repository is set up to standard (#210), three security updates are live on production, Renovate's first PRs are handled, and a second production deploy of `main` waits for the owner's approval.** The next conversation starts with "start the day" (or "continue"); [13](13-decisions.md) (the 2026-12-12 rows) holds the decisions.
+**2026-12-12, early morning (IST), end of the day session: the repository is set up to standard (#210), three security updates are live on production, Renovate's first PRs are handled, and `main` at 6450b7e5 is deployed to production.** The next conversation starts with "start the day" (or "continue"); [13](13-decisions.md) (the 2026-12-12 rows) holds the decisions.
 
 ## Done
 - **GitHub and Cloudflare re-checked** after the Cloudflare GitHub app was uninstalled by accident: the Workers and Pages app reinstalled for `techaust_platform` only (link only, no Workers Builds); the old Workers Builds tokens deleted; wrangler signed in to TecHaust.
@@ -13,23 +13,22 @@ _Replaced (never appended) at the end of every session._
 - **Security updates (owner's yes):** Hono 4.13.16 (#206), Vite 8.3.3 (#205), Astro 7.4.7 (#207; the stale vite allow-list entry removed). **Deployed to production** (run 48887173022, owner's approval): all seven Workers deployed and health-checked.
 - **Renovate's routine PRs (owner's yes to the lead's suggestions):** #211 (pin `.nvmrc`) closed and Renovate's `nvm` manager turned off (#216); #212 (AWS credentials action v6.3.2) taken with the backup test's pin updated; #214 (axe 4.14.1) merged; #213 (Astro 7.4.14) held, because the website build fails on it.
 - **Checked live after the merges (00:25 UTC, read-only):** the four health endpoints answer `ok` for production; all 35 sitemap pages 200, a missing page 404, a trailing-slash address 301; HSTS, CSP and nosniff headers present; staging deployed every merge.
-- **Clean-up:** the `repo-standards` and `rec9-side` worktrees and four merged local branches removed.
+- **Second production deploy** of `main` at 6450b7e5 ([run 48904816689](https://github.com/techaust/techaust_platform/actions/runs/48904816689), owner's approval, 2026-12-12): migrations, seed and all seven Workers deployed; every health check passed. Checked again from outside afterwards: the four health endpoints 200, all 35 sitemap pages 200, a missing page 404, a trailing-slash address 301, HSTS, CSP and nosniff present, admin and portal 200.
+- **Tonight's backup:** GitHub started none of the three scheduled tries (21:10, 23:10, 01:10 UTC), so the lead ran `gh workflow run backup.yml` at 02:42 UTC ([run 48920838026](https://github.com/techaust/techaust_platform/actions/runs/48920838026)): success, with configure-aws-credentials v6.3.2 and "Check the uploaded object" passing.
+- **Clean-up:** the `rec-day` worktree, the `repo-standards` and `rec9-side` worktrees and four merged local branches removed.
 - **Record:** CLAUDE.md (Astro 7.4, Renovate under "Supply chain"), README, docs 05 (pins, Renovate), 08 (§3.5), 13 (2026-12-12 rows), CHANGELOG (#204 to #216).
 
 ## In progress
-- **Production deploy of `main` at 6450b7e5** ([run 48904816689](https://github.com/techaust/techaust_platform/actions/runs/48904816689), started at the owner's request): waits for the owner's approval of the `production` environment. It changes no Worker code (only the backup workflow, a test tool, Renovate's settings and docs changed since run 48887173022), so approving it is optional.
-- **Tonight's backup:** the 21:10 and 23:10 UTC tries had not started by 00:25 UTC (GitHub's schedule; see Open follow-ups); the 01:10 try is the first with configure-aws-credentials v6.3.2. Check its "Check the uploaded object" step.
-- **This record's PR** (`docs/record-2026-12-12-day`, worktree `../rec-day`): auto-merge on; remove the worktree after it merges.
+Nothing.
 
 ## Next
-1. **Check:** tonight's backup run (above) succeeded with the new AWS action; if no try ran at all, run `gh workflow run backup.yml`.
+1. **Check:** the next night's backup starts by itself; if no try has run by morning, run `gh workflow run backup.yml` (see Open follow-ups on GitHub's schedule).
 2. **Renovate #213 (Astro 7.4.14):** find why the build fails (`Cannot find the built path for /src/layouts/BaseLayout.astro?astro&type=script…` while rendering /404) as its own task, or wait for a later Astro release.
 3. **Carried from 2026-11-08 (not checked this session):** the owner's first production sign-in and Settings (`pnpm.cmd invite --email <their staff address> --role owner --production`), the contact-form test from a phone, the gateway TEST webhooks, Search Console, an uptime monitor, DNSSEC `active`.
 4. **Sentry:** sign Sentry in through `/mcp`, then check the Sentry and AWS connections.
 5. L11, the two-week watch, and L9 (live payments) when the owner says so.
 
 ## Waits on the owner
-- **Approve or leave the production deploy** run 48904816689 (optional; above).
 - **The first sign-in and Settings,** the contact-form test, the gateway dashboards for the webhooks (Next 3).
 - **The OpenSSF Best Practices badge** (free registration at bestpractices.dev, in the owner's name) if wanted for the Scorecard.
 - **Dated duties:** the 13 Nov IFF and the 30 Nov EDF dates have passed (only if needed: confirm they were filed or not needed); the FY 2026-27 LUT before the next export invoice; DMARC `p=none` → `quarantine` (due from about 22 Nov), then the HSTS preload review.
@@ -42,7 +41,7 @@ _Replaced (never appended) at the end of every session._
   - **Renovate:** a PR carrying our commit isn't rebased by Renovate (`gh pr update-branch`); Auto-fix can't be turned on for Renovate's PRs (not opened by the owner's account).
   - **Commit message of #204** cites NFR-9 instead of NFR-5 (the PR title is right; not amended, no force-push).
 - **2026-11-08, new (the production check; [runs/prod-check-2026-11-08](runs/prod-check-2026-11-08.md)):**
-  - **GitHub's schedule is unreliable:** the catalogue job's 30-minute schedule ran every 4–7 hours; the backup's 21:10 try never started and the 23:10 try came 76 minutes late. Watch a week of nights; if all three tries keep failing to start, a trigger from the jobs Worker's own cron (needs a GitHub token as a production secret, owner's choice) is the next step.
+  - **GitHub's schedule is unreliable:** the catalogue job's 30-minute schedule ran every 4–7 hours; on an earlier night the backup's 21:10 try never started and the 23:10 try came 76 minutes late; on the night of 2026-12-11/12 none of the three tries started (backup run by hand at 02:42 UTC). Watch a week of nights; if all three tries keep failing to start, a trigger from the jobs Worker's own cron (needs a GitHub token as a production secret, owner's choice) is the next step.
   - **Kept from the review:** a by-hand run or re-run from 20:30 UTC (02:00 IST) counts as that night's copy; non-existent addresses with a trailing slash now pass through a 301 before the 404.
   - **Going private:** the analysis is in [runbooks/environments.md](runbooks/environments.md) "Going private" (not decided; its own task if wanted).
 - **2026-11-08, new (the launch; [runs/p7-launch](runs/p7-launch.md)):**
