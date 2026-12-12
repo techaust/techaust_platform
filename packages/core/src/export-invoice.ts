@@ -7,6 +7,7 @@ import {
   fromIst,
   fyOfDate,
   istDate,
+  istIsoDay,
   parseIsoDate,
   toIsoDate,
 } from "./dates.ts";
@@ -255,7 +256,7 @@ export type LutCheckMessage = { kind: typeof LUT_CHECK_KIND; asOf: string };
 /** The message the daily cron sends: the IST date of the run. */
 export const lutCheckMessage = (scheduledTime: number): LutCheckMessage => ({
   kind: LUT_CHECK_KIND,
-  asOf: toIsoDate(istDate(scheduledTime)),
+  asOf: istIsoDay(scheduledTime),
 });
 
 /** True for a body that says `kind: "lut.check"` (a malformed one is acknowledged and logged, never a lead). */

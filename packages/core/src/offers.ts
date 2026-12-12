@@ -1,7 +1,7 @@
 // Pure helpers of sending, accepting and declining a proposal or estimate (M4.5; ADM-PROP-07..10, ADM-EST-01, POR-04, POR-05).
 // Zod-free and I/O-free, so the admin, jobs and portal Workers can all use them. Researched 2026-10-28, BSA 2023 s.63(4) (08-C RB-19): a typed name and a
 // ticked box as acceptance, and the link lifetimes below (docs/runs/m4.5-send-accept.md §4).
-import { addDays, fromIst, istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { addDays, fromIst, istIsoDay, parseIsoDate } from "./dates.ts";
 import { pdfKeys } from "./pdf-jobs.ts";
 import type { SummaryRow } from "./tax/types.ts";
 
@@ -81,8 +81,8 @@ export function offerLinkExpiry(validUntil: string): number {
 export const confirmationLinkExpiry = (acceptedAt: number): number =>
   acceptedAt + CONFIRMATION_LINK_DAYS * DAY_MS;
 
-/** Today in IST as `YYYY-MM-DD`: what `valid_until` is compared with. */
-export const todayIst = (nowMs: number): string => toIsoDate(istDate(nowMs));
+/** Today in IST as `YYYY-MM-DD`: what `valid_until` is compared with (core `istIsoDay`, re-exported under the name its callers use). */
+export const todayIst: (nowMs: number) => string = istIsoDay;
 
 export type ClientOfferStatus = "sent" | "viewed" | "accepted" | "declined" | "expired" | "revised";
 

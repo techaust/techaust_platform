@@ -22,7 +22,7 @@
 // email, address (other than its two-letter country code, 08-C RA-38), phone, `payer_id`, `account_id` or `PayerID`. Card credentials are never seen, sent or
 // stored (Researched 2026-10-28, RBI PA Directions 2025, Annex 1 2.1 (08-C RB-07)).
 
-import { istDate, toIsoDate } from "./dates.ts";
+import { istIsoDay } from "./dates.ts";
 import { sha256Hex } from "./hash.ts";
 import { isUuidV7 } from "./ids.ts";
 import { isEnvMark, liveModeAllowed, type ProviderEventType, type ProviderMode } from "./payments.ts";
@@ -757,7 +757,7 @@ export const payPalModeOf = (source: PayPalFundingSource | null): "wallet" | "ca
  * `payments.received_on` of a PayPal payment (L9): the IST day of the capture's `create_time`, the earlier of the book entry and the bank credit (M6.2 L11).
  * Settled by the lead on the safest reading, 2026-11-01 (08-C RA-37).
  */
-export const payPalReceivedOn = (captureCreatedMs: number): string => toIsoDate(istDate(captureCreatedMs));
+export const payPalReceivedOn = (captureCreatedMs: number): string => istIsoDay(captureCreatedMs);
 
 /**
  * The fee and INR facts of a PayPal capture (Step 0 item 5; L8): the fee goes in the column of its own currency, `paypal_fee` in USD in `charges_minor`, in INR

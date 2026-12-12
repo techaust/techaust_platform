@@ -1,13 +1,13 @@
 // The owners' weekly digest (M7.2; JOB-CRON-03, ADM-DASH-02; run file docs/runs/m7.2-notifications.md B, D, L7). Pure: the IST week, the queue message and the
 // figures turned into the template's strings (amounts only through money.ts, integers only). The figures are read by `@techaust/db/digest` with the dashboard's
 // own SQL (one source; M7.3's dashboard v2 builds on the same module). The words of the email are 07 §8 (subject "Your week at TecHaust: {{week_label}}").
-import { addDays, formatDate, istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { addDays, formatDate, istIsoDay, parseIsoDate, toIsoDate } from "./dates.ts";
 import { type Currency, formatMoney } from "./money.ts";
 import { weekOf } from "./time.ts";
 
 /** The IST week a moment falls in: its Monday (ISO date, the message's `weekStart` and the email's entity key) and the `week_label` (the Monday as a date). */
 export function digestWeekOf(ms: number): { weekStart: string; weekEnd: string; label: string } {
-  const today = toIsoDate(istDate(ms));
+  const today = istIsoDay(ms);
   const { start, end } = weekOf(today);
   const monday = parseIsoDate(start) as NonNullable<ReturnType<typeof parseIsoDate>>;
   return { weekStart: start, weekEnd: end, label: formatDate(monday) };

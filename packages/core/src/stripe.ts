@@ -15,7 +15,7 @@
 // address) or any card field; only ids, amounts, currencies and states leave these readers. Card credentials are never seen, sent or stored (Researched 2026-10-28,
 // RBI PA Directions 2025, Annex 1 2.1 (08-C RB-07)).
 
-import { istDate, toIsoDate } from "./dates.ts";
+import { istIsoDay } from "./dates.ts";
 import { sha256Hex } from "./hash.ts";
 import { hex32, hmacSignKey, hmacVerifyKey, toHex } from "./hmac.ts";
 import { UUID } from "./ids.ts";
@@ -700,7 +700,7 @@ export const stripeModeOf = (methodType: string | null | undefined): "card" | "o
  * `payments.received_on` of a Stripe payment: the IST day of the charge's `created` (M6.2 L11): the earlier of the book entry and the bank credit, so the charge's own
  * day, never the later payout day. Settled by the lead on the safest reading, 2026-11-01 (08-C RA-37).
  */
-export const receivedOnOf = (chargeCreatedMs: number): string => toIsoDate(istDate(chargeCreatedMs));
+export const receivedOnOf = (chargeCreatedMs: number): string => istIsoDay(chargeCreatedMs);
 
 /**
  * The INR facts of a Stripe payment (L10): only when the balance transaction is in INR (the account's settlement currency), its gross `amount` (`inr_received_minor`,
