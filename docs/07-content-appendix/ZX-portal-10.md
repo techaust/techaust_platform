@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25–X26 WAITING ON OWNER. Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -47,6 +47,8 @@ Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-
 ## New lines after the answers (X23 and X24 approved by the owner, 2026-12-12, 16:15 IST)
 - **X23.** The button on an emailed "View & pay" link, pressed once before the document shows (owner's answer to Q1, 2026-12-12). It is the same link for invoices, proformas, credit notes and debit notes, and the page can't tell which it is before the press. **Owner (2026-12-12, 16:15 IST): "Open document"** (the alternative, since it fits every kind of document).
 - **X24.** The line above that button. **Approved as written (owner, 2026-12-12):** "Your document from TecHaust Technologies is ready. Press the button to see it on this device."
+- **X25.** Signed in, too many requests from one network (the portal's limit, for example many people in one office). There is no approved line for the signed-in screens (the existing one is for email links and sign-in only). **Recommended:** "Too many requests from this network. Wait {wait}, then reload the page." ({wait} as the existing link line words it, e.g. "a minute".)
+- **X26.** New request, the details contain a character we can't accept (for example text pasted from a PDF with hidden control characters). Today it says "Tell us a little about what you need." although the box is full. **Recommended:** "The details have a character we can't accept. Remove it and try again."
 - The theme switch (Q2) uses admin's words unchanged: "Theme", "System", "Light", "Dark" (owner, 2026-12-12).
 
 ## Staff lines (ZX-S1–S3 approved by the lead under the owner's delegation, 2026-12-12)
