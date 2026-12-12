@@ -332,6 +332,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - B: admin-10 makes them after portal-10 merges (portal-10's CI fails until then).
   I tried A without asking first; it was refused, so nothing in admin has changed beyond Q9 and the X53 test line.
 
+**Answer (main session, lead's decision, 2026-12-12 22:55 IST): A**, exactly those three edits as one commit. The session's own permission check refused the edit earlier; it waits for the person's yes on that check before it is made.
+
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
@@ -926,7 +928,7 @@ Skills: `code-review` (its forked helper started before the checkout and saw no 
 
 ## Follow-ups (for 12)
 - **Admin's send preview** (`apps/admin/src/lib/invoice-send.ts` `previewBody`, admin-10's area) doesn't know `paid`, `settled` or `bank`, so it always previews the "due" wording with the bank sentence and without X30's portal line; it should follow X29, X30 and X45 (its tests pass because they check only that each preview paragraph appears in the email).
-- **After #231 (builder D's follow-ups 1 and 2):** add `"password_changed"` to the 2FA loop in `apps/jobs/src/warm.ts` (`warm.test.ts` 48 → 49); drop the `sweepReadsMark` guard in `apps/jobs/test/receipts-refunds.test.ts` (done here if the full run shows it is safe).
+- **Done after #231 (lead):**  add `"password_changed"` to the 2FA loop in `apps/jobs/src/warm.ts` (`warm.test.ts` 48 → 49); drop the `sweepReadsMark` guard in `apps/jobs/test/receipts-refunds.test.ts` (done here if the full run shows it is safe).
 - **Statement ageing with credit held:** a sixth line showing credit apart (as the admin ageing report) so the summary also prints when the client holds credit; needs new owner words.
 - **Designer P:** pin the production single `/t/document` read after "Open document" (a `DocumentScreen` unit test or the spec against a build; the dev server's StrictMode reads twice); one real Windows High Contrast check; a shared `BusyButton` and `ThemedImage` for admin and portal in `packages/ui` later.
 - **CI for PDF layouts:** run `packages/pdf/visual/layout-audit.spec.ts` (and `certificate-scripts.spec.ts` once D-C12 is fixed) in CI beside `page-count.spec.ts`: a workflow change for the owner's yes (D-V10).
