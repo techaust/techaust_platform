@@ -223,6 +223,7 @@ export function ClientFiguresPanel(props: {
           {using && (
             <ClientCreditDialog
               clientId={props.clientId}
+              currency={rows.find((f) => f.creditMinor > 0)?.currency}
               onClose={() => setUsing(false)}
               onDone={(text) => {
                 setUsing(false);

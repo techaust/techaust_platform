@@ -11,18 +11,19 @@ import { refundRepostClaimStatement } from "@techaust/db/refunds";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setStubTransport } from "./gateway/config.ts";
 import { processEvent } from "./gateway/events.ts";
-import type { RefundGw } from "./gateway/refund-gw.ts";
+import { type RefundGw, refundGwOf } from "./gateway/refund-gw.ts";
+import { refundIdFits } from "./gateway/refund-ids.ts";
 import { issueReceipt } from "./receipt-issue.ts";
 import { fetchSettlements } from "./recon.ts";
 import { applyGatewayRefund, checkRefund, readRefund, toCheckRefundResult } from "./refund-flow.ts";
-import { calls, stub } from "./test-gateway.ts";
+import { calls, paymentOf, stub } from "./test-gateway.ts";
 import { call, one, rows, sessionFor, withEnv } from "./test-helpers.ts";
 import { todayIso } from "./test-invoice-types.ts";
 import { type J, json, putCompany } from "./test-invoices.ts";
 import { recordBody, recorded, verify } from "./test-payments.ts";
-import { paidPayPal, payPalEventRow, paypalStub } from "./test-paypal.ts";
+import { apiCalls, paidPayPal, payPalEventRow, paypalStub } from "./test-paypal.ts";
 import { addDoc, mkReportClient } from "./test-reports.ts";
-import { liveSession, piOf, stripeEventRow, stripeStub } from "./test-stripe.ts";
+import { liveSession, piOf, stripeCalls, stripeEventRow, stripeStub } from "./test-stripe.ts";
 
 const owner = () => sessionFor("owner", { stepUp: true });
 beforeEach(async () => {
@@ -665,6 +666,90 @@ describe("finding 6: a refund recorded as made in the gateway must be there", ()
       paid_minor: total - 10_000,
       balance_minor: 10_000,
     });
+  });
+});
+
+// ---- admin-10 S-L1: the refund id the Owner types has the gateway's shape before any gateway read ----------------------------------------------------------
+
+describe("admin-10 S-L1: a refund recorded as made in the gateway names that gateway's refund id", () => {
+  const BAD = ["rfnd_A/../payments", "rfnd_A?count=100", "rfnd_A%2F", "RFND 1", "abc", ""];
+  const outsideBody = (providerRefundId: string, amountMinor = 1_000) =>
+    gateway(amountMinor, { outside: { providerRefundId, origin: "outside", settledOn: todayIso() } });
+  const refused = async (cookie: string, paymentId: string, ids: readonly string[]) => {
+    for (const ref of ids) {
+      const body = outsideBody(ref);
+      const res = await call(`/payments/${paymentId}/refunds`, { cookie, body });
+      if (ref === "") {
+        expect(res.status, "empty").toBe(400); // the schema's own refusal
+      } else {
+        expect(res.status, ref).toBe(400);
+        expect(((await json(res)) as J).error.code, ref).toBe("provider_refund_id_invalid");
+      }
+      expect(await refundRow(body.id)).toBeNull();
+    }
+  };
+
+  it("Razorpay: anything but rfnd_… is 400 provider_refund_id_invalid with no gateway call and nothing written; the client never fetches a bad id", async () => {
+    const o = await owner();
+    const clientId = await mkReportClient("INR");
+    const p = await rzpPayment(clientId, o.id);
+    calls.length = 0;
+    await refused(o.cookie, p.id, [...BAD, "re_ABC123", "pyr_ABC", "ABC123"]);
+    expect(calls).toEqual([]);
+    const gw = (await refundGwOf(env, "razorpay")) as RefundGw;
+    for (const ref of BAD.filter(Boolean))
+      expect(await gw.find({ paymentRef: p.ref, refundId: uuidv7(), refundRef: ref })).toEqual({
+        ok: true,
+        value: null,
+      });
+    expect(calls).toEqual([]);
+  });
+
+  it("Stripe: anything but re_… or pyr_… is refused the same way", async () => {
+    stripeStub();
+    const s = await liveSession();
+    expect(await processEvent(env, await stripeEventRow(s.sessionId, s.checkoutId))).toMatchObject({
+      result: "processed",
+    });
+    const pay = await paymentOf(piOf(s.sessionId));
+    const o = await owner();
+    stripeCalls.length = 0;
+    await refused(o.cookie, pay?.id as string, [...BAD, "rfnd_ABC123", "ABC123"]);
+    expect(stripeCalls.filter((c) => c.path.startsWith("/v1/refunds"))).toEqual([]);
+    const gw = (await refundGwOf(env, "stripe")) as RefundGw;
+    for (const ref of ["re_A/../x", "re_A?limit=1", "rfnd_ABC"])
+      expect(await gw.find({ paymentRef: piOf(s.sessionId), refundId: uuidv7(), refundRef: ref })).toEqual({
+        ok: true,
+        value: null,
+      });
+    expect(stripeCalls.filter((c) => c.path.startsWith("/v1/refunds"))).toEqual([]);
+  });
+
+  it("PayPal: anything but 1–64 capitals and digits is refused the same way", async () => {
+    const paymentId = await paidPayPal();
+    const o = await owner();
+    paypalStub();
+    await refused(o.cookie, paymentId, [...BAD, "re_ABC123", "abc123", "A".repeat(65)]);
+    expect(apiCalls().filter((c) => c.path.startsWith("/v2/payments/refunds"))).toEqual([]);
+    const gw = (await refundGwOf(env, "paypal")) as RefundGw;
+    for (const ref of ["ABC/../X", "ABC?X=1", "abc"])
+      expect(await gw.find({ paymentRef: "CAPTURE1", refundId: uuidv7(), refundRef: ref })).toEqual({
+        ok: true,
+        value: null,
+      });
+    expect(apiCalls().filter((c) => c.path.startsWith("/v2/payments/refunds"))).toEqual([]);
+  });
+
+  it("the shapes: each gateway's own ids fit, the others' don't; a manual payment has no shape to check", () => {
+    expect(refundIdFits("razorpay", "rfnd_OUT00001")).toBe(true);
+    expect(refundIdFits("stripe", "re_3Nabc_DEF")).toBe(true);
+    expect(refundIdFits("stripe", "pyr_1ABC")).toBe(true);
+    expect(refundIdFits("paypal", "1JU08902781691411")).toBe(true);
+    expect(refundIdFits("razorpay", "re_3Nabc")).toBe(false);
+    expect(refundIdFits("stripe", "rfnd_OUT00001")).toBe(false);
+    expect(refundIdFits("paypal", "rfnd_OUT00001")).toBe(false);
+    expect(refundIdFits("paypal", "A".repeat(65))).toBe(false);
+    expect(refundIdFits("manual", "anything at all")).toBe(true);
   });
 });
 

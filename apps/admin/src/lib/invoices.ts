@@ -791,6 +791,19 @@ export const invDirtyParts = (s: InvEditorState): InvPart[] =>
   (["fields", "lines"] as const).filter((p) => s.rev[p] !== s.savedRev[p]);
 export const invIsDirty = (s: InvEditorState) => invDirtyParts(s).length > 0;
 
+/**
+ * admin-10 C7: whether the draft saves itself a moment after the last change. Never while a save runs or once the draft is stale or issued, and never
+ * after a refusal (`error`, the server's or the form's own): the same body would be refused again every few seconds. The next edit sets the status back to
+ * `idle` (`bump`), which saves again (the documents editor's rule).
+ */
+export const invAutosaves = (s: InvEditorState, canWrite: boolean) =>
+  canWrite &&
+  invIsDirty(s) &&
+  !s.saving &&
+  s.status !== "stale" &&
+  s.status !== "frozen" &&
+  s.status !== "error";
+
 /** The document discount's problem as typed (empty: it can be saved). */
 export function discountError(f: InvFields, currency: Currency): string | null {
   const d = parseDiscount(f.discKind, f.disc, currency);

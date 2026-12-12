@@ -45,10 +45,20 @@ const REQUIRED_HEADERS = [
 ];
 
 /**
+ * Headers one app must send beyond the shared set, as exact values (case-insensitive): a per-app rule the other SPAs join by adding
+ * their own entry. admin-10 S-M1: the admin sends `X-Frame-Options: DENY` beside CSP `frame-ancestors 'none'`, for browsers and
+ * scanners that read only the older header.
+ */
+export const APP_HEADERS = {
+  admin: { "x-frame-options": "DENY" },
+  portal: {},
+};
+
+/**
  * A required header set or detached (`! Name`) anywhere but the `/*` block: Cloudflare applies every matching block, so a narrower
  * path with a weaker value, or a `! Content-Security-Policy` on `/index.html`, would serve the SPA without the policy the guard checked.
  */
-function outsideRootBlock(text) {
+function outsideRootBlock(text, required = REQUIRED_HEADERS) {
   const out = [];
   let block = null;
   for (const raw of text.split(/\r?\n/)) {
@@ -60,7 +70,7 @@ function outsideRootBlock(text) {
     const line = raw.trim();
     const detached = line.startsWith("!");
     const name = (detached ? line.slice(1) : (line.split(":")[0] ?? "")).trim().toLowerCase();
-    if (!REQUIRED_HEADERS.includes(name)) continue;
+    if (!required.includes(name)) continue;
     if (detached) out.push(`${block ?? "(no path)"} detaches ${name}`);
     else if (block !== "/*") out.push(`${block ?? "(no path)"} sets ${name} outside the /* block`);
   }
@@ -71,7 +81,8 @@ function outsideRootBlock(text) {
 export function checkSpaHeaders(app, text) {
   const p = (m) => `${app} _headers: ${m}`;
   const h = parseHeaders(text);
-  const problems = outsideRootBlock(text).map((m) =>
+  const own = APP_HEADERS[app] ?? {};
+  const problems = outsideRootBlock(text, [...REQUIRED_HEADERS, ...Object.keys(own)]).map((m) =>
     p(`${m}: the security headers are set once, on /*, for every path`),
   );
 
@@ -94,6 +105,10 @@ export function checkSpaHeaders(app, text) {
     problems.push(p("Cross-Origin-Resource-Policy must be same-site (or same-origin)"));
   if (!/\bnoindex\b/i.test(h["x-robots-tag"] ?? ""))
     problems.push(p("X-Robots-Tag must say noindex (the admin and the portal are never indexed)"));
+
+  for (const [name, value] of Object.entries(own))
+    if ((h[name] ?? "").toLowerCase() !== value.toLowerCase())
+      problems.push(p(`${name.replace(/(^|-)([a-z])/g, (_, d, c) => d + c.toUpperCase())} must be ${value}`));
 
   const raw = h["content-security-policy"];
   if (!raw) return [...problems, p("no Content-Security-Policy")];

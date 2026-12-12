@@ -33,6 +33,7 @@ import {
   type EditorAction,
   formatIstDay,
   notSaved,
+  waitForInflight,
 } from "../../lib/documents.ts";
 import {
   buildInvoicePatch,
@@ -45,6 +46,7 @@ import {
   type InvAction,
   type InvEditorState,
   initInvoiceEditor,
+  invAutosaves,
   invErrorText,
   invIsDirty,
   invoiceEditor,
@@ -101,7 +103,8 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
 
   const save = useCallback(
     async (force = false): Promise<boolean> => {
-      if (inflight.current) await inflight.current.catch(() => null);
+      // admin-10 C8: every request in flight, not only the first one seen (the documents editor's round 4, L5)
+      await waitForInflight(inflight);
       const cur = ref.current;
       if (cur.status === "stale" || cur.status === "frozen") return false;
       const b = buildInvoicePatch(cur, force);
@@ -126,7 +129,8 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
         else dispatch({ type: "failed", status: "error", error: invErrorText(e) });
         return false;
       } finally {
-        inflight.current = null;
+        // admin-10 C8: only its own promise; a request started meanwhile keeps its place, so a later save still waits for it
+        if (inflight.current === p) inflight.current = null;
       }
     },
     [dispatch],
@@ -134,7 +138,7 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
 
   /** Everything typed is saved (and an out-of-date draft saved once); resolves with the newest view, or null when it couldn't save. */
   const prepare = useCallback(async (): Promise<InvoiceView | null> => {
-    if (inflight.current) await inflight.current.catch(() => null);
+    await waitForInflight(inflight);
     for (let i = 0; i < 3 && invIsDirty(ref.current); i++) if (!(await save())) return null;
     if (ref.current.view.needsResave && !(await save(true))) return null;
     const cur = ref.current;
@@ -152,8 +156,11 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
       const ready = await prepare();
       if (!ready) throw new RequestError(409, "stale_version", INV_ERRORS.stale_version);
       dispatch({ type: "saving" });
+      // admin-10 C8: this PATCH is in flight like any save, so an autosave or a dialog's `prepare()` waits for it instead of carrying an old version
+      const p = invoicesApi.save(ready.id, { expectedUpdatedAt: ref.current.updatedAt, fields });
+      inflight.current = p;
       try {
-        const answer = await invoicesApi.save(ready.id, { expectedUpdatedAt: ref.current.updatedAt, fields });
+        const answer = await p;
         dispatch({ type: "saved", answer, sent: { parts: [], rev: { ...ref.current.rev }, uids: null } });
       } catch (e) {
         const code = e instanceof RequestError ? e.code : "";
@@ -163,6 +170,8 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
           error: invErrorText(e),
         });
         throw e;
+      } finally {
+        if (inflight.current === p) inflight.current = null;
       }
     },
     [prepare, dispatch],
@@ -179,9 +188,9 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
     [saveExtra],
   );
 
-  // Autosave a moment after the last change; a refused input waits for the next change; a stale draft stops saving.
+  // Autosave a moment after the last change; a refused input waits for the next change (admin-10 C7: `invAutosaves`); a stale draft stops saving.
   useEffect(() => {
-    if (!canWrite || !invIsDirty(s) || s.saving || s.status === "stale" || s.status === "frozen") return;
+    if (!invAutosaves(s, canWrite)) return;
     const t = setTimeout(() => void save(), AUTOSAVE_MS);
     return () => clearTimeout(t);
   }, [s, save, canWrite]);
@@ -618,7 +627,7 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
         open={dialog === "delete"}
         onClose={() => setDialog(null)}
         onDelete={async () => {
-          if (inflight.current) await inflight.current.catch(() => null);
+          await waitForInflight(inflight);
           await invoicesApi.discard(view.id, ref.current.updatedAt);
           ref.current = { ...ref.current, savedRev: { ...ref.current.rev } };
           setS(ref.current);

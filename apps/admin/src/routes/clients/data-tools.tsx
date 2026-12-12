@@ -56,6 +56,8 @@ const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 type Progress = { part: ExportPart | "summary"; index: number; total: number; rows: number };
 type ExportState =
   | { step: "ready" }
+  // admin-10 D6: the summary (and its step-up) is being asked for: busy, and a second press starts nothing
+  | { step: "starting" }
   | { step: "running"; progress: Progress }
   | { step: "done"; url: string; name: string; rows: number }
   | { step: "cancelled" }
@@ -83,7 +85,9 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
     [url],
   );
   const needsCode = !stepUpActive();
-  const running = state.step === "running";
+  const running = state.step === "running" || state.step === "starting";
+  // admin-10 D6: one run at a time, held before the first await (a double click, or a press while the code is checked, used to start two runs)
+  const inRun = useRef(false);
 
   async function run() {
     if (!c) return;
@@ -92,8 +96,11 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
       document.getElementById("export-code")?.focus();
       return;
     }
+    if (inRun.current) return;
+    inRun.current = true;
     setCodeError(null);
     cancelled.current = false;
+    setState({ step: "starting" });
     try {
       const summary = await withCode<ExportSummary>(needsCode ? code : undefined, () =>
         api.exportSummary(c.id),
@@ -130,6 +137,8 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
         setState({ step: "ready" });
         document.getElementById("export-code")?.focus();
       } else setState({ step: "failed", error: errorText(e) });
+    } finally {
+      inRun.current = false;
     }
   }
 

@@ -95,6 +95,9 @@ export function ComingSoon({ section }: { section: NavKey }) {
 }
 
 /** A read failed: say what happened (offline, or the server's words) and offer to try again. */
+/** The failed state's title (LoadFailed); a quiet one-line failure inside a figure says it as a sentence (admin-10 D16). */
+export const LOAD_FAILED_TITLE = "This didn't load";
+
 export function LoadFailed({
   error,
   onRetry,
@@ -110,7 +113,7 @@ export function LoadFailed({
       <EmptyState
         icon={offline ? <WifiOff /> : <RefreshCw />}
         headingLevel={headingLevel}
-        title={offline ? "You seem to be offline" : "This didn't load"}
+        title={offline ? "You seem to be offline" : LOAD_FAILED_TITLE}
         action={
           <button type="button" className="btn btn--primary" onClick={onRetry}>
             <RefreshCw />

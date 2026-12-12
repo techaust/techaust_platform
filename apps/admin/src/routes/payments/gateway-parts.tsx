@@ -52,12 +52,13 @@ import {
   payPalFacts,
   portalInvoiceUrl,
   portalLinkOffered,
+  readDocReview,
   stripeFacts,
 } from "../../lib/gateway.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
-import { amountText, PAY_UI, plainAmount } from "../../lib/payments.ts";
+import { amountText, isStaleVersion, PAY_UI, plainAmount } from "../../lib/payments.ts";
 import { moneyFrom } from "../../lib/settings-form.ts";
 import { day, PaymentPill } from "./parts.tsx";
 
@@ -192,12 +193,15 @@ export function CardProof(props: {
  * Only asked when the panel says there are some.
  */
 export function useDocReview(documentId: string, count: number) {
+  // admin-10 D23: every page until this document's items are found (bounded), not only the first page of all open items
   const r = useLoad(
-    () => (count > 0 ? paymentsApi.review({ status: "open" }) : Promise.resolve(null)),
+    () =>
+      readDocReview(documentId, count, (after) =>
+        paymentsApi.review(after ? { status: "open", after } : { status: "open" }),
+      ),
     `${documentId}:${count}`,
   );
-  const items: ReviewItem[] =
-    r.state === "ready" && r.data ? r.data.items.filter((i) => i.document_id === documentId) : [];
+  const items: ReviewItem[] = r.state === "ready" ? r.data : [];
   return { items, ready: r.state !== "loading" };
 }
 
@@ -370,6 +374,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
           panel={p}
           role={role}
           onClose={() => setDialog(null)}
+          onStale={props.onChanged}
           onDone={(reused) => {
             setDialog(null);
             toast("success", reused ? GW_UI.linkReused : GW_UI.linkMade);
@@ -632,6 +637,8 @@ function LinkDialog(props: {
   panel: Panel;
   role: Role;
   onClose: () => void;
+  /** admin-10 D4: a 409 `stale_version` reads the panel again; the dialog stays open with the line. */
+  onStale: () => void;
   onDone: (reused: boolean) => void;
 }) {
   const { view: v, panel: p } = props;
@@ -664,6 +671,7 @@ function LinkDialog(props: {
         document.getElementById("pay-link-amount")?.focus();
         return;
       }
+      if (isStaleVersion(err)) props.onStale();
       setFailure(gwErrorText(err));
       refusal.show();
     } finally {

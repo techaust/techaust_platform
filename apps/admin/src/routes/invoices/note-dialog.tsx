@@ -12,9 +12,9 @@ import { RequestError, stepUpActive } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Pencil } from "../../components/icons.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
+import { CodeField, FieldError, Notice, SkeletonRows, useFieldError } from "../../components/ui.tsx";
 import { lineColumns } from "../../lib/documents.ts";
 import { INV_COPY, moneyText } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
@@ -128,14 +128,14 @@ function NoteDialogBody(props: {
 
   // A draft left open is read once and its request put back in the form.
   const existing = useLoad(
-    () => (props.draftId ? invoicesApi.get(props.draftId) : Promise.resolve(null)),
+    () => (props.draftId ? notesApi.draft(props.draftId) : Promise.resolve(null)),
     props.draftId ?? "",
   );
   const filled = useRef(false);
   useEffect(() => {
     if (filled.current || existing.state !== "ready" || !existing.data) return;
     filled.current = true;
-    const d = existing.data as InvoiceWithNotes;
+    const d = existing.data;
     setDraft({ id: d.id, updatedAt: d.updatedAt });
     if (d.noteOf) setForm(noteFormOf(d.noteOf, currency));
   }, [existing.state, existing.data, currency]);
@@ -294,6 +294,15 @@ function NoteDialogBody(props: {
         <p className="visually-hidden" role="status">
           Loading…
         </p>
+        <SkeletonRows n={2} />
+      </div>
+    );
+  // admin-10 C27: the open draft couldn't be read. A blank form would only meet the server's one-open-draft rule on submit, so the dialog says it didn't load
+  // and offers Try again (the shared failed state).
+  if (props.draftId && existing.state === "failed")
+    return (
+      <div className="dialog__body">
+        <LoadFailed error={existing.error} onRetry={() => existing.reload()} headingLevel={3} />
       </div>
     );
 

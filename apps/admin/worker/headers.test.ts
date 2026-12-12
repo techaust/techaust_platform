@@ -2,6 +2,8 @@
 // HIBP check work without 'unsafe-eval' or 'unsafe-inline', and the cache rules (hashed /assets/* immutable for a year,
 // the page itself always re-checked). The file is public/_headers, which Cloudflare's static assets read at deploy time.
 import { describe, expect, it } from "vitest";
+// @ts-expect-error plain .mjs without types
+import { checkSpaHeaders } from "../../../scripts/check-spa-headers.mjs";
 import indexHtml from "../index.html?raw";
 import headersFile from "../public/_headers?raw";
 import themeBoot from "../public/theme-boot.js?raw";
@@ -86,6 +88,24 @@ describe("Content-Security-Policy of the admin SPA [ADM-AUTH-01, docs/08 3.1]", 
     expect(all["cross-origin-opener-policy"]).toEqual(["same-origin"]);
     expect(all["cross-origin-resource-policy"]).toEqual(["same-site"]); // audit A1 finding 2
     expect(all["x-robots-tag"]?.[0]).toMatch(/noindex/);
+    expect(all["x-frame-options"]).toEqual(["DENY"]); // admin-10 S-M1, beside frame-ancestors 'none'
+  });
+
+  it("the build guard requires X-Frame-Options: DENY for the admin only, on /* and nowhere else (admin-10 S-M1)", () => {
+    const check = checkSpaHeaders as (app: string, text: string) => string[];
+    expect(check("admin", headersFile)).toEqual([]);
+    const without = headersFile.replace(/^\s+X-Frame-Options: DENY\r?\n/m, "");
+    expect(parse(without).get("/*")?.["x-frame-options"]).toBeUndefined();
+    expect(check("admin", without).join("\n")).toContain("X-Frame-Options must be DENY");
+    expect(
+      check("admin", headersFile.replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join("\n"),
+    ).toContain("X-Frame-Options must be DENY");
+    // set on a narrower path too: refused like every required header
+    expect(check("admin", `${headersFile}\n/index.html\n  X-Frame-Options: DENY\n`).join("\n")).toContain(
+      "/index.html sets x-frame-options outside the /* block",
+    );
+    // the portal has no such rule (yet): the admin's file minus the header raises no X-Frame-Options problem there
+    expect(check("portal", without).join("\n")).not.toContain("X-Frame-Options");
   });
 });
 

@@ -17,7 +17,7 @@ import { StatusPill } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Alert, FileText, RefreshCw, Send } from "../../components/icons.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { LOAD_FAILED_TITLE, LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -381,7 +381,15 @@ export function PaymentReceiptAndRefunds(props: {
               {receipt.state === "loading" ? (
                 <span className="skeleton" style={{ width: "8rem" }} />
               ) : receipt.state === "failed" ? (
-                <span className="pay-lines__meta">{ZO_UI.receiptPreparing}</span>
+                // admin-10 D16: a failed read says so, with Try again (never "Receipt being prepared", which may be untrue)
+                <>
+                  <span className="pay-lines__meta" role="alert">
+                    {`${LOAD_FAILED_TITLE}.`}
+                  </span>{" "}
+                  <button type="button" className="btn btn--text" onClick={() => receipt.reload()}>
+                    Try again
+                  </button>
+                </>
               ) : (
                 <ReceiptCell
                   role={props.role}
@@ -422,6 +430,13 @@ export function PaymentReceiptAndRefunds(props: {
             </div>
           )}
         </dl>
+      )}
+      {/* admin-10 D16: a failed refunds read is the shared failed state with Try again, never "no refunds" */}
+      {refunds.state === "failed" && (
+        <div className="rf-block">
+          <h3 className="pay-sub">{ZO_UI.refundsHeading}</h3>
+          <LoadFailed error={refunds.error} onRetry={() => refunds.reload()} headingLevel={3} />
+        </div>
       )}
       {rows.length > 0 && (
         <div className="rf-block">

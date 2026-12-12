@@ -7,7 +7,7 @@
 // the "Card payments" slip in place of the Payment link, Stripe's rows with their INR facts, and each one's proof slot ("Proof awaited", "Attach proof").
 import { PAYABLE_TYPES } from "@techaust/core/ledger";
 import type { Role } from "@techaust/core/permissions";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   type GatewayPaymentRow,
@@ -35,8 +35,16 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
+import { extensionLetterFailed, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
-import { GW_UI, gatewayLine, gatewayName, itemReason } from "../../lib/gateway.ts";
+import {
+  GW_UI,
+  gatewayLine,
+  gatewayName,
+  itemReason,
+  proformaOnlineOf,
+  splitWaiting,
+} from "../../lib/gateway.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
@@ -45,6 +53,7 @@ import {
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
+  isStaleVersion,
   MODE_LABELS,
   moveExcessLine,
   PAY_COPY,
@@ -112,7 +121,16 @@ export function PaymentsPanel(props: {
   onCreditNote?: (() => void) | undefined;
 }) {
   const v = props.view;
-  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), `${v.id}:${v.updatedAt}`);
+  // admin-10 D4: a change to the invoice reads the panel again quietly, so an open dialog stays open and gets the new version (keyed on the invoice's id; a
+  // new `updatedAt` reloads in place instead of unmounting the panel through its loading state).
+  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), v.id);
+  const seenVersion = useRef(v.updatedAt);
+  const reloadPanel = panel.reload;
+  useEffect(() => {
+    if (seenVersion.current === v.updatedAt) return;
+    seenVersion.current = v.updatedAt;
+    reloadPanel(true);
+  }, [v.updatedAt, reloadPanel]);
   if (panel.state === "loading")
     return (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h" aria-busy="true">
@@ -195,9 +213,9 @@ function LedgerPanel(props: {
   // Code review finding 1: only what the confirmed payments can give back; the TDS part of an excess stays as refund due.
   const canMove = live && allowed(role, "payments.applyCredit") && p.releasableMinor > 0;
   const canCert = allowed(role, "payments.attachProof") && !v.client.anonymised;
-  const done = (text: string) => {
+  const done = (text: string, tone: "success" | "error" = "success") => {
     setDialog(null);
-    toast("success", text);
+    toast(tone, text);
     props.onChanged();
   };
   const cur = p.currency;
@@ -213,9 +231,9 @@ function LedgerPanel(props: {
   // M6.2: what came in online and still waits for the Owner (a mismatch, a document no longer payable), and this document's open review items.
   const reviewCount = p.gateway?.openReviewCount ?? 0;
   const review = useDocReview(v.id, reviewCount);
-  const onlineWaiting = (p.gateway?.payments ?? []).filter(
-    (g) => g.status === "pending_verification" && !g.proformaPending,
-  );
+  // admin-10 D2: a no-request online payment is listed once, under "Paid online", never also under "To check"
+  const waiting = splitWaiting(p.pending, p.gateway?.payments ?? []);
+  const onlineWaiting = waiting.online;
   // M6.5 (G1, Q1 A): the payments a refund may come from: the confirmed money-received entries on this invoice, each with what it can give back from credit
   // and what it holds here (the dialog asks for the credit note first when the invoice's excess can't cover it).
   const refundable = p.payments
@@ -350,7 +368,7 @@ function LedgerPanel(props: {
           />
         </div>
       )}
-      {p.pending.length > 0 && <Waiting panel={p} role={role} />}
+      {waiting.staff.length > 0 && <Waiting rows={waiting.staff} role={role} />}
       <OnlineWaiting rows={onlineWaiting} currency={p.currency} />
       {p.realisation && (
         <Realisation
@@ -420,18 +438,24 @@ function LedgerPanel(props: {
           panel={p}
           credit={credit}
           onClose={() => setDialog(null)}
+          onStale={props.onChanged}
           onDone={(warning) => done(warning ? `${PAY_UI.creditUsed} ${warning}` : PAY_UI.creditUsed)}
         />
       )}
       {dialog === "excess" && (
-        <ExcessDialog panel={p} onClose={() => setDialog(null)} onDone={() => done(PAY_UI.excessMoved)} />
+        <ExcessDialog
+          panel={p}
+          onClose={() => setDialog(null)}
+          onStale={props.onChanged}
+          onDone={() => done(PAY_UI.excessMoved)}
+        />
       )}
       {dialog === "extend" && p.realisation && (
         <ExtendDialog
           documentId={v.id}
           femaDue={p.realisation.femaDue}
           onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
+          onDone={(t, tone) => done(t, tone)}
         />
       )}
       {dialog && typeof dialog === "object" && "letter" in dialog && (
@@ -638,13 +662,13 @@ function Entries(props: {
 }
 
 /** The entries Staff recorded against this document, waiting for the Owner's check (line 3): the Owner opens each on Payments. */
-function Waiting({ panel, role }: { panel: Panel; role: Role }) {
+function Waiting({ rows, role }: { rows: Panel["pending"]; role: Role }) {
   const owner = allowed(role, "payments.verify");
   return (
     <div className="pay-waiting">
       <h3 className="pay-sub">{PAY_COPY.toCheck}</h3>
       <ul className="pay-waiting__list">
-        {panel.pending.map((w) => (
+        {rows.map((w) => (
           <li key={w.paymentId} className="pay-waiting__row">
             <span className="pay-waiting__what">
               <Link to={paymentHref(w.paymentId)} className="tnum pay-row__link">
@@ -713,7 +737,11 @@ function ProformaPayments(props: {
         <ul className="pay-waiting__list">
           {p.pending.map((w) => {
             const online = gatewayOf(p, w.paymentId);
-            const isBlocked = online !== undefined && blocked.some((b) => b.payment_id === w.paymentId);
+            // admin-10 D3: "tax invoice to follow" only for a payment that came with its request and has nothing open in Needs review; a mismatch says it
+            // waits for the Owner's check (07-ZW S5) with a primary Confirm. `blocked` keeps its banner (advance_blocked's reason).
+            const state = online ? proformaOnlineOf(online, review.items) : null;
+            const isBlocked = state === "blocked";
+            const unmatched = state === "unmatched";
             // M6.3 staging fixes, review M3: money above the proforma's balance can't be confirmed by issuing (the advance would refuse it), so no action
             // is offered; an online payment waits for a refund and its line stands where the action would; a Staff entry is rejected on its own page
             const over = w.waitsRefund === true;
@@ -728,13 +756,20 @@ function ProformaPayments(props: {
                     <>
                       <span className="pay-online__what">
                         <CreditCard size={16} />
-                        {refund ? GW_UI.paidOnline : GW_UI.proformaToFollow}
+                        {refund
+                          ? GW_UI.paidOnline
+                          : unmatched
+                            ? PROFORMA_ONLINE_UNMATCHED.label
+                            : GW_UI.proformaToFollow}
                       </span>
                       <span className="pay-lines__meta break">
                         {gatewayLine(online.provider, online.mode, online.providerPaymentId)}
                       </span>
+                      {!refund && unmatched && (
+                        <span className="pay-lines__meta">{PROFORMA_ONLINE_UNMATCHED.line}</span>
+                      )}
                       {/* M6.3 (Q1 A): a card payment's tax invoice is never issued automatically: the Owner issues it with the day's rate (M6.4: PayPal's too) */}
-                      {!isBlocked &&
+                      {state === "to_follow" &&
                         !refund &&
                         online.provider !== "stripe" &&
                         online.provider !== "paypal" && (
@@ -748,7 +783,9 @@ function ProformaPayments(props: {
                   )}
                 </span>
                 <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
-                {(!online || isBlocked || refund) && <PaymentPill status="pending_verification" />}
+                {(!online || isBlocked || unmatched || refund) && (
+                  <PaymentPill status="pending_verification" />
+                )}
                 {refund ? (
                   <span className="pay-lines__meta pay-waiting__refund">{WAITS_REFUND_LINE}</span>
                 ) : (
@@ -756,7 +793,7 @@ function ProformaPayments(props: {
                   !over && (
                     <button
                       type="button"
-                      className={`btn ${online && !isBlocked ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
+                      className={`btn ${state === "to_follow" ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
                       onClick={() => props.onConfirm?.(w, online)}
                     >
                       {PAY_UI.confirmByIssuing}
@@ -850,6 +887,8 @@ function AmountDialog(props: {
   exceedsText: string;
   confirmLabel: string;
   onClose: () => void;
+  /** admin-10 D4: a 409 `stale_version`: the panel reads itself again (the dialog stays open with the line, its next press carries the new version). */
+  onStale: () => void;
   run: (amountMinor: number) => Promise<void>;
   extra?: ReactNode;
 }) {
@@ -880,6 +919,7 @@ function AmountDialog(props: {
       await withCode(code.code, () => props.run(m.minor));
     } catch (err) {
       if (code.refused(err)) return;
+      if (isStaleVersion(err)) props.onStale();
       setFailure(payErrorText(err));
       refusal.show();
     } finally {
@@ -939,6 +979,7 @@ function CreditDialog(props: {
   panel: Panel;
   credit: number;
   onClose: () => void;
+  onStale: () => void;
   onDone: (warning: string | null) => void;
 }) {
   const p = props.panel;
@@ -959,6 +1000,7 @@ function CreditDialog(props: {
       exceedsText={props.credit < p.balanceMinor ? PAY_ERRORS.exceeds_credit : PAY_UI.allocMore}
       confirmLabel={PAY_COPY.useCredit}
       onClose={props.onClose}
+      onStale={props.onStale}
       run={async (amountMinor) => {
         const r = await paymentsApi.applyCredit(props.clientId, {
           documentId: p.documentId,
@@ -973,7 +1015,7 @@ function CreditDialog(props: {
 }
 
 /** "Move excess to credit" (line 11; Owner, fresh code): what was paid above what the invoice owes goes to the client's credit. */
-function ExcessDialog(props: { panel: Panel; onClose: () => void; onDone: () => void }) {
+function ExcessDialog(props: { panel: Panel; onClose: () => void; onStale: () => void; onDone: () => void }) {
   const p = props.panel;
   return (
     <AmountDialog
@@ -986,6 +1028,7 @@ function ExcessDialog(props: { panel: Panel; onClose: () => void; onDone: () => 
       exceedsText={PAY_ERRORS.exceeds_excess}
       confirmLabel={PAY_UI.moveExcess}
       onClose={props.onClose}
+      onStale={props.onStale}
       run={async (amountMinor) => {
         await paymentsApi.releaseExcess(p.documentId, { amountMinor, expectedUpdatedAt: p.updatedAt });
         props.onDone();
@@ -999,7 +1042,7 @@ function ExtendDialog(props: {
   documentId: string;
   femaDue: string;
   onClose: () => void;
-  onDone: (toast: string) => void;
+  onDone: (toast: string, tone?: "success" | "error") => void;
 }) {
   const [date, setDate] = useState("");
   const [ref, setRef] = useState("");
@@ -1024,7 +1067,8 @@ function ExtendDialog(props: {
         extendedTo: date,
         bankRef: ref.trim(),
       });
-      let said: string = PAY_UI.extensionSaved;
+      // admin-10 D8: the extension saved but its letter didn't upload: an error, in 07-ZW S6's words (never a green "Extension saved." with the error inside)
+      let letterFailed: string | null = null;
       if (file) {
         try {
           await uploadPaymentDoc(
@@ -1034,10 +1078,11 @@ function ExtendDialog(props: {
             () => {},
           );
         } catch (err) {
-          said = `${said} ${payErrorText(err)}`;
+          letterFailed = payErrorText(err);
         }
       }
-      props.onDone(said);
+      if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);
+      else props.onDone(extensionLetterFailed(letterFailed), "error");
     } catch (err) {
       setFailure(payErrorText(err));
       refusal.show();

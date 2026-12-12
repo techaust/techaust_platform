@@ -121,6 +121,8 @@ export function LeadDataTools(props: { lead: LeadDetail; converted: boolean; onC
 
 type ExportState =
   | { step: "ready" }
+  // admin-10 D6: the summary (and its step-up) is being asked for: busy, and a second press starts nothing
+  | { step: "starting" }
   | { step: "running"; part: string; index: number; total: number; rows: number }
   | { step: "done"; url: string; name: string; rows: number }
   | { step: "cancelled" }
@@ -134,7 +136,9 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
   const [codeError, setCodeError, codeErrorKey] = useFieldError();
   const cancelled = useRef(false);
   const needsCode = !stepUpActive();
-  const running = state.step === "running";
+  const running = state.step === "running" || state.step === "starting";
+  // admin-10 D6: one run at a time, held before the first await (a double click, or a press while the code is checked, used to start two runs)
+  const inRun = useRef(false);
   const url = state.step === "done" ? state.url : null;
   useEffect(
     () => () => {
@@ -149,8 +153,11 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
       document.getElementById(`${id}-code`)?.focus();
       return;
     }
+    if (inRun.current) return;
+    inRun.current = true;
     setCodeError(null);
     cancelled.current = false;
+    setState({ step: "starting" });
     try {
       const summary = await withCode(needsCode ? code : undefined, () => m74Api.leadExportSummary(l.id));
       const total = summary.manifest.length + 1;
@@ -200,6 +207,8 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
         setState({ step: "ready" });
         document.getElementById(`${id}-code`)?.focus();
       } else setState({ step: "failed", error: errorText(e) });
+    } finally {
+      inRun.current = false;
     }
   }
 

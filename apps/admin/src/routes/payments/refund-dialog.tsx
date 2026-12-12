@@ -24,7 +24,7 @@ import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { amountText, MODE_LABELS, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
-import { defaultRefundMode, type RefundIn, refundsApi } from "../../lib/refunds-api.ts";
+import { defaultRefundMode, type RefundIn, refundAvailableMinor, refundsApi } from "../../lib/refunds-api.ts";
 import { moneyFrom } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
 import { day, useCodeSlot } from "./parts.tsx";
@@ -126,7 +126,6 @@ export function RefundDialog(props: RefundDialogProps) {
       : props.mode === "outside"
         ? ZO_UI.recordTitle
         : ZO_UI.dialogTitle;
-  const cur = choice?.currency ?? "INR";
   return (
     <Modal open title={title} onClose={props.onClose} busy={busy} className="dialog--refund">
       {props.payments.length > 1 && (
@@ -136,7 +135,11 @@ export function RefundDialog(props: RefundDialogProps) {
               <select {...a} value={paymentId} disabled={busy} onChange={(e) => setPaymentId(e.target.value)}>
                 {props.payments.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {ZO_UI.pickPaymentOption(day(x.receivedOn), amountText(x.freeMinor, cur))}
+                    {ZO_UI.pickPaymentOption(
+                      day(x.receivedOn),
+                      // admin-10 D14: each payment's own currency, and from an invoice what its excess source can give too
+                      amountText(refundAvailableMinor(x, props.document?.excessMinor), x.currency),
+                    )}
                   </option>
                 ))}
               </select>
