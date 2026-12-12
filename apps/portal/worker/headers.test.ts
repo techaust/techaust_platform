@@ -63,9 +63,12 @@ describe("Content-Security-Policy of the portal SPA [POR-01, docs/08 3.1]", () =
     expect(new Set(hosts)).toEqual(new Set(["https://challenges.cloudflare.com"]));
   });
 
-  it("index.html needs no inline script (the policy has no hash): only the one module", () => {
+  it("index.html needs no inline script (the policy has no hash): the theme boot file in <head> first, then the one module", () => {
     const scripts = [...indexHtml.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
-    expect(scripts).toEqual(['<script type="module" src="/src/main.tsx">']);
+    expect(scripts).toEqual(['<script src="/theme-boot.js">', '<script type="module" src="/src/main.tsx">']);
+    const head = indexHtml.slice(indexHtml.indexOf("<head>"), indexHtml.indexOf("</head>"));
+    expect(head).toContain('<script src="/theme-boot.js"></script>');
+    expect(head).not.toContain("/src/main.tsx");
     expect(indexHtml).not.toMatch(/<script[^>]*>[^<]+<\/script>/);
     expect(indexHtml).not.toMatch(/\son[a-z]+=/i);
     expect(indexHtml).not.toMatch(/<style\b|\sstyle=/i);

@@ -14,6 +14,7 @@ import { captureInvoiceToken, INVOICE_LINK_PATH } from "./lib/invoices.ts";
 import { CALLBACK_PATH, captureLinkToken } from "./lib/link.ts";
 import { captureOfferToken, OFFER_LINK_PATH } from "./lib/offers.ts";
 import { capturePayReturn, PAY_RETURN_PATH } from "./lib/pay.ts";
+import { applyStoredTheme } from "./lib/theme.ts";
 import { Callback } from "./routes/callback.tsx";
 import { InvoiceLinkRoute, InvoiceRoute, InvoicesRoute } from "./routes/invoices.tsx";
 import { Failed, NotFound } from "./routes/not-found.tsx";
@@ -28,6 +29,8 @@ captureLinkToken();
 captureOfferToken();
 // M5.4: an invoice link's token (`/i#t=…`), the same way.
 captureInvoiceToken();
+// Q2 A (owner 2026-12-12): the theme chosen on this device (public/theme-boot.js set it before the first paint; this keeps the app's own copy in step).
+applyStoredTheme();
 // M6.2: back from Razorpay, its query (`razorpay_payment_id`, `razorpay_signature`, …) leaves the address and history at once and is never read or forwarded.
 capturePayReturn();
 // A new link opened in a tab already on the callback path changes only the fragment, so the page doesn't reload:
