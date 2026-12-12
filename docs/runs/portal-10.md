@@ -137,8 +137,8 @@ Run: portal, email, pdf tests; the pdf visual specs (`layout-audit`, `page-count
 
 | Worker | main (e4902fc) | this branch |
 |---|---|---|
-| portal | 165,670 bytes, startup 28.9 ms (ceiling 200,000, plan line 180,000; owner 2026-11-07, M7.5 L47) | builder stage 1 tip 8a21f54c: 167,742 bytes, 34.2 ms; builder done 00c1ebe6: 167,944 bytes, 30.4 ms |
-| jobs | 892,032 bytes, startup 83.9 ms (limit 1,000,000) | builder stage 1: 891,335 bytes, 87.1 ms |
+| portal | 165,670 bytes, startup 28.9 ms (ceiling 200,000, plan line 180,000; owner 2026-11-07, M7.5 L47) | builder stage 1 tip 8a21f54c: 167,742 bytes, 34.2 ms; builder done 00c1ebe6: 167,944 bytes, 30.4 ms; final 4841913a: 168,830 bytes, 31.8 ms |
+| jobs | 892,032 bytes, startup 83.9 ms (limit 1,000,000) | builder stage 1: 891,335 bytes, 87.1 ms; final 4841913a (with main's #231): 916,788 bytes, 86.4 ms |
 
 ## Audit P (findings)
 
@@ -1151,6 +1151,7 @@ Skills: `code-review` (its forked helper read a stale tree; two of its points ar
 **Counts:** email 222, pdf 435 (97.7 % statements), jobs 841 passed; typecheck clean; Biome clean on 83 files; `layout-audit` + `page-count` + `certificate-scripts` 148 passed, 16 skipped by design, no page count moved; jobs 916,769 bytes, 87.0 ms. **Email axe:** 42 snapshots × 600/375/320 × light/dark = 252 runs, 0 violations; across 378 renders (incl. forced dark): no overflow, buttons ≥ 44 px on one line, no text < 12 px, one h1, alt on images, 0 console errors, the preheader first; text parity test passed. Portal `InrValue`: axe 0 at 375/768/1280 both themes, keyboard ok. **Not checked:** Browser Run's Chromium and fonts; real mail clients; PDF screen-reader order; Windows High Contrast; staging. Evidence: `.logs/shots/portal-10-review-d/`, `.logs/p10r-*`.
 
 ## Integration notes
+- 2026-12-13: on `design/portal-10` at 4841913a: `pnpm check` exit 0; `pnpm test` exit 0: testing 4, ui 477 (2 skipped), core 2,763, auth 156, email 226, db 1,139, pdf 453, web 1,251 (24 skipped), portal 1,074, jobs 841, admin 5,484 passed. Worker bytes: portal 168,830 (31.8 ms), jobs 916,788 (86.4 ms).
 - 2026-12-13: the first final `pnpm test` failed one web test (FX-2's regex reads the portal's `client: { build: { assetsInlineLimit: 0 } }`, which P-F1 had widened); the chunk groups moved into the first-paint plugin's `configEnvironment` hook (client only), build output unchanged (`react`, `portal-common`, first-paint check ok, 168,830 bytes), web `spa-headers` 49 passed. Jobs 916,788 bytes, 86.4 ms.
 - 2026-12-12: `fix/portal-10-d3` (932b15e7) merged (designer D3: P-F1 seen live, one bug fixed (the stylesheet gate's conditional `use()`: 0 console errors in 492 runs after), no flash of unstyled content with the stylesheet held 2.5 s, CSS order pixel-identical dev vs built; axe 0 in 492 + 72 + 36 runs; portal e2e 48 passed; R-D3, R-D4 + X56, R-D5, R-D8, X54, X55 done; portal 1,074, jobs 841, email 226, pdf 453 passed; pdf visual specs 148 passed, no page count moved; typecheck ok; portal build ok (168,830 bytes, first visit +34 B); `pnpm lint` ok). Commit 691e1874 cites `NFR-EMAIL`, not a PRD ID (ADM-LEAD-06 in it is right); not rewritten.
 - 2026-12-12: `fix/portal-10-perf` (P-F1) merged: the screens' stylesheet (`portal-styles-*.css`, 9.43 KB gz) loads only behind the sign-in gate; chunks named `react` and `portal-common`; `archivo-latin` preloaded; a build-time `first-paint` check (8 unit tests) pins it. Sign-in's render-blocking CSS 4.45 KB gz (was 12.43 + 2.22); entry JS 26.08 KB gz (was 91.31); NFR-3 entry 147,811 / home 151,146 / heaviest 152,221 (limit 250,000); Worker 168,830 bytes. Portal tests 59 files 1,074 passed; typecheck ok; `pnpm lint` ok. Not yet seen in a browser: designer D3 item 1.
