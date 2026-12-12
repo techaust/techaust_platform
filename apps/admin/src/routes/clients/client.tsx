@@ -12,6 +12,7 @@ import { useParams, useSearchParams } from "react-router";
 import { api, type ClientPage, RequestError } from "../../api.ts";
 import { PageHeader, Skeleton, StatusPill } from "../../components/display.tsx";
 import { Lock } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, NotFound, StaleNotice, useLoad } from "../../components/states.tsx";
 import { type TabItem, Tabs } from "../../components/tabs.tsx";
 import { Notice } from "../../components/ui.tsx";
@@ -29,18 +30,20 @@ import {
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { COPY, PENDING } from "../../lib/projects.ts";
 import { useUser } from "../../session.tsx";
-import { ClientCarePlans } from "../care/client-tab.tsx";
-import { ClientDocuments } from "../documents/client-tab.tsx";
-import { ClientInvoices } from "../invoices/client-tab.tsx";
-import { ClientProjects } from "../projects/client-tabs.tsx";
-import { FilesPanel } from "../projects/files.tsx";
-import { Activity } from "./activity.tsx";
-import { Contacts } from "./contacts.tsx";
 import { LegalHoldBanner } from "./legal-hold.tsx";
 import { Overview } from "./overview.tsx";
 import { ClientsGate, CRUMBS } from "./parts.tsx";
-import { ClientRequests } from "./requests.tsx";
-import { StatementTab } from "./statement.tsx";
+
+// admin-10 b3 (NFR-3): every tab but the first loads when it is first opened
+const ClientCarePlans = lazyNamed(() => import("../care/client-tab.tsx"), "ClientCarePlans");
+const ClientDocuments = lazyNamed(() => import("../documents/client-tab.tsx"), "ClientDocuments");
+const ClientInvoices = lazyNamed(() => import("../invoices/client-tab.tsx"), "ClientInvoices");
+const ClientProjects = lazyNamed(() => import("../projects/client-tabs.tsx"), "ClientProjects");
+const FilesPanel = lazyNamed(() => import("../projects/files.tsx"), "FilesPanel");
+const Activity = lazyNamed(() => import("./activity.tsx"), "Activity");
+const Contacts = lazyNamed(() => import("./contacts.tsx"), "Contacts");
+const ClientRequests = lazyNamed(() => import("./requests.tsx"), "ClientRequests");
+const StatementTab = lazyNamed(() => import("./statement.tsx"), "StatementTab");
 
 export function Component() {
   const { id = "" } = useParams();
@@ -182,45 +185,47 @@ function ClientView(props: {
           />
         ))}
       <Tabs label="Client sections" tabs={tabs} selected={tab} onSelect={select}>
-        {tab === "overview" ? (
-          <Overview
-            data={props.data}
-            drafts={props.drafts}
-            draft={props.draft}
-            reload={props.reload}
-            onStale={() => setSaveStale(true)}
-            onContacts={() => select("contacts")}
-            onStatement={() => select("statement")}
-          />
-        ) : tab === "contacts" ? (
-          <Contacts data={props.data} reload={() => props.reload()} />
-        ) : tab === "projects" ? (
-          <ClientProjects clientId={client.id} readOnly={props.data.anonymised} />
-        ) : tab === "files" ? (
-          <FilesPanel
-            scope={{ kind: "client", id: client.id }}
-            emptyText={COPY.clientFilesEmpty}
-            readOnly={props.data.anonymised}
-            held={client.legalHold === true}
-          />
-        ) : tab === "activity" ? (
-          <Activity clientId={client.id} contacts={props.data.contacts} />
-        ) : tab === "invoices" ? (
-          <ClientInvoices clientId={client.id} readOnly={props.data.anonymised} />
-        ) : tab === "statement" ? (
-          <StatementTab
-            clientId={client.id}
-            clientCode={client.code}
-            currency={client.currency}
-            anonymised={props.data.anonymised}
-          />
-        ) : tab === "requests" ? (
-          <ClientRequests clientId={client.id} />
-        ) : tab === "care-plans" ? (
-          <ClientCarePlans clientId={client.id} readOnly={props.data.anonymised} />
-        ) : (
-          <ClientDocuments clientId={client.id} readOnly={props.data.anonymised} />
-        )}
+        <LazyPart>
+          {tab === "overview" ? (
+            <Overview
+              data={props.data}
+              drafts={props.drafts}
+              draft={props.draft}
+              reload={props.reload}
+              onStale={() => setSaveStale(true)}
+              onContacts={() => select("contacts")}
+              onStatement={() => select("statement")}
+            />
+          ) : tab === "contacts" ? (
+            <Contacts data={props.data} reload={() => props.reload()} />
+          ) : tab === "projects" ? (
+            <ClientProjects clientId={client.id} readOnly={props.data.anonymised} />
+          ) : tab === "files" ? (
+            <FilesPanel
+              scope={{ kind: "client", id: client.id }}
+              emptyText={COPY.clientFilesEmpty}
+              readOnly={props.data.anonymised}
+              held={client.legalHold === true}
+            />
+          ) : tab === "activity" ? (
+            <Activity clientId={client.id} contacts={props.data.contacts} />
+          ) : tab === "invoices" ? (
+            <ClientInvoices clientId={client.id} readOnly={props.data.anonymised} />
+          ) : tab === "statement" ? (
+            <StatementTab
+              clientId={client.id}
+              clientCode={client.code}
+              currency={client.currency}
+              anonymised={props.data.anonymised}
+            />
+          ) : tab === "requests" ? (
+            <ClientRequests clientId={client.id} />
+          ) : tab === "care-plans" ? (
+            <ClientCarePlans clientId={client.id} readOnly={props.data.anonymised} />
+          ) : (
+            <ClientDocuments clientId={client.id} readOnly={props.data.anonymised} />
+          )}
+        </LazyPart>
       </Tabs>
     </>
   );

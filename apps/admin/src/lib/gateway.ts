@@ -12,6 +12,7 @@ import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { CARD_ZM, ZM } from "./copy-zm.ts";
 import { ZN_UI } from "./copy-zn.ts";
+import { REVIEW_CHANGED, reviewCountLabel } from "./gateway-nav.ts";
 import { blockerLine } from "./invoices.ts";
 import { MODE_LABELS, moneyText, payErrorText } from "./payments.ts";
 import { PORTAL_ORIGIN } from "./portal-origin.ts";
@@ -240,7 +241,7 @@ export const GW_UI = {
     n === 1 ? "A payment on this document needs review." : `${n} payments on this document need review.`,
   openReview: "Open Needs review",
   /** The count's words for screen readers (the tab badge and the nav item). */
-  reviewCount: (n: number) => (n === 1 ? "1 needs review" : `${n} need review`),
+  reviewCount: reviewCountLabel,
   colArrived: "Arrived",
   colReason: "Reason",
   colClient: "Client",
@@ -266,8 +267,8 @@ export const GW_UI = {
   keysFromFinance: "Read from the Worker that holds the keys.",
 } as const;
 
-/** A window event the Needs review tab sends after a change, so the nav count reads again. */
-export const REVIEW_CHANGED = "ta:review-changed";
+/** A window event the Needs review tab sends after a change, so the nav count reads again (lib/gateway-nav.ts, the shell's small module). */
+export { REVIEW_CHANGED };
 
 /**
  * P7 A2.5: Settings › Gateways' "Before going live" text, staff only. Builder's draft for the lead (run file docs/runs/p7-payments.md, Builder report 2), in

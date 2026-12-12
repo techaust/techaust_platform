@@ -31,7 +31,7 @@ import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
 import { SIGN_OUT_FAILED, SIGNED_OUT } from "../lib/copy-zw.ts";
 import { ROLE_LABELS } from "../lib/format.ts";
-import { GW_UI, REVIEW_CHANGED } from "../lib/gateway.ts";
+import { REVIEW_CHANGED, reviewCountLabel } from "../lib/gateway-nav.ts";
 import { requestsApi } from "../lib/m71-api.ts";
 import { useSession, useUser } from "../session.tsx";
 
@@ -266,7 +266,7 @@ export function Component() {
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {
     ...(reviewCount > 0
-      ? { payments: { text: count(reviewCount), label: GW_UI.reviewCount(reviewCount) } }
+      ? { payments: { text: count(reviewCount), label: reviewCountLabel(reviewCount) } }
       : {}),
     ...(requestCount > 0
       ? { requests: { text: count(requestCount), label: ZR_NAV.count(requestCount) } }
