@@ -6,6 +6,7 @@ import timeExportSource from "../routes/time/export.tsx?raw";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
 import { PREFS_UNSAVED_WHAT } from "./copy-zw.ts";
 import { moneyText } from "./format.ts";
+import { APP_TITLE, pageTitle } from "./page-title.ts";
 
 const sources = import.meta.glob(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts"], {
   query: "?raw",
@@ -96,5 +97,18 @@ describe("D20: Your account › Notifications guards unsaved changes", () => {
       "<UnsavedChangesGuard dirty={dirty && !busy && !stale} what={PREFS_UNSAVED_WHAT} />",
     );
     expect(PREFS_UNSAVED_WHAT).toBe("your notification settings");
+  });
+});
+
+describe("L1: every screen names itself in the browser's tab", () => {
+  it("'{screen} · TecHaust Admin', the app's name alone with no title", () => {
+    expect(pageTitle("Invoices")).toBe("Invoices · TecHaust Admin");
+    expect(pageTitle("TH/INV/2627/0002")).toBe("TH/INV/2627/0002 · TecHaust Admin");
+    expect(pageTitle("  ")).toBe(APP_TITLE);
+  });
+
+  it("PageHeader and Card, the only places an h1 is drawn, set it from their title", () => {
+    for (const path of ["../components/display.tsx", "../components/ui.tsx"])
+      expect(sources[path], path).toContain("useEffect(() => setPageTitle(props.title), [props.title]);");
   });
 });
