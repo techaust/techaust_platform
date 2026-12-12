@@ -252,6 +252,14 @@ function Colleagues(props: { organisation: string; people: Profile["colleagues"]
 
 // ---- Requests -------------------------------------------------------------------------------------------------------------------------------------------
 
+/**
+ * P-C16: the sent notice takes focus when it appears, on the next frame (the dialog closing in the same change still holds the page inert); the dialog
+ * then leaves that focus where it is.
+ */
+const focusOnShow = (el: HTMLElement | null) => {
+  if (el) requestAnimationFrame(() => el.focus());
+};
+
 function Requests(props: { first: RequestItem[]; next: string | null }) {
   const id = useId();
   const [items, setItems] = useState(props.first);
@@ -267,7 +275,6 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
   };
   /** X7: the notice after a request is sent, with its reply date when it has one (07-ZR C1). */
   const [sent, setSent] = useState<string | null>(null);
-  const sentRef = useRef<HTMLDivElement>(null);
   async function more() {
     if (!next) return;
     setBusy(true);
@@ -302,7 +309,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
         </button>
       </div>
       {sent && (
-        <div ref={sentRef} tabIndex={-1} className="m71-sent">
+        <div ref={focusOnShow} tabIndex={-1} className="m71-sent">
           <Notice tone="success">{sent}</Notice>
         </div>
       )}
@@ -335,7 +342,6 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
                   ? ZX_COPY.requestSentBy(istDayText(r.replyBy))
                   : ZX_COPY.requestSent,
               );
-              requestAnimationFrame(() => sentRef.current?.focus());
             }}
           />
         )}
