@@ -3,12 +3,15 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  bareScanOf,
   budgetProblems,
   explainSweep,
+  fullScanOf,
+  fullScanTables,
   type Invocation,
   invocation,
   LIMITS,
+  planNames,
+  sweepSummary,
   takeInvocations,
   takeSql,
 } from "../../../packages/testing/src/budget.ts";
@@ -89,16 +92,66 @@ describe("the counting env (M7.5 L18)", () => {
   });
 });
 
-describe("the EXPLAIN sweep (M7.5 L18)", () => {
-  it("reads a bare scan of a real table, not an index search, a CTE or a subquery", () => {
-    const tables = new Set(["clients", "leads"]);
-    expect(bareScanOf("SCAN clients", tables)).toBe("clients");
-    expect(bareScanOf("SCAN leads AS l", tables)).toBe("leads");
-    expect(bareScanOf("SCAN clients USING INDEX clients_by_name", tables)).toBeNull();
-    expect(bareScanOf("SCAN clients USING COVERING INDEX x", tables)).toBeNull();
-    expect(bareScanOf("SEARCH clients USING INTEGER PRIMARY KEY (rowid=?)", tables)).toBeNull();
-    expect(bareScanOf("SCAN recent", tables)).toBeNull();
-    expect(bareScanOf("SCAN CONSTANT ROW", tables)).toBeNull();
+describe("the EXPLAIN sweep (M7.5 L18, perf-10 finding 4)", () => {
+  const tables = new Set(["clients", "leads", "documents", "payments"]);
+  const scanOf = (detail: string, sql = "", plan: string[] = []) =>
+    fullScanTables(detail, planNames(sql, tables, plan), tables)?.tables ?? null;
+
+  it("reads a full scan: bare, or an index scan with no constraint; never a SEARCH or a constant row", () => {
+    expect(fullScanOf("SCAN clients")).toEqual({ name: "clients", via: "none" });
+    // SQLite >= 3.36 prints only the alias; the pre-3.36 form `SCAN leads AS l` names the table.
+    expect(fullScanOf("SCAN d")).toEqual({ name: "d", via: "none" });
+    expect(fullScanOf("SCAN leads AS l")).toEqual({ name: "leads", via: "none" });
+    expect(fullScanOf("SCAN clients USING INDEX clients_by_name")).toEqual({ name: "clients", via: "index" });
+    expect(fullScanOf("SCAN c USING COVERING INDEX x")).toEqual({ name: "c", via: "index" });
+    expect(fullScanOf("SEARCH clients USING INTEGER PRIMARY KEY (rowid=?)")).toBeNull();
+    expect(fullScanOf("SEARCH d USING INDEX documents_by_status (status=?)")).toBeNull();
+    expect(fullScanOf("SCAN CONSTANT ROW")).toBeNull();
+    expect(fullScanOf("USE TEMP B-TREE FOR ORDER BY")).toBeNull();
+  });
+
+  it("resolves the plan's alias to its table through the statement's FROM and JOIN", () => {
+    const sql = "SELECT d.id FROM documents d JOIN clients AS c ON c.id = d.client_id WHERE d.status = ?1";
+    expect(scanOf("SCAN d", sql)).toEqual(["documents"]);
+    expect(scanOf("SCAN c USING COVERING INDEX clients_by_name", sql)).toEqual(["clients"]);
+    // A bare table name is its own alias; the pre-3.36 form still resolves.
+    expect(scanOf("SCAN clients", "SELECT id FROM clients")).toEqual(["clients"]);
+    expect(scanOf("SCAN leads AS l", "SELECT l.id FROM leads l")).toEqual(["leads"]);
+    // UPDATE and DELETE targets, a comma join, quoted names.
+    expect(scanOf("SCAN p", "UPDATE payments AS p SET x = 1 WHERE p.y = ?1")).toEqual(["payments"]);
+    expect(scanOf("SCAN documents", "DELETE FROM documents WHERE x = ?1")).toEqual(["documents"]);
+    expect(scanOf("SCAN l", 'SELECT 1 FROM clients c, "leads" l WHERE l.x = c.y')).toEqual(["leads"]);
+    // One alias for two tables in different parts of a statement stands for both.
+    const twice = "SELECT (SELECT 1 FROM leads x WHERE x.a = ?1), (SELECT 1 FROM clients x WHERE x.b = ?2)";
+    expect(scanOf("SCAN x", twice)?.sort()).toEqual(["clients", "leads"]);
+    // Keywords after a table name are not aliases.
+    expect(planNames("SELECT id FROM leads WHERE id = ?1 ORDER BY id", tables).has("WHERE")).toBe(false);
+  });
+
+  it("never reads a CTE or a subquery as a table, even one named like a table", () => {
+    const cte = "WITH recent AS (SELECT id FROM leads WHERE id = ?1) SELECT r.id FROM recent r";
+    expect(scanOf("SCAN r", cte)).toBeNull();
+    expect(scanOf("SCAN recent", cte)).toBeNull();
+    // A CTE that shadows a table's name, and a recursive CTE with its column list.
+    expect(scanOf("SCAN clients", "WITH clients AS (SELECT 1 AS id) SELECT id FROM clients")).toBeNull();
+    expect(
+      scanOf(
+        "SCAN n",
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5) SELECT i FROM n",
+      ),
+    ).toBeNull();
+    // A subquery's alias is a CO-ROUTINE or MATERIALIZE name in the plan.
+    const sub = "SELECT x.id FROM (SELECT id FROM leads WHERE id = ?1) x";
+    expect(
+      scanOf("SCAN x", sub, [
+        "CO-ROUTINE x",
+        "SEARCH leads USING INDEX sqlite_autoindex_leads_1 (id=?)",
+        "SCAN x",
+      ]),
+    ).toBeNull();
+    expect(scanOf("SCAN leads", sub, ["MATERIALIZE leads"])).toBeNull();
+    // A name that is neither mapped nor a table.
+    expect(scanOf("SCAN recent")).toBeNull();
   });
 
   it("fails a bare scan and passes an indexed read, on the real schema", async () => {
@@ -111,5 +164,28 @@ describe("the EXPLAIN sweep (M7.5 L18)", () => {
     expect(r.checked).toBe(2);
     expect(r.problems).toHaveLength(1);
     expect(r.problems[0]).toMatch(/^SCAN leads \(no index\) in: SELECT id FROM leads WHERE message LIKE/);
+  });
+
+  it("flags an aliased bare scan and an unconstrained covering-index scan, not a CTE; counts what it could not plan", async () => {
+    const sql = new Map<string, unknown[]>([
+      // SQLite prints `SCAN l` here (the alias only), which the old reader never flagged.
+      ["SELECT l.id FROM leads l WHERE l.message LIKE ?1", ["%x%"]],
+      // A count reads the smallest index whole: `SCAN leads USING COVERING INDEX …`, no constraint.
+      ["SELECT COUNT(*) AS n FROM leads", []],
+      // A materialised CTE read whole by its alias: `MATERIALIZE recent`, then `SCAN r`; the CTE's own read is an indexed SEARCH.
+      ["WITH recent AS MATERIALIZED (SELECT id FROM leads WHERE id = ?1) SELECT r.id FROM recent r", ["l_1"]],
+      ["SELECT id FROM no_such_table", []],
+    ]);
+    const r = await explainSweep(env.DB, sql);
+    expect(r.checked).toBe(3);
+    expect(r.skipped).toBe(1);
+    expect(r.problems).toHaveLength(2);
+    expect(r.problems[0]).toMatch(/^SCAN leads AS l \(no index\) in: SELECT l\.id FROM leads l/);
+    expect(r.problems[1]).toMatch(
+      /^SCAN leads \(index scan with no constraint, every row\) in: SELECT COUNT/,
+    );
+    expect(sweepSummary(r)).toBe(
+      "3 statements planned, 1 skipped (the planner could not read them with their first bound values), 2 full scans not allowed",
+    );
   });
 });
