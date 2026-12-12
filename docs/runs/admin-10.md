@@ -488,6 +488,10 @@ Note: the shared 5-hour usage was at 96 % when this pass started; findings are s
 - Keyboard: the refund dialog's Tab order is logical (amount, way, reference, date, date button, paid-to, reason, note, Cancel, Refund) and wraps through the dialog; focus rings visible in dark at 375; Escape closes (first pass).
 - Gateways screen: three providers, keys "Configured", the last verified webhook time from the real local hooks, live locked.
 
+### From the main session's review of the PC branch (2026-12-12, after 17:25 IST)
+- **P1 NFR-3 (medium): the admin's first-visit JavaScript is over 250 KB gzipped.** Measured on an older build: the `index.html` entry 119,792 bytes, plus the shell chunk every signed-in page loads 225,032, plus the dashboard (the landing page) **259,942**. The PC's new gate in `scripts/worker-budget.mjs` measures entry + shell + the heaviest route and fails over 250,000; admin starts with an allow-list entry that expires in 30 days. Fix in stream A: code-split the heavy parts of the shell and the dashboard (charts, dialogs, rarely used panels load on demand) until the landing route **and** the heaviest route are under 250,000, without removing features; when the PC's PR is on `main`, remove admin's allow-list entry in this PR (the main session sends the file name). Builder step b3.
+- **P2 refund status lists:** `apps/admin/worker/refunds.ts:128` and `apps/admin/worker/gateway/refund-events.ts:44` use core `OPEN_REFUND_STATUSES` or a test pins them to it (joins Q3).
+
 ### Code read, part 1 (C1–C27): reviewer claude-opus-5-5/high, 2026-12-12, on e4902fc6
 
 Base: design/admin-10 (origin/main e4902fc6 + run file), read-only. Paths are under `apps/admin/src/` unless stated.
