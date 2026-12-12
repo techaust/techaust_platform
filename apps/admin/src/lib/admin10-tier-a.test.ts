@@ -4,7 +4,7 @@
 // finds its own audit row past the first page (D22). Pure helpers, and the screens' wiring read as text. Invented ids and names.
 import { describe, expect, it } from "vitest";
 import deedsWorker from "../../worker/deeds.ts?raw";
-import { type AuditEntry, RequestError, type RequestView } from "../api.ts";
+import { type AuditEntry, RequestError } from "../api.ts";
 import clientDataTools from "../routes/clients/data-tools.tsx?raw";
 import leadDataTools from "../routes/leads/data-tools.tsx?raw";
 import clientCredit from "../routes/payments/client-credit.tsx?raw";
@@ -15,7 +15,9 @@ import recordDialog from "../routes/payments/record-dialog.tsx?raw";
 import refundDialog from "../routes/payments/refund-dialog.tsx?raw";
 import refundParts from "../routes/payments/refund-parts.tsx?raw";
 import deedSource from "../routes/projects/deed.tsx?raw";
+import { extensionLetterFailed } from "./copy-zw.ts";
 import { DEED_COPY } from "./deeds.ts";
+import type { RequestView } from "./m74-api.ts";
 import { isStaleVersion, PAY_ERRORS, payErrorText, withChosen } from "./payments.ts";
 import { refundAvailableMinor } from "./refunds-api.ts";
 import { ERASURE_PAGE_LIMIT, readErasures } from "./requests.ts";
@@ -192,5 +194,23 @@ describe("D22: an erasure request finds its own audit row past the first page", 
     });
     expect(items).toEqual([]);
     expect(n).toBe(ERASURE_PAGE_LIMIT * 2); // both actions, each to the limit
+  });
+});
+
+describe("D8: a bank letter that didn't upload after the extension saved is an error, in 07-ZW S6's words", () => {
+  it("the reason ends with one full stop, never two", () => {
+    expect(extensionLetterFailed("The file is larger than 5 MB.")).toBe(
+      "Extension saved, but the bank's letter didn't upload: The file is larger than 5 MB. Attach it again from the extension.",
+    );
+    expect(extensionLetterFailed("The gateway didn't answer. Try again")).toBe(
+      "Extension saved, but the bank's letter didn't upload: The gateway didn't answer. Try again. Attach it again from the extension.",
+    );
+    expect(extensionLetterFailed("Done?")).toContain("Done? Attach");
+  });
+
+  it("the panel toasts it as an error, and a saved letter as before", () => {
+    expect(panel).toContain('else props.onDone(extensionLetterFailed(letterFailed), "error");');
+    expect(panel).toContain("if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);");
+    expect(panel).toContain("onDone={(t, tone) => done(t, tone)}");
   });
 });

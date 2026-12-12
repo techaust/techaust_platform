@@ -35,7 +35,7 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
+import { extensionLetterFailed, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import {
   GW_UI,
@@ -213,9 +213,9 @@ function LedgerPanel(props: {
   // Code review finding 1: only what the confirmed payments can give back; the TDS part of an excess stays as refund due.
   const canMove = live && allowed(role, "payments.applyCredit") && p.releasableMinor > 0;
   const canCert = allowed(role, "payments.attachProof") && !v.client.anonymised;
-  const done = (text: string) => {
+  const done = (text: string, tone: "success" | "error" = "success") => {
     setDialog(null);
-    toast("success", text);
+    toast(tone, text);
     props.onChanged();
   };
   const cur = p.currency;
@@ -455,7 +455,7 @@ function LedgerPanel(props: {
           documentId={v.id}
           femaDue={p.realisation.femaDue}
           onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
+          onDone={(t, tone) => done(t, tone)}
         />
       )}
       {dialog && typeof dialog === "object" && "letter" in dialog && (
@@ -1042,7 +1042,7 @@ function ExtendDialog(props: {
   documentId: string;
   femaDue: string;
   onClose: () => void;
-  onDone: (toast: string) => void;
+  onDone: (toast: string, tone?: "success" | "error") => void;
 }) {
   const [date, setDate] = useState("");
   const [ref, setRef] = useState("");
@@ -1067,7 +1067,8 @@ function ExtendDialog(props: {
         extendedTo: date,
         bankRef: ref.trim(),
       });
-      let said: string = PAY_UI.extensionSaved;
+      // admin-10 D8: the extension saved but its letter didn't upload: an error, in 07-ZW S6's words (never a green "Extension saved." with the error inside)
+      let letterFailed: string | null = null;
       if (file) {
         try {
           await uploadPaymentDoc(
@@ -1077,10 +1078,11 @@ function ExtendDialog(props: {
             () => {},
           );
         } catch (err) {
-          said = `${said} ${payErrorText(err)}`;
+          letterFailed = payErrorText(err);
         }
       }
-      props.onDone(said);
+      if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);
+      else props.onDone(extensionLetterFailed(letterFailed), "error");
     } catch (err) {
       setFailure(payErrorText(err));
       refusal.show();
