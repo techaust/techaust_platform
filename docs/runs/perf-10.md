@@ -117,3 +117,35 @@ Items 4 to 6 are bounded by the number of export invoices (a subset of documents
 **Not verified:** the staging and production deploys of the minified website Worker (not run, hosted); the `taExplain` suite meta reaching a JSON report (Vitest writes test meta there; file meta was not checked). The admin and jobs full suites were not re-run whole after the two load timeouts.
 
 **Open for the lead:** the six pending reads above (index, counter or bounded-window design, and the analyst's check for any migration). Option to consider: teach the sweep that an unconstrained scan of a partial index reads only its subset (today each partial index is named in the allow-list).
+
+## Analyst's plan for the six reads (2026-12-13; draft checked and finalised by the lead)
+
+Opus 5.5, high; skills `cloudflare:workers-best-practices` (D1 rows read and written, not Worker CPU, are the cost). Read-only; no EXPLAIN run: every "after" plan and estimate is for the builder to measure.
+
+| # | Read | Decision | Change |
+|---|---|---|---|
+| 1 | `apps/admin/worker/leads.ts:461` board counts | keep | Reads every live lead once through the covering `leads_stage_activity` (no temp B-tree); live leads are bounded by the 12-month `lead.purge` plus converted leads (≤ clients). Re-word the allow reason with a measured figure; new rows-read test of GET /leads/board at 1,000 leads. |
+| 2 | `packages/db/src/reports.ts:1103` REVENUE_CLIENTS_SQL (C2) | keep (already decided: M7.3 B3 triage, 2026-11-06) | Re-word the allow reason: sorted by a computed total, so every client; 15,200 measured at 2,000 clients, cap 15,500 (`C2_AT_2000`). |
+| 3 | `reports.ts:1155` AGEING_PAGE_SQL | partial index + walk rewrite | `documents_owed_client` on (`client_id`) WHERE `type in ('tax_invoice','export_invoice','debit_note') and status in ('issued','partially_paid','partially_credited') and balance_minor > 0 and voided_at is null` (IN lists in exactly the order of `DEBIT_DOCS` and `OPEN_STATUSES`); the client walk becomes `SELECT DISTINCT o.client_id FROM documents o INDEXED BY documents_owed_client WHERE owedRow(o) [AND o.client_id > ?2] ORDER BY o.client_id LIMIT 51`, then `clients` by primary key; the rest unchanged. |
+| 4–6 | `EXPORT_STAGE_COUNTS_SQL` (:596), `EXPORT_NEXT_SQL` (:615), `REALISATION_PAGE_SQL` "open" (:135) | partial index + two disjoint arms | `documents_export_open` on (`issue_date`, `id`) WHERE `frozen_at is not null and type = 'export_invoice' and voided_at is null and (balance_minor > 0 or paid_minor < total_minor)`. Arm 1 walks that index; arm 2 is the LUT exports outside it that a proof-awaited Stripe/PayPal payment holds money on (`payments_proof_awaited` → `payment_allocations_payment` → documents by id; `supply_type = 'export_lut' AND NOT open`). `UNION ALL`; `LIMIT -1` on the derived tables so the stage expression is computed once. Read 6 keeps full columns in each arm so the left arm stops at 51. Why it's enough: `notRealisedSql` = balance > 0 OR paid + reductions < total OR (LUT AND proofMissing), reductions > 0, so the only export outside the index that isn't realised is LUT with a proof-awaited payment: exactly arm 2. `show=all` unchanged. |
+
+**The gap this closes:** `stageOpenSql` keeps every LUT export forever, and the realisation "open" page walks oldest first past every realised export, so all three export reads grow with every export ever issued; the dashboard stress fixture had no settled exports, so ≤ 9,000 was never measured with export history.
+
+**Migration:** `0090_perf10_indexes.sql` (no branch is past 0089), two `CREATE INDEX` only, from two `index()` lines in `packages/db/src/schema/documents.ts` next to `documents_export_issued`; `drizzle-kit generate --name perf10_indexes`. No table, column or trigger; nothing for `BACKUP_SCOPE`. Write cost: +1 index row at an export's or owed document's issue and its recomputes, −1 when settled or voided.
+
+**Tests:**
+- new `packages/db/test/perf10-indexes.test.ts`: the DDL from `sqlite_master`; the IN lists equal `DEBIT_DOCS` and `OPEN_STATUSES`; equivalence of each new statement with a test-only `/* @__PURE__ */` twin of today's text (`EXPORT_NEXT_FULL_SQL`, `REALISATION_OPEN_FULL_SQL(after)`, `AGEING_PAGE_WALK_SQL(after)`; `EXPORT_STAGE_COUNTS_GROUPED_SQL` exists) for a set of `today`s and across keyset pages, on: open export; settled LUT with a proof-awaited Stripe payment; settled LUT with proof on file; the same with the payment released; credited export short of total; short export with a reduction; voided export; export refunded after settlement; debit note; client with only paid documents;
+- `packages/db/test/dashboard-one-pass.test.ts:408-428`: index `documents_export_open`, documents read once per arm, no GROUP BY, `(CO-ROUTINE|MATERIALIZE) sg`, `realisation_extensions` ≤ the grouped twin's;
+- `reports-v2-scale.test.ts`: keep ageing ≤ 4,500 / 6,500, re-measure; 2,000 clients with 20 owing: rows independent of idle clients (± 5);
+- an export-history case: 1,000 settled exports (half LUT with proof on file), 50 open, 5 proof-awaited: before and after measured, after independent of the settled count;
+- `meta.rows_written` of an invoice issue, an export issue and a payment confirm, before and after (recorded, not pinned);
+- re-run unchanged: `apps/admin/worker/dashboard-finance.test.ts` (≤ 130 and ≤ 9,000), `dashboard-stress`, `reports-stress`, `reports-ageing`, `packages/db/test/refund-statements.test.ts`, `ledger-early-check`, `apps/jobs/test/reports-b.test.ts`.
+
+**Allow-list (`packages/testing/src/budget.ts`):** remove the four "perf-10: index pending" entries for ageing and the three `documents_export_issued` statements; add `{table: "documents", index: "documents_export_open"}` and `{table: "documents", index: "documents_owed_client"}` with reasons; re-word 1 and 2; `apps/jobs/test/budget.test.ts:216-220` asserts no reason starts "perf-10: index pending".
+
+**Warm fixtures:** `apps/admin/worker/warm-fixtures/invoices.ts` (the dashboard) must be regenerated with `node scripts/cpu-probe.mjs --write-fixtures` after building admin and jobs.
+
+**Lead's decisions (2026-12-13):**
+- **Q1:** the PC builder writes the leads-board test and regenerates the warm fixture (a new test file and generated files only); admin-10 is told, and whichever branch merges second regenerates again.
+- **Q2:** the jobs alert scan `REALISATION_SCAN_SQL` stays out of this task: it runs once a day, is bounded by date and wasn't flagged; a follow-up in 12.
+- **Q3:** ageing takes the index: its cost then follows owed documents, not every client ever.
