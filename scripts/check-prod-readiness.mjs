@@ -54,8 +54,9 @@ export function checkSiteConfig(siteTs, companyTs = "") {
 }
 
 /**
- * The launch day (site.launchDate) must be set, and every legal page's `effective` in content/legal.ts must equal it
- * (owner, 2026-10-22: the effective date is the launch day). `legalTs` is the text of apps/web/src/content/legal.ts.
+ * The launch day (site.launchDate) must be set, and no legal page's `effective` in content/legal.ts may be before it
+ * (owner, 2026-10-22: the effective date is the launch day). A page changed after launch takes its change day as its
+ * effective date (Lead, 2026-12-12), so a later date passes. `legalTs` is the text of apps/web/src/content/legal.ts.
  */
 export function checkLaunchDate(siteTs, legalTs) {
   const launch = readSiteString(siteTs, "launchDate").trim();
@@ -68,10 +69,11 @@ export function checkLaunchDate(siteTs, legalTs) {
     return [
       "No `effective` dates found in apps/web/src/content/legal.ts (the readiness check cannot read them).",
     ];
-  const wrong = [...new Set(dates.filter((d) => d !== launch))];
+  // ISO dates (YYYY-MM-DD) compare correctly as strings; a malformed one is caught by the web build's schema.
+  const wrong = [...new Set(dates.filter((d) => d < launch))];
   return wrong.length
     ? [
-        `Legal page effective date(s) ${wrong.join(", ")} differ from site.launchDate ${launch}: the lead sets both to the launch day before production.`,
+        `Legal page effective date(s) ${wrong.join(", ")} are before site.launchDate ${launch}: the lead sets each to the launch day, or to the day of a later change.`,
       ]
     : [];
 }

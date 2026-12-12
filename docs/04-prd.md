@@ -30,7 +30,7 @@
 | Q-B16 | Case studies | You fill in 2–3 briefs (template in [07 §6](07-content.md)), and I write them up. Missing ones show an honest "coming soon". |
 | Assets | Logo / photo / bio | Logo: superseded by the new identity "Patina" (M1.1, [ADR 0013](adr/0013-new-brand-identity.md)). Headshot and bio at the website milestone. |
 | Contact | Public contact | **WhatsApp business number** (you'll provide it), with a reply promise of **within 1 business day (Mon–Sat, 10:00–19:00 IST)**. Address shown as **"Balurghat, West Bengal, India"** in the header, footer, schema and Google profile. The **full postal address** appears only on the Contact page and the legal pages (Razorpay checklist and SPDI/E-Commerce rules, VERIFY WITH CA/LEGAL). |
-| Identity | Legal pages | "TecHaust Technologies, a sole proprietorship based in Balurghat, West Bengal". **Grievance Officer: Rupak Sarkar, Founder** (`privacy@` / `grievance@` alias). **No GSTIN on the website** (invoices only). |
+| Identity | Legal pages | "TecHaust Technologies, a sole proprietorship based in Balurghat, West Bengal". **Grievance Officer: Rupak Sarkar, Founder and CEO** (`privacy@` / `grievance@` alias). **No GSTIN on the website** (invoices only). |
 | Blog | Launch posts | **3 articles** drafted by me and reviewed by you |
 | Q-S3 | Care-plan SLAs | **Business hours only:** Essential 2 business days · Growth 1 business day · Scale 4 business hours (critical). Out-of-hours cover is quoted separately. |
 | Team | About page | Founder profile + team described **by role**, with no names or photos until each person agrees |

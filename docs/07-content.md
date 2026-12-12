@@ -466,7 +466,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Meta:** "About TecHaust Technologies | Senior software studio, India" · "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad."
 - **H1:** "A small senior team, by design"
 - **Story (draft, 🟧 OWNER reviews):** "TecHaust Technologies is a software and AI automation studio in Balurghat, West Bengal. We've delivered 20+ projects (business web apps, SaaS products, automations and mobile apps) for clients in India and abroad. We stay deliberately small: a few senior people who build carefully, explain clearly, and look after what they ship."
-- **Founder:** headshot ✅ (2026-11-04) · "**Rupak Sarkar**, Founder" · bio ✅ (approved 2026-11-07; `site.founderBio`) · LinkedIn link ✅ (2026-10-23)
+- **Founder:** headshot ✅ (2026-11-04) · "**Rupak Sarkar**, Founder and CEO" · bio ✅ (approved 2026-11-07; `site.founderBio`) · LinkedIn link ✅ (2026-10-23)
   - **Bio (approved word for word by the owner, 2026-11-07; first person, two paragraphs):**
     > I started TecHaust Technologies in Balurghat, West Bengal, on 29 June 2019, a year after finishing my BCA at MAKAUT. I’ve built software for a living ever since, and I still lead every client project myself, from the first scoping call to the day it goes live, with our senior team alongside.
     >

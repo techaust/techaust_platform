@@ -20,7 +20,7 @@ describe("POSTAL_ADDRESS (P7-C)", () => {
   it("fills the Rule 9 block word for word as 07-A §8 (the bold name is the template's, not the text's)", () => {
     const section8 = read("../../../docs/07-content-appendix/A-legal-pages.md");
     const line =
-      "**Rupak Sarkar**, Founder, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.";
+      "**Rupak Sarkar**, Founder and CEO, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.";
     expect(section8).toContain(line);
     expect(APPROVED_07ZR).toBe(true);
     expect(RULE9_BLOCK(POSTAL_ADDRESS)).toBe(

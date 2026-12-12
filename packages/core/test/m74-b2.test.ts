@@ -195,7 +195,7 @@ describe("07-A §3 and 07-ZR", () => {
     expect(NEW_KIND_LABELS.nomination).toBe(`${mark}Nominate someone to act for me`);
     expect(REQUEST_KIND_LABELS.data_access).toBe("Get a copy of my personal data");
     expect(RULE9_BLOCK("1 Road, Balurghat")).toBe(
-      `${mark}Rupak Sarkar, Founder, TecHaust Technologies · privacy@techaust.com · 1 Road, Balurghat.`,
+      `${mark}Rupak Sarkar, Founder and CEO, TecHaust Technologies · privacy@techaust.com · 1 Road, Balurghat.`,
     );
     expect(PRIVACY_KEYED_FORM_LINE.startsWith(mark)).toBe(true);
     expect(STAFF_COPY.legalHoldOn).not.toContain("[Placeholder]");

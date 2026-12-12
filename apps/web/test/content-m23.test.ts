@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
 import * as c from "../../../scripts/web-dist-checks.mjs";
 import { flags, site } from "../src/config/site";
+import { about } from "../src/content/company";
 import { legal } from "../src/content/legal";
 import { legalPages } from "../src/content/legal-pages";
 import { linkableServiceCodes } from "../src/content/services";
@@ -325,10 +326,11 @@ describe("accessibility statement version (07-A §8)", () => {
       { version: "0.2", date: "2026-10-22", note: "First published version." },
     ]);
     // 07-A v0.3 (2026-10-28) moved the privacy notice and the refund policy to 0.2; T6 (07-ZE, 2026-10-31) the website terms; the rest stay
-    // at 0.1, but Delivery, which T11 (07-ZE line 16) moved to 0.2 with the deed. The owner's copy of 2026-11-07 moved privacy and terms to 0.3.
-    expect(legal.privacy.version).toBe("0.3");
+    // at 0.1, but Delivery, which T11 (07-ZE line 16) moved to 0.2 with the deed. The owner's copy of 2026-11-07 moved privacy and terms to 0.3,
+    // and the Grievance Officer's title (owner, 2026-12-12) to 0.4.
+    expect(legal.privacy.version).toBe("0.4");
     expect(legal["refund-policy"].version).toBe("0.2");
-    expect(legal.terms.version).toBe("0.3");
+    expect(legal.terms.version).toBe("0.4");
     expect(legal["delivery-policy"].version).toBe("0.2");
   });
 });
@@ -357,8 +359,8 @@ describe("website terms 0.2 (07-ZE lines 13, 14, 15 and 6; T6) [WEB-LEGAL]", () 
 
   it("its version line and Changes entry are 07-ZE's, word for word", () => {
     expect(legal.terms).toEqual({
-      version: "0.3",
-      effective: "2026-11-08",
+      version: "0.4",
+      effective: "2026-12-12",
       changes: [
         { version: "0.1", date: "2026-10-22", note: "First published draft." },
         {
@@ -371,6 +373,7 @@ describe("website terms 0.2 (07-ZE lines 13, 14, 15 and 6; T6) [WEB-LEGAL]", () 
           date: "2026-11-07",
           note: "Removed the sentence about files you upload, as the client portal has no uploads.",
         },
+        { version: "0.4", date: "2026-12-12", note: "The Grievance Officer’s title is now Founder and CEO." },
       ],
     });
   });
@@ -413,7 +416,7 @@ describe("privacy 0.3 and terms 0.3 (the owner's copy, 2026-11-07: audit B3 M4, 
       "or, if you use the client portal, go to Profile, then Requests, and choose “New request”.",
     );
     expect(rights).not.toContain("Request my data");
-    expect(legal.privacy.changes.at(-1)).toEqual({
+    expect(legal.privacy.changes.find((c) => c.version === "0.3")).toEqual({
       version: "0.3",
       date: "2026-11-07",
       note: "What colleagues can see about you in the client portal; what we keep after you ask us to erase your data; how to make a request in the client portal.",
@@ -426,5 +429,26 @@ describe("privacy 0.3 and terms 0.3 (the owner's copy, 2026-11-07: audit B3 M4, 
     expect(portal).toMatch(
       /^Access is for authorised contacts of our clients\. Keep sign-in links private and don’t forward them\. \*\*Accepting/,
     );
+  });
+});
+
+describe("the founder's title (owner, 2026-12-12: Founder and CEO; privacy 0.4, terms 0.4) [WEB-LEGAL, WEB-ABOUT]", () => {
+  it("About names the founder as Founder and CEO", () => {
+    expect(about.founder).toEqual({ name: "Rupak Sarkar", role: "Founder and CEO" });
+  });
+
+  it("privacy and terms name the Grievance Officer with that title, and no longer as Founder alone", () => {
+    const privacy = JSON.stringify(legalPages.privacy);
+    const terms = JSON.stringify(legalPages.terms);
+    expect(privacy).toContain("Rupak Sarkar, Founder and CEO (Grievance Officer)");
+    expect(privacy).toContain("**Rupak Sarkar**, Founder and CEO, TecHaust Technologies");
+    expect(terms).toContain("Grievance Officer: Rupak Sarkar, Founder and CEO,");
+    for (const page of [privacy, terms]) expect(page).not.toMatch(/Sarkar(\*\*)?, Founder(?! and CEO)/);
+    for (const slug of ["privacy", "terms"] as const)
+      expect(legal[slug].changes.at(-1)).toEqual({
+        version: "0.4",
+        date: "2026-12-12",
+        note: "The Grievance Officer’s title is now Founder and CEO.",
+      });
   });
 });
