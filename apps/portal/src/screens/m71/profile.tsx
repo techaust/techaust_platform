@@ -8,12 +8,13 @@ import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Profile, type ProfileMe, portalApi, RequestError, type RequestItem } from "../../api.ts";
 import { Modal } from "../../components/dialog.tsx";
-import { MessageSquare, Plus, Users } from "../../components/icons.tsx";
+import { Archive, CheckCircle, Clock, MessageSquare, Plus, Users, XCircle } from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { COPY } from "../../copy.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import {
   DETAILS_MAX,
   DETAILS_REQUIRED,
@@ -133,6 +134,7 @@ function DetailsForm(props: { me: ProfileMe; onReload: () => void }) {
           void save();
         }}
       >
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <div className="field">
           <label htmlFor={`${id}-name`}>{ZP.name}</label>
           <input
@@ -189,13 +191,25 @@ function DetailsForm(props: { me: ProfileMe; onReload: () => void }) {
           </Notice>
         )}
         <div className="m71-actions">
-          <BusyButton type="submit" className="btn btn--primary" busy={busy} held={!changed}>
+          <BusyButton
+            type="submit"
+            className="btn btn--primary"
+            busy={busy}
+            held={!changed}
+            aria-describedby={!changed && !saved ? `${id}-save-hint` : undefined}
+          >
             {ZP.save}
           </BusyButton>
           <span className="m71-saved" role="status">
             {saved ? ZP.saved : ""}
           </span>
         </div>
+        {/* X10 (P-V23): why Save is held, while nothing has changed (after a save, "Saved." says it instead) */}
+        {!changed && !saved && (
+          <p className="hint m71-save-hint" id={`${id}-save-hint`}>
+            {ZX_COPY.saveHint}
+          </p>
+        )}
       </form>
     </section>
   );
@@ -242,7 +256,8 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
     setOpen(false);
     setRequestBusy(false);
   };
-  const [sent, setSent] = useState(false);
+  /** X7: the notice after a request is sent, with its reply date when it has one (07-ZR C1). */
+  const [sent, setSent] = useState<string | null>(null);
   const sentRef = useRef<HTMLDivElement>(null);
   async function more() {
     if (!next) return;
@@ -269,7 +284,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
           type="button"
           className="btn btn--secondary"
           onClick={() => {
-            setSent(false);
+            setSent(null);
             setOpen(true);
           }}
         >
@@ -279,7 +294,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       </div>
       {sent && (
         <div ref={sentRef} tabIndex={-1} className="m71-sent">
-          <Notice tone="success">{ZP.requestSent}</Notice>
+          <Notice tone="success">{sent}</Notice>
         </div>
       )}
       {items.length === 0 ? (
@@ -305,7 +320,11 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
             onSent={(r) => {
               setItems((was) => [r, ...was]);
               closeRequest();
-              setSent(true);
+              setSent(
+                typeof r.replyBy === "number"
+                  ? ZX_COPY.requestSentBy(istDayText(r.replyBy))
+                  : ZX_COPY.requestSent,
+              );
               requestAnimationFrame(() => sentRef.current?.focus());
             }}
           />
@@ -313,6 +332,14 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       </Modal>
     </section>
   );
+}
+
+/** P-V22 (docs/06 §5.5): a request's state carries an icon as well as its words: open waits (a clock), closed done, declined or just closed. */
+function RequestIcon(props: { open: boolean; outcome: string | null }) {
+  if (props.open) return <Clock size={16} />;
+  if (props.outcome === "done") return <CheckCircle size={16} />;
+  if (props.outcome === "declined") return <XCircle size={16} />;
+  return <Archive size={16} />;
 }
 
 function RequestRow({ r }: { r: RequestItem }) {
@@ -324,7 +351,10 @@ function RequestRow({ r }: { r: RequestItem }) {
         {r.details && <p className="m71-req__details">{r.details}</p>}
       </div>
       <div className="m71-req__state">
-        <span className={`spill ${s.open ? "spill--info" : "spill--muted"}`}>{s.text}</span>
+        <span className={`spill ${s.open ? "spill--info" : "spill--muted"}`}>
+          <RequestIcon open={s.open} outcome={r.outcome} />
+          {s.text}
+        </span>
         {s.outcome && <span className="m71-req__outcome">{s.outcome}</span>}
         {/* the day it was sent, while it is open (a closed one says its closing day instead) */}
         {s.open && <span className="m71-req__when">{istDayText(r.createdAt)}</span>}
@@ -393,8 +423,9 @@ function RequestForm(props: {
       }}
     >
       <div className="dialog__body m71-reqform">
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <fieldset className="radios" aria-describedby={errors.kind ? `${id}-kind-error` : undefined}>
-          <legend className="visually-hidden">{ZP.newRequest}</legend>
+          <legend>{ZX_COPY.requestQuestion}</legend>
           {KINDS.map((k, i) => (
             <label key={k} className="radio">
               <input
@@ -418,7 +449,10 @@ function RequestForm(props: {
           </p>
         )}
         <div className="field">
-          <label htmlFor={`${id}-details`}>{ZP.details}</label>
+          {/* X6: optional for a kind whose details aren't needed (until a kind is chosen, the plain label) */}
+          <label htmlFor={`${id}-details`}>
+            {kind !== null && !DETAILS_REQUIRED.has(kind) ? ZX_COPY.detailsOptional : ZP.details}
+          </label>
           <p className="hint" id={`${id}-details-hint`}>
             {ZP.detailsHint}
           </p>

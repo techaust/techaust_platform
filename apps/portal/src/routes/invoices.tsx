@@ -283,6 +283,7 @@ function DocumentScreen(props: {
             ways={ways}
             quiet={payPalRetryOf(payState) !== null}
             documentId={doc.id}
+            numberDisplay={doc.numberDisplay}
             proforma={doc.type === "proforma"}
             balanceMinor={doc.balanceMinor as number}
             minimumMinor={doc.online?.minimumMinor ?? null}

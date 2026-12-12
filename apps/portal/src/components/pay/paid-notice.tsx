@@ -8,6 +8,7 @@ import { NOTICE_NOTE_MAX } from "@techaust/core/portal";
 import { useEffect, useId, useRef, useState } from "react";
 import type { PaidNotice, PaidNoticeInput } from "../../api.ts";
 import { ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { todayIst } from "../../lib/invoices.ts";
 import { checkNotice, type NoticeErrors, noticeRefusal } from "../../lib/m71.ts";
 import { BusyButton } from "../busy-button.tsx";
@@ -127,6 +128,7 @@ function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolea
       }}
     >
       <div className="dialog__body pnotice">
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <p className="pnotice__hint">
           <Lock size={16} />
           <span id={`${id}-safe`}>{ZP.noCardHint}</span>

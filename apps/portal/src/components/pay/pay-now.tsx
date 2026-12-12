@@ -12,6 +12,7 @@ import { COPY } from "../../copy.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
 import { PAY_ZM } from "../../copy-zm.ts";
 import { PAY_ZN } from "../../copy-zn.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { moneyText } from "../../lib/money.ts";
 import {
   currencyOf,
@@ -24,7 +25,7 @@ import {
 } from "../../lib/pay.ts";
 import { BusyButton } from "../busy-button.tsx";
 import { Modal } from "../dialog.tsx";
-import { Lock } from "../icons.tsx";
+import { CreditCard, Lock, Wallet } from "../icons.tsx";
 import { FieldError, Notice } from "../ui.tsx";
 
 /** The words that differ by gateway (07-ZI lines 1, 8, 9; 07-ZM lines 1, 2, 3; 07-ZN lines 1, 2, 3). Everything else is 07-ZI's currency-neutral lines. */
@@ -58,7 +59,17 @@ type Props = {
   leave?: (url: string) => void;
   /** P-C2: the emailed "View & pay" page (a 404 is the link that ended; a 429 says to open the link again). */
   link?: boolean;
+  /** X9: the document's number, for the dialog's title "Pay {number}" (without one, the question is the title). */
+  numberDisplay?: string | null | undefined;
 };
+
+/** P-V18: each way to pay carries its own icon (a card for Stripe; a wallet for Razorpay's many ways and for PayPal). */
+const ICONS: Record<PayGateway, typeof Wallet> = { razorpay: Wallet, stripe: CreditCard, paypal: Wallet };
+
+function PayIcon({ provider }: { provider: PayGateway }) {
+  const I = ICONS[provider];
+  return <I size={20} />;
+}
 
 /** The button, and its dialog. */
 export function PayNow(props: Props) {
@@ -82,9 +93,15 @@ export function PayNow(props: Props) {
         data-gateway={props.provider}
         onClick={() => setOpen(true)}
       >
+        <PayIcon provider={props.provider} />
         {WORDS[props.provider].button}
       </button>
-      <Modal open={open} title={PAY_ZI.howMuch} onClose={close} busy={busy}>
+      <Modal
+        open={open}
+        title={props.numberDisplay ? ZX_COPY.payTitle(props.numberDisplay) : PAY_ZI.howMuch}
+        onClose={close}
+        busy={busy}
+      >
         {open && (
           <AmountForm
             {...props}
@@ -248,7 +265,8 @@ function AmountForm(
           )
         ) : canPart ? (
           <fieldset className="radios pay-choices">
-            <legend className="visually-hidden">{PAY_ZI.howMuch}</legend>
+            {/* X9: the question is the amount choice's own label (the dialog's title names the document) */}
+            <legend>{PAY_ZI.howMuch}</legend>
             <label className="radio">
               <input
                 type="radio"

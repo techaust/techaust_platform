@@ -63,10 +63,6 @@
   min-width: 0;
 }
 
-.m71-money__col .block__title .icon {
-  color: var(--color-text-accent);
-}
-
 .m71-rows {
   margin: 0;
   padding: 0;
@@ -537,11 +533,6 @@
   max-width: 36rem;
 }
 
-.m71-panel .block__title .icon,
-.m71-requests .block__title .icon {
-  color: var(--color-text-accent);
-}
-
 .m71-readonly__pair {
   display: grid;
   gap: var(--space-1);
@@ -574,6 +565,10 @@
 .m71-saved {
   color: var(--color-text-muted);
   font-weight: 560;
+}
+
+.m71-save-hint {
+  margin: var(--space-2) 0 0;
 }
 
 .m71-people {
@@ -732,4 +727,14 @@
 
 .m71-reqform .radios {
   margin-bottom: var(--space-5);
+}
+
+.m71-panel .block__title .icon,
+.m71-requests .block__title .icon {
+  color: var(--color-text-accent);
+}
+
+/* Last in the file (P-Q1): kept after every lower-specificity `.icon` rule so none sits below it. */
+.m71-money__col .block__title .icon {
+  color: var(--color-text-accent);
 }

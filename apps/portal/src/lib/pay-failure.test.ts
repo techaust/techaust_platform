@@ -99,7 +99,7 @@ describe("P-C2, P-C15 wiring [POR-06]", () => {
   });
 
   it("Pay, I've paid and New request pass their busy state to the Modal, so Escape can't close them mid-request", () => {
-    expect(src("pay-now.tsx")).toMatch(/<Modal [^>]*busy=\{busy\}/);
+    expect(src("pay-now.tsx")).toMatch(/<Modal\s[^>]*busy=\{busy\}/);
     expect(src("paid-notice.tsx")).toMatch(/<Modal [^>]*busy=\{busy\}/);
     expect(src("profile.tsx")).toMatch(/<Modal [^>]*busy=\{requestBusy\}/);
   });

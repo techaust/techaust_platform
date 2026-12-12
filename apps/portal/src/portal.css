@@ -2067,6 +2067,11 @@ textarea[aria-invalid="true"] {
   --tone: var(--color-warning);
 }
 
+/* Overdue (docs/06 §5.5, P-V5): Danger. */
+.spill--danger {
+  --tone: var(--color-danger);
+}
+
 .inv-table__link {
   display: inline-flex;
   align-items: center;
@@ -2205,7 +2210,7 @@ textarea[aria-invalid="true"] {
 }
 
 .inv-slip__late {
-  color: var(--color-warning);
+  color: var(--color-danger);
   font-weight: 600;
 }
 
@@ -2239,6 +2244,27 @@ textarea[aria-invalid="true"] {
   line-height: var(--text-display-2--line-height);
   font-weight: var(--text-display-2--font-weight);
   overflow-wrap: anywhere;
+}
+
+.inv-slip__money {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Q4 A (07-ZX X13): money on the way; the balance in body size, after the figures, beside the Processing pill's icon. */
+.inv-slip__after {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-slip__after .icon {
+  margin-top: 0.2em;
+  color: var(--color-warning);
 }
 
 .inv-slip__actions {
@@ -2281,10 +2307,6 @@ textarea[aria-invalid="true"] {
 
 .inv-pay {
   max-width: var(--container-prose);
-}
-
-.inv-pay .block__title .icon {
-  color: var(--color-text-accent);
 }
 
 .inv-pay__ref {
@@ -2485,19 +2507,26 @@ textarea[aria-invalid="true"] {
   margin: 0 0 var(--space-2);
 }
 
+/* An amount with its currency sign inside the field, at the field's own start (P-V15): the sign is part of the box, never a detached glyph that pushes
+   the field out of line with the ones under it. */
 .pay-part__in {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   max-width: 16rem;
 }
 
-.pay-part .pay-part__in > span {
+.pay-part .pay-part__in > span,
+.pnotice .pay-part__in > span {
+  position: absolute;
+  inset-inline-start: var(--space-3);
   color: var(--color-text-muted);
   font-weight: 500;
+  pointer-events: none;
 }
 
 .pay-part__in input {
+  padding-inline-start: calc(var(--space-3) + 1.5ch);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2535,6 +2564,12 @@ textarea[aria-invalid="true"] {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
+}
+
+.pnotice__hint .icon {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--color-text-accent);
 }
 
 .pay-form .pay-how .icon {
@@ -2640,15 +2675,6 @@ textarea[aria-invalid="true"] {
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: 500;
-}
-
-.inv-slip .inv-slip__paid .icon {
-  color: var(--color-text-muted);
-}
-
-/* M6.4 (07-ZN line 14): a payment that came through PayPal, nothing waiting on it: a tick in the success colour */
-.inv-slip .inv-slip__paid:not([data-waits]) .icon {
-  color: var(--color-success);
 }
 
 .pay-return .pay-status {
@@ -2797,19 +2823,12 @@ textarea[aria-invalid="true"] {
   line-height: var(--text-sm--line-height);
 }
 
-.pnotice__hint .icon {
-  flex: none;
-  margin-top: 0.15em;
-  color: var(--color-text-accent);
-}
-
-.pnotice .pay-part__in > span {
+/* The form's one line about optional fields (docs/06 §5.4, 07-ZX X5). */
+.form-intro {
+  margin: 0 0 var(--space-4);
   color: var(--color-text-muted);
-  font-weight: 500;
-}
-
-.pnotice .pay-part__in input {
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 /* Under the bank details: the notice just sent (C14), then "I've paid". */
@@ -2914,4 +2933,24 @@ textarea[aria-invalid="true"] {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   font-variant-numeric: tabular-nums;
+}
+
+.inv-pay .block__title .icon {
+  color: var(--color-text-accent);
+}
+
+/* Every field of the notice spans the dialog's measure, so the four line up at both edges (P-V15). */
+.pnotice .pay-part__in,
+.pnotice .datefield__row {
+  max-width: none;
+}
+
+/* Last in the file (P-Q1): the icon colours of the slip's paid row, kept after every lower-specificity `.icon` rule so none sits below them. */
+.inv-slip .inv-slip__paid .icon {
+  color: var(--color-text-muted);
+}
+
+/* M6.4 (07-ZN line 14): a payment that came through PayPal, nothing waiting on it: a tick in the success colour */
+.inv-slip .inv-slip__paid:not([data-waits]) .icon {
+  color: var(--color-success);
 }

@@ -8,7 +8,7 @@ import type { InvoiceItem, InvoiceSummary } from "../api.ts";
 import { BusyButton } from "../components/busy-button.tsx";
 import { RTable } from "../components/document/rtable.tsx";
 import {
-  Alert,
+  AlertTriangle,
   Archive,
   ArrowRight,
   CheckCircle,
@@ -17,6 +17,7 @@ import {
   Landmark,
   Receipt,
   RotateCcw,
+  ShieldQuestion,
   XCircle,
 } from "../components/icons.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
@@ -24,6 +25,7 @@ import { Notice } from "../components/ui.tsx";
 import { INV } from "../copy-invoices.ts";
 import { WITHDRAWN_ZF } from "../copy-zf.ts";
 import { ZP } from "../copy-zp.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import {
   type ClientInvoiceStatus,
   clientStatus,
@@ -42,14 +44,16 @@ import { paidRowOf, showsBankTransfer } from "../lib/pay.ts";
 
 const LOOK = {
   due: { tone: "info", Icon: Clock },
-  overdue: { tone: "warning", Icon: Alert },
+  // docs/06 §5.5 (P-V5, P-C5): Overdue is Danger with the alert triangle.
+  overdue: { tone: "danger", Icon: AlertTriangle },
   paid: { tone: "success", Icon: CheckCircle },
   credited: { tone: "muted", Icon: CheckCircle },
   void: { tone: "muted", Icon: XCircle },
   // ADM-INV-10: taken back, kept on record; muted as Void, told from it by its icon and its word.
   withdrawn: { tone: "muted", Icon: Archive },
-  // Q4 A (07-ZX X13): money on the way. A holding look until the designer sets its tone (portal-10, stage 2).
-  processing: { tone: "info", Icon: Clock },
+  // Q4 A (07-ZX X13): money on the way, still being checked: docs/06 §5.5's "Pending verification" (Warning, shield-question), told apart from Due
+  // (info, a clock) and from Overdue (danger), so nothing reads as "pay this now".
+  processing: { tone: "warning", Icon: ShieldQuestion },
 } as const;
 
 /** 07-U §3's status, icon and words (never colour alone); a credit note has none. */
@@ -296,38 +300,47 @@ export function InvoicePage(props: {
             </span>
           )}
         </p>
-        <dl className="inv-slip__figures">
-          <div>
-            <dt>{INV.total}</dt>
-            <dd>{d.total}</dd>
-          </div>
-          {/* 07-ZA item 11: a payment shows between the total and the balance (final sweep P2). */}
-          {!credit && d.paidMinor > 0 && (
+        <div className="inv-slip__money">
+          <dl className="inv-slip__figures">
             <div>
-              <dt>{INV.paid}</dt>
-              <dd>{moneyText(d.paidMinor, d.currency)}</dd>
+              <dt>{INV.total}</dt>
+              <dd>{d.total}</dd>
             </div>
+            {/* 07-ZA item 11: a payment shows between the total and the balance (final sweep P2). */}
+            {!credit && d.paidMinor > 0 && (
+              <div>
+                <dt>{INV.paid}</dt>
+                <dd>{moneyText(d.paidMinor, d.currency)}</dd>
+              </div>
+            )}
+            {/* M6.1 (T8; 07-ZH line 18, approved): the TDS the client deducted, in the server's words and amount (core-formatted), after Paid. */}
+            {!credit && d.tdsRow && (
+              <div>
+                <dt>{d.tdsRow.label}</dt>
+                <dd>{d.tdsRow.amount}</dd>
+              </div>
+            )}
+            {!credit && d.creditedMinor > 0 && (
+              <div className="inv-slip__credited">
+                <dt>{INV.credited(creditNumbers)}</dt>
+                <dd>{moneyText(d.creditedMinor, d.currency)}</dd>
+              </div>
+            )}
+            {/* Q4 A (07-ZX X13): while money on the way is checked, the balance steps down to one quiet line under the figures */}
+            {!credit && !withdrawn && d.balance !== null && status !== "processing" && (
+              <div className="inv-slip__balance">
+                <dt>{INV.balanceDue}</dt>
+                <dd>{d.balance}</dd>
+              </div>
+            )}
+          </dl>
+          {status === "processing" && d.balance !== null && (
+            <p className="inv-slip__after">
+              <ShieldQuestion size={16} />
+              <span>{ZX_COPY.balanceAfterConfirm(d.balance)}</span>
+            </p>
           )}
-          {/* M6.1 (T8; 07-ZH line 18, approved): the TDS the client deducted, in the server's words and amount (core-formatted), after Paid. */}
-          {!credit && d.tdsRow && (
-            <div>
-              <dt>{d.tdsRow.label}</dt>
-              <dd>{d.tdsRow.amount}</dd>
-            </div>
-          )}
-          {!credit && d.creditedMinor > 0 && (
-            <div className="inv-slip__credited">
-              <dt>{INV.credited(creditNumbers)}</dt>
-              <dd>{moneyText(d.creditedMinor, d.currency)}</dd>
-            </div>
-          )}
-          {!credit && !withdrawn && d.balance !== null && (
-            <div className="inv-slip__balance">
-              <dt>{INV.balanceDue}</dt>
-              <dd>{d.balance}</dd>
-            </div>
-          )}
-        </dl>
+        </div>
         {/* Withdrawn while the page was open (review L3): the reloaded page keeps the download's answer, 07-ZF 20, where the button was. */}
         {withdrawn && props.pdfProblem && (
           <p className="inv-slip__note" role="status" tabIndex={-1} ref={focusOnShow}>
