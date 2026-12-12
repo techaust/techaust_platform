@@ -681,6 +681,155 @@ axe on all 41 email snapshots (600 and 320 px, light and dark; 164 runs): 0 WCAG
 
 Usage: designer D1 claude-opus-5-5/high, skills frontend-design (dataviz n/a).
 
+### Designer report P
+Designer (stream P screens), 2026-12-12, branch `fix/portal-10-p` from `origin/design/portal-10` (00c1ebe6 and the lead's later docs commits merged in, docs only). Tier B. Every item of "Designer brief P" is done; 16 commits, each pushed. No Worker code changed (`apps/portal/worker` untouched), nothing in the fenced paths.
+
+**Skills:** `frontend-design:frontend-design` loaded first (it loaded in this session). What it changed: it held the work to the brand's existing system rather than new decoration. One device per job (the 2 px ink bar on the chosen theme, as the admin's switch; the ink bar of the PDF's statutory band for the export facts; the accent rule for the one acceptance-record paragraph). No eyebrows, no new colours, no motion added. Icons only where they carry meaning (status pills, ways to pay, the failed-page line). The quiet-by-default rule decided two calls: the X13 balance steps down to body size, and a settled balance leaves the display size. `dataviz`: not applicable (no charts). Context7 failed to connect (proxy), so no library docs were read; the pinned React 19 and Playwright 1.64 behaviour was checked in the browser instead.
+
+**What was built, by item**
+1. **Shared parts**
+   - P-V1: `components/busy-button.tsx` (`BusyButton`, `aria-disabled` plus `aria-busy` and a click guard; Enter in a field is cancelled through the implicit submit's click). It is on every busy button: Download PDF and Receipt on invoices, the file and receipt downloads, the certificate and accepted PDF, the deed, Show more, sign-in submit, callback Continue, the ConfirmDialog confirm, Decline, Pay, "I've paid", New request, Profile Save (`held` while unchanged) and Sign out.
+   - CSS: `.btn[aria-disabled="true"]` looks like `.btn:disabled`, and hover is off while held.
+   - Verified in the browser: focus stays on the button after a 409, a 404 and a gone file (`.logs/portal-10-p/focusloss.mjs`).
+   - P-C16: `dialog.tsx` `closeAndReturn` keeps a focus the screen moved out of the dialog. Result lines take focus on the next frame through their own ref: the invoice page's notice and the profile's sent notice.
+   - Verified: after "I've paid", focus is on the thanks line; after New request, on "Request sent. We'll reply by email by 11 Jan 2027.".
+   - P-V22: request pills carry icons (open: clock; done: check; declined: x; closed: archive).
+   - P-V5/P-C5: `.spill--danger`; Overdue is danger with the alert triangle, and the slip's late due date is in danger too.
+   - Q4: Processing is warning with shield-question (docs/06 §5.5 "Pending verification"). X13 is one quiet line under the figures (signed-in page) and the row label on Home's to-pay.
+2. **Q2 theme**
+   - The account body (panel and phone menu) has a "Theme" fieldset with System, Light and Dark. Native radios, so arrow keys move between them. The admin's segmented look; on-ink tokens in the phone menu; Highlight in forced colours. `THEME_LEGEND` sits beside the labels in `lib/theme.ts`.
+   - Every bare `prefers-color-scheme: dark` rule is guarded: `app.css` (mark tone) and `portal.css` (band, account panel focus).
+   - `ThemedImage` in `ui.tsx` replaces the `<picture media>` logos (sign-in card, offer masthead, footer symbol). Only the image for the page's theme is displayed. Forced colours follow the system scheme.
+   - P-V3: `BandLogo` shows the colour lockup on the band (and in the phone menu) under `(forced-colors: active) and (prefers-color-scheme: light)`.
+3. **Reflow and text spacing**
+   - P-V2: `components/doc-number.tsx`. `DocNumber` adds a `<wbr>` after each "/" only. `keepDate` keeps a date whole, so only "(IST)" can wrap. It is used on offer cards, the offer paper (cover facts, Document facts, "v{n}" held to the number), the confirm dialog, the invoice heading and the receipts table.
+   - Offer cards are a container: facts go to one column under 22 rem; a cell can shrink to `min-width: 0` and `overflow-wrap: anywhere`.
+   - P-V10: decided rows line up with their heading (the list reaches out by the rows' padding). Three columns only from 64 rem, with a 20.5 rem status column, so "24 Nov 2026, 12:31 UTC" stays on one line. The project list keeps its three columns from md.
+   - P-V13: `.empty` is full width everywhere.
+   - P-V15: the ₹/$ sign sits inside the amount field (an absolute affix with input padding). All four "I've paid" fields are full width.
+   - P-V18:
+     - card labels sit on their value's baseline;
+     - action notices keep the icon on the first line at every width;
+     - file rows are centred on Download;
+     - supplier parts are one per line, with the dots kept for screen readers only;
+     - `p { text-wrap: pretty }`;
+     - a settled balance is shown at the figures' size;
+     - the ways to pay have icons (CreditCard; Wallet for Razorpay and PayPal).
+   - P-Q1: the 4 Biome `noDescendingSpecificity` warnings are gone (rules reordered; no specificity hacks).
+   - e2e: three new `portal.spec.ts` tests:
+     - offer facts never overlap or overflow at 320 px, nor with WCAG 1.4.12 spacing at 375 and 768 px;
+     - nine list and document screens have no sideways scroll at 320 px;
+     - `accept.spec.ts` A4 2 now asserts that the number breaks only after a slash (3 `<wbr>`, "v{n}" held) and stays in the dialog.
+4. **Words and headings** (07-ZX, word for word through `copy-zx.ts`, each pinned in `copy-zx.test.ts` against the 07-ZX page)
+   - X1 "View and pay"; X2 "All invoices" and "All projects"; X3 the empty lines (the old `soon.projects` and `ZP.receiptsEmpty` deleted).
+   - X4 "Starts {date}": `startText` in `lib/m71.ts` by the IST day, tested in `lib/start-text.test.ts`.
+   - X5 the intro on "I've paid", Your details and New request; X6 "Details (optional)" by kind.
+   - X7: the sent notice carries the reply date, or plain "Request sent.".
+   - X8: the visible legend "What do you need?"; X9: the dialog title "Pay {number}", and the question is now the amount choice's visible legend (P-V20).
+   - X10: the hint under a held Save (named by `aria-describedby`).
+   - X11 and X14: headings and `<title>` per outcome (`returnTitleOf` in `routes/pay-return.tsx`); ended `/i` and `/o`.
+   - X15: the link line once an offer can't be accepted (`notices` may be a function of `acceptOpen`).
+   - X16: the bad sign-in link; X17: Turnstile `error` shows the line and a Reload button in place, and the empty grey box goes.
+   - X20: `WithMailLink` (tested in `components/ui.test.ts`).
+   - X21: one record paragraph (the binding line and `WORDS.binding` deleted) and "Accepting as".
+   - X22: "Portal sections" on both navs; "Items on this invoice" on the lines table and its hidden h2.
+   - X18 is also used for missing receipt PDFs on Home and Receipts.
+   - P-V19: `<Reference>` on every load-problem screen.
+   - P-C6/P-V4: `unitWord` on invoice and offer lines.
+   - Q3: an export invoice shows the sealed endorsement, the LUT line (`EXPORT_PDF_COPY.lut`) and "Country of destination: {name}" as the PDF's band. It also shows "Value in INR", "Taxable value in INR", `totalInrMinor`, but only on the LUT route: when IGST is nil and taxable equals total, the INR total is the taxable value. See follow-up 1 for the IGST route.
+   - The "Open document" card (the builder's, the callback's pattern) was checked at 375 and 1440 px.
+   - P-C22: stale "marked until approved" and "PENDING" comments updated in 11 files.
+5. **Preview data gaps** (dev only)
+   - `rzp-due`: an INR invoice with Razorpay "Pay now" (a press answers 07-ZI's unavailable line).
+   - `?sample=many`: 60 invoices or the offer list, with a cursor; page 2 answers 500.
+   - Open offers are valid until today + 14 and the expired one is 100 days back. Lists are in the server's order (`issue_date DESC, id DESC`; `sent_at DESC, id DESC`).
+   - The two awaiting duplicates have their own titles and numbers. The export sample has fake sealed facts (core's endorsement; ARN `AD000000000000S`).
+6. **Fixes found by my own sweep and the e2e runs**
+   - The failed-page line had no style on Invoices and Proposals (its rule lived in the M7.1 route stylesheet). It moved to the shell's `.more__problem`, with an icon.
+   - The Turnstile action notice wrapped its icon onto a line of its own.
+   - At 320 px the invoice heading broke inside a part.
+   - With wider text spacing at 768 px, the receipts table ran 23 px wide.
+   - P-C15 race: the forms told the Modal they were busy through an effect, so an Escape straight after Send got through (the New request case failed once). They now call `onBusy` in the same change.
+   - Two builder e2e cases were corrected:
+     - the pay-return case switches the sample on first (`main.tsx` strips the query, `sample=on` with it);
+     - the link read is asserted as at least one, because the dev server's StrictMode runs the load effect twice (see follow-up 3).
+   - The dialog axe checks in `view-pay` and `portal.spec` now wait for the dialog's fade-in.
+
+**Files** (all under `apps/portal`):
+- `src/components/busy-button.tsx` (new), `src/components/doc-number.tsx` (new), `src/components/ui.test.ts` (new), `src/lib/start-text.test.ts` (new)
+- `src/components/{ui,dialog,icons,load-problem,more,turnstile}.tsx`
+- `src/components/shell/{account-menu,portal-shell}.tsx`, `src/components/pay/{pay-now,paid-notice}.tsx`
+- `src/components/decision/{decision-panel,decline-dialog}.tsx`, `src/components/document/{document-paper,signed-deed}.tsx`
+- `src/routes/{callback,invoices,offer,offer-link,pay-return,sign-in}.tsx`
+- `src/screens/{home,invoices,document-page}.tsx`, `src/screens/m71/{home,profile,projects,receipts,shared}.tsx`, `src/screens/m71/m71.css`
+- `src/{app,portal}.css`
+- `src/copy-zx.ts`, `src/copy-zx.test.ts`, `src/copy.ts`, `src/copy-documents.ts`, `src/copy-invoices.ts`, `src/copy-zp.ts`
+- `src/lib/{m71,theme}.ts`, `src/lib/pay-failure.test.ts`
+- `src/preview/{sample-api,sample-invoices}.ts`
+- `e2e/{portal,accept,view-pay,portal-10-logic}.spec.ts`
+
+**Commands and results** (heavy ones through `tools/heavy.sh`):
+
+| Run | Result |
+|---|---|
+| portal test (tip) | 58 files, 1,055 passed |
+| portal typecheck (`wrangler types` + both tsconfigs) | exit 0 |
+| portal build (`.dev.vars` moved to `.logs/portal.dev.vars.aside` and back) | ok; `check-spa-headers` ok; worker-budget **167,944 bytes, startup 30.4 ms** (unchanged: no Worker code touched; SPA main chunk 301.66 kB, 91.17 kB gzip) |
+| `node scripts/check-spa-headers.mjs --source` | ok (admin, portal) |
+| `node scripts/css-collisions.mjs` | ok |
+| e2e `portal-10-logic` + `view-pay` | green; `portal-10-logic` 3 runs in a row 9/9 |
+| e2e full suite | 47 of 48 passed on the full run; the one failure (a dialog axe check during the fade-in) is fixed and `view-pay` + `portal.spec` re-run 23/23 |
+| `pnpm lint` (whole repo, once) | clean: 0 errors, 0 warnings (P-Q1 gone); 8 infos, all outside the portal (`apps/admin/worker/reports.test.ts`, `apps/web/src/lib/catalogue.ts`, `packages/core/src/public-text.ts`) |
+
+**Live checks** (Playwright 1.64.1 scripts and `@axe-core/playwright`, tags wcag2a/2aa/21a/21aa/22aa, sample label excluded; the audit's sweep, extended; the MCP browser wasn't used):
+
+| Check | Runs | axe nodes | Other |
+|---|---|---|---|
+| 82 routes × 1440/768/375 × light/dark | 492 | **0** | no sideways scroll, no text < 12 px, no non-inline target < 44 px, one h1 each, no console errors except the expected `/me` 401 and the blocked Turnstile host |
+| 82 routes × 320 × light/dark | 164 | **0** | no sideways scroll |
+| 10 routes × 1920 × light/dark | 20 | 0 | |
+| in-app Dark on an OS-light browser, in-app Light on an OS-dark browser (19 routes × 1440/375) | 76 | 0 | the band, the paper and the logos follow the in-app choice |
+| text spacing 1.4.12 (19 routes × 375/768/1440) | 57 + 9 re-check | (no axe) | 0 overflow after the receipts fix |
+| forced colours (19 routes × 1440/375 × light/dark) | 76 | see below | looked at: system colours, a visible lockup on the light band |
+| reduced motion | 3 | 0 | |
+| keyboard Tab pass (13 routes at 1440, 4 at 375) | | | every stop has a visible outline; the only non-element stop is the browser's own; Escape closes the account panel back to its button; the theme pick works with the arrows |
+
+Under Playwright's forced-colours emulation, axe reports authored colours as contrast failures (188 nodes, for example `.pbar__product` #9db0a8 on #ffffff). The screenshots show the forced system colours (`fc-*.png`). I read these as false positives of the emulation, but the audit's own forced-colours run recorded 0, so a reviewer should look once in Windows High Contrast (follow-up 4).
+
+**Screenshots** (opened and looked at, deviceScaleFactor 1), `/home/user/techaust_platform/.claude/worktrees/agent-a62b85791b203fe63/.logs/shots/portal-10-p/`:
+- `sweep/` (894 files): `{route}-{w}-{scheme}.png` for every route at 1440/768/375; `w320-*`, `w1920-*`, `fc-*`, `appdark-oslight-*`, `applight-osdark-*`, `ts-*` and `ts2-*` (text spacing).
+- `acct-1440-light.png`, `acct-1440-light-appx.png`: the account panel with the theme pick, System and in-app Dark.
+- `home-320-light.png`, `prop-375-light-ts.png`: offer facts at 320 px and with text spacing.
+- `prop-375-{light,dark}.png`, `prop-375-dark-applight.png`: one masthead logo per theme, in-app Light on OS dark.
+- `props-{1440,768,375}-light.png`: decided rows aligned, one-line moments.
+- `home-empty-1440-light.png`, `home-1440-light.png`: full-width empty states; View and pay; Starts {date}; All invoices and All projects.
+- `exp-{1440,375}-light.png`: the export facts band and Value in INR.
+- `paid-375-light.png`: a settled balance at the figures' size.
+- `rzp-1440-light.png`, `rzp-dlg-1440-light.png`: Razorpay Pay now with its icon; the dialog "Pay TH/INV/2627/0031" with its visible question.
+- `many-1440-light.png`: 50 rows and the failed-page line.
+- `signin-{375,1440}-{light,dark}.png`: X17 in place, with Reload.
+- `open-doc-{375,1440}-light.png`: the Open document card.
+- `prj-1440-light.png`: file rows centred.
+- `inv-long-375-dark.png`: card labels on their baseline.
+- Scripts and JSON results: `/home/user/techaust_platform/.claude/worktrees/agent-a62b85791b203fe63/.logs/portal-10-p/` (`sweep.mjs`, `routes.mjs`, `extras.sh`, `summary.mjs`, `keys.mjs`, `focusloss.mjs`, `focus2.mjs`, `shot.mjs`; `sweep.json`, `w320.json`, `w1920.json`, `fc.json`, `appdark.json`, `applight.json`, `ts.json`, `ts2.json`, `keys-1440.json`, `keys-375.json`).
+
+**Not verified**
+- The real Turnstile widget (its host is blocked here: only the error state was seen).
+- Real hosted gateway pages.
+- A real 200 % browser zoom (320 px and 640 px widths stand in).
+- Windows High Contrast on a real machine.
+- No staging reading.
+- The production (no StrictMode) count of one `/t/document` read after "Open document" isn't asserted (see follow-up 3).
+
+**Placeholder text:** none added. Every new line is an approved 07-ZX line, or the admin's approved theme words.
+
+**Follow-ups (for 12), exact text**
+1. **Builder, `apps/portal/worker/invoice-summary.ts` (Q3, IGST route):** the summary carries the sealed FX block of an export invoice as `inr: { rate: string; source: string; date: string; taxableMinor: number; igstMinor: number | null } | null` (from the frozen `fx_*` columns and the INR values the PDF prints). The screen's `InrValue` (`src/screens/invoices.tsx`) then prints the PDF's whole "Value in INR" block (`EXPORT_PDF_COPY.inr.rate`, `.taxable`, `.igst`) on both routes. Today it shows only "Taxable value in INR" on the LUT route, and nothing on the IGST route.
+2. **Copy question for the owner (07-ZX, new line):** an ended link now reads heading "This link no longer works" (X14) over the body "This link no longer works. Sign in to your client portal…" (07-U, unchanged), so its first sentence repeats the heading. Recommended: the body drops its first sentence on these two pages: "Sign in to your client portal to see your invoices, or ask us for a new link at contact@techaust.com." (and the offers' twin).
+3. **Builder or reviewer:** `e2e/portal-10-logic.spec.ts` Q1 asserts at least one `/t/document` after "Open document", because the dev server's `<StrictMode>` runs `DocumentScreen`'s load effect twice. Either a unit test on `DocumentScreen` that one mount reads once, or the spec run against `vite preview` of a build, would pin the production count of one (no duplicate `doc_token.use` audit rows).
+4. **Reviewer:** check forced colours once in Windows High Contrast (light and dark). Playwright's emulation renders system colours (`fc-*.png`), but axe reads authored colours there (188 contrast nodes), and the audit's forced-colours run recorded 0.
+5. **`packages/ui` (later):** a shared `BusyButton` and `ThemedImage` for admin and portal (both apps now hold their own copy of the pattern; the audit's note).
+
 ## Review
 
 ## Integration notes
