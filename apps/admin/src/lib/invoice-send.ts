@@ -408,7 +408,7 @@ export function previewBody(
   switch (f.type) {
     case "proforma":
       paragraphs = [
-        `${hi}here is payment request ${f.number} for ${f.total}, valid until ${f.dueDate}. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will follow once payment is received or the work is delivered.`,
+        `${hi}here is payment request ${f.number} for ${f.total}, valid until ${f.dueDate}. You can pay by bank transfer; the bank details are on the payment request. Your client portal shows any other ways to pay. A tax invoice will follow once payment is received or the work is delivered.`,
       ];
       break;
     case "credit_note":
@@ -427,7 +427,7 @@ export function previewBody(
       break;
     default:
       paragraphs = [
-        `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate} and due on ${f.dueDate}. You can pay by bank transfer; the bank details are on the invoice.`,
+        `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate} and due on ${f.dueDate}. You can pay by bank transfer; the bank details are on the invoice. Your client portal shows any other ways to pay.`,
       ];
   }
   const buttons: Record<string, string> = {

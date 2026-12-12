@@ -374,6 +374,10 @@ describe("the dialog's email preview says what the template says", () => {
             sender_name: "Sample",
             reason: f.reason,
             parent_balance: f.parentBalance,
+            // the core email contract (#231): the dialog previews an unpaid document whose seal carries bank details
+            paid: "",
+            settled: "",
+            bank: "1",
           },
           { assetBase: "https://assets.example.test/brand/" },
         );
