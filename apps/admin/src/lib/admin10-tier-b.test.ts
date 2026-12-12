@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
+import { PREFS_UNSAVED_WHAT } from "./copy-zw.ts";
 import { moneyText } from "./format.ts";
 
 const sources = import.meta.glob(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts"], {
@@ -85,5 +86,15 @@ describe("D18: one copy of each shared piece", () => {
       if (path !== "./settings-form.ts") expect(text, path).not.toContain('"Enter an amount above zero."');
       expect(text, path).not.toMatch(/^function download\(/m);
     }
+  });
+});
+
+describe("D20: Your account › Notifications guards unsaved changes", () => {
+  it("the shared guard, with 07-ZW S7's words", () => {
+    const src = sources["../routes/account-notifications.tsx"] as string;
+    expect(src).toContain(
+      "<UnsavedChangesGuard dirty={dirty && !busy && !stale} what={PREFS_UNSAVED_WHAT} />",
+    );
+    expect(PREFS_UNSAVED_WHAT).toBe("your notification settings");
   });
 });

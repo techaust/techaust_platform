@@ -11,7 +11,9 @@ import { SaveBar, SettingRow, Switch } from "../components/form.tsx";
 import { LoadFailed, StaleNotice, useLoad } from "../components/states.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice, SkeletonRows } from "../components/ui.tsx";
+import { UnsavedChangesGuard } from "../components/unsaved.tsx";
 import { sentenceStart, ZQ_UI, zqErrorText } from "../lib/copy-zq.ts";
+import { PREFS_UNSAVED_WHAT } from "../lib/copy-zw.ts";
 import { m72Api, type Prefs, type PrefsAnswer } from "../lib/m72-api.ts";
 import { useUser } from "../session.tsx";
 
@@ -143,6 +145,8 @@ function PrefsForm(props: { data: PrefsAnswer; reload: () => void }) {
         </section>
       )}
       <SaveBar dirty={dirty} busy={busy} form="prefs-form" onDiscard={() => setF(base.prefs)} />
+      {/* admin-10 D20: a switch flipped and left is never lost silently (07-ZW S7 names what would be lost) */}
+      <UnsavedChangesGuard dirty={dirty && !busy && !stale} what={PREFS_UNSAVED_WHAT} />
     </form>
   );
 }

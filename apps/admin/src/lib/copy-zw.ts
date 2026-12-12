@@ -42,3 +42,6 @@ export const clientsFoundLine = (n: number): string =>
 /** S9 (D4): a stale save in the Payments panel's dialogs, which read the panel again before this line shows (other screens keep the shared stale line). */
 export const PANEL_STALE_LINE =
   "Someone else saved this at the same moment. The latest figures are shown now, so check them and try again.";
+
+/** S7 (D20): what Your account › Notifications' unsaved-changes warning says would be lost. */
+export const PREFS_UNSAVED_WHAT = "your notification settings";
