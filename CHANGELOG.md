@@ -2,6 +2,7 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-12 [#225](https://github.com/techaust/techaust_platform/pull/225) copy(site): the founder's title is "Founder and CEO" on the website and in the request emails; privacy and terms 0.4
 - 2026-12-12 [#212](https://github.com/techaust/techaust_platform/pull/212) chore(deps): configure-aws-credentials v6.3.2 in the nightly backup (Renovate; the backup test's pin updated)
 - 2026-12-12 [#215](https://github.com/techaust/techaust_platform/pull/215) docs: record the Renovate security updates and the 2026-12-12 production deploy
 - 2026-12-12 [#216](https://github.com/techaust/techaust_platform/pull/216) chore(renovate): leave .nvmrc at the Node major
