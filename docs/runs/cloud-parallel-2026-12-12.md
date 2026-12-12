@@ -131,6 +131,9 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 | 15:17 | all | started from the desktop app | watcher armed, heartbeat every 30 minutes | SKILL.md step 4 |
 | 15:55–16:50 | both | security and code findings routed; owner's answers (Q1–Q4, X1–X26) and staff lines (ZW S1–S18, ZX-S1–S3) relayed | logged in 13 | SKILL.md steps 5, 7 |
 | 16:22 | all | usage 96 %, reset 16:40 IST | no new agents anywhere until the reset; running agents commit as they go. On resume: `/orchestrate resume` (re-arm watcher, send the new reading, resume PC agents by message) | SKILL.md step 6 |
+| 16:45 | all | window reset; PC agents resumed by message, sessions sent USAGE 0 | resumed | SKILL.md resume |
+| 17:20–18:15 | PC | W and core reviews: both SEND BACK (W: /blog Lighthouse SEO; core: `paid` on a reopened advance invoice, NFR-3 gate false pass); both fix rounds done (web 985562ce, core ff9b5d36); re-checks wait for the reset | owner answers X45–X51, Q8 relayed; ZW batch 4 approved | SKILL.md steps 7, 8 |
+| 18:15 | all | usage 83 %, reset 21:40 IST | no new agents anywhere; re-checks after the reset | SKILL.md step 6 |
 
 ## PR reviews (main session)
 
