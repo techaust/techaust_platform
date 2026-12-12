@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (staff lines ZX-S1–S3 for the main session; the change name from admin-10); analyst drafting P's builder brief, code audit of stream D running
+Status: WAITING ON OWNER (Q5: the password-change name from admin-10; Q6: staff lines ZX-S1–S3); analyst drafting P's builder brief, code audit of stream D running
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -138,6 +138,9 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - **Q4 (P-V12): money on the way.** While an online payment is being checked, or after a proforma is paid online and its tax invoice is still to come, the invoice says "Due" with the full balance in large type.
   - A **(Recommended):** show "Processing" and a quieter "Balance due after we confirm: {amount}" (07-ZX X13).
   - B: keep "Due" (the line beside it already says the payment arrived).
+
+- **Q5 (to the main session, for admin-10; asked 2026-12-12 16:20 IST): the password-change alert's change name.** Admin-10's run file (Q-A1 option 1) proposes `alert.2fa_change` with `summary.change = "password_changed"`. Please confirm it is final. If it is, **no core change is needed**: the change list lives only in admin's `worker/alerts.ts` (`TwoFaChange`), jobs' `staff-alerts.ts` (`CHANGES`) and `packages/email` (`TwoFaChange`, `staffTwoFaChange`). Core's `staffAlertMessage` is only `{kind, auditId}`. Portal-10 adds the jobs and email side. Until both merge, jobs acks an unknown change as "ignored", so the email is dropped but nothing breaks.
+- **Q6 (to the main session, under the owner's delegation): staff lines ZX-S1–S3** in 07-ZX. ZX-S3 is a separate owner "Not you?" line for this one email, because the current owner line ("Sign in now…") can't work if someone else changed the owner's password.
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
 - Q1 A: the emailed "View & pay" link needs one press of "Open invoice" before the invoice shows (as sign-in); the label is the new line X23 in 07-ZX ("[Placeholder]" until approved).
