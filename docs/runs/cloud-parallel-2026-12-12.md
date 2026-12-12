@@ -152,3 +152,5 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 ## Lessons
 
 ## Handover (main session)
+| 2026-12-13 03:45 | PC lost DNS for a few minutes (watcher "git failing"); both PC agents stopped and were resumed by message from their last commits. admin-10 WAITING on 07-ZW batch 6 (S45, S46, staff-only): approved by the lead under delegation (13). Analyst's six-reads plan finalised in perf-10.md; builder `fix/perf-10-indexes` started. |
+| 2026-12-13 03:55 | portal-10 PR READY #233. Review: verdicts, fence, migrations (none), workflows (none), copy hold; **SEND BACK**: CodeQL fails with 17 high alerts, 15 on lines the PR adds (ReDoS trims and HTML extraction in `packages/email/src/templates.ts`, `apps/jobs` admin URL trims; incomplete sanitisation in tests). 2 on main's lines (`packages/pdf/src/format.ts:37` to portal-10; `scripts/check-spa-headers.mjs:140` to the PC). perf-10 indexes part 1 done (rows read now independent of history: stage counts 7,081→95, next five 7,137→104, ageing 29,185→259); analyst's early check running. |
