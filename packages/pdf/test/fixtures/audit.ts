@@ -399,6 +399,34 @@ const certificateLong: CertificateView = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0 (sample, long)",
 };
 
+// ---- the proposal cover at length (portal-10 D-V1) -----------------------------------------------------------------------------------------
+
+/** A cover of about `chars` characters (core's SECTION_BODY_MAX is 6,000): sample paragraphs, as a long typed cover reads. */
+const coverText = (chars: number): string => {
+  const p = (i: number) =>
+    `Sample cover paragraph ${i + 1}. It explains what the work is for, who it serves and what changes for the client once it is done, in plain words and at the length a real cover sometimes has.`;
+  const out: string[] = [];
+  for (let i = 0; out.join("\n\n").length < chars; i++) out.push(p(i));
+  return out.join("\n\n").slice(0, chars);
+};
+
+/** A proposal whose cover carries `chars` characters (the envelope edited after building, as the unit-word case does: the view reads it as stored). */
+const longCover = (chars: number): AuditCase => ({
+  kind: "proposal",
+  case: `cover ${chars} characters`,
+  closing: INTEGRITY,
+  html: async () => {
+    const { envelope } = await buildFixture("short-intra-inr");
+    const e = JSON.parse(JSON.stringify(envelope)) as typeof envelope;
+    // the short proposal has the required sections only: the cover goes first, as the editor places it
+    e.snapshot.sections = [
+      { kind: "cover", title: null, bodyMd: coverText(chars), hidden: false },
+      ...e.snapshot.sections.filter((s) => s.kind !== "cover"),
+    ];
+    return renderDocumentHtml(toPdfView(e));
+  },
+});
+
 // ---- every case ---------------------------------------------------------------------------------------------------------------------------
 
 const fromFixture = (
@@ -467,6 +495,8 @@ export const AUDIT_CASES: AuditCase[] = [
     },
   },
   fromDocument("proposal", "long", "long-inter-inr"),
+  longCover(1500),
+  longCover(6000),
   fromDocument("proposal", "usd", "usd-export"),
   fromDocument("proposal", "long names", "long-names"),
   fromDocument("estimate", "intra", "intra-estimate"),

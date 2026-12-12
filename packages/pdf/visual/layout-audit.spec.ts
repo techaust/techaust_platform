@@ -22,6 +22,9 @@ const PAGES: Record<string, number> = {
   "proposal-short": 3,
   "proposal-every-unit-word": 3,
   "proposal-long": 9,
+  // portal-10 D-V1: a long cover runs on over the next pages, its facts kept whole after the text
+  "proposal-cover-1500-characters": 4,
+  "proposal-cover-6000-characters": 6,
   "proposal-usd": 2,
   "proposal-long-names": 3,
   "estimate-intra": 2,
@@ -74,6 +77,7 @@ const PAGES: Record<string, number> = {
 /** The blocks that must never be split over two pages (each checked where the document has one). */
 const WHOLE = [
   ".parties",
+  ".cover__facts",
   ".inv-band",
   ".totals",
   ".inv-summary-block",

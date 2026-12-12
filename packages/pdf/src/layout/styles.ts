@@ -284,7 +284,9 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
 }
 
 /* ---- the proposal cover (06 §7.4: a full page) ---- */
-.cover { height: 262mm; display: flex; flex-direction: column; break-after: page; }
+/* At least the whole first page (the facts sit at its foot); a long cover (up to core's 6,000 characters) runs on over the next page instead of printing
+   over page 2, and its facts stay together after the text (portal-10 D-V1). */
+.cover { min-height: 262mm; display: flex; flex-direction: column; break-after: page; }
 .cover .masthead { margin-bottom: 0; }
 .cover__main { margin-top: 62mm; max-width: 140mm; }
 .cover__title {
@@ -305,6 +307,7 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
   column-gap: var(--print-gutter);
   padding-top: 5mm;
   border-top: 0.2mm solid var(--color-border);
+  break-inside: avoid;
 }
 .cover__for { grid-column: 1 / span 7; margin: 0; }
 .cover__for-label { display: block; }
