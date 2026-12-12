@@ -8,7 +8,16 @@ import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Profile, type ProfileMe, portalApi, RequestError, type RequestItem } from "../../api.ts";
 import { Modal } from "../../components/dialog.tsx";
-import { Archive, CheckCircle, Clock, MessageSquare, Plus, Users, XCircle } from "../../components/icons.tsx";
+import {
+  Alert,
+  Archive,
+  CheckCircle,
+  Clock,
+  MessageSquare,
+  Plus,
+  Users,
+  XCircle,
+} from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -308,8 +317,9 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       )}
       {next && <MoreButton onMore={more} busy={busy} />}
       {moreProblem && (
-        <p className="m71-more-problem" role="status">
-          {moreProblem}
+        <p className="more__problem" role="status">
+          <Alert size={16} />
+          <span>{moreProblem}</span>
         </p>
       )}
       <Modal open={open} title={ZP.newRequest} onClose={closeRequest} busy={requestBusy}>

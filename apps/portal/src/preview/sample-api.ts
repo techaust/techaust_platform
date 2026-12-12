@@ -1,6 +1,7 @@
 // DEV ONLY (main.tsx imports it under import.meta.env.DEV; never in a build): a sample API for the M4.5 screens, so the REAL routes
 // and components can be seen in every state on the dev server without a database. It answers `/api/v1/*` from memory once switched
-// on for this tab (`?sample=on`, or `?sample=empty` for an organisation with nothing sent; `?sample=off` switches it off), and labels
+// on for this tab (`?sample=on`, or `?sample=empty` for an organisation with nothing sent, `?sample=many` for lists with a later page that fails;
+// `?sample=off` switches it off), and labels
 // every page "Preview — sample data". Nothing is saved or sent.
 //
 // SAMPLE DATA ONLY (the repo is public): the documents are the PDF package's test fixtures, built through core's real tax engine and
@@ -34,10 +35,15 @@ type Doc = {
   refuse?: string;
   /** A version replaced by `latest`: GET answers superseded. */
   supersededBy?: string;
-  /** Overrides on the fixture: the version and the validity. */
+  /** Overrides on the fixture: the version and the validity (preview gap 3: open ones run from today), the title and number (gap 5: distinct cards). */
   version?: number;
   validUntil?: string;
+  title?: string;
+  number?: string;
 };
+
+/** An IST day `n` days from today, `YYYY-MM-DD` (preview gap 3: the sample's dates move with the calendar). */
+const isoDay = (n: number) => new Date(Date.now() + n * 86_400_000 + 19_800_000).toISOString().slice(0, 10);
 
 const DOCS: Doc[] = [
   { id: "sample-sent", fixture: "short-intra-inr", status: "sent", sentAt: NOW - 1 * DAY },
@@ -52,6 +58,8 @@ const DOCS: Doc[] = [
     status: "viewed",
     sentAt: NOW - 7 * DAY,
     refuse: "already_accepted",
+    title: "Sample proposal a colleague accepts first",
+    number: "TH/PRP/2627/0014",
   },
   {
     // FX-3 (A4 9): a newer version was frozen after this page loaded and is still being made; the accept is refused and the
@@ -61,6 +69,8 @@ const DOCS: Doc[] = [
     status: "viewed",
     sentAt: NOW - 8 * DAY,
     refuse: "newer_version_pending",
+    title: "Sample proposal with a newer version on the way",
+    number: "TH/PRP/2627/0015",
   },
   {
     id: "sample-accepted",
@@ -100,7 +110,7 @@ const DOCS: Doc[] = [
     fixture: "long-names",
     status: "expired",
     sentAt: NOW - 60 * DAY,
-    validUntil: "2026-09-01",
+    validUntil: isoDay(-100),
   },
   {
     id: "sample-old",
@@ -121,6 +131,10 @@ const envelopeOf = (f: FixtureName) => {
   return p;
 };
 
+/** An open offer's validity runs 14 days from today (a closed one keeps its own, or the fixture's). */
+const validityOf = (d: Doc): string | undefined =>
+  d.validUntil ?? (d.status === "sent" || d.status === "viewed" ? isoDay(14) : undefined);
+
 /** The fixture with this document's version and validity (the fixture's figures and words stay as the engine made them). */
 async function pageOf(d: Doc): Promise<OfferPage> {
   const base = await envelopeOf(d.fixture);
@@ -135,11 +149,13 @@ async function pageOf(d: Doc): Promise<OfferPage> {
         document: {
           ...base.snapshot.header.document,
           version: d.version ?? base.version,
-          validUntil: d.validUntil ?? base.snapshot.header.document.validUntil,
+          validUntil: validityOf(d) ?? base.snapshot.header.document.validUntil,
+          ...(d.title ? { title: d.title } : {}),
         },
       },
     },
   };
+  if (d.number) env.numberDisplay = d.number;
   const view = toPdfView(env, undefined, { longDates: true });
   return {
     document: {
@@ -224,14 +240,14 @@ async function answer(
   path: string,
   method: string,
   body: Record<string, unknown>,
-  mode: M71Mode,
+  mode: M71Mode | "many",
 ): Promise<Response> {
   const empty = mode === "empty";
   await wait(250);
   // M7.1: `?sample=nofinance` is a contact who can't see finance (no Invoices or Receipts, no money on Home or a project)
   if (path === "/me") return json(200, { ...ME, canSeeFinance: mode !== "nofinance" });
   // M7.1: Home, projects, shared notes and files, receipts, profile, requests and "I've paid"
-  const m71 = answerM71(path, method, body, mode, { json, error, pdf });
+  const m71 = answerM71(path, method, body, mode === "many" ? "on" : mode, { json, error, pdf });
   if (m71) {
     if (path !== "/home" || m71.status !== 200) return m71;
     const home = (await m71.json()) as Record<string, unknown>;
@@ -247,8 +263,15 @@ async function answer(
   if (path === "/auth/logout") return new Response(null, { status: 204 });
   if (path === "/auth/sessions/revoke-all") return json(200, { ok: true, revoked: 2 });
   if (path.startsWith("/offers") && method === "GET" && /^\/offers(\?|$)/.test(path)) {
+    // preview gap 2 (`?sample=many`): a first page with a cursor; the next page answers 500 (the failed "Show more")
+    if (mode === "many" && path.includes("after=")) return error(500, "internal");
     const live = empty ? [] : DOCS.filter((d) => !d.supersededBy);
-    return json(200, { offers: await Promise.all(live.map(itemOf)), next: null });
+    // preview gap 4: newest sent first, as the server sorts (`ORDER BY d.sent_at DESC, d.id DESC`)
+    live.sort((a, b) => b.sentAt - a.sentAt || b.id.localeCompare(a.id));
+    return json(200, {
+      offers: await Promise.all(live.map(itemOf)),
+      next: mode === "many" ? "sample-page-2" : null,
+    });
   }
 
   const m = /^\/offers\/([^/]+)(?:\/(pdf|certificate|accept|decline))?$/.exec(path);
@@ -283,7 +306,7 @@ async function answer(
     return pdf(`${d.number.replaceAll("/", "-")}-signed.pdf`);
   }
   // M5.4: invoices, payment requests and notes (signed in and by link)
-  const inv = answerInvoices(path, method, body, empty, { json, error, pdf });
+  const inv = answerInvoices(path, method, body, empty, { json, error, pdf }, mode === "many");
   if (inv) return inv;
   return error(404, "not_found");
 }
@@ -386,7 +409,8 @@ function label() {
 export function installSampleApi() {
   const q = new URLSearchParams(location.search).get("sample");
   if (q === "off") sessionStorage.removeItem(KEY);
-  else if (q === "on" || q === "empty" || q === "nofinance" || q === "fail") sessionStorage.setItem(KEY, q);
+  else if (q === "on" || q === "empty" || q === "nofinance" || q === "fail" || q === "many")
+    sessionStorage.setItem(KEY, q);
   const mode = sessionStorage.getItem(KEY);
   if (!mode) return;
   label();
@@ -402,7 +426,7 @@ export function installSampleApi() {
       url.pathname.slice("/api/v1".length) + url.search,
       init?.method ?? "GET",
       body,
-      mode as M71Mode,
+      mode as M71Mode | "many",
     );
   };
 }

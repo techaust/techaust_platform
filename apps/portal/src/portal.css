@@ -2120,6 +2120,23 @@ textarea[aria-invalid="true"] {
   margin-top: var(--space-6);
 }
 
+/* P-C3: why a later page didn't load, under "Show more" on every list (in the shell's stylesheet, so the Invoices and Proposals routes have it too). */
+.more__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 560;
+}
+
+.more__problem .icon {
+  flex: none;
+  margin-top: 0.1em;
+}
+
 .decide__problem {
   margin-bottom: var(--space-5);
 }
