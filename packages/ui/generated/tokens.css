@@ -110,9 +110,9 @@
   --breakpoint-2xl: 96rem;
   --container-page: 1200px;
   --container-wide: 1360px;
-  --container-prose: 68ch;
-  --container-lede: 60ch;
-  --container-heading: 22ch;
+  --container-prose: 38.964em;
+  --container-lede: 34.38em;
+  --container-heading: 15.136em;
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;

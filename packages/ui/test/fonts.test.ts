@@ -46,6 +46,21 @@ describe.each(FACES.map((f) => [f.family, f] as const))("%s", (_family, face) =>
   });
 });
 
+describe("container widths are em, never ch (perf-10)", () => {
+  // `ch` is the width of "0" in the font in use, so a box sized in ch is about 5 % narrower in the fallback face than in
+  // Archivo, and its text re-wraps when Archivo arrives (/404 lede: CLS 0.0188 at 768 px). Each width is the old ch count
+  // times Archivo's "0" at the instance that uses it, as Chrome 159 lays it out (100ch at 100 px, 2026-12-13): 0.573 em at
+  // wght 400 wdth 100 (body text: prose, lede), 0.688 em at wght 560 wdth 116 (display-1, display-2, h2: heading). So the
+  // page with Archivo is unchanged to the pixel.
+  it.each([
+    ["prose", 68, 0.573],
+    ["lede", 60, 0.573],
+    ["heading", 22, 0.688],
+  ] as const)("%s is %i ch of Archivo", (key, chars, zero) => {
+    expect(tokens.container[key]).toBe(`${Math.round(chars * zero * 1000) / 1000}em`);
+  });
+});
+
 describe("fonts.css", () => {
   const css = readFileSync(join(import.meta.dirname, "..", "generated", "fonts.css"), "utf8");
 
