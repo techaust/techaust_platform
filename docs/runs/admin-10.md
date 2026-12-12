@@ -1418,3 +1418,10 @@ Builder claude-opus-5-5/high, 2026-12-13, branch `fix/admin-10-b4` from `origin/
 1. Copy: the sign-in screen has no hashing-failure line of its own (a failed Argon2id run shows the network line, `errorText`), so the password change does the same (item 1). A 07-ZW line if a hashing failure should say something else (for example that the device ran out of memory).
 2. Item 5, readers' line: for roles that open invoices the designer's logic is kept (an issued invoice by its number, a draft by its type once the invoice read answers); only Sales' line moved to S34's typed line. Sales sees "Converted to a proforma draft." even after that proforma is issued (it can't read the number). Fine as S34 reads ("one wording for every role"), or should Sales' line drop "draft" once issued (needs the status in `convertedTo`)?
 3. Item 6 aligned one behaviour to the lead's dialog: the contact export's "Try again" after a failure or a cancel no longer insists on a code whose field isn't shown.
+
+## Builder report b5
+
+Builder claude-opus-5-5/high, 2026-12-13, branch `fix/admin-10-b5` from `origin/design/admin-10` (e00f99d4). Progress lines first; the full report follows at the end.
+
+- **R4 done (b175e75b):** `lib/audit.ts` `plainFact`: a key `inrMinor` or ending in `InrMinor` is INR whatever the summary's currency; `inrMinor` reads "INR amount" (the words of its action label, "recorded the INR amount of a refund"). Tests `src/lib/admin10-b5.test.ts` (facts and CSV).
+- **R5 done (82fd1b38):** `lib/format.ts` `inviteStartFailure`: S14 only for the shape refusal (`invalid`); `invite_invalid` keeps its words; anything else (429 `rate_limited`, 5xx, network, a non-request error) keeps `errorText`'s line. New `inviteLinkRefused`: only those two codes show the "This invite link doesn't work" card; any other failure keeps the "Set up your account" card with its line in a `Notice` (existing title and parts, no new words; for the designer to check). Tests per case in `admin10-b5.test.ts`; the one L17 case for `null` in `admin10-tier-b.test.ts` now expects `errorText`'s line.
