@@ -13,11 +13,11 @@ import { checkOgImage, readDist } from "./web-og.mjs";
 import { checkWebPageDates } from "./web-page-dates.mjs";
 import {
   checkSeoTags,
-  noindexPages,
   checkSitemap,
   checkStructuredData,
   checkUniqueTitles,
   measureJs,
+  noindexPages,
 } from "./web-seo-checks.mjs";
 import { readSiteString, walk } from "./web-shared.mjs";
 

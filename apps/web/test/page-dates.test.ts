@@ -17,10 +17,9 @@ describe("the text a page's date follows", () => {
     );
     expect(d.mainText(html)).toBe("Care plans From ¤ + GST · ¤");
     // A new price, a new breadcrumb or a change outside <main> keeps the hash.
-    const same = page('<nav><a href="/">Start</a></nav><h1>Care plans</h1><p>From ₹45,000 + GST · $2,100</p>').replace(
-      "© 2026",
-      "© 2027",
-    );
+    const same = page(
+      '<nav><a href="/">Start</a></nav><h1>Care plans</h1><p>From ₹45,000 + GST · $2,100</p>',
+    ).replace("© 2026", "© 2027");
     expect(d.textHash(same)).toBe(d.textHash(html));
     expect(d.textHash(page("<h1>Care plans</h1><p>From ₹40,000 + VAT</p>"))).not.toBe(d.textHash(html));
   });
@@ -31,7 +30,10 @@ describe("the text a page's date follows", () => {
 });
 
 describe("checkPageDates", () => {
-  const stored = { "/": { lastmod: "2026-12-01", hash: "a" }, "/about": { lastmod: "2026-12-01", hash: "b" } };
+  const stored = {
+    "/": { lastmod: "2026-12-01", hash: "a" },
+    "/about": { lastmod: "2026-12-01", hash: "b" },
+  };
 
   it("passes when every page matches its record", () => {
     expect(d.checkPageDates(structuredClone(stored), stored)).toEqual([]);
@@ -39,12 +41,16 @@ describe("checkPageDates", () => {
 
   it("fails when a page's text changed but its date did not", () => {
     const now = { ...stored, "/about": { lastmod: "2026-12-01", hash: "c" } };
-    expect(d.checkPageDates(now, stored).join()).toMatch(/text of \/about changed but its date \(2026-12-01\) did not/);
+    expect(d.checkPageDates(now, stored).join()).toMatch(
+      /text of \/about changed but its date \(2026-12-01\) did not/,
+    );
   });
 
   it("asks for the record when the date moved, or a page is new or gone", () => {
     const moved = { ...stored, "/about": { lastmod: "2026-12-12", hash: "c" } };
-    expect(d.checkPageDates(moved, stored).join()).toMatch(/\/about is dated 2026-12-12 but recorded as 2026-12-01/);
+    expect(d.checkPageDates(moved, stored).join()).toMatch(
+      /\/about is dated 2026-12-12 but recorded as 2026-12-01/,
+    );
     const added = { ...stored, "/new": { lastmod: "2026-12-12", hash: "x" } };
     expect(d.checkPageDates(added, stored).join()).toMatch(/\/new has no recorded text hash/);
     const { "/about": _gone, ...fewer } = stored;
@@ -60,7 +66,9 @@ describe("a build from a catalogue snapshot", () => {
       writeFileSync(join(dir, "catalogue-snapshot.json"), "{}");
       expect(d.usesSnapshot(dir, {})).toBe(true);
       expect(d.checkWebPageDates(dir)).toEqual([]);
-      expect(d.usesSnapshot(tmpdir(), { CATALOGUE_SNAPSHOT: join(dir, "catalogue-snapshot.json") })).toBe(true);
+      expect(d.usesSnapshot(tmpdir(), { CATALOGUE_SNAPSHOT: join(dir, "catalogue-snapshot.json") })).toBe(
+        true,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

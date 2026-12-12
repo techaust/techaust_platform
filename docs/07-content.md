@@ -33,6 +33,8 @@
 - **English (India/UK spelling):** organisation, optimise, colour, programme (but "program" for software).
 - **"and", never "&"** in website text (owner, 2026-10-22: Archivo's ampersand reads like a reversed "3" at menu sizes). URLs and code keep "&". The web build fails on "&" in page text (`scripts/web-dist-checks.mjs`).
 - **Currency switches use codes:** "INR" / "USD", never "$" alone (owner, 2026-10-22: "$" is also AUD, CAD, SGD). Prices keep their symbols ("₹3,00,000", "$12,000").
+- **Arrows in text** (owner, 2026-12-12, audit W-09): where copy uses → or ↔ ("Tally ↔ Zoho", "order → invoice"), the page draws an icon and screen readers hear "to" for → and "with" for ↔.
+- **Breadcrumbs** (audit W-14, 2026-12-12; the label "Home" as in §5.12): every trail, on the page and in its JSON-LD, starts with "Home" (`/`).
 
 ### 1.2 Honesty rules (audit C-1, C-2, H-3; [08-B §14](08-research-appendix/B-dpdp-legal.md))
 1. No metric without evidence on file (the claims register, §1.4).
@@ -87,7 +89,7 @@
 - **Columns:**
   - **Services** (the 6 headline services + "All services")
   - **Industries** (3)
-  - **Company:** About · How we work · How we build AI · Work · Blog · Pricing
+  - **Company:** About · How we work · How we build AI · Work · Blog · Pricing (Blog appears once the first post is published; until then `/blog` is noindex and out of the sitemap; owner, 2026-12-12, audit W-15)
   - **Help:** Contact · Get a quote · Security · Cookie settings
 - **Contact block:** contact@techaust.com · the phone **+91 98830 23931** (a `tel:` link; "Phone" for screen readers, owner 2026-11-01) with the hours under it · WhatsApp (the chat link, number 919883023931) with the hours under it · Balurghat, West Bengal, India. The hours show in the visitor's own clock (§1 "Times").
 - **Lines under the contact items** (owner, 2026-12-12; the same style as the hours): email "We reply within one business day" · LinkedIn "Company news and updates" · the address "We work remotely, and visit clients in India when it helps".
@@ -499,9 +501,11 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Step 2, "What should it achieve?":** "What would you like to achieve?" (textarea; hint: "e.g. 'Stop retyping 400 invoices a month into Tally'") · "Which tools do you use today?" (Tally, Zoho, Excel/Sheets, QuickBooks, Xero, Shopify, WhatsApp Business, Other)
 - **Step 3, "Budget and timing":** budget bands (INR or USD by the currency toggle; [04 FRM-QUOTE](04-prd.md)) with a hint: "This helps us suggest the right approach. It isn't a commitment." · timeline (As soon as possible · 1–3 months · 3–6 months · Just exploring)
 - **Step 4, "Your details":** name · work email · company · country · phone/WhatsApp (optional) · "Best time for a call" (each window in the visitor's own clock only, e.g. "04:30–07:30 GMT", "23:30–02:30 next day PST"; IST in India and without scripts; the value sent is always the IST window, so staff read IST; owner 2026-11-01, "your time:" removed) · consent notice and optional updates checkbox (as §5.8) · Submit: "Send request"
+- **When the form can't reach our server** (contact and quote forms; owner, 2026-12-12, audit W-16): "We couldn't reach our server. Check your connection and try again, or email contact@techaust.com." The address is a `mailto:` link, as in the general error line "Something went wrong. Please try again, or email contact@techaust.com."
 - **Errors** (examples): "Enter your name" · "Enter an email address like name@company.com" · "Tell us a little more: at least 20 characters" · "Please choose a service, or ‘Not sure: recommend something’"
 
 ### 5.10 Thanks (`/thanks`)
+- **Title** (owner, 2026-12-12): "Thanks, we've got it | TecHaust" (noindex, no meta description)
 - **H1:** "Thanks, we've got it."
 - **Text:** "Your reference is **{{ref}}**. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). If it's urgent, message us on WhatsApp and quote your reference."
 - "Want to pick a time now?" → Cal.com link
@@ -512,6 +516,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Copy:** see [07-A §6](07-content-appendix/A-legal-pages.md).
 
 ### 5.12 404
+- **Title** (owner, 2026-12-12): "Page not found | TecHaust" (noindex, no meta description)
 - **H1:** "We couldn't find that page"
 - **Text:** "It may have moved, or the link may be wrong. Here are some useful places:" · Services · Pricing · Contact · Home
 

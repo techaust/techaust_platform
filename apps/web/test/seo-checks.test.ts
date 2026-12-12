@@ -62,9 +62,9 @@ describe("checkSeoTags (WEB-G-09)", () => {
   });
 
   it('ends every title but the home page\'s with " | TecHaust", never with a full stop before it (W-17)', () => {
-    expect(seo.checkSeoTags("pricing.html", full({ title: "Pricing | TecHaust Technologies" })).join()).toContain(
-      'must end " | TecHaust"',
-    );
+    expect(
+      seo.checkSeoTags("pricing.html", full({ title: "Pricing | TecHaust Technologies" })).join(),
+    ).toContain('must end " | TecHaust"');
     expect(seo.checkSeoTags("thanks.html", full({ title: "Thanks. | TecHaust" })).join()).toContain(
       "full stop",
     );
@@ -74,7 +74,9 @@ describe("checkSeoTags (WEB-G-09)", () => {
   it("needs the share image's size and alt text, the site name and the locale (code-10 finding 10)", () => {
     for (const k of ["og:image:alt", "twitter:image:alt", "og:site_name", "og:locale"])
       expect(seo.checkSeoTags("about.html", full({ [k]: null })).join(), k).toContain(`no ${k}`);
-    expect(seo.checkSeoTags("about.html", full({ "og:image:width": "600" })).join()).toContain("1200 and 630");
+    expect(seo.checkSeoTags("about.html", full({ "og:image:width": "600" })).join()).toContain(
+      "1200 and 630",
+    );
     expect(seo.checkSeoTags("about.html", full({ "og:image:alt": "Other" })).join()).toContain(
       "og:image:alt differs",
     );
@@ -218,7 +220,11 @@ describe("the built site (needs apps/web/dist)", () => {
 
   it.skipIf(names.length === 0)("every page has its SEO tags, a unique title and its share image", () => {
     const pages: [string, string][] = names.map((n) => [n, readFileSync(`${dist}/${n}`, "utf8")]);
-    const problems = [...pages.flatMap(([n, h]) => seo.checkSeoTags(n, h)), ...seo.checkUniqueTitles(pages)];
+    const noindex = seo.noindexPages(names);
+    const problems = [
+      ...pages.flatMap(([n, h]) => seo.checkSeoTags(n, h, noindex)),
+      ...seo.checkUniqueTitles(pages),
+    ];
     expect(problems).toEqual([]);
   });
 

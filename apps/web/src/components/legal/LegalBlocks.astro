@@ -107,7 +107,7 @@ const { blocks, label } = Astro.props;
   }
 
   /* Below 48rem: stacked rows. The column names stay in the accessibility tree (visually hidden header row); each
-     cell prints its name above its value, in the table header's weight. A 2 px rule opens the table, a hairline
+     cell prints its name above its value, in the table header's weight and the muted colour. A 2 px rule opens the table, a hairline
      closes each row, as the columns do. */
   @media (max-width: 47.99rem) {
     .stack-table,
@@ -143,6 +143,7 @@ const { blocks, label } = Astro.props;
     .stack-table__label {
       display: block;
       font-weight: 600;
+      color: var(--color-text-muted);
     }
   }
 

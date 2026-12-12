@@ -6,6 +6,8 @@ import { existsSync } from "node:fs";
 export function built(file: string): boolean {
   const ok = existsSync(file);
   if (!ok && process.env.CI)
-    throw new Error(`${file} is missing: CI builds the website before its tests, so a built-site test may not skip`);
+    throw new Error(
+      `${file} is missing: CI builds the website before its tests, so a built-site test may not skip`,
+    );
   return ok;
 }

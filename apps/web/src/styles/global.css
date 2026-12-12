@@ -431,8 +431,22 @@ a:hover {
     min-height: 0;
   }
 
-  :root:root :is(.skip-link, .scroll-sentinel, .primary-nav, .site-header__tools, .actions, .btn, .cnote__switch,
-  .cnote__sep, .cur, .consent, .consent-dialog, .form-status) {
+  :root:root
+    :is(
+      .skip-link,
+      .scroll-sentinel,
+      .primary-nav,
+      .site-header__tools,
+      .actions,
+      .btn,
+      .cnote__switch,
+      .cnote__sep,
+      .cur,
+      .consent,
+      .consent-dialog,
+      .form-status,
+      .faq__icon
+    ) {
     display: none;
   }
 

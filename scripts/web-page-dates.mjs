@@ -31,7 +31,9 @@ export function mainText(html) {
     .replace(/<[^>]*>/g, " ")
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
       e[0] === "#"
-        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)))
+        ? String.fromCodePoint(
+            e[1] === "x" || e[1] === "X" ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)),
+          )
         : (ENTITIES[e.toLowerCase()] ?? m),
     )
     .replace(/[₹$]\s?\d[\d,]*(\.\d+)?/g, "¤")
