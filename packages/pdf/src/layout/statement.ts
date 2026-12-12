@@ -21,13 +21,11 @@
 // `esc`. Data-testids (tests and the visual suite): `opening`, `closing`, `amount-due`, `entry`, `returned-note`, `generated`, `rupee`, `currency-symbol`.
 import type { StatementKind } from "@techaust/core/statement";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_PRINT_CSS, PDF_SYMBOL, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
+import { PDF_PRINT_CSS, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
 import { STATEMENT_PDF_COPY as C } from "./copy.ts";
+import { amountHtml, DOCUMENT_CSP, logoHtml, pageFooterCss } from "./parts.ts";
 import { partsLine } from "./parts-line.ts";
-import { cssString, TEMPLATE_CSS } from "./styles.ts";
-
-/** The CSP of every document page (render.ts has the same): nothing external, inline styles only. */
-const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
+import { TEMPLATE_CSS } from "./styles.ts";
 
 /** What a line of the statement is: core `StatementKind` itself (review low 1, AU45; M6.5 `refund` a debit, AU45 `refund_returned` a credit). */
 export type StatementLineKind = StatementKind;
@@ -95,15 +93,6 @@ function balanceHtml(value: string, amount: (v: string) => string = esc): string
   return `${amount(value.slice(0, -IN_CREDIT.length))}<span class="stm-in-credit">${esc(IN_CREDIT)}</span>`;
 }
 
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string): string {
-  const sign = value.includes("₹") ? "₹" : value.includes("$") ? "$" : null;
-  if (sign === null) return esc(value);
-  const at = value.indexOf(sign);
-  const testid = sign === "₹" ? "rupee" : "currency-symbol";
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
-
 /**
  * The words of a line's "Details" (07-V §6): a credit note names its invoice when the view has the number, else it reads "" (nothing is guessed). A debit note names
  * its invoice too when the view has the number (FX-4, full audit A5 7), else it keeps 07-V's "Debit note".
@@ -112,11 +101,6 @@ export function detailsOf(kind: StatementLineKind, againstNumber: string | null)
   if (kind === "credit_note") return againstNumber ? C.kinds.credit_note(againstNumber) : "";
   if (kind === "debit_note" && againstNumber) return C.kinds.debitNoteAgainst(againstNumber);
   return C.kinds[kind];
-}
-
-function logoHtml(view: StatementLayoutView): string {
-  const logos = PDF_LOGOS as Record<string, string | undefined>;
-  return `<div class="masthead__logo">${logos[view.logo] ?? logos["logo-primary-color.svg"] ?? ""}</div>`;
 }
 
 function header(view: StatementLayoutView): string {
@@ -130,7 +114,7 @@ function header(view: StatementLayoutView): string {
     "stm-currency",
     C.currency(view.currency),
   )}</div>`;
-  return `<header class="masthead">${logoHtml(view)}<h1 class="masthead__title">${esc(C.title)}</h1></header>
+  return `<header class="masthead">${logoHtml(view.logo)}<h1 class="masthead__title">${esc(C.title)}</h1></header>
 <section class="parties" aria-label="${esc(C.title)}">${from}${to}${doc}</section>`;
 }
 
@@ -193,37 +177,9 @@ ${ledger(view)}
 <footer class="stm-foot">${view.returnedNote === null ? "" : p("stm-note", view.returnedNote, ' data-testid="returned-note"')}${p("stm-questions", C.questions(view.email))}${p("stm-generated", C.generatedOn(view.generatedOn), ' data-testid="generated"')}</footer></div>`;
 }
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
 /** The page footer of a statement: the symbol and the billing@ line on the left; the client's code with "Page X of Y" on the right. */
 export function statementPageCss(view: StatementLayoutView): string {
-  return `@page {
-  @bottom-left {
-    content: ${cssString(view.footerBrand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${view.clientCode}   ${C.page.word} `)} counter(page) ${cssString(` ${C.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(view.footerBrand, view.clientCode, C.page);
 }
 
 /**

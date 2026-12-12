@@ -13,30 +13,15 @@
 // through `markdownBlocks` (escaped, safe links only). Wording: ./copy.ts (07-P).
 import { coverLines } from "@techaust/core/markdown";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS } from "../generated/assets.ts";
 import { markdownBlocks } from "../markdown-html.ts";
 import type { PdfView, ViewSection, ViewStep } from "../types.ts";
 import { PDF_COPY as C, unitWord } from "./copy.ts";
+import { amountHtml, logoHtml } from "./parts.ts";
 import { partsLine } from "./parts-line.ts";
 
 const RUPEE = "₹";
 
 const p = (cls: string, text: string) => `<p class="${cls}">${esc(text)}</p>`;
-
-/** The frozen logo file; an empty or unknown name falls back to the primary logo. The trade name is never typeset in its place (brand rule). */
-function logoHtml(view: PdfView): string {
-  const logos = PDF_LOGOS as Record<string, string | undefined>;
-  const svg = logos[view.logo] ?? logos["logo-primary-color.svg"] ?? "";
-  return `<div class="masthead__logo">${svg}</div>`;
-}
-
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string, testid: string | null): string {
-  const sign = value.includes(RUPEE) ? RUPEE : value.includes("$") ? "$" : null;
-  if (sign === null || testid === null) return esc(value);
-  const at = value.indexOf(sign);
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
 
 /** The INR note of a USD document, its rupee sign marked for the visual suite. */
 function inrNoteHtml(note: string): string {
@@ -51,7 +36,7 @@ const isInr = (view: PdfView) => view.currency === "INR";
 
 /** The logo, the kind of document and the verdigris rule. `tag` is "h1" where the kind is the page's main heading, else "p". */
 function masthead(view: PdfView, withTitle: boolean, tag: "h1" | "p" = "h1"): string {
-  return `<header class="masthead">${logoHtml(view)}${
+  return `<header class="masthead">${logoHtml(view.logo)}${
     withTitle ? `<${tag} class="masthead__title">${esc(view.docLabel)}</${tag}>` : ""
   }</header>`;
 }

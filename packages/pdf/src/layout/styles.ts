@@ -19,48 +19,16 @@
 // The explanations live here, not in the CSS: the string is bundled into the jobs Worker as written (its byte ceiling).
 // T6 (07-ZE line 3): `.replaces-note`, from version 2, sits under the Document facts in the totals note's small muted style, set off by a
 // hairline so it reads as a statement about the whole document rather than a fifth fact, wrapping within the column.
-import { PDF_SYMBOL } from "../generated/assets.ts";
 import type { PdfView } from "../types.ts";
 import { PDF_COPY as C } from "./copy.ts";
+import { cssString, pageFooterCss } from "./parts.ts";
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). Built once per isolate. */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
-/** A CSS string literal: every character that could end the string, the rule or the style element is written as a hex escape. */
-export function cssString(s: string): string {
-  return `"${s.replace(/[\\"'\n\r\f<>&]/g, (c) => `\\${(c.codePointAt(0) as number).toString(16)} `)}"`;
-}
+export { cssString };
 
 /** The page footer of one document, in CSS page-margin boxes (every page): the symbol and the 07-P line on the left; the number and
  * version with "Page X of Y" on the right. */
 export function pageCss(view: PdfView): string {
-  const number = `${view.numberDisplay} v${view.version}`;
-  return `@page {
-  @bottom-left {
-    content: ${cssString(view.footer.brand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${number}   ${C.page.word} `)} counter(page) ${cssString(` ${C.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(view.footer.brand, `${view.numberDisplay} v${view.version}`, C.page);
 }
 
 export const TEMPLATE_CSS = `

@@ -12,11 +12,13 @@ import {
 } from "./layout/certificate-skeleton.ts";
 import { documentBody } from "./layout/document.ts";
 import { INVOICE_SKELETON_CSS, invoiceBody, invoicePageCss } from "./layout/invoice-skeleton.ts";
+import { DOCUMENT_CSP } from "./layout/parts.ts";
 import { pageCss, TEMPLATE_CSS } from "./layout/styles.ts";
 import { STATEMENT_LAYOUT_ID, type StatementView } from "./statement-view.ts";
 import type { PdfView } from "./types.ts";
 
-export const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
+/** The CSP of every document page (one definition, ./layout/parts.ts). */
+export { DOCUMENT_CSP };
 
 /** The view of an invoice-family document (M5.1) as opposed to a proposal's or an estimate's. */
 export const isInvoiceView = (view: PdfView | InvoiceView): view is InvoiceView =>

@@ -17,16 +17,15 @@
 // "receipt-applied" (one per line), "receipt-more", "receipt-credit", "receipt-notice", "rupee" / "currency-symbol" (the visual suite's glyph check).
 import { RECEIPT_COPY } from "@techaust/core/copy-zo";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_PRINT_CSS, PDF_SYMBOL, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
+import { PDF_LOGOS, PDF_PRINT_CSS, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
 import { PDF_COPY } from "./copy.ts";
-import { cssString, TEMPLATE_CSS } from "./styles.ts";
+import { amountHtml, DOCUMENT_CSP, pageFooterCss } from "./parts.ts";
+import { TEMPLATE_CSS } from "./styles.ts";
 
 /** True while the page is the builder's placeholder. The designer's layout (2026-11-03) is the real page: receipts render and are stored everywhere. */
 export const RECEIPT_LAYOUT_PLACEHOLDER = false;
 /** The page's layout id (core `RECEIPT_LAYOUT_ID` is the id of the SEALED data shape; this is the page's, logged with each render). */
 export const RECEIPT_PDF_LAYOUT_ID = "receipt-page-1";
-
-const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
 
 /** What the page prints, every value already formatted (`receiptView`). */
 export type ReceiptLayoutView = {
@@ -47,15 +46,6 @@ export type ReceiptLayoutView = {
   /** The page footer's left line (`footerLine(email)`); none when absent. */
   footerBrand?: string | undefined;
 };
-
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string): string {
-  const sign = value.includes("₹") ? "₹" : value.includes("$") ? "$" : null;
-  if (sign === null) return esc(value);
-  const at = value.indexOf(sign);
-  const testid = sign === "₹" ? "rupee" : "currency-symbol";
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
 
 const fact = (label: string, value: string, testid = "") =>
   `<div><dt>${esc(label)}</dt><dd${testid ? ` data-testid="${testid}"` : ""}>${esc(value)}</dd></div>`;
@@ -127,41 +117,9 @@ function appliedAndClose(v: ReceiptLayoutView): string {
   return `${main}<div class="rct-close">${single}${tail}${notice}</div>`;
 }
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
 /** The page footer: the symbol and the brand line on the left; the receipt number with "Page X of Y" on the right. */
 export function receiptPageCss(v: ReceiptLayoutView): string {
-  const P = PDF_COPY.page;
-  const left = v.footerBrand
-    ? `@bottom-left {
-    content: ${cssString(v.footerBrand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }`
-    : "";
-  return `@page {
-  ${left}
-  @bottom-right {
-    content: ${cssString(`${v.number}   ${P.word} `)} counter(page) ${cssString(` ${P.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(v.footerBrand ?? "", v.number, PDF_COPY.page);
 }
 
 /**

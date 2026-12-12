@@ -34,7 +34,6 @@
 // `reverse-charge`, `copy-label`, `signature`, `signatory`, `endorsement`, `notice`, `lut`, `export-note`, `advance`, `inr`, `balance-due`.
 import { isStateCode, STATE_CODES } from "@techaust/core/gstin";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS } from "../generated/assets.ts";
 import type { InvoiceView, InvoiceViewBank, InvoiceViewSwift } from "../invoice-types.ts";
 import { EXPORT_PLACE_OF_SUPPLY } from "../invoice-view.ts";
 import { markdownBlocks } from "../markdown-html.ts";
@@ -46,6 +45,7 @@ import {
   PROFORMA_PDF_COPY as P,
   unitWord,
 } from "./copy.ts";
+import { amountHtml, logoHtml } from "./parts.ts";
 import { partsLine } from "./parts-line.ts";
 
 const RUPEE = "₹";
@@ -60,20 +60,6 @@ export const DESIGNED_INVOICE_TYPES: readonly string[] = [
 ];
 
 const p = (cls: string, text: string, attrs = "") => `<p class="${cls}"${attrs}>${esc(text)}</p>`;
-
-function logoHtml(view: InvoiceView): string {
-  const logos = PDF_LOGOS as Record<string, string | undefined>;
-  const svg = logos[view.logo] ?? logos["logo-primary-color.svg"] ?? "";
-  return `<div class="masthead__logo">${svg}</div>`;
-}
-
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string, testid: string): string {
-  const sign = value.includes(RUPEE) ? RUPEE : value.includes("$") ? "$" : null;
-  if (sign === null) return esc(value);
-  const at = value.indexOf(sign);
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
 
 const intra = (view: InvoiceView) => view.supplyType === "intra";
 const isProforma = (view: InvoiceView) => view.type === "proforma";
@@ -110,7 +96,7 @@ export function splitPlaceOfSupply(label: string): { name: string; code: string 
 function masthead(view: InvoiceView): string {
   // The copy mark only when the view sets one (a proforma has none): no empty paragraph.
   const copy = view.copyLabel ? p("inv-copy", view.copyLabel, ' data-testid="copy-label"') : "";
-  return `<header class="masthead">${logoHtml(view)}<div class="inv-heading"><h1 class="masthead__title">${esc(
+  return `<header class="masthead">${logoHtml(view.logo)}<div class="inv-heading"><h1 class="masthead__title">${esc(
     titleOf(view),
   )}</h1>${copy}</div></header>`;
 }
