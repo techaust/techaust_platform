@@ -13,35 +13,47 @@ let loading: Tracked | undefined;
 /** Starts loading the screens' stylesheet once (later calls share the same promise); safe to call early, e.g. on a link's landing path. */
 export function loadPortalStyles(): Promise<void> {
   if (!loading) {
-    const p: Tracked = import("../portal-styles.ts").then(() => undefined);
-    // marked settled as soon as it settles, so a gate mounted later (a link page whose load started at boot) reads it at once, with no
-    // fallback frame; the gate always calls `use` (a `use` skipped on the render after a suspension is an error, portal-10 D3)
-    p.then(
-      () => {
-        p.status = "fulfilled";
-        p.value = undefined;
-      },
-      (e: unknown) => {
-        p.status = "rejected";
-        p.reason = e;
-      },
-    );
-    loading = p;
+    loading = tracked(import("../portal-styles.ts").then(() => undefined));
   }
   return loading;
 }
 
-function Gate({ children }: { children: ReactNode }) {
+/**
+ * Marks `p` settled as soon as it settles, so a gate mounted later (a link page whose load started at boot) reads it at once, with no fallback
+ * frame; the gate always calls `use` (a `use` skipped on the render after a suspension is an error, portal-10 D3). Exported for its tests.
+ */
+export function tracked(p: Promise<void>): Tracked {
+  const t: Tracked = p;
+  t.then(
+    () => {
+      t.status = "fulfilled";
+      t.value = undefined;
+    },
+    (e: unknown) => {
+      t.status = "rejected";
+      t.reason = e;
+    },
+  );
+  return t;
+}
+
+function Gate({ children, load }: { children: ReactNode; load: () => Promise<void> }) {
   // suspends until the stylesheet is in; once it has loaded, `use` returns at once (the promise's `status`)
-  use(loadPortalStyles());
+  use(load());
   return children;
 }
 
-/** Renders `children` once the screens' stylesheet has loaded; the loading card until then. */
-export function WithPortalStyles({ children }: { children: ReactNode }) {
+/** Renders `children` once the screens' stylesheet has loaded; the loading card until then. `load` is for tests only. */
+export function WithPortalStyles({
+  children,
+  load = loadPortalStyles,
+}: {
+  children: ReactNode;
+  load?: () => Promise<void>;
+}) {
   return (
     <Suspense fallback={<LoadingCard />}>
-      <Gate>{children}</Gate>
+      <Gate load={load}>{children}</Gate>
     </Suspense>
   );
 }
