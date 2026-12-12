@@ -132,13 +132,16 @@ describe("pre-production readiness (never run by CI or staging)", () => {
     ).toHaveLength(1);
   });
 
-  it("blocks production while the launch date is empty or a legal page's effective date differs", () => {
+  it("blocks production while the launch date is empty or a legal page's effective date is before it", () => {
     const legalTs = `a: { effective: "2026-10-22" }, b: { effective: "2026-10-22" }`;
     expect(r.checkLaunchDate('launchDate: "" as string,', legalTs).join()).toMatch(/launch date is not set/);
     expect(r.checkLaunchDate('launchDate: "2026-11-01" as string,', legalTs).join()).toMatch(
-      /2026-10-22 differ from site.launchDate 2026-11-01/,
+      /2026-10-22 are before site.launchDate 2026-11-01/,
     );
     expect(r.checkLaunchDate('launchDate: "2026-10-22",', legalTs)).toEqual([]);
+    // A page changed after launch carries its change day (Lead, 2026-12-12).
+    const changed = `a: { effective: "2026-10-22" }, b: { effective: "2026-12-12" }`;
+    expect(r.checkLaunchDate('launchDate: "2026-10-22",', changed)).toEqual([]);
     expect(r.checkLaunchDate('launchDate: "2026-10-22",', "nothing here").join()).toMatch(/No `effective`/);
   });
 

@@ -146,7 +146,7 @@ export const about = {
     "TecHaust Technologies is a software and AI automation studio in Balurghat, West Bengal. We’ve delivered 20+ projects (business web apps, SaaS products, automations and mobile apps) for clients in India and abroad. We stay deliberately small: a few senior people who build carefully, explain clearly, and look after what they ship.",
   founder: {
     name: "Rupak Sarkar",
-    role: "Founder",
+    role: "Founder and CEO",
   },
   /** No names or photos until each person agrees (07 §5.7). */
   team: "Alongside the founder, a small team of senior engineers and designers, each with 10+ years’ experience across web, mobile, AI and automation. We bring in trusted specialists, such as security testers and legal partners, when a project needs them.",

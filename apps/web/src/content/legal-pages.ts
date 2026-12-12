@@ -93,7 +93,7 @@ const makePrivacy = (ga: boolean): LegalDoc => ({
       term: "Your choices",
       text: `${ga ? "analytics cookies only with your consent; " : ""}marketing emails only if you opt in; you can ask us to access, correct or delete your data.`,
     },
-    { term: "Contact", text: `Rupak Sarkar, Founder (Grievance Officer) · ${PRIVACY}.` },
+    { term: "Contact", text: `Rupak Sarkar, Founder and CEO (Grievance Officer) · ${PRIVACY}.` },
   ],
   sections: [
     {
@@ -324,7 +324,9 @@ const makePrivacy = (ga: boolean): LegalDoc => ({
       num: "8",
       title: "Grievance Officer and privacy contact",
       blocks: [
-        { p: `**Rupak Sarkar**, Founder, TecHaust Technologies · ${PRIVACY} · {{postal_address}}, India.` },
+        {
+          p: `**Rupak Sarkar**, Founder and CEO, TecHaust Technologies · ${PRIVACY} · {{postal_address}}, India.`,
+        },
         // 07-A v0.3: Researched 2026-10-28, SPDI Rule 5(9) and DPDP (08-C RB-13, RB-22).
         {
           p: "We acknowledge complaints within 48 hours and resolve them within one month. We send you a copy of your complaint as we recorded it.",
@@ -524,7 +526,7 @@ const terms: LegalDoc = {
       id: "contact",
       num: "14",
       title: "Contact",
-      blocks: [{ p: `${CONTACT} · Grievance Officer: Rupak Sarkar, Founder, ${PRIVACY}.` }],
+      blocks: [{ p: `${CONTACT} · Grievance Officer: Rupak Sarkar, Founder and CEO, ${PRIVACY}.` }],
     },
   ],
 };

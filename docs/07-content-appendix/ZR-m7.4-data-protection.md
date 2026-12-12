@@ -14,7 +14,7 @@ Status: **Client lines C1–C7 and the Rule 9 block: approved word for word by t
 ## The Rule 9 contact block (in every reply email: acknowledgement, close and decline; L32)
 07-A §8 word for word (the brief names "07-A §7"; §7 is "Your rights", §8 is the Grievance Officer block itself):
 
-> **Rupak Sarkar**, Founder, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.
+> **Rupak Sarkar**, Founder and CEO, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.
 
 `{{postal_address}}` is the owner's open input (07-A placeholders); until it exists the email shows "[Placeholder] postal address".
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
 import * as seo from "../../../scripts/web-seo-checks.mjs";
+import { legal } from "../src/content/legal";
 import { pageDates } from "../src/content/page-dates";
 import { liveServices } from "../src/content/services";
 import { buildLlms, buildRobots, buildSitemap, pageUrl } from "../src/lib/search-files";
@@ -54,7 +55,10 @@ describe("sitePages (WEB-G-11, WEB-G-17)", () => {
     const by = Object.fromEntries(pages.map((p) => [p.path, p.lastmod]));
     expect(by["/blog/a-post"]).toBe("2026-11-02");
     expect(by["/blog/b-post"]).toBe("2026-12-01");
-    expect(by["/privacy"]).toBe("2026-11-08"); // the launch day (every legal effective date)
+    // A legal page's lastmod is its own effective date (privacy and terms 0.4 moved theirs to 2026-12-12).
+    expect(by["/privacy"]).toBe(legal.privacy.effective);
+    expect(by["/terms"]).toBe(legal.terms.effective);
+    expect(by["/refund-policy"]).toBe(legal["refund-policy"].effective);
     expect(by["/pricing"]).toBe(pageDates["/pricing"]);
   });
 

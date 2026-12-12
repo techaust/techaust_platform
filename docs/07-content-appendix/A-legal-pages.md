@@ -6,8 +6,9 @@
 | **Changes in v0.2** | 2026-10-07: privacy §7a (EU/UK), backups, consent records kept 3 years, and the new §8 accessibility statement. |
 | **Changes in v0.3** | 2026-10-28 (08-C): complaints are resolved within one month (not "aim to") and you get a copy of your complaint as we recorded it; refunds may go to another account in your own name; the GST line on refunds names the time limit; new §9 notices on screens. Each changed page's version line and "Changes" section say so. |
 | **Changes in v0.4** | 2026-10-31 ([07-ZE](ZE-terms-offers-deed.md), owner-approved): how to accept, and newer versions replace older ones; consumer rights not limited; arbitration for overseas clients (Terms 0.2, built in T6). 2026-11-01 (T11): deed of assignment on full payment (Delivery 0.2, 07-ZE line 16), published with the deed. |
+| **Changes in v0.5** | 2026-12-12 (owner): the Grievance Officer's title is "Founder and CEO" (Privacy 0.4, Terms 0.4; the same block in the request emails, 07-ZR). |
 | **Placeholders** | `{{postal_address}}` (🟧 OWNER) · `{{effective_date}}` (set at launch) · `privacy@`/`security@` aliases (🟧 OWNER creates them in Zoho) |
-| **Identity rule** | Owner decision: legal pages name "TecHaust Technologies, a sole proprietorship based in Balurghat, West Bengal" and the Grievance Officer **Rupak Sarkar (Founder)**. **No GSTIN on the website.** |
+| **Identity rule** | Owner decision: legal pages name "TecHaust Technologies, a sole proprietorship based in Balurghat, West Bengal" and the Grievance Officer **Rupak Sarkar (Founder and CEO)** (title owner, 2026-12-12). **No GSTIN on the website.** |
 | **Website notice** | Each page shows "Version X · Effective {{date}}" and a short changelog at the bottom. |
 
 ---
@@ -23,7 +24,7 @@
 - **Why:** to answer you, prepare proposals, deliver and support our work, bill and get paid, keep our systems secure, and meet legal duties such as GST record-keeping.
 - **Who sees it:** our team, and service providers that host, email or process payments for us (listed below). **We don't sell personal data.**
 - **Your choices:** analytics cookies only with your consent; marketing emails only if you opt in; you can ask us to access, correct or delete your data.
-- **Contact:** Rupak Sarkar, Founder (Grievance Officer) · privacy@techaust.com.
+- **Contact:** Rupak Sarkar, Founder and CEO (Grievance Officer) · privacy@techaust.com.
 
 ### 1. Who is responsible for your data
 TecHaust Technologies ("TecHaust", "we") is a sole proprietorship based at {{postal_address}}, India. For data about our website visitors, enquirers and our clients' contacts, we decide how and why it is used. Under India's Digital Personal Data Protection Act, 2023 that makes us the **Data Fiduciary**; under the GDPR/UK GDPR, the **controller**.
@@ -112,7 +113,7 @@ Email **privacy@techaust.com**, or, if you use the client portal, go to Profile,
 **Complaints:** please contact our Grievance Officer first (below). If you're not satisfied, you can complain to the **Data Protection Board of India** once its complaint process is available. In the EU/UK, you can complain to your local data-protection authority (in the UK, the ICO).
 
 ### 8. Grievance Officer and privacy contact
-**Rupak Sarkar**, Founder, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.
+**Rupak Sarkar**, Founder and CEO, TecHaust Technologies · privacy@techaust.com · {{postal_address}}.
 
 We acknowledge complaints within 48 hours and resolve them within one month. We send you a copy of your complaint as we recorded it. (Researched, 08-C RB-13, RB-22)
 
@@ -128,11 +129,13 @@ This notice is available in English. If you'd like it in Hindi, Bengali or anoth
 ### 12. Changes
 We'll post changes here and update the date. For significant changes affecting clients, we'll email you.
 
-*Version 0.3 · Effective {{effective_date}}* · Changes in 0.3 (2026-11-07, owner): what colleagues can see about you in the client portal; what we keep after you ask us to erase your data; how to make a request in the client portal.
+*Version 0.4 · Effective 2026-12-12* · Changes in 0.4 (2026-12-12, owner): the Grievance Officer's title is now Founder and CEO. Changes in 0.3 (2026-11-07, owner): what colleagues can see about you in the client portal; what we keep after you ask us to erase your data; how to make a request in the client portal.
 
 ---
 
 ## 2. Website terms of use (`/terms`)
+
+**Version 0.4 (2026-12-12, owner):** §14 names the Grievance Officer as "Rupak Sarkar, Founder and CEO".
 
 **Version 0.3 (2026-11-07, owner):** §7 no longer has the sentence "You're responsible for files you upload: you confirm you have the right to share them and that they contain no malware." (the portal has no uploads; audit B3 L6).
 
@@ -156,7 +159,7 @@ We'll post changes here and update the date. For significant changes affecting c
 11. **Privacy.** See our [Privacy notice](/privacy) and [Cookie policy](/cookies).
 12. **Law and courts.** These terms are governed by the laws of India. The courts at **Balurghat, Dakshin Dinajpur, West Bengal** have exclusive jurisdiction, subject to any dispute-resolution clause in a signed contract. (OPEN, 08-C RB-23: Balurghat vs Kolkata; arbitration for client contracts goes in the MSA.)
 13. **Changes.** We may update these terms. The version and date below show the current one.
-14. **Contact.** contact@techaust.com · Grievance Officer: Rupak Sarkar, Founder, privacy@techaust.com.
+14. **Contact.** contact@techaust.com · Grievance Officer: Rupak Sarkar, Founder and CEO, privacy@techaust.com.
 
 *Version 0.1 · Effective {{effective_date}}*
 
