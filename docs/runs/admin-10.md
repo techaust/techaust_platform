@@ -1108,3 +1108,12 @@ Scope: early-check items 3, 4, 5 (a)–(f) and 7 (worker side only; nothing unde
 
 ### Open questions
 None.
+
+## Builder report b4w
+
+Builder claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-b4w` from `origin/design/admin-10` (1b421356). Progress lines first (lead's request); the full report follows at the end.
+
+- **F5 done (cf4a1f79):** a warm request's new ids come from a per-request counter (`apps/admin/worker/context.ts` `newId`/`warmId`; a real request still draws UUIDv7), used by `mutate`'s audit row, the access row and `invoice-advance.ts` (invoice, lines, receipt). `PATCH /invoices/:id` (200) and `POST /invoices/:id/advance-invoice` (201) now run in the invoices Worker's start-up dry run with no refused operation; `scripts/cpu-probe.mjs` marks both warm (PATCH sends the draft's first line only: the invoices answer book keeps one row per answer); only `warm-fixtures/invoices.ts` regenerated (the other five admin fixtures and the portal's churned ids only and were restored). `warm-routes.test.ts` pins the new statuses and counts (6 invoices calls) and a `newId` test; 5 warm test files 42/42 pass.
+- **F5 measured (local probe, interleaved A/B, old vs new invoices bundle, median of 7 per round, 3 rounds):** PATCH first call 6.5 / 6.8 / 6.5 → 5.6 / 4.9 / 4.9 ms; advance-invoice 7.4 / 6.9 / 6.4 → 6.3 / 6.0 / 5.9 ms (later calls unchanged, 2.0–3.1). Both are now level with the routes already dry-run on this machine (issue 6.1, GET invoice 4.6 ms first call), so the dry run has done what it can: the rest of the first-call cost is shared by every warmed route and is not route compile (still above the 2.5 ms local target; staging cold reading stays the gate).
+- **Bytes and start-up (`scripts/worker-budget.mjs`, fastest of 7):** invoices 582,503 → 593,704 bytes (+11,201, the fixture; plan line 650,000), start-up 82.7 / 81.0 → 86.8 / 90.4 / 105.2 / 90.4 ms (noisy machine; limit 200); front 126,682 → 126,900; API 574,104 → 574,322; finance 441,237 → 441,398 (start-ups unchanged within noise: 66–78 and 65–78 ms).
+- **F3 in progress:** `theme-boot.js` moved beside `index.html` (out of `public/`), emitted by the Vite build as a hashed asset through `html.additionalAssetSources` (classic scripts only).
