@@ -135,6 +135,10 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Proposed: "Converted to a proforma." / "Converted to an invoice." (once issued; before that S34's "Converted to a proforma draft." / "Converted to an invoice draft." stay)
   - Recommendation: approve.
 - **Batch 6 (S45, S46) APPROVED as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-13 03:45 IST.**
+- **S47** (review 1 R9; batch 7) Approvals' empty "Issue invoices" tab: S17's pattern with the tab's name reads "No issue invoices waiting for your approval.", which isn't English.
+  - Proposed: "No invoices waiting for your approval to be issued."
+  - Recommendation: approve.
+- **Batch 7 for the main session (2026-12-13):** S47.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
