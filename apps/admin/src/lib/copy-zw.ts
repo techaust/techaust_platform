@@ -23,3 +23,22 @@ const sentence = (s: string) => {
 /** S6 (D8): the FEMA extension saved, but the bank's letter didn't upload. */
 export const extensionLetterFailed = (reason: string) =>
   `Extension saved, but the bank's letter didn't upload: ${sentence(reason)} Attach it again from the extension.`;
+
+/**
+ * S10 (S-L1, early check item 3): a refund recorded as made in the gateway whose id isn't that gateway's shape (400 `provider_refund_id_invalid`). The gateway
+ * named as the admin names it everywhere; PayPal's ids have no prefix.
+ */
+export function refundIdInvalidLine(provider: string): string {
+  if (provider === "paypal")
+    return "That isn't a PayPal refund id. Copy it from the refund in PayPal's dashboard.";
+  const [name, prefix] = provider === "stripe" ? ["Stripe", "re_"] : ["Razorpay", "rfnd_"];
+  return `That isn't a ${name} refund id. Copy it from the refund in ${name}'s dashboard (it starts with ${prefix}).`;
+}
+
+/** S11 (D10): the Record payment client search's result count (a polite status line under the box). */
+export const clientsFoundLine = (n: number): string =>
+  n === 0 ? "No client matches." : n === 1 ? "1 client found" : `${n} clients found`;
+
+/** S9 (D4): a stale save in the Payments panel's dialogs, which read the panel again before this line shows (other screens keep the shared stale line). */
+export const PANEL_STALE_LINE =
+  "Someone else saved this at the same moment. The latest figures are shown now, so check them and try again.";

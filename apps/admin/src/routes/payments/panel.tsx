@@ -35,7 +35,7 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { extensionLetterFailed, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
+import { extensionLetterFailed, PANEL_STALE_LINE, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import {
   GW_UI,
@@ -742,6 +742,9 @@ function ProformaPayments(props: {
             const state = online ? proformaOnlineOf(online, review.items) : null;
             const isBlocked = state === "blocked";
             const unmatched = state === "unmatched";
+            // early check item 4: matched, but another item is open for it: "Paid online" with that item's reason
+            const inReview = state === "in_review";
+            const reasons = inReview ? review.items.filter((i) => i.payment_id === w.paymentId) : [];
             // M6.3 staging fixes, review M3: money above the proforma's balance can't be confirmed by issuing (the advance would refuse it), so no action
             // is offered; an online payment waits for a refund and its line stands where the action would; a Staff entry is rejected on its own page
             const over = w.waitsRefund === true;
@@ -756,7 +759,7 @@ function ProformaPayments(props: {
                     <>
                       <span className="pay-online__what">
                         <CreditCard size={16} />
-                        {refund
+                        {refund || inReview
                           ? GW_UI.paidOnline
                           : unmatched
                             ? PROFORMA_ONLINE_UNMATCHED.label
@@ -768,6 +771,12 @@ function ProformaPayments(props: {
                       {!refund && unmatched && (
                         <span className="pay-lines__meta">{PROFORMA_ONLINE_UNMATCHED.line}</span>
                       )}
+                      {!refund &&
+                        reasons.map((i) => (
+                          <span key={i.id} className="pay-lines__meta">
+                            {itemReason(i)}
+                          </span>
+                        ))}
                       {/* M6.3 (Q1 A): a card payment's tax invoice is never issued automatically: the Owner issues it with the day's rate (M6.4: PayPal's too) */}
                       {state === "to_follow" &&
                         !refund &&
@@ -783,7 +792,7 @@ function ProformaPayments(props: {
                   )}
                 </span>
                 <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
-                {(!online || isBlocked || unmatched || refund) && (
+                {(!online || isBlocked || unmatched || inReview || refund) && (
                   <PaymentPill status="pending_verification" />
                 )}
                 {refund ? (
@@ -919,8 +928,10 @@ function AmountDialog(props: {
       await withCode(code.code, () => props.run(m.minor));
     } catch (err) {
       if (code.refused(err)) return;
-      if (isStaleVersion(err)) props.onStale();
-      setFailure(payErrorText(err));
+      if (isStaleVersion(err)) {
+        props.onStale();
+        setFailure(PANEL_STALE_LINE); // 07-ZW S9: the panel has read itself again
+      } else setFailure(payErrorText(err));
       refusal.show();
     } finally {
       setBusy(false);

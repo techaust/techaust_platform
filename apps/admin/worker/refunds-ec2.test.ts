@@ -740,6 +740,44 @@ describe("admin-10 S-L1: a refund recorded as made in the gateway names that gat
     expect(apiCalls().filter((c) => c.path.startsWith("/v2/payments/refunds"))).toEqual([]);
   });
 
+  // Early check of b1, item 2: the shape check is only for refunds made in the gateway; a lost dispute names the dispute (Stripe `dp_…`, PayPal `PP-D-…`),
+  // which is no refund id, and is still recorded as entered, with no gateway call.
+  it("a lost dispute with the gateway's dispute id (not a refund id) is recorded as entered on Stripe and PayPal", async () => {
+    const lost = async (paymentId: string, disputeId: string) => {
+      const docId = (
+        await one<{ document_id: string }>(
+          "SELECT document_id FROM payment_allocations WHERE payment_id = ?1 AND kind = 'allocate'",
+          paymentId,
+        )
+      )?.document_id as string;
+      const body = {
+        id: uuidv7(),
+        amountMinor: 500,
+        from: "document",
+        documentId: docId,
+        reasonCode: "chargeback",
+        outside: { providerRefundId: disputeId, origin: "chargeback", settledOn: todayIso() },
+      };
+      const o = await owner();
+      const res = await call(`/payments/${paymentId}/refunds`, { cookie: o.cookie, body });
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await refundRow(body.id)).toMatchObject({ status: "succeeded", provider_refund_id: disputeId });
+    };
+    stripeStub();
+    const s = await liveSession();
+    expect(await processEvent(env, await stripeEventRow(s.sessionId, s.checkoutId))).toMatchObject({
+      result: "processed",
+    });
+    const pay = await paymentOf(piOf(s.sessionId));
+    stripeCalls.length = 0;
+    await lost(pay?.id as string, "dp_1TESTDISPUTE");
+    expect(stripeCalls.filter((c) => c.path.startsWith("/v1/refunds"))).toEqual([]);
+    const pp = await paidPayPal();
+    paypalStub();
+    await lost(pp, "PP-D-12345");
+    expect(apiCalls().filter((c) => c.path.startsWith("/v2/payments/refunds"))).toEqual([]);
+  });
+
   it("the shapes: each gateway's own ids fit, the others' don't; a manual payment has no shape to check", () => {
     expect(refundIdFits("razorpay", "rfnd_OUT00001")).toBe(true);
     expect(refundIdFits("stripe", "re_3Nabc_DEF")).toBe(true);

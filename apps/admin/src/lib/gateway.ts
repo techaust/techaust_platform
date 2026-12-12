@@ -435,19 +435,20 @@ export function splitWaiting<
 }
 
 /**
- * admin-10 D3: what a proforma's waiting online payment says. `to_follow`: it came with its request (it matches) and nothing is open in Needs review for it,
- * so its tax invoice follows (automatically for Razorpay). `blocked`: the automatic issue was refused (`advance_blocked`; its reason stands as the banner).
- * `unmatched`: no request (a mismatch) or another review item open for it: no tax invoice follows until the Owner checks it (07-ZW S5).
+ * admin-10 D3 (and the early check's item 4): what a proforma's waiting online payment says. `to_follow`: it came with its request (it matches) and nothing
+ * is open in Needs review for it, so its tax invoice follows (automatically for Razorpay). `blocked`: the automatic issue was refused (`advance_blocked`; its
+ * reason stands as the banner). `unmatched`: no request, a mismatch: no tax invoice follows until the Owner checks it (07-ZW S5). `in_review`: it matches,
+ * but another item is open for it (a refund made outside, say): "Paid online" with that item's reason, never S5's "doesn't match".
  */
-export type ProformaOnline = "to_follow" | "blocked" | "unmatched";
+export type ProformaOnline = "to_follow" | "blocked" | "unmatched" | "in_review";
 export function proformaOnlineOf(
   online: { paymentId: string; proformaPending: boolean },
   openItems: readonly Pick<ReviewItem, "kind" | "payment_id">[],
 ): ProformaOnline {
   const mine = openItems.filter((i) => i.payment_id === online.paymentId);
   if (mine.some((i) => i.kind === "advance_blocked")) return "blocked";
-  if (!online.proformaPending || mine.length > 0) return "unmatched";
-  return "to_follow";
+  if (!online.proformaPending) return "unmatched";
+  return mine.length > 0 ? "in_review" : "to_follow";
 }
 
 /** The most pages of open review items read for one document's reasons (50 a page): bounded, so a huge backlog never turns one panel into a long scan. */

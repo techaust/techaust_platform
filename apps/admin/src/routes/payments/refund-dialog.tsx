@@ -21,6 +21,7 @@ import { Alert, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
+import { refundIdInvalidLine } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { amountText, MODE_LABELS, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
@@ -362,6 +363,12 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
           setAskExport(true);
           setErrors((x) => ({ ...x, export: ZO_UI.exportConfirmMissing }));
           focusBlock("rf-export");
+          return;
+        }
+        // early check of b1, item 3 (S-L1): an id that isn't this gateway's refund id is the id field's error, in 07-ZW S10's words
+        if (err.code === "provider_refund_id_invalid") {
+          setErrors((x) => ({ ...x, gwRef: refundIdInvalidLine(provider) }));
+          focusBlock("rf-gwRef");
           return;
         }
         if (err.code === "credit_note_needed") {

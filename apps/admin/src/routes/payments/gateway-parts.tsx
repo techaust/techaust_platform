@@ -37,6 +37,7 @@ import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { CARD_ZM } from "../../lib/copy-zm.ts";
 import { ZN, ZN_UI } from "../../lib/copy-zn.ts";
+import { PANEL_STALE_LINE } from "../../lib/copy-zw.ts";
 import {
   cardBodyText,
   feeCurrencyOf,
@@ -671,8 +672,10 @@ function LinkDialog(props: {
         document.getElementById("pay-link-amount")?.focus();
         return;
       }
-      if (isStaleVersion(err)) props.onStale();
-      setFailure(gwErrorText(err));
+      if (isStaleVersion(err)) {
+        props.onStale();
+        setFailure(PANEL_STALE_LINE); // 07-ZW S9: the panel has read itself again
+      } else setFailure(gwErrorText(err));
       refusal.show();
     } finally {
       setBusy(false);
