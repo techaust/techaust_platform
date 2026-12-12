@@ -181,6 +181,23 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     const r = renderEmail("invoice.sent", { ...doc, first_name: "" }, opts);
     expect(r.text).toContain(`${M}Hi, here is invoice`);
   });
+
+  it("07-ZX X28: a resend with part of the invoice paid says what is still due, by when; a zero or full balance keeps the usual sentence", () => {
+    const part = renderEmail("invoice.sent", { ...doc, balance: "₹10,000.00" }, opts);
+    expect(part.text).toContain(
+      "Hi Asha, here is invoice TH/INV/2627/0007 for ₹23,600.00, issued on 5 Nov 2026. ₹10,000.00 is still due, by 12 Nov 2026.",
+    );
+    expect(part.html).toContain(
+      '<strong style="font-weight:600;white-space:nowrap;">₹10,000.00</strong> is still due',
+    );
+    const full = renderEmail("invoice.sent", { ...doc, balance: doc.total }, opts);
+    expect(full.text).toContain("issued on 5 Nov 2026 and due on 12 Nov 2026.");
+    // a paid invoice waits for X29's own words (the core `paid` flag): never "₹0.00 is still due"
+    expect(renderEmail("invoice.sent", { ...doc, balance: "₹0.00" }, opts).text).not.toContain(
+      "is still due",
+    );
+    expect(renderEmail("invoice.sent", { ...doc, balance: "" }, opts).text).not.toContain("is still due");
+  });
 });
 
 describe("reminder.sent [ADM-INV-13, Q47, Q48, Q50]", () => {

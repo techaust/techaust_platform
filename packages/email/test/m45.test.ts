@@ -17,6 +17,26 @@ const sent = {
 };
 
 describe("offer.sent [ADM-PROP-07, ADM-MAIL-01]", () => {
+  it("portal-10 D-C20: no first name reads 'Hi, '; no title gives '{number} v{n}' alone, never 'Proposal:  (…)'", () => {
+    const r = renderEmail("offer.sent", { ...sent, first_name: " ", title: "" }, opts);
+    expect(r.text.startsWith("Hi, your proposal is ready")).toBe(true);
+    expect(r.subject).toBe("Proposal: TH/PRP/2627/0001 v2");
+    expect(
+      renderEmail(
+        "offer.declined.staff",
+        {
+          name: "A",
+          number: "TH/PRP/2627/0001",
+          version: "2",
+          reason: "r",
+          note: "",
+          url: "https://a.example.test",
+        },
+        opts,
+      ).subject,
+    ).toBe("Declined: TH/PRP/2627/0001 v2");
+  });
+
   it("proposal: the 07 section 8 subject and core sentence, hello@ with Reply-To hello@", () => {
     const r = renderEmail("offer.sent", sent, opts);
     expect(r.subject).toBe("Proposal: Website rebuild (TH/PRP/2627/0001 v2)");
