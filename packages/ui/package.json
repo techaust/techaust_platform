@@ -35,7 +35,7 @@
     "@types/node": "24.19.1",
     "fontkitten": "1.0.3",
     "fontverter": "2.0.0",
-    "harfbuzzjs": "1.6.2",
+    "harfbuzzjs": "1.6.4",
     "sharp": "0.35.5",
     "subset-font": "2.9.0",
     "tailwindcss": "4.3.3",
