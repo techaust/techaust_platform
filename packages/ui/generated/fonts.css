@@ -30,6 +30,16 @@
 }
 
 @font-face {
+  font-family: "Archivo Fallback";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 94.15%;
+  ascent-override: 93.25%;
+  descent-override: 22.30%;
+  line-gap-override: 0.00%;
+}
+
+@font-face {
   font-family: "Archivo Expanded Fallback";
   src: local("Arial");
   size-adjust: 119.95%;

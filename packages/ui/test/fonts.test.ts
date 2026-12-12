@@ -60,6 +60,20 @@ describe("fonts.css", () => {
     expect(css).toMatch(/size-adjust: \d+\.\d+%;/);
   });
 
+  it("Archivo Fallback has a bold face matched to Arial Bold at Archivo 600, so text after a bold lead-in doesn't move on swap (project-10) [NFR-1]", () => {
+    const faces = [...css.matchAll(/@font-face \{[^}]*font-family: "Archivo Fallback";[^}]*\}/g)].map(
+      (m) => m[0],
+    );
+    expect(faces).toHaveLength(2);
+    const bold = faces.find((f) => f.includes("font-weight: 600 700;")) ?? "";
+    expect(bold).toContain('src: local("Arial Bold"), local("Arial-BoldMT");');
+    // the regular face keeps no weight range (it serves 400 and everything below 600)
+    expect(faces.find((f) => f !== bold)).not.toContain("font-weight");
+    // matched to the bold instance, not the regular one: a different scale
+    const scale = (f: string) => Number(/size-adjust: (\d+\.\d+)%/.exec(f)?.[1]);
+    expect(scale(bold)).not.toBe(scale(faces.find((f) => f !== bold) ?? ""));
+  });
+
   it("Archivo spans the text and expanded heading widths in one file", () => {
     expect(css).toMatch(/"Archivo";[^}]*font-weight: 400 600;[^}]*font-stretch: 100% 116%;/);
   });

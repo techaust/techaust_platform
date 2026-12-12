@@ -24,8 +24,28 @@ export const MAIN_RANGES: readonly Range[] = [
 export const RUPEE_RANGES: readonly Range[] = [[0x20b9, 0x20b9]];
 
 export type FaceFile = { suffix: "latin" | "rupee"; source: string; ranges: readonly Range[] };
-/** A metric-matched fallback face: Arial resized to the web font's metrics at one instance (no layout shift). */
-export type MetricFallback = { family: string; local: string; instance: Record<string, number> };
+/**
+ * A metric-matched fallback face: a system font resized to the web font's metrics at one instance (no layout shift). `local` is the system font measured
+ * (its key in fonts/metrics.json `system`) and the first `local()` source; `aliases` are further `local()` names for the same file (its PostScript name, for
+ * browsers that match only that). `weight`, when set, is the face's `font-weight` range, so one family can hold a regular and a bold fallback.
+ */
+export type MetricFallback = {
+  family: string;
+  local: string;
+  aliases?: readonly string[];
+  weight?: string;
+  instance: Record<string, number>;
+};
+
+/** A fallback's key in fonts/metrics.json `web`: the family, plus the weight range when the family has more than one face. */
+export const fallbackKey = (fb: MetricFallback): string =>
+  fb.weight ? `${fb.family} ${fb.weight}` : fb.family;
+
+/** The system fonts measured by `build:fonts -- --measure-system` (Windows 11's files; CI has none, so the numbers are committed). */
+export const SYSTEM_FONTS: Readonly<Record<string, string>> = {
+  Arial: "C:/Windows/Fonts/arial.ttf",
+  "Arial Bold": "C:/Windows/Fonts/arialbd.ttf",
+};
 export type Face = {
   id: string;
   family: string;
@@ -62,6 +82,16 @@ export const FACES: readonly Face[] = [
     ],
     fallbacks: [
       { family: "Archivo Fallback", local: "Arial", instance: { wght: 400, wdth: 100 } },
+      // project-10 (site-10 designer's measurement, 2026-12-12): bold lead-ins (600, and 700 synthesised from it) matched to Arial Bold at Archivo 600. With
+      // the regular face alone the browser emboldens Arial at 98.10 %, about 5 % narrower than Archivo 600, so the text after a bold lead-in moved when
+      // the font arrived (/delivery-policy, fonts 1.5 s late: CLS 0.1133 before, 0.0034 after).
+      {
+        family: "Archivo Fallback",
+        local: "Arial Bold",
+        aliases: ["Arial-BoldMT"],
+        weight: "600 700",
+        instance: { wght: 600, wdth: 100 },
+      },
       { family: "Archivo Expanded Fallback", local: "Arial", instance: { wght: 560, wdth: 116 } },
     ],
   },
