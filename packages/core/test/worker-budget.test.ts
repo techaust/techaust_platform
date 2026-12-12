@@ -1,18 +1,28 @@
 // The Worker budget guard (scripts/worker-budget.mjs, run by the admin and portal builds): a bundle fails on its byte ceiling,
 // its startup budget (compile + top-level evaluation, a local proxy) or a forbidden module (classic zod, PDF code).
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { NO_NETWORK, refuseNetwork, underGlobalScopeRules } from "../../../scripts/cpu-probe-runtime.mjs";
 import {
   BUDGETS,
   checkBundle,
   checkSpa,
+  chunkName,
   measureStartup,
   planNote,
   SETTLE_LIMIT_MS,
+  SPA_ALLOW_FILE,
+  SPA_ALLOW_MAX_DAYS,
   SPA_INITIAL_GZIP_MAX,
+  type SpaAllowEntry,
   STARTUP_PROBE,
-  spaInitialFiles,
-  spaInitialGzip,
+  sitePathOf,
+  spaAllowProblems,
+  spaEntryRefs,
+  spaFirstVisits,
+  spaReport,
   startupDate,
 } from "../../../scripts/worker-budget.mjs";
 
@@ -50,55 +60,194 @@ describe("the portal budget (M7.1 L3)", () => {
   });
 });
 
-describe("the SPAs' initial JavaScript [NFR-3: admin and portal ≤ 250 KB gzipped]", () => {
+describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, every route]", () => {
+  // A made-up build: an entry with a runtime, a side-effect import and a re-export; a preload; the layout chunk "shell" (it imports the entry back and its own
+  // part); two routes, one of them importing the layout's part (counted once) and a heavy library on demand.
   const site: Record<string, string> = {
     "/theme-boot.js": "document.documentElement.dataset.theme = 'light';",
-    "/assets/index-a.js":
-      'import{r as x}from"./rt-b.js";import"./side-c.js";const lazy=()=>import("./route-d.js");export*from"./re-e.js";',
-    "/assets/rt-b.js": "export const r=1;",
-    "/assets/side-c.js": 'import"./rt-b.js";',
-    "/assets/route-d.js": 'import"./never-f.js";',
-    "/assets/re-e.js": "export const e=2;",
-    "/assets/pre-g.js": "export const g=3;",
+    "/assets/index-aaaaaaaa.js":
+      'import{r as x}from"./rt-bbbbbbbb.js";import"./side-cccccccc.js";export*from"./re-eeeeeeee.js";' +
+      "const s=()=>import(`./shell-ssssssss.js`),d=()=>import(`./dashboard-dddddddd.js`),c=()=>import('./client-cccccccc.js');",
+    "/assets/rt-bbbbbbbb.js": "export const r=1;",
+    "/assets/side-cccccccc.js": 'import"./rt-bbbbbbbb.js";',
+    "/assets/re-eeeeeeee.js": "export const e=2;",
+    "/assets/pre-gggggggg.js": "export const g=3;",
+    "/assets/shell-ssssssss.js": `import"./index-aaaaaaaa.js";import"./nav-nnnnnnnn.js";${"const menu='shell';".repeat(40)}`,
+    "/assets/nav-nnnnnnnn.js": `export const nav=${JSON.stringify("n".repeat(300))};`,
+    "/assets/dashboard-dddddddd.js": `import"./nav-nnnnnnnn.js";export const d=${JSON.stringify("d".repeat(50))};`,
+    "/assets/client-cccccccc.js": `import"./tabs-tttttttt.js";const z=()=>import(\`./dict-zzzzzzzz.js\`);${"const tab=1;".repeat(200)}`,
+    "/assets/tabs-tttttttt.js": `export const tabs=${JSON.stringify([...Array(400).keys()])};`,
+    "/assets/dict-zzzzzzzz.js": `export const words=${JSON.stringify([...Array(5000).keys()].map(String))};`,
   };
   const html =
-    '<script src="/theme-boot.js"></script><script type="module" crossorigin src="/assets/index-a.js"></script>' +
-    '<link rel="modulepreload" crossorigin href="/assets/pre-g.js"><link rel="stylesheet" href="/assets/index.css">';
-  const read = (p: string) => {
+    '<script src="/theme-boot.js"></script><script type="module" crossorigin src="/assets/index-aaaaaaaa.js"></script>' +
+    '<link rel="modulepreload" crossorigin href="/assets/pre-gggggggg.js"><link rel="stylesheet" href="/assets/index.css">' +
+    '<div data-src="/assets/never.js"></div><script data-src="/assets/never-either.js"></script>' +
+    '<script src="https://challenges.example.test/api.js"></script><script src="//cdn.example.test/x.js"></script>';
+  const readBytes = (p: string) => {
     const text = site[p];
-    if (text === undefined) throw new Error(`no ${p}`);
-    return text;
+    if (text === undefined) throw new Error(`ENOENT ${p}`);
+    return Buffer.from(text);
   };
+  const gz = (...files: string[]) => files.reduce((n, f) => n + gzipSync(readBytes(f)).length, 0);
+  const entry = [
+    "/theme-boot.js",
+    "/assets/index-aaaaaaaa.js",
+    "/assets/rt-bbbbbbbb.js",
+    "/assets/side-cccccccc.js",
+    "/assets/re-eeeeeeee.js",
+    "/assets/pre-gggggggg.js",
+  ];
+  const layout = ["/assets/shell-ssssssss.js", "/assets/nav-nnnnnnnn.js"];
 
-  it("counts the scripts and preloads of index.html and their static imports, never a route's import() chunk", () => {
-    expect(spaInitialFiles(html, read).sort()).toEqual(
-      [
-        "/theme-boot.js",
-        "/assets/index-a.js",
-        "/assets/rt-b.js",
-        "/assets/side-c.js",
-        "/assets/re-e.js",
-        "/assets/pre-g.js",
-      ].sort(),
+  it("index.html's scripts and module preloads: attribute names anchored (data-src never counts), references off the site listed, never read", () => {
+    expect(spaEntryRefs(html)).toEqual({
+      paths: ["/theme-boot.js", "/assets/index-aaaaaaaa.js", "/assets/pre-gggggggg.js"],
+      external: ["https://challenges.example.test/api.js", "//cdn.example.test/x.js"],
+    });
+    expect(sitePathOf("data:text/javascript,1")).toBeNull();
+    expect(sitePathOf("./x.js", "/assets/a.js")).toBe("/assets/x.js");
+    expect(sitePathOf("assets/x.js")).toBe("/assets/x.js");
+    expect(chunkName("/assets/account-notifications-7bqsa0WC.js")).toBe("account-notifications");
+    expect(chunkName("/assets/toast--QPPmd3s.js")).toBe("toast");
+  });
+
+  it("a first visit is the entry, plus the layout, plus the route; each file counted once; a route's own import() is on demand, never gated", () => {
+    const m = spaFirstVisits(html, readBytes, { layout: "shell", landing: "dashboard" });
+    expect(m.problems).toEqual([]);
+    expect([...m.entry.files].sort()).toEqual([...entry].sort());
+    expect(m.entry.gzipBytes).toBe(gz(...entry));
+    expect(m.layout).toEqual({ file: "/assets/shell-ssssssss.js", files: layout, gzipBytes: gz(...layout) });
+    const base = gz(...entry) + gz(...layout);
+    expect(m.routes.map((r) => [r.name, r.total])).toEqual([
+      ["client", base + gz("/assets/client-cccccccc.js", "/assets/tabs-tttttttt.js")],
+      ["dashboard", base + gz("/assets/dashboard-dddddddd.js")],
+    ]);
+    expect(m.landing?.name).toBe("dashboard");
+    expect(m.heaviest?.name).toBe("client");
+    expect(m.onDemand).toEqual([
+      { file: "/assets/dict-zzzzzzzz.js", gzipBytes: gz("/assets/dict-zzzzzzzz.js") },
+    ]);
+    expect(m.external).toHaveLength(2);
+    const lines = spaReport("admin", m, {
+      dir: "x",
+      maxGzipBytes: 250_000,
+      layout: "shell",
+      landing: "dashboard",
+    });
+    expect(lines[0]).toMatch(/entry .* layout shell \+.* landing dashboard .* heaviest client/);
+    expect(lines.filter((l) => l.startsWith("  route "))).toHaveLength(2);
+    expect(lines.some((l) => l.includes("on demand, not gated: dict-zzzzzzzz.js"))).toBe(true);
+    expect(lines.some((l) => l.includes("not measured (off the site)"))).toBe(true);
+  });
+
+  it("with the layout in the entry (the portal), a first visit is the entry plus the route", () => {
+    const m = spaFirstVisits(html, readBytes, { layout: null, landing: "dashboard" });
+    expect(m.layout).toBeNull();
+    expect(m.routes.find((r) => r.name === "shell")?.total).toBe(gz(...entry) + gz(...layout));
+    expect(m.landing?.total).toBe(
+      gz(...entry) + gz("/assets/dashboard-dddddddd.js", "/assets/nav-nnnnnnnn.js"),
     );
   });
 
-  it("sums the gzipped sizes and fails above the line; an index.html with no script fails too", () => {
-    const measured = spaInitialGzip(html, (p: string) => Buffer.from(read(p)));
-    expect(measured.files).toHaveLength(6);
-    expect(measured.gzipBytes).toBeGreaterThan(0);
-    const spa = { dir: "x", maxGzipBytes: 1000 };
-    expect(checkSpa({ files: ["/a.js"], gzipBytes: 1000 }, spa)).toEqual([]);
-    expect(checkSpa({ files: ["/a.js"], gzipBytes: 1001 }, spa)[0]).toMatch(
-      /1001 bytes gzipped .*limit is 1000/,
-    );
-    expect(checkSpa({ files: [], gzipBytes: 0 }, spa)[0]).toMatch(/names no script/);
+  it("a missing file, a missing layout or landing chunk and an index.html with no script are problems, never a crash", () => {
+    const gone = (p: string) => {
+      if (p === "/assets/rt-bbbbbbbb.js") throw new Error("ENOENT");
+      return readBytes(p);
+    };
+    expect(spaFirstVisits(html, gone, { layout: "shell", landing: "dashboard" }).problems).toEqual([
+      "/assets/rt-bbbbbbbb.js could not be read",
+    ]);
+    expect(spaFirstVisits(html, readBytes, { layout: "frame", landing: "home" }).problems).toEqual([
+      'the layout chunk "frame" is not an import() chunk of the build',
+      'the landing chunk "home" is not an import() chunk of the build',
+    ]);
+    expect(
+      spaFirstVisits("<p>no script</p>", readBytes, { layout: null, landing: "home" }).problems[0],
+    ).toMatch(/names no script/);
   });
 
-  it("the admin and portal entries both hold their SPA to 250,000 bytes; no Worker-only entry has a SPA", () => {
+  const spa = { dir: "x", maxGzipBytes: 1000, layout: "shell", landing: "dashboard" };
+  const measured = (total: number) => ({
+    ...spaFirstVisits(html, readBytes, spa),
+    heaviest: { file: "/assets/client-cccccccc.js", name: "client", files: 2, routeBytes: 1, total },
+  });
+  const entryFor = (o: Partial<SpaAllowEntry> = {}): SpaAllowEntry => ({
+    app: "admin",
+    upTo: 1500,
+    reason: "admin-10 is code-splitting the dashboard and shell",
+    addedBy: "Lead",
+    added: "2026-12-12",
+    expires: "2027-01-11",
+    ...o,
+  });
+  const today = "2026-12-20";
+
+  it("fails over the limit; a live allow-list entry turns that into a note up to its upTo; an expired or stale entry fails", () => {
+    expect(checkSpa(measured(1000), spa, { app: "admin", today })).toEqual({ problems: [], notes: [] });
+    expect(checkSpa(measured(1001), spa, { app: "admin", today }).problems[0]).toMatch(
+      /heaviest first visit \(client\) is 1001 bytes gzipped; NFR-3's limit is 1000/,
+    );
+    const allowed = checkSpa(measured(1400), spa, { app: "admin", allow: [entryFor()], today });
+    expect(allowed.problems).toEqual([]);
+    expect(allowed.notes[0]).toMatch(/allowed until 2027-01-11/);
+    expect(checkSpa(measured(1501), spa, { app: "admin", allow: [entryFor()], today }).problems[0]).toMatch(
+      /past the allow-list entry's 1500/,
+    );
+    expect(
+      checkSpa(measured(1400), spa, { app: "admin", allow: [entryFor()], today: "2027-01-12" }).problems[0],
+    ).toMatch(/expired on 2027-01-11/);
+    expect(checkSpa(measured(900), spa, { app: "admin", allow: [entryFor()], today }).problems[0]).toMatch(
+      /stale .* delete it/,
+    );
+    expect(
+      checkSpa(measured(1400), spa, { app: "portal", allow: [entryFor()], today }).problems,
+    ).toHaveLength(1);
+  });
+
+  it("allow-list entries: an app with a SPA, once; upTo above the limit; a reason, who, and at most 30 days", () => {
+    expect(SPA_ALLOW_MAX_DAYS).toBe(30);
+    expect(spaAllowProblems([entryFor({ upTo: 260_000 })])).toEqual([]);
+    expect(spaAllowProblems({})).toEqual([`${SPA_ALLOW_FILE} must be a JSON array`]);
+    const bad = spaAllowProblems([
+      entryFor({ app: "jobs", upTo: 260_000 }),
+      entryFor({ upTo: 250_000, reason: "short", addedBy: " " }),
+      entryFor({ upTo: 260_000, expires: "2027-01-12" }),
+      entryFor({ upTo: 260_000, expires: "2026-12-12" }),
+      entryFor({ upTo: 260_000, added: "12/12/2026" }),
+    ]).join("\n");
+    for (const want of [
+      'entry 1 (jobs): "app" must name a budget with a SPA',
+      'entry 2 (admin): "upTo" must be a whole number of bytes above the limit',
+      'entry 2 (admin): "reason" must say why',
+      'entry 2 (admin): "addedBy" is required',
+      "entry 3 (admin): a second entry for the same app",
+      'entry 3 (admin): "expires" is more than 30 days after "added"',
+      'entry 4 (admin): "expires" must be after "added"',
+      'entry 5 (admin): "added" and "expires" must be YYYY-MM-DD dates',
+    ])
+      expect(bad).toContain(want);
+  });
+
+  it("the committed allow-list is well formed", () => {
+    const file = fileURLToPath(new URL(`../../../${SPA_ALLOW_FILE}`, import.meta.url));
+    expect(spaAllowProblems(JSON.parse(readFileSync(file, "utf8")))).toEqual([]);
+  });
+
+  it("the admin and portal entries both hold every first visit to 250,000 bytes; no Worker-only entry has a SPA", () => {
     expect(SPA_INITIAL_GZIP_MAX).toBe(250_000);
-    expect(BUDGETS.admin.spa).toEqual({ dir: "apps/admin/dist/client", maxGzipBytes: 250_000 });
-    expect(BUDGETS.portal.spa).toEqual({ dir: "apps/portal/dist/client", maxGzipBytes: 250_000 });
+    expect(BUDGETS.admin.spa).toEqual({
+      dir: "apps/admin/dist/client",
+      maxGzipBytes: 250_000,
+      layout: "shell",
+      landing: "dashboard",
+    });
+    expect(BUDGETS.portal.spa).toEqual({
+      dir: "apps/portal/dist/client",
+      maxGzipBytes: 250_000,
+      layout: null,
+      landing: "home",
+    });
     for (const name of ["adminApi", "adminFinance", "adminInvoices", "jobs"] as const)
       expect((BUDGETS[name] as { spa?: unknown }).spa, name).toBeUndefined();
   });
