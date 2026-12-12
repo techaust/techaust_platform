@@ -2,6 +2,8 @@
 // the phone and the laptop), and for reflow at 320 px (WCAG 1.4.10) and 1280 to 1920 px.
 //   - Every screen names itself in the browser's tab: "{screen} · TecHaust Admin", never the bare default (admin-10 L1, WCAG 2.4.2).
 //   - A row's own link is a 44 px target where the audit found one short (admin-10 L6, D24, L20).
+//   - Long data (admin-10 d2, review 1 R1–R3; with E2E_SAMPLE=1): a 100-character email address, a 58-character bank reference and crore amounts hold at
+//     320 px with no sideways scroll, and the dashboard's Invoiced tile keeps its figures inside its border.
 //   - The page never scrolls sideways: `scrollWidth` ≤ `clientWidth` on the document (a wide table scrolls inside its own box).
 //   - axe finds no moderate, serious or critical violation (WCAG 2.2 AA), in the light and the dark theme. This includes
 //     `scrollable-region-focusable`: a box that scrolls sideways is a keyboard stop (components/scroll-region.ts).
@@ -32,6 +34,9 @@ const LISTS = [
   "/proposals",
   "/estimates",
   "/invoices",
+  // admin-10 d2 (review 1 R2): the payment lists, where a long bank reference or gateway id must wrap at 320 px rather than run into the amount
+  "/payments",
+  "/payments?tab=all",
   // M6.5: the Refunds tab and reconciliation (their empty states on a fresh database)
   "/payments?tab=refunds",
   "/reconciliation",
@@ -53,6 +58,8 @@ const LISTS = [
   "/reports/payments",
   "/reports/refunds",
   "/audit",
+  // admin-10 d2 (review 1 R1): the email log, where a 100-character address must wrap inside its 44 px link
+  "/emails",
   "/account",
   "/settings",
   "/settings/users",
@@ -92,6 +99,8 @@ async function records(page: Page): Promise<Record<string, string>> {
     first("document", "/documents", "documents", (id) => `/documents/${id}`),
     first("catalogue item", "/catalogue", "items", (id) => `/catalogue/${id}`),
     first("template", "/templates", "templates", (id) => `/catalogue/templates/${id}`),
+    // admin-10 d2 (R2): a payment's record (with E2E_SAMPLE, the crore invoice's part payment under its 58-character reference)
+    first("payment", "/payments", "payments", (id) => `/payments/${id}`),
   ]);
   // Every invoice of the first page (up to 8): a tax invoice, a void one, an export, a credit note and a draft debit note each draw their own
   // panels, and a landmark or target fault on one type alone was missed when only the newest was swept (final sweep A4).
@@ -202,6 +211,60 @@ test.describe("admin sweep", () => {
       expect(problems, problems.join("\n")).toEqual([]);
     });
   }
+
+  // admin-10 d2 (review 1 R1–R3, R13): the screens that hold long data, at the phone widths, as they are and with WCAG 1.4.12's text spacing: no sideways page
+  // scroll, and nothing drawn past its card's or tile's border (the dashboard's crore figures crossed the Invoiced tile's border without scrolling the page).
+  test("long data at 320 and 375 px, with and without text spacing: no sideways scroll, nothing past its card", async ({
+    page,
+  }) => {
+    const SPACING =
+      "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }";
+    const long = [
+      "/",
+      "/payments",
+      "/payments?tab=all",
+      "/emails",
+      ...routes.filter((r) => /^\/(payments|invoices|documents)\//.test(r)),
+    ];
+    const problems: string[] = [];
+    for (const width of [320, 375] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const spaced of [false, true]) {
+        for (const route of long) {
+          await page.goto(route);
+          await settled(page);
+          if (spaced) await page.addStyleTag({ content: SPACING });
+          const at = `${route} at ${width}${spaced ? " with text spacing" : ""}`;
+          const d = await page.evaluate(() => [
+            document.documentElement.scrollWidth,
+            document.documentElement.clientWidth,
+          ]);
+          if ((d[0] ?? 0) > (d[1] ?? 0))
+            problems.push(`${at}: the page scrolls sideways (${d[0]} > ${d[1]})`);
+          const past = await page.evaluate(() => {
+            const out: string[] = [];
+            for (const box of Array.from(
+              document.querySelectorAll<HTMLElement>(".fin-tile, .dcard, .lead-panel"),
+            )) {
+              const edge = box.getBoundingClientRect().right;
+              for (const el of Array.from(
+                box.querySelectorAll<HTMLElement>(".fin-money__value, .docno, .ml-to"),
+              )) {
+                const r = el.getBoundingClientRect();
+                if (r.width > 0 && r.right > edge + 0.5)
+                  out.push(
+                    `"${(el.textContent ?? "").slice(0, 40)}" ends ${Math.round(r.right - edge)} px past its box`,
+                  );
+              }
+            }
+            return out;
+          });
+          for (const p of past) problems.push(`${at}: ${p}`);
+        }
+      }
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
 
   test("a table wider than its box is a keyboard stop that the arrow keys scroll", async ({ page }) => {
     // Every route at 768, and Settings › Numbering at 1024, where its table sits beside the settings menu and is known to scroll in its
