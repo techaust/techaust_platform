@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q8: how the statement's ageing summary ages); builder and designer D1 merged; designer P starting
+Status: designer P running; builder D held until the 21:40 IST reset (usage 83 %); every question answered
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -101,6 +101,18 @@ Lead, 2026-12-12. Branch `fix/portal-10-p` from `origin/design/portal-10`, own w
 6. **Once the browser slot is free:** the e2e specs (`pnpm --filter @techaust/portal e2e` through `tools/heavy.sh`: `portal-10-logic.spec.ts` and `view-pay.spec.ts` first, then the rest); fix what's yours, report logic failures; screenshots at 320/375/768/1440/1920 in light, dark, in-app vs OS theme, forced colours, text spacing, under `.logs/shots/portal-10-p/`, looked at; axe 0 at 1440/768/375 both themes.
 **Commands:** portal test, typecheck, build (move `apps/portal/.dev.vars` aside and back), `check-spa-headers --source`, e2e, and once at the end `pnpm lint`; each through `bash tools/heavy.sh --log <name> …`.
 **Done:** every item committed (or kept with a reason), green runs with counts, bytes, screenshots looked at, a "Designer report P" in the run file on your branch, branch pushed, no dev server left.
+
+### Builder brief D (stream D logic in jobs and email)
+Lead, 2026-12-12. Branch `fix/portal-10-bd` from `origin/design/portal-10`, own worktree, no browser (designer P holds it). Tier B (D-C8 and the ageing figures touch money display: tests pin every rule). **Skills first:** `cloudflare:workers-best-practices`, `cloudflare:wrangler` (may fail in the cloud). **Fence** as always (`packages/{ui,core,db,auth}`, `apps/web`, `apps/admin`, `.github`; no migrations); never edit `apps/jobs/src/invoice-mail.ts` `documentData` (the PC's). Jobs bundle 913,559 bytes now (limit 1,000,000): report before and after.
+1. **D-N1 (password-changed staff email):** `apps/jobs/src/staff-alerts.ts` `CHANGES` gains `"password_changed"`; `packages/email/src/templates.ts` `TwoFaChange` and `staffTwoFaChange` a branch with ZX-S1 and ZX-S2, then the member's existing "Not you?" line or, for an owner, ZX-S3 (all approved, word for word from 07-ZX); fixture and tests (member and owner variants, text and HTML, the snapshot).
+2. **Q8/X44–X51 (the statement's ageing summary):** five buckets by days past the due date with core `ageingBucket`/`AGEING_BUCKETS` (no second rule; a null due date is not due); "today" is the IST day already in the statement's view hash; read in `apps/jobs/src/statement-pdf.ts` from the statement's own open documents (debits less their credits: say exactly which amounts, and pin with a test that the five figures sum to the closing balance when it is positive), passed as `ageingMinor` (now five values) through `packages/pdf/src/statement-view.ts` into `layout/statement.ts` (`statement-6` stays: not issued yet). Words X46–X51 are approved (owner, 2026-12-12 17:58 IST): word for word, pinned by a test. Statement D1 budget: count the D1 statements and rows read of the extra read and keep the statement job inside the 45-statement batch budget.
+3. **D-C8 (jobs side):** `apps/jobs/src/receipts.ts`: `REFUSED_MARK_SQL` in the refusal batch and `STOPPED_MARK_SQL` in `processReceiptDeadLetter` (the `pdf.ts` pattern); tests: a refused receipt with no active owner is not re-queued (with the PC's `refused_at` change on main; until then test the writes and note it).
+4. **D-C9:** `statement-pdf.ts:259-270`: the "Statement ready" bell only when the guarded `UPDATE` changed a row (`WHERE changes() > 0` or an `EXISTS` on the key); test: settle after `failed_at` rings nothing.
+5. **D-C2:** the lead acknowledgement drops a first name that looks like a URL, domain or address (`://`, `www.`, `\.[a-z]{2,}(/|$)`, `@`) or is over 40 characters, falling back to "Hi," (`apps/jobs/src/leads.ts` or the template); tests.
+6. **D-C14:** an SES 2xx without `MessageId` stores NULL (not `''`) and logs a line (`packages/email/src/transport.ts:183`, `apps/jobs/src/email.ts:303`); test.
+7. **D-C15:** the dead-letter alert carries `tags: {env}`; the lead alert opens the lead's admin page; the owner's lockout email opens `/settings/users` (check the admin routes for the exact paths).
+8. **D1 follow-up 7:** the stale "statement-5" comment in `apps/jobs/test/statement-b.test.ts:339`.
+**Commands** through `bash tools/heavy.sh --log <name> …`, one at a time: jobs test, typecheck and build (move `apps/jobs/.dev.vars` aside and back if the build copies it), email test, pdf test, and `layout-audit`/`page-count` specs only if the statement layout changes (they use Chromium: run them last, after asking the lead whether the browser slot is free). **Done:** every item committed and pushed, counts and bytes in a "Builder report D" in the run file on your branch, worktree clean.
 
 ## Worker bytes
 
@@ -293,6 +305,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - B: by days past the due date, with amounts not yet due counted in "0–30 days".
   - C: by days past the due date, with a new "Not yet due" column (new words for the owner).
 
+**Answer (owner, 2026-12-12 18:05 IST, relayed): C.** Days past the due date, as the admin ageing report: core `ageingBucket` and `AGEING_BUCKETS` (`not_due`, `d1_30`, `d31_60`, `d61_90`, `d90_plus`; a null due date is not due), no second rule; "today" is the IST day already in the statement's view hash. New words X46–X51 in 07-ZX, approved by the owner as written (2026-12-12 17:58 IST).
+
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
@@ -301,6 +315,9 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - Q3 A: the export invoice screen shows the INR amount and the LUT or zero-rated line, word for word as on the PDF.
 - Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
 - 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
+- 2026-12-12: USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST): no new agent unless needed to finish one already running; builder D held until the reset; designer P carries on, pushing after each item.
+- 2026-12-12: USAGE 83 at 2026-12-12T18:15+05:30: no new agent until the 21:40 IST reset. The PC's `fix/pc-10-core` (head ff9b5d36) carries the final email contract (`paid`, `settled`, `bank`; USD bank only from SWIFT) and names the print status colours `--color-<status>-700`; it merges after its re-check after the reset. Its overlap with portal-10: `apps/jobs/src/invoice-mail.ts`, `warm.ts` and three jobs tests (none edited here); the token additions in `packages/ui` are checked against `packages/pdf` and the portal when it is on main.
+- 2026-12-12 18:05 IST: Q8 answered (C). X46–X51 approved as written (owner, 17:58 IST).
 - 2026-12-12 17:45 IST: X45 approved as written (owner), for `settled` "1" with `paid` "".
 - 2026-12-12: USAGE 44 at 2026-12-12T17:21+05:30 (resets 21:40 IST); usage climbing fast: a new agent starts only once a running one has finished (no third at once).
 - 2026-12-12 16:50 IST: Q7 A, X27–X44 and ZX-S4–S8 approved (see Questions).
@@ -667,6 +684,7 @@ Usage: designer D1 claude-opus-5-5/high, skills frontend-design (dataviz n/a).
 ## Review
 
 ## Integration notes
+- 2026-12-12: `pnpm check` on `design/portal-10` after both merges (19bdfe4d): exit 0 (lint, typecheck of every package, web binding guard, content lint, Worker config guard, `check-spa-headers` admin and portal, migration guard 90, CSS collisions ok).
 - 2026-12-12: `fix/portal-10-d1` merged into `design/portal-10` (designer D1: pdf 435, email 212, jobs 821 tests passed; layout-audit + page-count + certificate-scripts 144 passed, 16 sweeps skipped by design; jobs bundle 913,559 bytes, 81.8 ms; lint clean; email axe 0 WCAG violations in 164 runs). Open from D1: D-V5 (lead's decision (a), to do), D-V11 (needs harfbuzzjs in `packages/pdf`: owner's go-ahead for a package), X43/X36/X44 data (requests below), X29/X30/X34 (core on main).
 - 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
 
