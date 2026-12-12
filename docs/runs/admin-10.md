@@ -1,6 +1,6 @@
-Status: WAITING ON OWNER (Q-A1 for the main session: who builds the password-change alert email); builder b1 running; live sweep running
+Status: builder b1 running (Tier A part); live sweep running; S-M2 queued for the analyst's brief
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
-Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
+Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
 # Run: admin-10, project-10 stream A (every admin screen at 10/10)
 
@@ -41,10 +41,9 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 
 ## Questions for the owner
 
-- **Q-A1 (to the main session, not the owner): who builds the password-change alert email?** S-M2's staff alert needs `apps/jobs/src/staff-alerts.ts` (portal-10), a template in `packages/email` and the message schema in `packages/core` (PC) to learn a new change, or the email is dropped as "ignored".
-  1. **(Recommended)** admin-10 writes the alert as `alert.2fa_change` with a new change value `password_changed` (no new audit action, so the retention and bell code paths stay as they are); the PC adds `password_changed` to core and the template, and portal-10 adds it to jobs' `CHANGES`; S-M2 merges only after both.
-  2. admin-10 makes the jobs, email and core changes itself under an exception to the fence.
-  3. Ship S-M2 without the email first (audit row and bell only), the email as a follow-up.
+- **Q-A1 (to the main session): who builds the password-change alert email?** **Answered 2026-12-12 16:15 IST by the main session:** portal-10 builds it (it owns `apps/jobs` and `packages/email`); admin writes the audit row and queues the existing `{kind: "staff.alert", auditId}` on `EMAIL_QUEUE` in the same batch as the password change, like the other staff alerts.
+  - **The audit action (for portal-10): `alert.2fa_change` with `summary.change = "password_changed"`**, not a new action. Reason: the retention scrub of alert summaries after 13 months and its guard trigger (migration 0079, `ALERT_ACTIONS_0079` in `packages/db/src/dp-shared.ts`, used by `retention.ts`, `triggers-data-protection.ts` and `backup-scope.ts`) cover only `alert.new_device`, `alert.2fa_change` and `alert.lockout`; a new action would need a migration and a fenced change before its `ua`/`city`/`country` could be scrubbed. portal-10 adds `password_changed` to `CHANGES` in `apps/jobs/src/staff-alerts.ts` with its own 07-G-style body; the core message schema (`staffAlertMessage`) carries only `{kind, auditId}`, so core needs no change.
+  - **Until portal-10's template is on main:** `processStaffAlert` reads the row, finds `alert.2fa_change` with an unknown `change`, logs `staff_alert.ignored {why: "change"}` and returns `"ignored"`; `apps/jobs/src/queue.ts:286-287` then acks the message. Nothing fails or retries; the email is simply not sent, and the audit row stays. No merge sequencing needed for safety; for the email to reach staff, portal-10's change must be on main before (or with) the production deploy.
 
 **Answers:** 2026-12-12 16:00 IST, the main session's lead approved 07-ZW S1–S8 as written under the owner's delegation for staff-only lines: S5 dropped if an approved 07-ZI/07-ZM line already says it; S6's `{reason}` must end with a full stop; C20 reuses the approved optional-fields sentence.
 
@@ -394,6 +393,7 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 | Date | Decision | Who | Where |
 |---|---|---|---|
 | 2026-12-12 | Admin global search opens with Ctrl+K (Cmd+K on a Mac); the one-key "/" shortcut is removed (WCAG 2.1.4: a single-character shortcut must be switchable or remappable; a modifier key needs no setting) | Lead | `apps/admin/src/components/shell/global-search.tsx`, 07-ZW S1 |
+| 2026-12-12 | The staff password change (S-M2) raises its alert as `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action: the 0079 retention scrub and its trigger cover only the three existing alert actions) | Lead | `apps/admin/worker/auth.ts`, `apps/jobs/src/staff-alerts.ts` (portal-10) |
 | 2026-12-12 | Fix order for stream A: the builder takes the code read's logic and state findings and the security stream's admin items (Tier A first, analyst early check), then the designer takes the visual and accessibility findings with the live sweep's | Lead | [admin-10](runs/admin-10.md) |
 
 ## Proposed CLAUDE.md text
