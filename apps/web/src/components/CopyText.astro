@@ -7,8 +7,9 @@
 //    `visibility: hidden`, so the box is always as tall as the longer one. Without JavaScript a third version shows
 //    both amounts ("from ₹40,000 + GST · $2,000"). A price without a USD amount (S11) shows the INR amount in the USD
 //    version too, followed by "· USD price on request" (07 §4.7).
-// 2. Arrows. 07 writes "→" and "↔"; neither is in the fonts (docs/06 §3.1), so each becomes an icon, with the
-//    character kept, visually hidden, for assistive technology and copy-paste.
+// 2. Arrows. 07 writes "→" and "↔"; neither is in the fonts (docs/06 §3.1), so each becomes an icon, with a word,
+//    visually hidden, for assistive technology: "to" for → and "with" for ↔ (owner, 2026-12-12), never the character
+//    ("right arrow").
 // 3. Bold. 07's **…** becomes <strong> (S1 credit rule, S4 "Led personally by our founder.", the care-plan SLAs).
 // 4. Links. 07-A writes Markdown links ("[Cookie policy](/cookies)"); they become <a>. The target "#cookie-settings"
 //    is the footer's "Cookie settings" control: a link to the cookie policy that opens the preferences dialog when
@@ -16,8 +17,9 @@
 // 5. Inline code. 07-A's `ta_consent`-style names become <code>.
 // 6. A pending owner input ({{postal_address}} while site.postalAddress is empty) is drawn as a marked gap, never as
 //    ordinary text, so nobody mistakes it for the address.
-// 7. Short joined runs never break inside: a range of short words or times ("Mon–Sat,", "10:00–19:00") and an "e-" word
-//    ("e-invoicing", "e-way"), so a line never ends on "(Mon–" or "GST e-" (final sweep W6).
+// 7. Short joined runs never break inside: a range of short words or times ("Mon–Sat,", "10:00–19:00") and a word
+//    joined after a short first part ("e-invoicing", "e-way", "East-coast", "end-to-end"), so a line never ends on
+//    "(Mon–", "GST e-" or "US East-" (final sweep W6; audit W-03).
 // 8. The working hours ({{hours}}) through Hours.astro: IST as written, the visitor's own clock once the page runs
 //    (owner, 2026-11-01).
 import { shared } from "../content/shared";
@@ -46,7 +48,7 @@ type Bit =
   | { kind: "hours" };
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 /** Item 7: the runs kept on one line (a capture group, so `split` keeps them). */
-const KEEP = /((?<![\p{L}\d])[\p{L}\d:]{1,5}–[\p{L}\d:]{1,5}(?![\p{L}\d]),?|(?<![\p{L}\d-])e-\p{L}+)/u;
+const KEEP = /((?<![\p{L}\d])[\p{L}\d:]{1,5}–[\p{L}\d:]{1,5}(?![\p{L}\d]),?|(?<![\p{L}\d-])\p{L}{1,4}(?:-\p{L}+)+)/u;
 type Part = Bit | PricePart;
 
 const parts: Part[] = [];
@@ -130,7 +132,7 @@ const modes: (Mode | null)[] = priced ? ["both", "inr", "usd"] : [null];
           ) : p.kind === "arrow" ? (
             <span class="copy__arrow">
               <Icon name={p.char === "→" ? "arrow-right" : "move-horizontal"} size={16} />
-              <span class="visually-hidden">{p.char}</span>
+              <span class="visually-hidden">{p.char === "→" ? draft.arrowTo : draft.arrowWith}</span>
             </span>
           ) : p.plain ? (
             <span class="copy__amount">

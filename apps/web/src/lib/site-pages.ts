@@ -1,6 +1,7 @@
 // The indexable pages of the public site, as data (WEB-G-11): one list for the sitemap and llms.txt. It is built from the
 // same content the pages are (live services, industries, published posts and case studies, the legal pages), so a
-// flagged-off service (WEB-G-17), a draft or the 404, /thanks and /preview/* can never appear. Every page carries a
+// flagged-off service (WEB-G-17), a draft or the 404, /thanks and /preview/* can never appear, nor /blog before its
+// first post. Every page carries a
 // dated `lastmod` (content/page-dates.ts, the post's `updated ?? date`, the legal page's `effective`); a page without
 // one throws, which fails the build.
 
@@ -118,13 +119,18 @@ export function sitePages(
       description: c.data.outcome,
       lastmod: at(`/work/${c.id}`),
     })),
-    {
-      path: "/blog",
-      section: "Blog",
-      name: "Blog",
-      description: plainText(blogPage.meta.description),
-      lastmod: at("/blog"),
-    },
+    // The blog index only once a post is published (noindex until then; owner, 2026-12-12, audit W-15).
+    ...(posts.length > 0
+      ? [
+          {
+            path: "/blog",
+            section: "Blog" as const,
+            name: "Blog",
+            description: plainText(blogPage.meta.description),
+            lastmod: at("/blog"),
+          },
+        ]
+      : []),
     ...posts.map((p) => ({
       path: `/blog/${p.id}`,
       section: "Blog" as const,

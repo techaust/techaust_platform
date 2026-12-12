@@ -144,29 +144,6 @@ a:hover {
   vertical-align: middle;
 }
 
-/* Theme-dependent artwork (the two logo versions): the active theme shows one. */
-.only-dark {
-  display: none;
-}
-
-:root[data-theme="dark"] .only-light {
-  display: none;
-}
-
-:root[data-theme="dark"] .only-dark {
-  display: revert;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .only-light {
-    display: none;
-  }
-
-  :root:not([data-theme="light"]) .only-dark {
-    display: revert;
-  }
-}
-
 /* Controls that only work with JavaScript (the toggles) are hidden without it; the head script adds .js.
    (0,3,0): beats the components' own display rules without !important. */
 :root:not(.js) .needs-js {
@@ -203,6 +180,9 @@ a:hover {
   font-stretch: var(--font-display--stretch);
   max-width: var(--container-heading);
   text-wrap: balance;
+  /* A word wider than the screen (WCAG 1.4.12 text spacing at 320 px: "cancellations", audit W-06) breaks inside
+     instead of overflowing; a word that fits never does. No automatic hyphens: they would split headings that fit. */
+  overflow-wrap: break-word;
 }
 
 .t-display-1 {
@@ -234,6 +214,14 @@ a:hover {
   font-size: var(--text-h4);
   line-height: var(--text-h4--line-height);
   font-weight: var(--text-h4--font-weight);
+  /* Card and step titles: two even lines, never "MVP and SaaS / Development" (audit W-02). */
+  text-wrap: balance;
+}
+
+/* Lists, tables and labels: no last word alone on its line (audit W-03). Zero specificity, so a component's own
+   text-wrap (balance on the footer's links) wins. */
+:where(li, dt, dd, th, td, figcaption, label) {
+  text-wrap: pretty;
 }
 
 .t-lede {
@@ -403,11 +391,18 @@ a:hover {
   }
 }
 
-/* Print: paper is white whatever the screen theme, so a page printed in the dark theme takes the light theme's colours
+/* ---------- Print (audit W-01) ---------- */
+
+/* Paper is white whatever the screen theme, so a page printed in the dark theme takes the light theme's colours
    (the palette values tokens.css gives the light theme; the status colours have no palette name and keep their theme
-   value). ":root:root" matches the dark theme's own (0,2,0) selectors, and comes later. The logo prints in colour. */
+   value). ":root:root" matches the dark theme's own (0,2,0) selectors, and comes later. The logo prints in colour
+   (Logo.astro), the footer and the CTA band print as plain page content (their own files). What only works on a
+   screen goes: the skip link, the menus, the theme and currency switches, the calls to action. Blocks that read as
+   one (cards, rows, steps, questions) stay on one page. */
 @media print {
-  :root:root {
+  /* The ink panels (.on-ink, page.css) too: on paper they are page content. */
+  :root:root,
+  :root:root .on-ink {
     color-scheme: light;
     --color-bg: var(--color-white);
     --color-surface: var(--color-white);
@@ -428,13 +423,29 @@ a:hover {
     --color-btn-secondary-fg: var(--color-ink-900);
     --color-focus: var(--color-verdigris-700);
     --color-selection: var(--color-verdigris-100);
+    /* The section rhythm of a phone: paper needs no screen-tall gaps. */
+    --section-y: var(--space-12);
   }
 
-  :root:root .only-dark {
+  body {
+    min-height: 0;
+  }
+
+  :root:root :is(.skip-link, .scroll-sentinel, .primary-nav, .site-header__tools, .actions, .btn, .cnote__switch,
+  .cnote__sep, .cur, .consent, .consent-dialog, .form-status) {
     display: none;
   }
 
-  :root:root .only-light {
-    display: revert;
+  :root:root :is(li, tr, dt, dd, details, figure, blockquote, pre, .step, .plans__card) {
+    break-inside: avoid;
+  }
+
+  :root:root :is(h1, h2, h3, h4) {
+    break-after: avoid;
+  }
+
+  /* A question's answer prints too (a closed <details> shows only its summary on screen). */
+  :root:root details::details-content {
+    content-visibility: visible;
   }
 }

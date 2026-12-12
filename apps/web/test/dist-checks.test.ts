@@ -13,6 +13,7 @@ const SCRIPT = "(function(){document.documentElement.className='js'})()";
 const headers = (extra = "") => `/*
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=()
   Cross-Origin-Opener-Policy: same-origin
@@ -55,6 +56,15 @@ describe("CSP and inline scripts (WEB-G-12)", () => {
       "frame-ancestors",
     );
     expect(c.checkHeaders(headers())).toEqual([]);
+  });
+
+  it("requires X-Frame-Options: DENY (security-10 M1)", () => {
+    expect(c.checkHeaders(headers().replace("  X-Frame-Options: DENY\n", "")).join()).toContain(
+      "x-frame-options",
+    );
+    expect(c.checkHeaders(headers().replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join()).toContain(
+      "X-Frame-Options must be DENY",
+    );
   });
 
   it.each([
@@ -183,11 +193,17 @@ describe("unrendered content in visible text (review finding 4)", () => {
     expect(c.checkLeftovers("a.html", body("<p>Tally &rarr; Zoho &#x2194; Xero</p>"))).toHaveLength(2);
   });
 
-  it("allows the visually hidden arrow CopyText keeps for screen readers, and scripts and comments", () => {
+  it("fails on a visually hidden arrow too: screen readers hear the word, never the character (W-09)", () => {
+    expect(
+      c.checkLeftovers("a.html", body('<p>Tally <span class="visually-hidden astro-x1">→</span> Zoho</p>')),
+    ).toHaveLength(1);
+    expect(c.checkLeftovers("a.html", body('<span class="visually-hidden">↔</span>'))).toHaveLength(1);
+  });
+
+  it("allows CopyText's icon with its hidden word, and scripts and comments", () => {
     const ok = body(
       [
-        '<p>Tally <span class="copy__arrow astro-x1"><svg></svg><span class="visually-hidden astro-x1">→</span></span> Zoho</p>',
-        '<span class="visually-hidden">↔</span>',
+        '<p>Tally <span class="copy__arrow astro-x1"><svg></svg><span class="visually-hidden astro-x1">to</span></span> Zoho</p>',
         "<script>const a = '{{x}}';</script><!-- ** → -->",
       ].join(""),
     );

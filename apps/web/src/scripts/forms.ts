@@ -64,6 +64,8 @@ function enhance(form: HTMLFormElement) {
   const kind = form.dataset.form === "quote" ? "quote" : "contact";
   const msg = {
     generic: form.dataset.msgGeneric ?? "",
+    network: form.dataset.msgNetwork ?? "",
+    email: form.dataset.msgEmail ?? "",
     rate: form.dataset.msgRate ?? "",
     step: form.dataset.msgStep ?? "",
   };
@@ -191,8 +193,18 @@ function enhance(form: HTMLFormElement) {
 
   // ---------- Status and sending ----------
 
+  /** The server line; our address in it becomes a mailto link (audit W-16), built with DOM nodes, never as HTML. */
   const setStatus = (text: string) => {
-    if (statusText) statusText.textContent = text;
+    if (!statusText) return;
+    const at = msg.email ? text.indexOf(msg.email) : -1;
+    if (at < 0) {
+      statusText.textContent = text;
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = `mailto:${msg.email}`;
+    link.textContent = msg.email;
+    statusText.replaceChildren(text.slice(0, at), link, text.slice(at + msg.email.length));
   };
 
   let sending = false;
@@ -434,7 +446,8 @@ function enhance(form: HTMLFormElement) {
       });
       data = await res.json();
     } catch {
-      // Network error or not JSON: the generic line below.
+      // No answer at all (offline, a dropped connection): the network line below; an answer that isn't JSON: the
+      // generic line.
     }
     if (res?.ok && data?.ok && typeof data.ref === "string" && LEAD_REF.test(data.ref)) {
       location.assign(`/thanks?ref=${encodeURIComponent(data.ref)}`);
@@ -456,7 +469,13 @@ function enhance(form: HTMLFormElement) {
         return;
       }
     }
-    setStatus(res?.status === 429 || data?.error === "rate_limited" ? msg.rate : msg.generic);
+    setStatus(
+      res?.status === 429 || data?.error === "rate_limited"
+        ? msg.rate
+        : res === undefined && msg.network
+          ? msg.network
+          : msg.generic,
+    );
   });
 
   // Back from /thanks with the browser's Back button: the page may come back from the cache mid-"Sending".

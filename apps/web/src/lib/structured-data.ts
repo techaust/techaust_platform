@@ -14,8 +14,13 @@ export type LdNode = Record<string, unknown>;
 export const ORG_ID = `${ORIGIN}/#org`;
 export const WEBSITE_ID = `${ORIGIN}/#website`;
 
-/** The logo file on the site: copied from @techaust/ui/brand at build time (astro.config.mjs emailLogos). */
-export const LOGO_PATH = "/brand/logo-email-color@2x.png";
+/**
+ * The logo for search results: the square 512 px app icon (Google asks for at least 112 × 112 and a square-ish image;
+ * the 280 × 39 wordmark failed it, code-10 finding 6), copied from @techaust/ui/brand at build time (astro.config.mjs
+ * brandFiles).
+ */
+export const LOGO_PATH = "/brand/icon-512.png";
+export const LOGO_SIZE = 512;
 
 type SiteSlice = Pick<
   typeof site,
@@ -23,8 +28,9 @@ type SiteSlice = Pick<
 >;
 
 /**
- * The postal address as a PostalAddress: the street line is the owner's address minus its region and PIN; the
- * locality is the first part of site.locality. Returns null while the address is empty (never invented).
+ * The postal address as a PostalAddress: the street line is the owner's address up to its locality (no town, district,
+ * region or PIN, which have fields of their own or don't belong in it: "Pirozpur", code-10 finding 6); the locality is
+ * the first part of site.locality. Returns null while the address is empty (never invented).
  */
 export function postalAddressNode(s: Pick<SiteSlice, "postalAddress" | "locality">): LdNode | null {
   const raw = s.postalAddress.trim();
@@ -33,11 +39,14 @@ export function postalAddressNode(s: Pick<SiteSlice, "postalAddress" | "locality
   const parts = raw.split(",").map((p) => p.trim());
   const last = parts.at(-1) ?? "";
   const region = pin && last.includes(pin) ? last.replace(pin, "").trim() : "";
-  const street = (region ? parts.slice(0, -1) : parts).join(", ");
+  const locality = s.locality.split(",")[0]?.trim() ?? "";
+  const lines = region ? parts.slice(0, -1) : parts;
+  const at = lines.findIndex((p) => p.toLowerCase() === locality.toLowerCase());
+  const street = (at > 0 ? lines.slice(0, at) : lines).join(", ");
   return {
     "@type": "PostalAddress",
     streetAddress: street,
-    addressLocality: s.locality.split(",")[0]?.trim() ?? "",
+    addressLocality: locality,
     ...(region ? { addressRegion: region } : {}),
     ...(pin ? { postalCode: pin } : {}),
     addressCountry: "IN",
@@ -68,7 +77,7 @@ export function organizationNode(s: SiteSlice = site): LdNode {
     name: s.name,
     alternateName: [...ORG_IDENTITY.alternateName],
     url: ORIGIN,
-    logo: { "@type": "ImageObject", url: `${ORIGIN}${LOGO_PATH}` },
+    logo: { "@type": "ImageObject", url: `${ORIGIN}${LOGO_PATH}`, width: LOGO_SIZE, height: LOGO_SIZE },
     email: s.email,
     // The company phone in Google's form (E.164, "+919883023931"; owner, 2026-11-01), only while the site shows it
     // (test/company-phone.test.ts: `dial` is empty exactly when `display` is).
@@ -148,7 +157,7 @@ export function serviceNode(i: ServiceInput): LdNode {
     provider: { "@id": ORG_ID },
     areaServed: [
       { "@type": "Country", name: "India" },
-      ...(i.international ? [{ "@type": "Place", name: "International" }] : []),
+      ...(i.international ? [{ "@type": "Place", name: "Worldwide" }] : []),
     ],
     ...(i.fromInr
       ? {

@@ -4,6 +4,8 @@
 # If you change that script, `pnpm --filter @techaust/web build` fails and prints the new hash: copy it here.
 # Cloudflare Insights (cookieless Web Analytics) and Turnstile (forms, M2.4) are allowed; Google Tag Manager / GA is
 # NOT (no GA4 at launch, owner 2026-10-22): add it here in the same change that sets the GA4 ID.
+# X-Frame-Options DENY beside the CSP's frame-ancestors 'none' (security-10 M1): older browsers and header graders read only
+# the former.
 # Cross-Origin-Resource-Policy same-site (audit A1 finding 2): our files load only on techaust.com and its subdomains, except
 # the email logos under /brand/ (below), which mail clients load from other sites.
 # No X-Robots-Tag here (P7): the build adds "X-Robots-Tag: noindex" to the "/*" block of dist/_headers on every build except
@@ -12,6 +14,7 @@
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin

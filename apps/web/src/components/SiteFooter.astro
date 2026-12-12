@@ -10,6 +10,7 @@
 import { site } from "../config/site";
 import { contactPage } from "../content/forms";
 import { draft, shell } from "../content/shell";
+import { hasPublishedPosts } from "../lib/blog-live";
 import CurrencyToggle from "./CurrencyToggle.astro";
 import ExternalLink from "./ExternalLink.astro";
 import Hours from "./Hours.astro";
@@ -28,10 +29,12 @@ const year = new Date().getFullYear();
 const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
 /** "Phone" (owner, 2026-11-01): the icon says it on screen, this says it to assistive technology. */
 const phoneLabel = contactPage.panel.phone;
+// "Blog" joins Company once the first post is published (owner, 2026-12-12; audit W-15).
+const blog = await hasPublishedPosts();
 const columns = [
   { title: c.services.title, links: c.services.links },
   { title: c.industries.title, links: shell.industriesMenu },
-  { title: c.company.title, links: c.company.links },
+  { title: c.company.title, links: c.company.links.filter((l) => blog || l.href !== "/blog") },
 ];
 ---
 

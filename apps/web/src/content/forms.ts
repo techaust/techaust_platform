@@ -113,7 +113,7 @@ export const quotePage = {
 export const thanksPage = {
   meta: {
     /** NEW: 07 §5.10 gives no meta title; this is the h1 with the site name (the page is noindex). */
-    title: "Thanks, we’ve got it. | TecHaust Technologies",
+    title: "Thanks, we’ve got it | TecHaust",
   },
   h1: "Thanks, we’ve got it.",
   /** 07 §5.10, split where the page fills in the reference: "Your reference is **{{ref}}**." */
@@ -144,6 +144,8 @@ export const formUi = {
   /** The error summary's heading. */
   problem: "There is a problem",
   generic: `Something went wrong. Please try again, or email ${site.email}.`,
+  /** A request that never reached the server (owner, 2026-12-12; 07 §5.8). The address is a mailto link in both lines. */
+  network: `We couldn’t reach our server. Check your connection and try again, or email ${site.email}.`,
   rateLimited: "Too many requests in a short time. Please wait a minute and try again.",
   /** The quote steps' name for assistive technology (the visual list beside the form). */
   progress: "Progress",

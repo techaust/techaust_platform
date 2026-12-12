@@ -91,6 +91,7 @@ describe("checkResponseHeaders", () => {
     Object.entries({
       "strict-transport-security": "max-age=31536000",
       "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
       "referrer-policy": "no-referrer",
       "permissions-policy": "camera=()",
       "cross-origin-opener-policy": "same-origin",

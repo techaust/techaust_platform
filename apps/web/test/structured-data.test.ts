@@ -41,14 +41,21 @@ describe("organization and website nodes", () => {
     const o = organizationNode(SITE) as J;
     expect(o["@type"]).toEqual(["Organization", "ProfessionalService"]);
     expect(o["@id"]).toBe("https://techaust.com/#org");
-    expect(o.logo.url).toBe("https://techaust.com/brand/logo-email-color@2x.png");
+    // The square app icon, at least 112 × 112 (code-10 finding 6).
+    expect(o.logo).toEqual({
+      "@type": "ImageObject",
+      url: "https://techaust.com/brand/icon-512.png",
+      width: 512,
+      height: 512,
+    });
     expect(o.email).toBe("contact@techaust.com");
     // Google's form of the company phone; no telephone while the site hides the phone line.
     expect(o.telephone).toBe("+919883023931");
     expect(organizationNode({ ...SITE, phone: { display: "", dial: "" } })).not.toHaveProperty("telephone");
     expect(o.address).toEqual({
       "@type": "PostalAddress",
-      streetAddress: "Pirozpur, Balurghat, Dakshin Dinajpur",
+      // Up to the locality: the town has its own field (code-10 finding 6).
+      streetAddress: "Pirozpur",
       addressLocality: "Balurghat",
       addressRegion: "West Bengal",
       postalCode: "733133",
@@ -91,10 +98,15 @@ describe("organization and website nodes", () => {
     expect(postalAddressNode({ ...SITE, postalAddress: "  " })).toBeNull();
   });
 
-  it("a postal address without a PIN keeps the whole text as the street line", () => {
+  it("a postal address without a PIN keeps its street line, without the locality", () => {
     expect(postalAddressNode({ ...SITE, postalAddress: "1 Main Road, Balurghat" })).toMatchObject({
-      streetAddress: "1 Main Road, Balurghat",
+      streetAddress: "1 Main Road",
+      addressLocality: "Balurghat",
       addressCountry: "IN",
+    });
+    // An address that doesn't name the locality keeps every part.
+    expect(postalAddressNode({ ...SITE, postalAddress: "1 Main Road, Mangalbari" })).toMatchObject({
+      streetAddress: "1 Main Road, Mangalbari",
     });
   });
 

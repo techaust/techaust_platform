@@ -170,6 +170,9 @@ export const draft = {
   done: "Done",
   priceFrom: "from",
   gst: "+ GST",
+  /** What a screen reader says for 07's arrows, which the page draws as icons (owner, 2026-12-12; audit W-09). */
+  arrowTo: "to",
+  arrowWith: "with",
   themeShort: "Theme",
   // The currency switches use codes, never "$" alone (owner, 2026-10-22: "$" is also AUD, CAD, SGD…).
   inrCode: "INR",

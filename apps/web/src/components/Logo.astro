@@ -1,9 +1,12 @@
 ---
-// The primary lockup as the home link (docs/06 §1.4, §5.2). The generated files are used as they are (never redrawn,
-// never set in a live font): full colour on light, the on-dark version on dark. Both are in the HTML and the theme
-// shows one, so the logo follows the theme toggle as well as the OS. The size follows the width (styles below).
-import logoColor from "@techaust/ui/brand/logo-primary-color.svg?url";
-import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
+// The primary lockup as the home link (docs/06 §1.4, §5.2). The generated file is used as it is (never redrawn, never
+// set in a live font): its markup is inlined at build time, so the logo costs no request on any page (audit W-10: the
+// header's two versions and the footer's used to download on every page). Its two colours become classes, and the
+// theme paints them with the same palette values the generated files carry: full colour on light (ink-900 and
+// verdigris-700), the on-dark version on dark (mist and verdigris-300). The in-app theme wins over the OS theme, the
+// ink footer always takes the on-dark version, paper always takes full colour, and forced-colours mode draws the
+// system's text colour. test/logo.test.ts pins the file's colours to those palette tokens.
+import logoMarkup from "@techaust/ui/brand/logo-primary-color.svg?raw";
 
 interface Props {
   /** "auto" follows the theme; "on-dark" always uses the on-dark version on screen (the ink footer), the full-colour
@@ -15,35 +18,42 @@ interface Props {
 }
 
 const { tone = "auto", link = true, class: cls } = Astro.props;
-// The lockup's view box is 910.69 × 128; width and height attributes reserve the space before it loads.
+// The lockup's view box is 910.69 × 128; width and height attributes reserve the space (the CSS sets the height).
 const w = 228;
 const h = 32;
 const Tag = link ? "a" : "span";
+
+/** The generated colours → the classes the theme paints (any other colour in the file fails the build). */
+const COLOURS: Record<string, string> = { "#14231F": "logo__ink", "#1E6B5C": "logo__accent" };
+const svg = logoMarkup
+  .replace(/<title>[\s\S]*?<\/title>/, "")
+  .replace(/\s(role|aria-label)="[^"]*"/g, "")
+  .replace(/fill="(#[0-9A-Fa-f]{6})"/g, (_, hex: string) => {
+    const cls = COLOURS[hex.toUpperCase()];
+    if (!cls) throw new Error(`Logo: unexpected colour ${hex} in logo-primary-color.svg`);
+    return `class="${cls}"`;
+  })
+  .replace(
+    /^<svg\b/,
+    `<svg class="logo__svg" width="${w}" height="${h}" aria-hidden="true" focusable="false"`,
+  );
+if (/\b(fill|style)=/.test(svg) || !svg.includes("logo__ink") || !svg.includes("logo__accent"))
+  throw new Error("Logo: logo-primary-color.svg is not the two-colour lockup this component expects");
 ---
 
 <Tag
-  class:list={["logo", cls]}
+  class:list={["logo", tone === "on-dark" && "logo--on-dark", cls]}
   href={link ? "/" : undefined}
   aria-label={link ? "TecHaust Technologies – home" : "TecHaust Technologies"}
   role={link ? undefined : "img"}
->
-  {
-    tone === "on-dark" ? (
-      <>
-        <img class="logo__screen" src={logoDark} alt="" width={w} height={h} decoding="async" />
-        <img class="logo__paper" src={logoColor} alt="" width={w} height={h} decoding="async" />
-      </>
-    ) : (
-      <>
-        <img class="only-light" src={logoColor} alt="" width={w} height={h} decoding="async" />
-        <img class="only-dark" src={logoDark} alt="" width={w} height={h} decoding="async" />
-      </>
-    )
-  }
-</Tag>
+  set:html={svg}
+/>
 
 <style>
   .logo {
+    /* Full colour (logo-primary-color.svg). */
+    --logo-ink: var(--color-ink-900);
+    --logo-accent: var(--color-verdigris-700);
     display: inline-flex;
     align-items: center;
     /* Clear space of one mark stroke is inside the 44 px target (docs/06 §1.4). */
@@ -51,29 +61,52 @@ const Tag = link ? "a" : "span";
     flex: none;
   }
 
-  .logo img {
+  /* The on-dark version (logo-primary-dark.svg): the ink footer always, the page in the dark theme. */
+  .logo--on-dark,
+  :global(:root[data-theme="dark"]) .logo {
+    --logo-ink: var(--color-mist);
+    --logo-accent: var(--color-verdigris-300);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .logo {
+      --logo-ink: var(--color-mist);
+      --logo-accent: var(--color-verdigris-300);
+    }
+  }
+
+  .logo :global(.logo__svg) {
     height: var(--logo-h, 1.5rem);
     width: auto;
   }
 
-  /* "on-dark" on paper: the ink surface doesn't print, so the full-colour version does. */
-  .logo__paper {
-    display: none;
+  .logo :global(.logo__ink) {
+    fill: var(--logo-ink);
   }
 
-  @media print {
-    .logo__screen {
-      display: none;
-    }
-
-    .logo__paper {
-      display: revert;
-    }
+  .logo :global(.logo__accent) {
+    fill: var(--logo-accent);
   }
 
   @media (min-width: 30rem) {
-    .logo img {
+    .logo :global(.logo__svg) {
       height: var(--logo-h-sm, 1.75rem);
+    }
+  }
+
+  /* Paper is white in both themes: full colour. (0,3,0) and later, so it beats the theme rules above. */
+  @media print {
+    :global(:root) .logo.logo {
+      --logo-ink: var(--color-ink-900);
+      --logo-accent: var(--color-verdigris-700);
+    }
+  }
+
+  /* Windows high contrast: one system colour, so the lockup stays visible on any chosen background. */
+  @media (forced-colors: active) {
+    .logo :global(.logo__ink),
+    .logo :global(.logo__accent) {
+      fill: CanvasText;
     }
   }
 </style>
