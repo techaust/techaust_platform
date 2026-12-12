@@ -443,6 +443,93 @@ Admin (built only for the probe, not changed): front 123,612; API 573,964; finan
 - `fyLabel`: no follow-up. Core's `fyLabelOfToken` is exported and used.
 - 07-ZX: none. X25 and X26 are recorded as approved on the page and in code.
 
+### Builder report (early check changes and stage 2)
+Builder (stream P), 2026-12-12, branch `fix/portal-10-builder`. `origin/design/portal-10` was merged in twice (docs only, no conflicts). The early check's six changes and stage 2 (items 9 to 18) are done. Each one is pushed as its own commit. The e2e spec is **written, not yet run**: the session's only browser slot is designer D1's.
+
+**Skills:** `cloudflare:workers-best-practices` and `cloudflare:wrangler` didn't load in the cloud session (plugin load error), so I applied CLAUDE.md's Worker rules by hand. Context7 failed to connect (proxy). `frontend-design` doesn't apply: there were no screens to design here, only logic and wiring on existing components.
+
+**Early check changes:**
+1. `701e2e97`: guards on the two list flags in `LIST_SQL` (`apps/portal/worker/invoices.ts`) and `TO_PAY_SQL` (`home.ts`), exactly as the lead worded them. New `worker/invoices-rows-read.test.ts` uses D1's `meta.rows_read` on 205 documents (200 settled, 5 open) and 200 payments:
+   - the list's first page reads **1,415** rows and to-pay reads **1,210** (ceiling 2,500 each);
+   - the unguarded form reads **41,415**, and the test proves it would fail the ceiling.
+   - The cost still grows as open documents times the client's payments (each open row searches `payments_client`). That stays small in practice.
+   - Portal warm fixtures regenerated. The admin fixtures the probe rewrote were reverted.
+2. `98951057`: the comment now carries the lead's tag `Researched 2026-10-28, Rule 46 proviso, s.2(6) IGST Act (08-C RA-18): …`. `pnpm --filter @techaust/core exec vitest run test/verify-tags.test.ts`: 3 passed.
+3. `dedea1e2`: new tests in `worker/invoices-withdrawn.test.ts` cover a change after the R2 read:
+   - Link, at `beforeBatch(…, 3)`: revoked gives 404, finance off gives 404, a withdrawn proforma gives 409 `withdrawn`. In each case R2 was read once, the body was cancelled (a spy on `body.cancel`), `viewed_at` stays NULL, one access row is written with that status, and nothing counts on `p:fail:`.
+   - Signed in, at `beforeBatch(…, 2)`: a withdrawal gives 409 `withdrawn`, the body is cancelled, and `viewed_at` stays NULL.
+4. `5a19365b`: `auth.ts`'s sign-out-everywhere UPDATE now goes through `bound(db, s, … WHERE client_id = ?1 AND contact_id = ?2 …)`. The scan in `scope.test.ts` now reads **every** argument of each `.bind(` (nested parentheses included). Its allow-list has one entry, the guard's `TOUCH_SQL` bind: it is keyed by the session id, and `?4` re-checks the session row's client. A stale allow-list entry fails the scan.
+5. `3281a900`: the offer link's principal takes `contactId`, `link` and `group` from the issued `LinkScope`. In the document link's handlers, the access rows, the audit actor, the throttle and the paid notice read `scope.contactId` and `scope.tokenHash`.
+6. `4a35ea94`: `/document/pay` passes `o.hash`.
+
+**Stage 2:**
+- **9 `2f313ff8`:** `InvoiceRoute` renders `<InvoiceDocument key={id} id={id} />`. The keyed child holds the `source` memo, `takePayReturn` and the finance check. New `lib/request-seq.ts` (`useRequestSeq`): only the newest read sets state, and unmount makes every read stale. It replaces `alive` in `DocumentScreen` (load, refresh, both poll ticks, PayPal `read`), in the offer screen and in `ProjectRoute.load`.
+- **10 `8ba09ad3`:** `pay-now.tsx` words a refusal with `payFailureText(e, { provider, link })`. `DocumentScreen` passes `link` to `PayWays`. Pay, "I've paid" and New request each report their form's busy state to `<Modal busy>`.
+- **11 `b1304f58`:** wired as the brief says:
+  - the sign-in form calls `rememberReturn(localStore(), location.pathname, Date.now())` after a successful `requestLink`;
+  - the callback navigates to `takeReturn(...) ?? "/"`;
+  - both sign-outs call `forgetReturn`;
+  - `localStore()` is storage-safe.
+- **12 `837389ca`:** `/i` shows a `Card` with the title `INV.title`, the X24 lede and one primary X23 "Open document" button, until the button is pressed in the tab. The press calls `markInvoiceLinkOpened(sessionStore())`, and then `DocumentScreen` sends its first `/t/document`. A reload in the same tab opens the document directly. The Worker is unchanged.
+- **13 `e64251f2`:**
+  - `session.tsx` has `meStateOf(e)`: 401 means signed out, no answer means "unreachable", and any other answer becomes `{failed: e}`. `PortalLayout` renders the failed state as a Card with `COPY.failed.title`, `problemText(e)`, `<Reference>` and Reload.
+  - The offer page does the same, with `{ link }` on a link.
+  - P-C8: a sign-out the server answered reads as signed out. I fixed the stale comment. A new test in `m75-hardening.test.ts` proves a 500 (D1 batch throws) carries the clearing `Set-Cookie`, so **no Worker change was needed**; the 429 case was already tested there.
+  - P-C9: `problemText` now lives only in `lib/problem.ts`. `plainProblem` and the copy in `load-problem.tsx` are gone, and `LoadProblemScreen` takes `link`.
+  - P-C11: `pdfFailure(e, otherwise, link)` gives X18 when signed in. The offer PDF and certificate 404 now read X19.
+  - P-V7: on the signed-out PayPal return, the last sentence of 07-ZN lines 9 and 13 is replaced by X12 (`wordsOf(…, signedOut)`). A test pins that the swapped ending is 07-ZN's own sentence.
+  - P-C10: `decodeURIComponent` is wrapped in try/catch.
+  - Tests are in `src/wording.test.ts`.
+- **14 `63e24fa6`:**
+  - `send()`: an ok answer that isn't JSON now throws `RequestError(status, "server", "")`, after the sign-out 204.
+  - `download()`: an ok answer of a type the route never serves is refused and its body cancelled. PDF routes accept `application/pdf`; the file vault accepts core `FILE_MIME` values, as `worker/files.ts` serves them.
+  - Tests are in `api.test.ts`.
+- **15 `93d3ca0a`:**
+  - `lib/paged.ts` `usePaged`: a request counter, and no later page while one is out. It is used by Proposals, Invoices (`useInvoices` stays a thin wrapper), Receipts and Projects.
+  - **Profile's requests keep their own paging**, because their first page arrives inside `GET /profile`, a different shape.
+  - `components/more.tsx` `More` shows the failed-page `role="status"` line, now on Invoices and Proposals too.
+  - `lib/money.ts` `moneyText` replaces the three copies; `offerHref` moves to `lib/offers.ts`.
+  - The request kinds come from core `REQUEST_KINDS` (`@techaust/core/dsr`) and `DETAILS_REQUIRED_KINDS`. The labels stay, and `lib/m71-kinds.test.ts` proves every core kind has one.
+  - Dead code deleted: `inr`, `isRazorpayUrl` (its test now calls `isGatewayUrl`), `_setReturned`, `InvoiceSource`, `COPY.home.later`/`laterTitle`/`sessionTitle`, `WORDS.comingSoon`, `N.soon.invoices`/`profile`, `INV.showMore`/`back`, and `INV.pdf.validUntil`/`summary`/`noteTitles`. `soon.projects` is kept.
+  - Files touched: `src/{api.test.ts, copy.ts, copy-documents.ts, copy-invoices.ts, copy-zi.test.ts, preview/sample-invoices.ts, lib/{invoices,invoices.test,m71,offers,pay,money,paged,m71-kinds.test}.ts, components/{more.tsx, pay/pay-now.tsx, pay/pay-status.tsx}, routes/{invoices,portal}.tsx, screens/invoices.tsx, screens/m71/{home,profile,projects,receipts}.tsx}`.
+- **16 `fc4568e0`:** `src/lib/theme.ts` is admin's copy with key `ta-portal-theme`. `public/theme-boot.js` is loaded in `<head>` before the module, and `main.tsx` calls `applyStoredTheme()`. `headers.test.ts` expects both scripts, with the boot script first and in `<head>`. `lib/theme.test.ts` covers System/Light/Dark, a throwing storage, and the same key in both files. **The menu that sets the theme and the CSS `data-theme` guards are the designer's.**
+- **17 `2ecf7dbe`:** the 10 `noNonNullAssertion` in `packages/pdf/test/{envelope,render,variants}.test.ts` now use a local `must<T>()`. `shortIstDate` is deleted (no caller anywhere). The IST "today" helpers are untouched.
+- **18 `00393e83`:** `e2e/portal-10-logic.spec.ts` runs on the sample API. The sample API answers inside the page, so `page.route` never sees `/api/v1`; instead an init script wraps whatever `window.fetch` becomes, records each `/api/v1` call, and lets a test hold, delay or rewrite one answer. It covers:
+  - P-C1: a slow invoice answer after "Against invoice" and Back, and a pay return that doesn't follow to another document;
+  - P-C15: Escape while the request is out, for Pay, "I've paid" and New request;
+  - Q1: no `/t/document` before "Open document", one after, and a reload opens directly;
+  - P-C3: the first list page answers with a `next`, and the later page's 500 shows the status line, on Invoices and Proposals;
+  - P-V17: with `ta.return-to` set and verify stubbed, the callback lands on `/invoices` and the entry is read once.
+
+  `e2e/view-pay.spec.ts` now presses "Open document" after opening the link. **Written, not yet run** (browser slot); the lead runs it, or tells me when the slot is free.
+
+**Worker bytes:** portal **167,944 bytes, startup 30.4 ms** at the tip (main 165,670; plan line 180,000; ceiling 200,000). Jobs is unchanged since stage 1 (891,335).
+
+**Commands and results** (each through `tools/heavy.sh`):
+
+| Run | Result |
+|---|---|
+| portal test (tip) | 56 files, 1,048 passed |
+| portal typecheck | exit 0 |
+| portal build | `check-spa-headers` ok; `worker-budget` 167,944 bytes |
+| `node scripts/check-spa-headers.mjs --source` | ok |
+| core `verify-tags.test.ts` | 3 passed |
+| pdf test | 27 files, 421 passed |
+| pdf typecheck | exit 0 |
+| jobs test (after item 5, not changed since) | 54 files, 822 passed |
+| `cpu-probe --write-fixtures` | portal fixture regenerated, admin fixtures reverted |
+| **`pnpm lint`** (whole repo, once) | clean: 4 warnings, the designer's CSS `noDescendingSpecificity` |
+
+**Not verified:**
+- The new e2e spec and the edited `view-pay.spec.ts` haven't run (no browser slot).
+- The other e2e specs didn't run either. `portal.spec.ts` and `local-time.spec.ts` may meet the reworded or moved parts (the failed-page line, `More`).
+- No staging reading.
+
+**Follow-ups (for 12), exact text:**
+- `packages/db/src/portal-shared.ts`: `sharedNotesFor`, `sharedFilesFor`, `sharedNotesForProject`, `sharedFilesForProject` and `sharedFileFor` take `scope: { readonly clientId: string }` in place of `clientId: string` (and bind `scope.clientId`). Then `apps/portal/worker/home.ts`, `projects.ts` and `shared.ts` (`sharedPage`'s `all` and `inProject` parameters) pass `s` (P-S2).
+- `apps/web/test/spa-headers.test.ts` (fenced): two cases for P-S1. The portal's file without `X-Frame-Options: DENY` (or with `SAMEORIGIN`) fails with "X-Frame-Options must be DENY". Admin's file without it passes until admin-10 adds admin to `REQUIRED_BY_APP`.
+- Run `pnpm --filter @techaust/portal e2e` (`portal-10-logic.spec.ts` and `view-pay.spec.ts` first) once the browser slot is free, through `tools/heavy.sh`.
+
 ## Designer report
 
 ## Review
