@@ -1,6 +1,6 @@
 // Structured data (M2.5; WEB-G-09, WEB-SVC-04, WEB-BLOG): the pure builders, the check that compares a page's JSON-LD with
 // what the page shows (each rule must FAIL on bad input), and every built page when apps/web/dist exists. Runs in Node.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
@@ -22,6 +22,7 @@ import {
   serviceNode,
   websiteNode,
 } from "../src/lib/structured-data";
+import { built } from "./built";
 
 /** A JSON-shaped value the tests read freely (JSON.parse's own return type). */
 type Json = ReturnType<typeof JSON.parse>;
@@ -450,7 +451,7 @@ describe("checkStructuredData (WEB-SVC-04, WEB-BLOG)", () => {
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 
 describe("the built site (needs apps/web/dist)", () => {
-  const files: string[] = existsSync(dist) ? (walk(dist) as string[]).filter((f) => f.endsWith(".html")) : [];
+  const files: string[] = built(dist) ? (walk(dist) as string[]).filter((f) => f.endsWith(".html")) : [];
 
   it.skipIf(files.length === 0)("every page has one valid graph that matches what the page shows", () => {
     const problems: string[] = [];

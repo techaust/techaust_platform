@@ -9,10 +9,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
 import * as c from "../../../scripts/web-dist-checks.mjs";
+import { built } from "./built";
 
 const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 const script = fileURLToPath(new URL("../../../scripts/check-web-headers.mjs", import.meta.url));
-const hasDist = existsSync(join(webDir, "dist", "404.html"));
+const hasDist = built(join(webDir, "dist", "404.html"));
 
 const servers: ReturnType<typeof createServer>[] = [];
 afterEach(() => {

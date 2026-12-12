@@ -1,13 +1,14 @@
 // The build checks (scripts/web-dist-checks.mjs): each one must FAIL on bad input (WEB-G-07, -12, -18, audit M-3), and
 // the real built site must pass when apps/web/dist exists (`pnpm --filter @techaust/web build` always runs them too).
 // Runs in Node (it reads files).
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { publicTextIssues } from "../../../packages/core/src/public-text.ts";
 // @ts-expect-error plain .mjs without types
 import * as c from "../../../scripts/web-dist-checks.mjs";
+import { built } from "./built";
 
 const SCRIPT = "(function(){document.documentElement.className='js'})()";
 const headers = (extra = "") => `/*
@@ -282,7 +283,7 @@ describe('"and", never "&", in page text (owner, 2026-10-22; docs/07 §1.1)', ()
 
 describe("the inline head script (first paint, WEB-G-06)", () => {
   const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
-  const built = existsSync(`${webDir}/dist/404.html`);
+  const isBuilt = built(`${webDir}/dist/404.html`);
   const now = Date.now();
 
   function run(store: Record<string, string>, search = "") {
@@ -304,7 +305,7 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
   }
 
   // /thanks keeps room for its reference lines only when the URL carries one (company-phone review finding 4).
-  it.skipIf(!built)("marks a URL that carries a lead reference", () => {
+  it.skipIf(!isBuilt)("marks a URL that carries a lead reference", () => {
     expect(run({}, "?ref=L-7K3QM").classes).toContain("has-ref");
     expect(run({}, "?x=1&ref=L-7K3QM").classes).toContain("has-ref");
     expect(run({}).classes).not.toContain("has-ref");
@@ -312,11 +313,11 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
     expect(run({}, "?pref=L-7K3QM").classes).not.toContain("has-ref");
   });
 
-  it.skipIf(!built)("defaults to rupees with no stored value", () => {
+  it.skipIf(!isBuilt)("defaults to rupees with no stored value", () => {
     expect(run({}).dataset.currency).toBe("inr");
   });
 
-  it.skipIf(!built)("a stored choice wins over the cached geo answer", () => {
+  it.skipIf(!isBuilt)("a stored choice wins over the cached geo answer", () => {
     const usd = JSON.stringify({ c: "usd", at: now });
     expect(run({ ta_currency: "inr", ta_geo: usd }).dataset.currency).toBe("inr");
     expect(run({ ta_currency: "usd", ta_geo: JSON.stringify({ c: "inr", at: now }) }).dataset.currency).toBe(
@@ -324,12 +325,12 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
     );
   });
 
-  it.skipIf(!built)("uses the cached geo answer for 30 days, then rupees until a new answer arrives", () => {
+  it.skipIf(!isBuilt)("uses the cached geo answer for 30 days, then rupees until a new answer arrives", () => {
     expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 29 * 864e5 }) }).dataset.currency).toBe("usd");
     expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 31 * 864e5 }) }).dataset.currency).toBe("inr");
   });
 
-  it.skipIf(!built)("survives corrupt storage and sets the theme and the js class before paint", () => {
+  it.skipIf(!isBuilt)("survives corrupt storage and sets the theme and the js class before paint", () => {
     expect(run({ ta_geo: "{not json" }).dataset.currency).toBe("inr");
     const r = run({ ta_theme: "dark" });
     expect(r.dataset.theme).toBe("dark");
@@ -340,7 +341,7 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
 describe("the real build (skipped until apps/web/dist exists)", () => {
   const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
   // Reads every built page and asset (SEO, JSON-LD, share images, JS budget): seconds under a parallel `pnpm test`.
-  it.skipIf(!existsSync(`${webDir}/dist/404.html`))(
+  it.skipIf(!built(`${webDir}/dist/404.html`))(
     "passes every check",
     () => {
       // P7: dist/_headers carries noindex unless the build was a production one, which its robots.txt shows (production allows crawling).
@@ -351,7 +352,7 @@ describe("the real build (skipped until apps/web/dist exists)", () => {
     30_000,
   );
 
-  it.skipIf(!existsSync(`${webDir}/dist/404.html`))(
+  it.skipIf(!built(`${webDir}/dist/404.html`))(
     "has the head script's hash in the committed _headers",
     () => {
       const html = readFileSync(`${webDir}/dist/404.html`, "utf8");

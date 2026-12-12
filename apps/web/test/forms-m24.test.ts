@@ -37,6 +37,7 @@ import {
   localWindow,
   textRuns,
 } from "../src/scripts/call-time";
+import { built } from "./built";
 
 const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 
@@ -300,9 +301,7 @@ describe("the Turnstile site key (lib/turnstile.ts)", () => {
   });
 });
 
-const built = existsSync(`${webDir}/dist/get-a-quote.html`);
-
-describe.skipIf(!built)("the built form pages (skipped until apps/web/dist exists)", () => {
+describe.skipIf(!built(`${webDir}/dist/get-a-quote.html`))("the built form pages (skipped until apps/web/dist exists)", () => {
   const page = (name: string) => readFileSync(`${webDir}/dist/${name}.html`, "utf8");
 
   it("post to the builder's endpoints with its field names and the spam-protection pieces", () => {
@@ -333,8 +332,8 @@ describe.skipIf(!built)("the built form pages (skipped until apps/web/dist exist
     expect(thanks).toContain('href="/pricing"');
   });
 
-  it("publishes the email logos at /brand/ for the emails (docs/06 §6)", () => {
-    for (const f of ["logo-email-badge@2x.png", "logo-email-dark@2x.png"])
+  it("publishes the email logos and the search icon at /brand/ (docs/06 §6; code-10 finding 6)", () => {
+    for (const f of ["logo-email-badge@2x.png", "logo-email-dark@2x.png", "icon-512.png"])
       expect(existsSync(`${webDir}/dist/brand/${f}`)).toBe(true);
   });
 });

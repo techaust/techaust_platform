@@ -168,7 +168,9 @@ export function visibleCrumbs(html, path) {
   if (nav === undefined) return null;
   return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((li) => {
     const href = /<a\b[^>]*\bhref="([^"]*)"/i.exec(li[1])?.[1];
-    return { name: textOf(li[1]), item: `${ORIGIN}${href ?? path}`.replace(/(.)\/$/, "$1") };
+    const to = href ?? path;
+    // The home page is "https://techaust.com/" (its canonical URL); every other page has no trailing slash.
+    return { name: textOf(li[1]), item: to === "/" ? `${ORIGIN}/` : `${ORIGIN}${to}`.replace(/(.)\/$/, "$1") };
   });
 }
 

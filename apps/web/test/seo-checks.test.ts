@@ -1,6 +1,6 @@
 // The SEO tags on every built page (WEB-G-09) and the JavaScript budget (WEB-G-13, NFR-1): each check must FAIL on bad
 // input (fixtures), and the real built site must pass when apps/web/dist exists. Runs in Node.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import * as seo from "../../../scripts/web-seo-checks.mjs";
 // @ts-expect-error plain .mjs without types
 import { walk } from "../../../scripts/web-shared.mjs";
+import { built } from "./built";
 
 const full = (over: Record<string, string | null> = {}, name = "about") => {
   const title = over.title === undefined ? "Pricing | TecHaust" : over.title;
@@ -209,7 +210,7 @@ describe("JavaScript budget (WEB-G-13, NFR-1)", () => {
 
 describe("the built site (needs apps/web/dist)", () => {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
-  const names: string[] = existsSync(dist)
+  const names: string[] = built(dist)
     ? (walk(dist) as string[])
         .filter((f) => f.endsWith(".html"))
         .map((f) => f.slice(dist.length + 1).replaceAll("\\", "/"))

@@ -10,6 +10,7 @@ import { lintBuiltPage, lintSource, readAllowList, visibleText } from "./web-con
 import { checkLinks } from "./web-link-check.mjs";
 import { builtHeadersFor, hasRobotsHeader, wantsNoindex } from "./web-noindex.mjs";
 import { checkOgImage, readDist } from "./web-og.mjs";
+import { checkWebPageDates } from "./web-page-dates.mjs";
 import {
   checkSeoTags,
   noindexPages,
@@ -485,6 +486,8 @@ export function checkWeb(webDir, { env = process.env.CLOUDFLARE_ENV || undefined
   else problems.push(".well-known/security.txt: not built (WEB-SEC)");
   if (!existsSync(join(dist, "rss.xml"))) problems.push("rss.xml: not built (WEB-BLOG)");
   problems.push(...checkLegalPages(dist));
+  // code-10 finding 5: a page's text never changes without its sitemap date.
+  problems.push(...checkWebPageDates(webDir));
   for (const file of walk(join(webDir, "src"))) {
     const name = relative(webDir, file).split(sep).join("/");
     if (name.startsWith("src/preview/") || !/\.(astro|ts|tsx|md|mdx|ya?ml|json)$/.test(name)) continue;
