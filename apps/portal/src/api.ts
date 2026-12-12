@@ -312,6 +312,16 @@ export type InvoiceSummary = {
    * Absent from an older API: no "(estimate)".
    */
   gstEstimate?: boolean;
+  /**
+   * Q3 (owner 2026-12-12): an export invoice's sealed facts, word for word as on the PDF: the route (`lut` or `igst_paid`), the Rule 46 endorsement, the
+   * LUT's ARN and year ("2026-27"; null on the IGST route) and the country. Null on every other type or a damaged block; absent from an older API.
+   */
+  exportFacts?: {
+    mode: "lut" | "igst_paid";
+    endorsement: string;
+    lut: { arn: string; fyLabel: string } | null;
+    countryName: string;
+  } | null;
   totals: {
     subtotalMinor: number;
     discountMinor: number;

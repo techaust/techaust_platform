@@ -9,6 +9,7 @@ import {
   onlineMinimumOf,
   storedFloorOf,
 } from "@techaust/core/online-pay";
+import { fyLabelOfToken } from "@techaust/core/pdf-jobs";
 import { noticeAllowed } from "@techaust/core/portal";
 import { percentFromBp } from "@techaust/core/schedule-text";
 import {
@@ -256,6 +257,63 @@ function noteReasonOf(type: string, headerExtras: string | null): { code: string
   return noteOf ? { code: noteOf.reason.code, text: noteOf.reason.text } : null;
 }
 
+/** Q3 (owner 2026-12-12, option A): the export invoice's sealed statutory facts, shown on screen word for word as on the PDF. */
+export type ExportFacts = {
+  mode: "lut" | "igst_paid";
+  /** The Rule 46 endorsement, byte for byte as sealed. */
+  endorsement: string;
+  /** The LUT the export went under (its ARN and financial year, "2026-27" as the PDF prints it); null on the IGST route. */
+  lut: { arn: string; fyLabel: string } | null;
+  countryName: string;
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+
+/**
+ * Q3: the sealed `header_extras.export` block of an export invoice (written by the freeze, `headerExtrasJson` in `@techaust/db/documents`), read with the
+ * PDF's own shape rules (`validExport` in `@techaust/pdf/invoice-envelope`: the portal doesn't carry that package). Null on every other type and on a
+ * missing or damaged block: never a throw. The LUT's year label comes from the helper the PDF uses (`fyLabelOfToken`, core `pdf-jobs`).
+ * Display only: the sealed values are unchanged. VERIFY WITH CA/LEGAL which statutory lines belong on screen (the PDF carries them all).
+ */
+export function exportFactsOf(type: string, headerExtras: string | null): ExportFacts | null {
+  if (type !== "export_invoice" || !headerExtras) return null;
+  let extras: unknown;
+  try {
+    extras = JSON.parse(headerExtras);
+  } catch {
+    return null;
+  }
+  const v = isObj(extras) ? extras.export : undefined;
+  if (!isObj(v)) return null;
+  if ((v.mode !== "lut" && v.mode !== "igst_paid") || !isStr(v.endorsement)) return null;
+  if (!isStr(v.countryCode) || !isStr(v.countryName)) return null;
+  const lut = v.lut;
+  if (lut !== null && !(isObj(lut) && isStr(lut.fy) && isStr(lut.arn))) return null;
+  const d = v.declarationRef;
+  if (
+    d === null
+      ? v.declarationText !== undefined
+      : !(
+          isObj(d) &&
+          isStr(d.id) &&
+          typeof d.version === "number" &&
+          isStr(d.sha256) &&
+          isStr(v.declarationText)
+        )
+  )
+    return null;
+  return {
+    mode: v.mode,
+    endorsement: v.endorsement,
+    lut: isObj(lut)
+      ? { arn: lut.arn as string, fyLabel: fyLabelOfToken(lut.fy as string) ?? (lut.fy as string) }
+      : null,
+    countryName: v.countryName,
+  };
+}
+
 /** The list row: what a table needs. */
 export function listItemOf(
   r: Pick<
@@ -318,6 +376,8 @@ export function summaryOf(r: SummaryRow, lines: readonly LineRow[], creditNotes:
     parentId: r.parent_open_id,
     /** Final sweep P15: a credit or debit note's reason as frozen (`code` is one of core `NOTE_REASONS`; `text` the words typed); null on other types. */
     noteReason: noteReasonOf(r.type, r.header_extras),
+    /** Q3: an export invoice's sealed endorsement, LUT and country (the INR amount is `totals.totalInrMinor`); null on every other type. */
+    exportFacts: exportFactsOf(r.type, r.header_extras),
     /** Final sweep P2: the issued credit notes against this invoice (the "Credited" row names them); empty on every other type. */
     creditNotes: isInvoice ? creditNotes.map((n) => ({ id: n.id, numberDisplay: n.number_display })) : [],
     /**
