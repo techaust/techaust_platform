@@ -2,7 +2,7 @@
 // inside and Escape to cancel, which is the WAI-ARIA dialog pattern without a library. Focus goes back to the
 // control that opened it; when that control is disabled or gone, to the dialog still open underneath, else to the main landmark (M7.5, M1.5 M2).
 import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
-import { endDialog, type FocusFallback } from "./dialog-focus.ts";
+import { endDialog, type FocusFallback, nativeCloseAction } from "./dialog-focus.ts";
 
 /** The dialogs this page has shown and not ended yet, oldest first: the top layer's order (a step-up opens over a confirm dialog). */
 const shownDialogs: HTMLDialogElement[] = [];
@@ -140,6 +140,22 @@ export function Modal(props: {
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onClose();
+      }}
+      // admin-10 C4: closed by the browser (a second Escape): shown again while busy, else React follows
+      onClose={() => {
+        const d = ref.current;
+        if (!d) return;
+        const act = nativeCloseAction({
+          shown: shown.current && open,
+          stillOpen: d.open,
+          busy: busy === true,
+        });
+        if (act === "reopen") d.showModal();
+        else if (act === "close") {
+          shown.current = false;
+          finish(d, opener.current);
+          onClose();
+        }
       }}
     >
       {open && (
