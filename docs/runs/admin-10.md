@@ -1,0 +1,53 @@
+Status: audit running (reviewer live sweep + reviewer code read)
+Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
+Usage: (filled from `node tools/model-audit.mjs` after each agent run)
+
+# Run: admin-10, project-10 stream A (every admin screen at 10/10)
+
+Cloud session `admin-10`, branch `design/admin-10` from `origin/main` (e4902fc6). Plan: [project-10](project-10.md) on `design/site-10` (owner, 2026-12-12); shared rules: `docs/runs/cloud-parallel-2026-12-12.md` "Task 1" on `design/site-10`. Copy file: [07-ZW](../07-content-appendix/ZW-admin-10.md).
+
+## Brief
+
+**Goal (owner, 2026-12-12):** every admin screen at 10/10 against project-10's gates ("What 10/10 means"):
+- **Accessibility:** WCAG 2.2 AA; axe 0 violations at 1440, 768 and 375 px in both themes; keyboard, 200 % zoom, 320 px reflow, forced colours, text spacing (1.4.12), reduced motion; NVDA on Chrome for the main flows where possible (not available in a cloud session: recorded as not verified).
+- **Visual and UX:** no defect from 320 to 1920 px, light and dark, the in-app theme over the OS theme; every state designed (empty, loading, error, offline, success, long data, many rows); docs/06 rules (tokens only, `DateField`, `FormField`, `DataTable`, 44 px targets, text ≥ 12 px).
+- **Code:** lint and types clean, tests for every rule touched, no dead code or duplicated helpers; Worker budgets unchanged or within ceilings.
+
+**Scope:** `apps/admin` only: the SPA (`apps/admin/src`) and, only for defects the screens expose, `apps/admin/worker`. Every route under `apps/admin/src/routes` in every role that sees it (Owner, Accountant, Staff) and every state.
+
+**Not ours (fence):** `packages/{ui,core,db,auth}`, `apps/web`, `.github` (PC); `apps/portal`, `apps/jobs`, `packages/{pdf,email}` (cloud session portal-10). A fix that needs them goes under "Follow-ups (for 12)" with the exact change. No migrations in this run. Workflows need the owner's yes.
+
+**Order:** (1) audit: a reviewer with the browser sweeps every screen live; a reviewer without a browser reads the code of the same area; (2) copy questions as one numbered page in 07-ZW; (3) fixes: shared components first, designer for screens, builder for logic (Tier A items: analyst early check first); (4) reviewer re-check of every gate, a second review after any critical or high finding.
+
+**Done:** reviewer APPROVE, no open finding at any severity except copy waiting on the owner, `pnpm check` and `pnpm test` green on the branch tip after taking `origin/main` in.
+
+**Agents:** at most 2 at once, at most 1 with a browser (`TECHAUST_PORT_OFFSET=0`); sub-branches `fix/admin-10-<step>`.
+
+## Questions for the owner
+
+(none yet)
+
+## Audit
+
+(findings arrive here: numbered, with severity, screen, width/theme, screenshot path and suggested fix)
+
+## Lead decisions (for 13)
+
+| Date | Decision | Who | Where |
+|---|---|---|---|
+
+## Proposed CLAUDE.md text
+
+(none yet)
+
+## Follow-ups (for 12)
+
+(none yet)
+
+## Worker bytes
+
+(main and branch numbers from `scripts/worker-budget.mjs`)
+
+## Handover
+
+2026-12-12 15:20 IST: run file created; audit agents starting.
