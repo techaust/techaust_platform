@@ -517,7 +517,12 @@ export const auth = new Hono<AppEnv>()
       .bind(u.id)
       .first<{ status: string; pw_salt: string | null; pw_params: string | null }>();
     if (row?.status !== "active" || !row.pw_salt) return err(c, PASSWORD_NOT_SET, 409);
-    return c.json({ salt: row.pw_salt, params: row.pw_params ? JSON.parse(row.pw_params) : DEFAULT_PARAMS });
+    // `newParams`: the parameters the new password is hashed with (stored as DEFAULT_PARAMS), so the browser never keeps a copy of the defaults
+    return c.json({
+      salt: row.pw_salt,
+      params: row.pw_params ? JSON.parse(row.pw_params) : DEFAULT_PARAMS,
+      newParams: DEFAULT_PARAMS,
+    });
   })
 
   /**

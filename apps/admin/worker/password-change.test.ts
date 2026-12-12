@@ -77,7 +77,11 @@ describe("S-M2: the route", () => {
     const res = await call("/auth/password", { cookie: s.cookie });
     expect(res.status).toBe(200);
     const stored = await user(s.id);
-    expect(await res.json()).toEqual({ salt: stored?.pw_salt, params: DEFAULT_PARAMS });
+    expect(await res.json()).toEqual({
+      salt: stored?.pw_salt,
+      params: DEFAULT_PARAMS,
+      newParams: DEFAULT_PARAMS,
+    });
     expect((await call("/auth/password")).status).toBe(401);
   });
 });

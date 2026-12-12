@@ -1461,6 +1461,15 @@ export const api = {
     }).then(freshSession),
 
   // The signed-in member's own account
+  /** S-M2: the member's own stored salt and Argon2id parameters (the current password is hashed with them). 409 `password_not_set` during a reset. */
+  passwordParams: () =>
+    request<{ salt: string; params: ArgonParams; newParams: ArgonParams }>("/auth/password"),
+  /**
+   * S-M2: change one's own password (client hashes only; `lib/password-change.ts` makes the body). Needs a step-up (the shared dialog asks for the code).
+   * Codes: `current_password_wrong` (400, never 401), `same_password` (400), `locked` (429, `details.retryAfterS`), `password_not_set` (409),
+   * `stale_version` (409).
+   */
+  changePassword: (body: PasswordChangeBody) => request<{ ok: true }>("/auth/password", { body }),
   me: () =>
     request<Me>("/auth/me").then((r) => {
       noteStepUp(r.stepUpUntil);
@@ -1894,6 +1903,14 @@ export const catalogueApi = {
     request<{ ok: true; id: string; version: number }>("/templates", { body }),
   snapshots: () => request<{ snapshots: SnapshotRow[] }>("/catalogue/snapshots"),
   publish: () => request<PublishResult>("/catalogue/publish", { body: {} }),
+};
+
+/** S-M2: the body of POST /auth/password (every value a client hash or a salt; never a password). */
+export type PasswordChangeBody = {
+  currentHash: string;
+  newHashCurrentSalt: string;
+  newSalt: string;
+  newHash: string;
 };
 
 /** A message to show for any failure: the server's own words, or a plain network message. */

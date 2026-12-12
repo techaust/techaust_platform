@@ -83,3 +83,23 @@ export function firstWaitingTab<K extends string>(
 ): K | null {
   return order.find((k) => (waiting[k] ?? 0) > 0) ?? null;
 }
+
+// ---- S19–S28 (S-M2: Your account › Password), approved 2026-12-12 17:25 IST ----------------------------------------------------------------------------
+
+export const PASSWORD_COPY = {
+  heading: "Password",
+  intro:
+    "Changing your password signs you out on every other device. You'll confirm it with a code from your authenticator.",
+  current: "Current password",
+  next: "New password",
+  confirm: "Type the new password again",
+  button: "Change password",
+  busy: "Changing your password…",
+  mismatch: "The two new passwords don't match.",
+  same: "Choose a password you haven't used here before.",
+  wrongCurrent: "That isn't your current password.",
+  locked: (wait: string) =>
+    `Too many wrong passwords. Your account is locked for ${wait}; try again after that.`,
+  changed: "Password changed. You're still signed in here; every other device has been signed out.",
+  notSet: "Your password can't be changed until the owner finishes resetting your account.",
+} as const;
