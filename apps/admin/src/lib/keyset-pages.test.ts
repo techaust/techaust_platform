@@ -107,15 +107,13 @@ describe("AU32: both screens read past empty pages and keep the server's next", 
     ["reconciliation.tsx", reconciliationSource],
   ] as const)
     it(name, () => {
+      // the first page reads on itself; "Show more" goes through the shared pager with `readOn` (morePager keeps the server's `next`, tested below)
       expect(src).toContain("readPastEmptyPages(");
-      expect(src).toContain("showsEmpty(");
+      expect(src).toMatch(/useShowMore\(\{[\s\S]{0,400}readOn: true,/);
       // AU50: the foot's one live line (checking, or nothing found in the pages read) through the shared foot
-      expect(src).toContain("keysetFootLine(");
-      expect(src).toContain("stalledAt(");
       expect(src).toContain("<KeysetFoot");
       // the old stop: an empty page ended the list
       expect(src).not.toMatch(/items\.length > 0 \? r\.next : null/);
-      expect(src).toMatch(/setNext\(r\.next\)/);
     });
 });
 
@@ -154,16 +152,9 @@ describe('admin-10 C6: a "Show more" answer from before a reset is dropped [ADM-
     expect(list).toEqual(["B-1"]);
   });
 
-  it("both screens take a ticket, drop a stale answer, and reset the guard with the list", () => {
-    for (const [name, src] of [
-      ["credit held", creditHeldSource],
-      ["reconciliation", reconciliationSource],
-    ] as const) {
-      expect(src, name).toContain("const [guard] = useState(answerGuard);");
-      expect(src, name).toContain("const ticket = guard.ask();");
-      expect(src, name).toContain("if (!guard.fresh(ticket)) return;");
-      expect(src, name).toMatch(/setSeen\([a-z]+\);\n\s+guard\.reset\(\);/);
-    }
+  it("both screens page through the shared pager, keyed on the list (a new key resets it and drops the old answer: morePager, tested below)", () => {
+    expect(creditHeldSource).toMatch(/useShowMore\(\{\s*key: period \?\? "",/);
+    expect(reconciliationSource).toMatch(/useShowMore\(\{\s*key,/);
   });
 });
 
