@@ -176,7 +176,7 @@ describe("the M5.4 email templates", () => {
       expect.arrayContaining(["offset_days", "when", "kind", "url", "number"]),
     );
   });
-  it("every document email carries the `paid` and `bank` flags, right after `attached` (D-C1, D-C4)", () => {
+  it("every document email carries the `paid`, `settled` and `bank` flags, right after `attached` (D-C1, D-C4)", () => {
     for (const t of [
       "invoice.sent",
       "proforma.sent",
@@ -185,9 +185,10 @@ describe("the M5.4 email templates", () => {
       "reminder.sent",
     ] as const) {
       const keys: readonly string[] = INVOICE_EMAIL_DATA[t];
-      expect(keys.slice(keys.indexOf("attached"), keys.indexOf("attached") + 3)).toEqual([
+      expect(keys.slice(keys.indexOf("attached"), keys.indexOf("attached") + 4)).toEqual([
         "attached",
         "paid",
+        "settled",
         "bank",
       ]);
       expect(new Set(keys).size).toBe(keys.length);
@@ -202,6 +203,7 @@ describe("the M5.4 email templates", () => {
       "url",
       "attached",
       "paid",
+      "settled",
       "bank",
       "parent_number",
       "sender_name",

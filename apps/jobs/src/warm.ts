@@ -222,6 +222,7 @@ export function warmConsumers(): number {
       url: "https://warm-up.invalid/i#t=x",
       attached: "1",
       paid: "",
+      settled: "",
       bank: "1",
       parent_number: "",
       sender_name: "Warm",

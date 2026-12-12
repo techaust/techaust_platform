@@ -19,9 +19,14 @@ const DOCUMENT_KEYS = [
   "url",
   /** "1" when the PDF is attached to this email; "" when it is a link only (the client's setting, or the PDF was over the size cap). */
   "attached",
-  /** "1" when nothing is owed on the document (its balance is 0, or it is a tax invoice for a payment received): the email says it is paid, never "due". */
+  /**
+   * "1" when the document is settled (see `settled`) AND money or TDS covers it (its frozen paid or TDS amount, as the balance counts them, is above 0): the email says it is
+   * paid, never "due". A document settled by credit notes alone is settled but not paid. Never on a credit note.
+   */
   "paid",
-  /** "1" when the sealed issuer block carries bank details (INR or SWIFT); "" when the house rule is off or no account was active. */
+  /** "1" when nothing is owed on the document (its balance is 0 or less) and it isn't a credit note: the email never asks for money. A lost dispute reopens it to "". */
+  "settled",
+  /** "1" when the sealed issuer block carries bank details the payer can use: the SWIFT block on a USD document, the INR block on an INR one; "" when none was sealed. */
   "bank",
   /** A credit or debit note only: the number of the invoice it is against. */
   "parent_number",

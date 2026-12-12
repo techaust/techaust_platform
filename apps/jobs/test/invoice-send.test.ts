@@ -15,6 +15,7 @@ import {
   type DocOver,
   db,
   emailsQueued,
+  FIXTURE_BANK,
   fakes,
   logs,
   makeEnv,
@@ -128,6 +129,7 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       due_date: "02 Nov 2026",
       attached: "",
       paid: "",
+      settled: "",
       bank: "1",
       parent_number: "",
       sender_name: "TecHaust",
@@ -136,7 +138,7 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
     expect(m?.data.balance).toMatch(/1,180/);
   });
 
-  it('paid is "1" only when nothing is owed: a balance of 0, or an invoice for a payment received; bank is "1" only when the sealed issuer carries an account (portal-10 D-C1, D-C4)', async () => {
+  it('settled is "1" only when nothing is owed, paid only when money or TDS settled it, both from the frozen ledger figures and never from the kind; bank is "1" only for the account the payer can use (portal-10 D-C1, D-C4)', async () => {
     const owner = await staff("owner");
     const india = await mkClient();
     const abroad = await mkClient({ currency: "USD" });
@@ -152,38 +154,80 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       intermediary: null,
       purposeCode: null,
     };
-    const cases: [string, DocOver, { paid: string; bank: string }][] = [
-      ["an invoice with money owed", { type: "tax_invoice" }, { paid: "", bank: "1" }],
-      ["an invoice paid in full", { type: "tax_invoice", balance: 0 }, { paid: "1", bank: "1" }],
+    type Want = { paid: string; settled: string; bank: string };
+    const owed: Want = { paid: "", settled: "", bank: "1" };
+    const paid: Want = { paid: "1", settled: "1", bank: "1" };
+    const cases: [string, DocOver, Want][] = [
+      ["an invoice with money owed", { type: "tax_invoice" }, owed],
+      ["an invoice paid in full", { type: "tax_invoice", balance: 0, paid: 118_000 }, paid],
+      ["an invoice part paid", { type: "tax_invoice", balance: 18_000, paid: 100_000 }, owed],
       [
-        "an invoice for a payment received",
-        { type: "tax_invoice", balance: 118_000, headerExtras: advance },
-        { paid: "1", bank: "1" },
+        "an invoice settled by money and TDS",
+        { type: "tax_invoice", balance: 0, paid: 106_200, tds: 11_800 },
+        paid,
+      ],
+      ["an invoice settled by TDS alone", { type: "tax_invoice", balance: 0, tds: 118_000 }, paid],
+      [
+        "an invoice settled by credit notes alone: settled, not paid",
+        { type: "tax_invoice", balance: 0, credited: 118_000 },
+        { paid: "", settled: "1", bank: "1" },
       ],
       [
-        "an export invoice for a payment received",
-        { type: "export_invoice", currency: "USD", headerExtras: advance, issuerBank: { inr: null, swift } },
-        { paid: "1", bank: "1" },
+        "an invoice for a payment received, paid",
+        { type: "tax_invoice", balance: 0, paid: 118_000, headerExtras: advance },
+        paid,
+      ],
+      [
+        "an invoice for a payment received, reopened by a lost dispute (money owed again)",
+        { type: "tax_invoice", balance: 118_000, headerExtras: advance },
+        owed,
+      ],
+      [
+        "an export invoice for a payment received, paid, with a SWIFT account",
+        {
+          type: "export_invoice",
+          currency: "USD",
+          balance: 0,
+          paid: 118_000,
+          headerExtras: advance,
+          issuerBank: { inr: null, swift },
+        },
+        paid,
       ],
       [
         "a proforma with extras naming no advance",
         { type: "proforma", headerExtras: JSON.stringify({ proforma: { notice: "x" } }) },
-        { paid: "", bank: "1" },
+        owed,
       ],
       [
         "an invoice issued with the house rule off and no account",
         { type: "tax_invoice", issuerBank: { inr: null } },
-        { paid: "", bank: "" },
+        { ...owed, bank: "" },
+      ],
+      [
+        "an INR invoice sealed with only a SWIFT account (no use to an INR payer)",
+        { type: "tax_invoice", issuerBank: { inr: null, swift } },
+        { ...owed, bank: "" },
+      ],
+      [
+        "a USD invoice sealed with only an INR account (no use to a payer abroad)",
+        { type: "export_invoice", currency: "USD" },
+        { ...owed, bank: "" },
+      ],
+      [
+        "a USD invoice sealed with both accounts",
+        { type: "export_invoice", currency: "USD", issuerBank: { ...FIXTURE_BANK, swift } },
+        owed,
       ],
       [
         "a USD invoice whose SWIFT block was null",
         { type: "export_invoice", currency: "USD", issuerBank: { inr: null, swift: null } },
-        { paid: "", bank: "" },
+        { ...owed, bank: "" },
       ],
       [
-        "a credit note (owed by us: never paid)",
-        { type: "credit_note", balance: 0, issuerBank: { inr: null } },
-        { paid: "", bank: "" },
+        "a credit note (owed by us: never settled or paid)",
+        { type: "credit_note", balance: 0, paid: 1, issuerBank: { inr: null } },
+        { paid: "", settled: "", bank: "" },
       ],
     ];
     for (const [label, over, want] of cases) {
@@ -197,7 +241,7 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
         "queued",
       );
       const [m] = queuedEmails();
-      expect({ paid: m?.data.paid, bank: m?.data.bank }, label).toEqual(want);
+      expect({ paid: m?.data.paid, settled: m?.data.settled, bank: m?.data.bank }, label).toEqual(want);
     }
   });
 

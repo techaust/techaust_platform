@@ -151,6 +151,7 @@ describe("reminder.send: the email, the links and the log id", () => {
         kind: "invoice",
         attached: "",
         paid: "",
+        settled: "",
         bank: "1",
         due_date: "02 Nov 2026",
       });
@@ -181,7 +182,11 @@ describe("reminder.send: the email, the links and the log id", () => {
     expect(await send(id, dueAtOf(-3))).toBe("sent");
     const [m] = queued();
     expect(m?.template).toBe("reminder.sent");
-    expect({ paid: m?.data.paid, bank: m?.data.bank }).toEqual({ paid: "", bank: "" });
+    expect({ paid: m?.data.paid, settled: m?.data.settled, bank: m?.data.bank }).toEqual({
+      paid: "",
+      settled: "",
+      bank: "",
+    });
   });
 
   it("the words around the offset: 0 is 'on', 7 is 'after'; a proforma and a debit note carry their kind", async () => {
