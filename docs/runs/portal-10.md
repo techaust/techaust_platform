@@ -2,7 +2,7 @@
 
 Status: audit running (stream P: code audit done, 23 findings, no critical or high; live sweep running)
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
-Usage: (filled from `node tools/model-audit.mjs` after each agent run)
+Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design, 5-h 23 → (running)
 
 Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main e4902fc), sub-branches `fix/portal-10-*`. Plan: [project-10](project-10.md) (on `design/site-10` until the main session merges it); prompt: [cloud-parallel-2026-12-12](cloud-parallel-2026-12-12.md) "Task 2". Copy file: [07-ZX](../07-content-appendix/ZX-portal-10.md).
 
