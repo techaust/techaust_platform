@@ -14,7 +14,7 @@ import { RequestError } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, FileText, RefreshCw, Send } from "../../components/icons.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { LOAD_FAILED_TITLE, LoadFailed, useLoad } from "../../components/states.tsx";
@@ -290,6 +290,8 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   const [asked, setAsked] = useState(false);
   // M6–M7 audit AU16 (B2 7): busy from the press, before the request, so a second press sends nothing.
   const [busy, setBusy] = useState(false);
+  // admin-10 C17: a refused "Make the PDF again" says why beside the receipt (the toast is its echo)
+  const [failed, setFailed] = useState<string | null>(null);
   const r = props.receipt;
   if (props.status && props.status !== "confirmed")
     return <span className="pay-lines__meta pay-lines__nowrap">{"–"}</span>;
@@ -325,11 +327,13 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           onClick={async () => {
             if (busy) return;
             setBusy(true);
+            setFailed(null);
             try {
               await refundsApi.receiptRemake(id);
               setAsked(true);
               toast("success", ZO_UI.receiptRemakeAsked);
             } catch (e) {
+              setFailed(payErrorText(e));
               toast("error", payErrorText(e));
             } finally {
               setBusy(false);
@@ -340,6 +344,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           <span className="visually-hidden">{` ${r.number}`}</span>
         </button>
       )}
+      {failed && <span className="pay-retry-failed">{failed}</span>}
     </span>
   );
 }
@@ -578,9 +583,10 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
           <FormField id="rf-inr" label={ZO_UI.inrLabel} hint={ZO_UI.inrHint} error={error}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">₹</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={amount}

@@ -26,7 +26,7 @@ import { type Column, DataTable } from "../components/data-table.tsx";
 import { DateField, useUnreadDates } from "../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
-import { FormField } from "../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../components/form.tsx";
 import { CheckCircle, FileText, Plus } from "../components/icons.tsx";
 import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
@@ -535,9 +535,10 @@ function AddAdviceDialog(props: { onClose: () => void; onDone: (id: string) => v
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">₹</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.inrTotal}

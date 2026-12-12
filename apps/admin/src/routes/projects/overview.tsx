@@ -4,11 +4,13 @@
 // zero before time logs). The old "billed and paid" placeholder is gone with M5.1: each milestone links its invoice on the Milestones tab.
 // FX-3 (A3 5): Figures shows the amount billed from the project's issued invoices and debit notes (and its credit notes) for the finance
 // roles; "paid" arrives with payments (07-V's line).
+
 import { type Dispatch, type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, fileDownloadHref, type ProjectPage, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Fact, When } from "../../components/display.tsx";
+import { FormNote } from "../../components/form.tsx";
 import { AlertTriangle, Clock, Download, FileText, Pencil } from "../../components/icons.tsx";
 import { Markdown } from "../../components/markdown.tsx";
 import { useLoad } from "../../components/states.tsx";
@@ -199,6 +201,7 @@ function Details(props: Parameters<typeof Overview>[0] & { canWrite: boolean }) 
       {editing ? (
         <form onSubmit={save} noValidate className="panel-form">
           {failure && <Notice tone="error">{failure}</Notice>}
+          <FormNote />
           <div className="field">
             <label htmlFor="pd-name">Name</label>
             <input

@@ -13,6 +13,7 @@ import { Notice, SkeletonRows } from "../components/ui.tsx";
 import { ZQ_UI } from "../lib/copy-zq.ts";
 import { when } from "../lib/format.ts";
 import { useSession, useUser } from "../session.tsx";
+import { PasswordSection } from "./account-password.tsx";
 
 type Data = { sessions: Session[]; recovery_codes_remaining: number };
 type Pending = { kind: "one"; session: Session } | { kind: "all" } | { kind: "codes" } | null;
@@ -135,6 +136,9 @@ export function Component() {
           </div>
         )}
       </section>
+
+      {/* S-M2 (07-ZW S19–S28): between where you're signed in and the recovery codes */}
+      <PasswordSection name={user.name} email={user.email} onChanged={load} />
 
       <section className="section" aria-labelledby="notify-h">
         <div className="section__head">

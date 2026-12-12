@@ -4,7 +4,7 @@
 import { useId, useState } from "react";
 import { type Currency, sha256Hex, uploadPaymentDoc } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { CARD_ZM } from "../../lib/copy-zm.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
@@ -74,6 +74,7 @@ export function ProofForm(props: {
       }}
     >
       <div className="dialog__body pay-form">
+        <FormNote />
         {card ? (
           <p className="hint">{CARD_ZM.proofHint}</p>
         ) : (

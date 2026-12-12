@@ -19,7 +19,7 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField, FormNote } from "../../components/form.tsx";
 import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
 import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
@@ -27,7 +27,12 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { extensionLetterFailed, PANEL_STALE_LINE, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
+import {
+  extensionLetterFailed,
+  PANEL_STALE_LINE,
+  PROFORMA_ONLINE_UNMATCHED,
+  REFUND_A_PAYMENT,
+} from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import {
   GW_UI,
@@ -247,8 +252,16 @@ function LedgerPanel(props: {
         <h2 id="pay-h" className="lead-panel__title" tabIndex={-1}>
           {PAY_COPY.heading}
         </h2>
-        {(canRecord || tdsOk) && (
+        {(canRecord || tdsOk || canRefund) && (
           <div className="pay-panel__actions">
+            {/* admin-10 M4 (07-ZW S30): the refund of one of this invoice's payments sits with the payments' own actions, named for what it refunds
+                (in the credit box it read as a refund of the credit) */}
+            {canRefund && (
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog("refund")}>
+                <RotateCcw size={20} />
+                {REFUND_A_PAYMENT}
+              </button>
+            )}
             {tdsOk && (
               <button type="button" className="btn btn--secondary" onClick={() => setDialog("tds")}>
                 {PAY_UI.recordTds}
@@ -299,7 +312,7 @@ function LedgerPanel(props: {
       {/* Review part 1, finding 3 (RA-41): credit here that may be an advance. */}
       <Ra41Notice receipts={p.receipts} />
 
-      {(canCredit || canMove || canRefund || credit > 0) && (
+      {(canCredit || canMove || credit > 0) && (
         <div className="pay-credit">
           {credit > 0 && (
             <p className="pay-credit__held">
@@ -316,12 +329,6 @@ function LedgerPanel(props: {
             {canMove && (
               <button type="button" className="btn btn--secondary" onClick={() => setDialog("excess")}>
                 {PAY_UI.moveExcess}
-              </button>
-            )}
-            {canRefund && (
-              <button type="button" className="btn btn--secondary" onClick={() => setDialog("refund")}>
-                <RotateCcw size={20} />
-                {ZO_UI.refund}
               </button>
             )}
           </div>
@@ -945,9 +952,10 @@ function AmountDialog(props: {
           <FormField id="pay-amount-one" label={props.label} error={error}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={text}
@@ -1104,6 +1112,7 @@ function ExtendDialog(props: {
         }}
       >
         <div className="dialog__body pay-form">
+          <FormNote />
           <p className="approval-line" data-state="pending">
             <Alert size={16} />
             <span>{PAY_COPY.extendHint}</span>

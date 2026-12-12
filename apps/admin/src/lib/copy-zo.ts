@@ -6,7 +6,7 @@
 import type { RefundOrigin, RefundReason, RefundStatus } from "@techaust/core/refunds";
 
 /** The gateway's name as the screens write it (manual: our bank transfer). */
-const gw = (provider: string): string =>
+export const gw = (provider: string): string =>
   provider === "stripe"
     ? "Stripe"
     : provider === "paypal"
@@ -207,11 +207,12 @@ export const ZO_UI = {
   unticked: "Tick undone.",
   fetchNow: "Fetch now",
   fetchDay: "Day to fetch",
-  fetched: (result: string) =>
+  // 07-ZW S37 (admin-10 Q9): the empty day is named ("for 11 Dec 2026"); without the day, the line as it was
+  fetched: (result: string, onDay?: string) =>
     result === "stored"
       ? "Settlements fetched."
       : result === "empty"
-        ? "Razorpay has no settlements for that day."
+        ? `Razorpay has no settlements for ${onDay ?? "that day"}.`
         : result === "unconfigured"
           ? "Razorpay isn't set up here."
           : result === "live_not_allowed"
@@ -228,7 +229,9 @@ export const ZO_UI = {
   manualEmpty: "Every confirmed bank payment older than 7 days is ticked as seen.",
   itemsHint: "Lines Razorpay settled that match nothing here: check them in Razorpay's dashboard.",
   gatewayHint: "Confirmed Razorpay payments 5 or more days old that no settlement includes yet.",
-  manualHint: "Confirmed bank payments not yet ticked as seen in the bank statement after 7 days.",
+  // 07-ZW S38 (admin-10 Q10): the 7 days count from the day the payment was confirmed
+  manualHint:
+    "Confirmed bank payments not yet ticked as seen in the bank statement 7 days after they were confirmed.",
   entity: {
     payment: "Payment",
     refund: "Refund",

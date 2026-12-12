@@ -9,7 +9,7 @@ import type { Currency } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { CARE_COPY, CARE_PENDING, type DurationForm, durationMinutes, TIER_LABELS } from "../../lib/care.ts";
 import { dateError } from "../../lib/date-field.ts";
@@ -19,6 +19,7 @@ import {
   careDone,
   careSummary,
   careTitle,
+  convertDoneTitle,
   DOC_COPY,
   DOC_ERRORS,
   DOC_PENDING,
@@ -26,7 +27,7 @@ import {
   invoiceTitle,
   mappedError,
   moneyText,
-  OPEN_IT,
+  openDraftLabel,
   reviseBody,
   sendLine,
 } from "../../lib/documents.ts";
@@ -67,6 +68,7 @@ export function RequestDialog(props: {
         }}
       >
         <div className="dialog__body">
+          <FormNote />
           <FormField id="apr-reason" label={DOC_COPY.reason} optional>
             {(a) => (
               <textarea
@@ -155,27 +157,33 @@ export function InvoiceDialog(props: {
   onDone: () => void;
   onClose: () => void;
 }) {
+  const [madeType, setMadeType] = useState<string | null>(null);
   return (
     <ConfirmDialog
       open={props.open}
       title={invoiceTitle(props.number, props.version)}
-      resultTitle={DOC_COPY.invoiceDone}
+      // admin-10 M12 (07-ZW S34): the result names what was made, a proforma draft in the advance mode `proforma`
+      resultTitle={convertDoneTitle(madeType)}
       confirmLabel={DOC_COPY.invoiceButton}
       onConfirm={async () => {
-        let made: { id: string; totalMinor: number };
+        let made: { id: string; type: string; totalMinor: number };
         try {
           made = await documentsApi.toInvoice(props.id);
         } catch (e) {
           throw mappedError(e);
         }
+        setMadeType(made.type);
         props.onDone();
+        // admin-10 M11 (07-ZW S33): the way on to the new draft is a full button, the result's first action, beside "Done"
         return (
           <>
             <p className="confirm-figure tnum">
               {sendLine(moneyText(made.totalMinor, props.currency), props.client)}
             </p>
-            <p>
-              <Link to={`/invoices/${encodeURIComponent(made.id)}`}>{OPEN_IT}</Link>
+            <p className="dialog__next">
+              <Link to={`/invoices/${encodeURIComponent(made.id)}`} className="btn btn--primary">
+                {openDraftLabel(made.type)}
+              </Link>
             </p>
           </>
         );
@@ -302,6 +310,7 @@ function CareForm(props: {
       }}
     >
       <div className="dialog__body">
+        <FormNote />
         {care && (
           <p className="confirm-figure confirm-figure--sentence tnum">
             {careSummary(tierName(care.tier), props.client, moneyText(care.priceMinor, props.currency))}

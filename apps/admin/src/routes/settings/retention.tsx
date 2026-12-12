@@ -109,6 +109,9 @@ function LiveSwitch(props: { report: RetentionReport; readOnly: boolean; onChang
   const r = props.report;
   const toast = useToast();
   const [asking, setAsking] = useState<boolean | null>(null);
+  // admin-10 M14: whether the dialog asks for a code is decided once, as it opens (the field is there from its first state, as in the other step-up
+  // dialogs), never added under the person's press with an error already on it
+  const [needsCode, setNeedsCode] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   // Turning on needs a fresh trial report (core `retentionLiveVerdict`); off is always allowed.
   const blocked = !r.live && r.liveVerdict !== "ok";
@@ -135,6 +138,7 @@ function LiveSwitch(props: { report: RetentionReport; readOnly: boolean; onChang
           disabled={props.readOnly || blocked}
           onChange={(on) => {
             setRefusal(null);
+            setNeedsCode(!stepUpActive());
             setAsking(on);
           }}
         />
@@ -148,7 +152,7 @@ function LiveSwitch(props: { report: RetentionReport; readOnly: boolean; onChang
       {asking !== null && (
         <ConfirmDialog
           open
-          stepUp={!stepUpActive()}
+          stepUp={needsCode}
           tone={asking ? "danger" : "default"}
           title={asking ? ZR_RETENTION.onTitle : ZR_RETENTION.offTitle}
           confirmLabel={asking ? ZR_RETENTION.onConfirm : ZR_RETENTION.offConfirm}
@@ -337,6 +341,8 @@ function LiftStop() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  // admin-10 M14: the code field is decided as the dialog opens
+  const [needsCode, setNeedsCode] = useState(false);
   return (
     <section className="dp-lift" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className="dp-clean__h">
@@ -355,6 +361,7 @@ function LiftStop() {
             return;
           }
           setError(null);
+          setNeedsCode(!stepUpActive());
           setAsking(v);
         }}
       >
@@ -381,7 +388,7 @@ function LiftStop() {
       {asking && (
         <ConfirmDialog
           open
-          stepUp={!stepUpActive()}
+          stepUp={needsCode}
           title={ZR_RETENTION.liftConfirmTitle(asking)}
           confirmLabel={ZR_RETENTION.liftButton}
           onClose={() => setAsking(null)}

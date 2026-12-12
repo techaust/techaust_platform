@@ -7,6 +7,8 @@
 
 .pay-panel {
   display: grid;
+  /* admin-10 M5: one track that never grows past the panel (a wide refunds table once dragged every table out over the gutter) */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   /* the entries' gateway ids keep one line once the panel is wide enough for them (review 2 finding 2, below) */
   container: pay-panel / inline-size;
@@ -308,7 +310,7 @@
 /* M6.5 review part 2 (designer pass 2): inside the Payments panel the entries (now with their Receipt column) and the refunds (with the Owner's two actions)
    need about 44rem; a narrower panel (a tablet with the menu rail, measured at 768 px: 606 px) stacks them as the phone's cards above, instead of pushing the
    page sideways. The same rules as the max-width 47.99rem block, keyed to the panel's own width. */
-@container pay-panel (max-width: 43.99rem) {
+@container pay-panel (max-width: 51.99rem) {
   .pay-lines thead {
     position: absolute;
     width: 1px;
@@ -868,8 +870,10 @@
   }
 }
 
+/* a long state wraps in its column; its corners stay a tag's (a full radius made a four-line pill a circle) */
 .pay-table .spill {
   white-space: normal;
+  border-radius: var(--radius-md);
 }
 
 /* the entry ("Payment · NEFT") stays on one line in the table; a phone's card lets it wrap */
@@ -927,10 +931,10 @@
 }
 
 /* the counterfoil */
+/* admin-10 M2: the card takes the panel's width, its edges in line with the credit box above and the tables below */
 .pay-link {
   display: grid;
   gap: var(--space-3);
-  max-width: 40rem;
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -1032,6 +1036,22 @@
   min-height: var(--target-min);
   color: var(--color-text-muted);
   cursor: pointer;
+}
+
+/* admin-10 M2: the fold says it is a control: a chevron that turns when it opens (inline-flex drops the browser's own triangle) */
+.pay-link__chevron {
+  display: inline-grid;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.pay-link__earlier[open] .pay-link__chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-link__chevron {
+    transition: none;
+  }
 }
 
 .pay-link__earlier > summary:focus-visible {
@@ -1155,6 +1175,41 @@
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   font-weight: 600;
+}
+
+/* 07-ZW S31 (admin-10 M8): the item's gateway ids, label over value, the value in mono and whole (an id is never broken by a hyphen) */
+.pay-ids {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pay-ids__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.pay-ids dt {
+  color: var(--color-text-muted);
+}
+
+.pay-ids dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pay-ids__find {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* admin-10 C17: a "Try again" that failed says why on its row, in danger (with the word, never colour alone) */
+.pay-retry-failed {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
 }
 
 /* the Owner's two actions at the row's end, side by side when there is room, stacked when not */

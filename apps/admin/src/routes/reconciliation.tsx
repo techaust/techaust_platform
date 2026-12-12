@@ -762,7 +762,7 @@ function FetchDialog(props: { onClose: () => void; onDone: (toast: string) => vo
     setFailure(null);
     try {
       const r = await refundsApi.fetchDay(on);
-      props.onDone(ZO_UI.fetched(r.result));
+      props.onDone(ZO_UI.fetched(r.result, day(on)));
     } catch (err) {
       setFailure(payErrorText(err));
       refusal.show();

@@ -25,7 +25,7 @@ import { Modal } from "../../components/dialog.tsx";
 import { VerifyNote } from "../../components/form.tsx";
 import { Download } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
+import { CodeField, FieldError, LiveRegion, Notice, useFieldError } from "../../components/ui.tsx";
 import {
   ERASE_REASON_LABELS,
   ERASE_REASONS,
@@ -35,6 +35,7 @@ import {
 } from "../../lib/clients.ts";
 import { ZN_UI } from "../../lib/copy-zn.ts";
 import { ZR_PARTS } from "../../lib/copy-zr.ts";
+import { heldDataTools } from "../../lib/copy-zw.ts";
 import { sentence } from "../../lib/format.ts";
 import { m74Api } from "../../lib/m74-api.ts";
 import { lastContactLine } from "../../lib/projects.ts";
@@ -166,19 +167,21 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
             errorKey={codeErrorKey}
           />
         )}
-        {p && (
-          <div className="export-progress">
-            <progress
-              className="export-progress__bar"
-              max={p.total}
-              value={p.index - 1}
-              aria-labelledby="export-progress-text"
-            />
-            <p className="export-progress__text" id="export-progress-text" role="status">
-              {`Part ${p.index} of ${p.total}: ${EXPORT_PART_LABELS[p.part as ExportPart] ?? p.part}. ${p.rows === 1 ? "1 record" : `${p.rows} records`} so far.`}
-            </p>
-          </div>
-        )}
+        <LiveRegion>
+          {p && (
+            <div className="export-progress">
+              <progress
+                className="export-progress__bar"
+                max={p.total}
+                value={p.index - 1}
+                aria-labelledby="export-progress-text"
+              />
+              <p className="export-progress__text" id="export-progress-text">
+                {`Part ${p.index} of ${p.total}: ${EXPORT_PART_LABELS[p.part as ExportPart] ?? p.part}. ${p.rows === 1 ? "1 record" : `${p.rows} records`} so far.`}
+              </p>
+            </div>
+          )}
+        </LiveRegion>
         {state.step === "cancelled" && <Notice tone="info">Export cancelled. Nothing was downloaded.</Notice>}
         {state.step === "failed" && (
           <Notice tone="error">{`The export stopped. ${sentence(state.error)}`}</Notice>
@@ -253,7 +256,9 @@ export function EraseDialog(props: {
     setFailure(null);
   }
   const needsCode = !stepUpActive();
-  const held = blocked?.code === "legal_hold";
+  // admin-10 M13 (07-ZW S40): a hold known before anything is pressed turns the action off and says why at the top
+  const heldNow = c?.legalHold === true;
+  const held = heldNow || blocked?.code === "legal_hold";
   // M7.4 (G.5, F5): more than 10 offers name the person: anonymised in parts, 10 offers at a time, then the contact. `n` offers done so far.
   const [parts, setParts] = useState<
     | { step: "offer" }
@@ -373,6 +378,7 @@ export function EraseDialog(props: {
       tone="danger"
     >
       <div className="dialog__body data-tool">
+        {heldNow && <Notice tone="info">{heldDataTools("contact")}</Notice>}
         <fieldset className="radios">
           <legend>What to do</legend>
           <div className="segmented">

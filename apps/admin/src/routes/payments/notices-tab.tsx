@@ -12,7 +12,7 @@ import type { PaymentStatus } from "../../api.ts";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, KeepDates, StatusPill, When } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Alert, CheckCircle, Inbox } from "../../components/icons.tsx";
 import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
@@ -345,6 +345,7 @@ function DismissDialog(props: {
     <Modal open title={ZP_UI.dismissTitle} onClose={props.onClose} busy={busy}>
       <div className="dialog__body">
         <p>{ZP_UI.dismissBody}</p>
+        <FormNote />
         <p className="pay-lines__meta">
           {`${props.notice.client.name}, ${rowName(props.notice)}, ${props.notice.reference}`}
         </p>

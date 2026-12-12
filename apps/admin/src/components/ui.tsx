@@ -316,6 +316,24 @@ export function ShownOnce(props: { id: string; label: string; value: string; chi
   );
 }
 
+/**
+ * admin-10 C12, D26: a polite live region that is in the page before its words arrive (a region mounted together with its text isn't announced by many
+ * screen readers). Its content comes and goes; the region stays. Empty, it takes no room (app.css `.live-region:empty`).
+ */
+export function LiveRegion({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string | undefined;
+}) {
+  return (
+    <div role="status" className={className ? `live-region ${className}` : "live-region"}>
+      {children}
+    </div>
+  );
+}
+
 /** Loading placeholders for a list (docs/06 §5.3: skeletons, not spinners, for page data). */
 export function SkeletonRows({ n }: { n: number }) {
   return (

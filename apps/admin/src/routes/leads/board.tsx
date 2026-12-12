@@ -19,6 +19,7 @@ import {
 import { Grip } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
+import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { answerGuard } from "../../lib/keyset-pages.ts";
 import { STAGE_LABELS, STAGES } from "../../lib/lead-stages.ts";
@@ -53,6 +54,7 @@ export function Board() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [lost, setLost] = useState<{ lead: LeadItem; from: LeadStage } | null>(null);
   const [said, setSaid] = useState("");
+  const [moveFailed, setMoveFailed] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [more, setMore] = useState<LeadStage | null>(null);
   // admin-10 C16–C18: a lane's failed "Show more" says so under its button (and in the board's status line), not only in a toast; one press at a time;
@@ -123,10 +125,14 @@ export function Board() {
     place(lead, from, to, null);
     setSaid(`Moved ${lead.name} to ${STAGE_LABELS[to]}.`);
     if (keyboard) setFocusId(lead.id);
+    setMoveFailed(null);
     api.setLeadStage(lead.id, to).catch((e) => {
       place({ ...lead, stage: to }, to, from, lead.lostReason);
       setSaid(`${lead.name} is back in ${STAGE_LABELS[from]}: the move wasn't saved.`);
-      toast("error", `Couldn't move ${lead.name}. ${errorText(e)}`);
+      // admin-10 C17: the reason stays above the board (the toast is its echo)
+      const text = `Couldn't move ${lead.name}. ${errorText(e)}`;
+      setMoveFailed(text);
+      toast("error", text);
     });
   }
 
@@ -227,6 +233,7 @@ export function Board() {
       <p className="visually-hidden" role="status">
         {board.state === "loading" ? "Loading the board" : said}
       </p>
+      {moveFailed && <Notice tone="error">{moveFailed}</Notice>}
       <div className="board__scroll" ref={scroller} data-dragging={drag?.moving || undefined}>
         <ol className="board__lanes">
           {STAGES.map((stage) => {

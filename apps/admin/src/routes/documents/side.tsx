@@ -189,27 +189,31 @@ export function SendPanel(props: {
   );
 }
 
-/** 07-O §10 `section_empty`: the sentence with each section's name as a link that opens the section's text. */
+/**
+ * 07-O §10 `section_empty`: the sentence's lead, then each section's name as a link that opens the section's text. admin-10 L20: the names are a list of
+ * 44 px rows, one under the other, so no link's target reaches over another's (inline, wrapped onto several lines, their padded targets overlapped and a
+ * click opened the wrong section).
+ */
 function SectionEmpty(props: { sections: SectionDraft[]; onOpen: (uid: string) => void }) {
   return (
-    <span>
-      {SECTION_EMPTY_AROUND[0]}
-      {props.sections.map((s, i) => (
-        <span key={s.uid}>
-          <a
-            href={`#sec-${s.uid}-toggle`}
-            className="blockers__link"
-            onClick={(e) => {
-              e.preventDefault();
-              props.onOpen(s.uid);
-            }}
-          >
-            {sectionName(s)}
-          </a>
-          {i < props.sections.length - 1 ? ", " : ""}
-        </span>
-      ))}
-      {SECTION_EMPTY_AROUND[1]}
+    <span className="blockers__sections">
+      <span>{SECTION_EMPTY_AROUND[0].trimEnd()}</span>
+      <ul className="blockers__places">
+        {props.sections.map((s) => (
+          <li key={s.uid}>
+            <a
+              href={`#sec-${s.uid}-toggle`}
+              className="blockers__link blockers__place"
+              onClick={(e) => {
+                e.preventDefault();
+                props.onOpen(s.uid);
+              }}
+            >
+              {sectionName(s)}
+            </a>
+          </li>
+        ))}
+      </ul>
     </span>
   );
 }

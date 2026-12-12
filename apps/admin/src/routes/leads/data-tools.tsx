@@ -15,10 +15,18 @@ import { VerifyNote } from "../../components/form.tsx";
 import { Download, MoreHorizontal } from "../../components/icons.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, CopyButton, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
+import {
+  CodeField,
+  CopyButton,
+  FieldError,
+  LiveRegion,
+  Notice,
+  useFieldError,
+} from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ERASE_REASON_LABELS, ERASE_REASONS } from "../../lib/clients.ts";
 import { REQUESTS_CHANGED, ZR_LEAD } from "../../lib/copy-zr.ts";
+import { heldDataTools } from "../../lib/copy-zw.ts";
 import { sentence } from "../../lib/format.ts";
 import { type LeadExportPart, m74Api } from "../../lib/m74-api.ts";
 import { clickDownload } from "../../lib/reports-api.ts";
@@ -229,19 +237,21 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
             errorKey={codeErrorKey}
           />
         )}
-        {state.step === "running" && (
-          <div className="export-progress">
-            <progress
-              className="export-progress__bar"
-              max={state.total}
-              value={state.index - 1}
-              aria-labelledby={`${id}-progress`}
-            />
-            <p className="export-progress__text" id={`${id}-progress`} role="status">
-              {`Part ${state.index} of ${state.total}: ${ZR_LEAD.exportParts[state.part] ?? state.part}. ${state.rows === 1 ? "1 record" : `${state.rows} records`} so far.`}
-            </p>
-          </div>
-        )}
+        <LiveRegion>
+          {state.step === "running" && (
+            <div className="export-progress">
+              <progress
+                className="export-progress__bar"
+                max={state.total}
+                value={state.index - 1}
+                aria-labelledby={`${id}-progress`}
+              />
+              <p className="export-progress__text" id={`${id}-progress`}>
+                {`Part ${state.index} of ${state.total}: ${ZR_LEAD.exportParts[state.part] ?? state.part}. ${state.rows === 1 ? "1 record" : `${state.rows} records`} so far.`}
+              </p>
+            </div>
+          )}
+        </LiveRegion>
         {state.step === "cancelled" && <Notice tone="info">Export cancelled. Nothing was downloaded.</Notice>}
         {state.step === "failed" && (
           <Notice tone="error">{`The export stopped. ${sentence(state.error)}`}</Notice>
@@ -340,32 +350,36 @@ function LeadEraseDialog(props: { lead: LeadDetail; onClose: () => void; onDone:
   return (
     <Modal open title={ZR_LEAD.eraseTitle(l.name)} onClose={props.onClose} busy={busy} tone="danger">
       <div className="dialog__body data-tool">
+        {/* admin-10 M13 (07-ZW S40): under a legal hold the dialog says so before anything is pressed, with no form; erasing is off */}
+        {l.legalHold && <Notice tone="info">{heldDataTools("lead")}</Notice>}
         <p className="data-tool__confirm">{ZR_LEAD.eraseBody(l.name, l.email)}</p>
         <VerifyNote>{DATA_TOOLS_VERIFY}</VerifyNote>
-        <fieldset
-          className="radios"
-          aria-describedby={reasonMissing ? `${id}-reason-error` : undefined}
-          aria-invalid={reasonMissing || undefined}
-        >
-          <legend>Reason</legend>
-          {ERASE_REASONS.map((r, i) => (
-            <label key={r} className="radio">
-              <input
-                id={`${id}-reason-${i}`}
-                type="radio"
-                name={`${id}-reason`}
-                checked={reason === r}
-                onChange={() => {
-                  setReason(r);
-                  setReasonMissing(false);
-                }}
-              />
-              {ERASE_REASON_LABELS[r]}
-            </label>
-          ))}
-        </fieldset>
+        {!l.legalHold && (
+          <fieldset
+            className="radios"
+            aria-describedby={reasonMissing ? `${id}-reason-error` : undefined}
+            aria-invalid={reasonMissing || undefined}
+          >
+            <legend>Reason</legend>
+            {ERASE_REASONS.map((r, i) => (
+              <label key={r} className="radio">
+                <input
+                  id={`${id}-reason-${i}`}
+                  type="radio"
+                  name={`${id}-reason`}
+                  checked={reason === r}
+                  onChange={() => {
+                    setReason(r);
+                    setReasonMissing(false);
+                  }}
+                />
+                {ERASE_REASON_LABELS[r]}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {reasonMissing && <FieldError id={`${id}-reason-error`}>Choose a reason.</FieldError>}
-        {needsCode && (
+        {needsCode && !l.legalHold && (
           <CodeField
             id={`${id}-code`}
             label="Authenticator code"
@@ -405,7 +419,7 @@ function LeadEraseDialog(props: { lead: LeadDetail; onClose: () => void; onDone:
           type="button"
           className="btn btn--danger"
           onClick={() => void confirm()}
-          disabled={busy || blocked}
+          disabled={busy || blocked || l.legalHold}
           aria-busy={busy || undefined}
         >
           {busy ? "Working…" : ZR_LEAD.eraseConfirm}

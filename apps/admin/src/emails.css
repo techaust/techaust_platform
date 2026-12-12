@@ -27,6 +27,10 @@
    `anywhere`) keeps the column's minimum width at its longest piece, so the table never squeezes it to a few letters. */
 .ml-to {
   overflow-wrap: break-word;
+  /* admin-10 L6: the row's link is a 44 px target, as every row link (one line or two) */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 /* The "Sent" column of an email that hasn't left (finding 15): the word or dash muted, so the send times around it stay the column's reading. */

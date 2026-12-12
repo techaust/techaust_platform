@@ -167,6 +167,28 @@ function SideNav(props: {
   onNavigate?: () => void;
 }) {
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
+  // admin-10 L5: on a short window the list scrolls, with "Collapse menu" at its end (never over the last item), and a shade on the edge that
+  // hides more items says so (as the tables' scroll cue does sideways).
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ up: false, down: false });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => {
+      const up = el.scrollTop > 1;
+      const down = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      setMore((m) => (m.up === up && m.down === down ? m : { up, down }));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    el.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, []);
   const groups = [0, 1, 2, 3, 4]
     .map((g) => props.items.filter((n) => n.group === g))
     .filter((items) => items.length > 0);
@@ -194,46 +216,53 @@ function SideNav(props: {
           <img src={logoDark} alt="TecHaust admin, dashboard" width="150" height="21" />
         )}
       </Link>
-      <nav className="rail__nav" aria-label="Main">
-        {groups.map((items) => (
-          <ul key={items[0]?.key} className="rail__group">
-            {items.map((item) => {
-              const current = item.key === props.current;
-              const badge = props.badges?.[item.key];
-              return (
-                <li key={item.key}>
-                  <Link
-                    to={props.hrefOf(item)}
-                    className="rail__link"
-                    aria-current={current ? "page" : undefined}
-                    onClick={props.onNavigate}
-                    onMouseEnter={(e) =>
-                      show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
-                    }
-                    onMouseLeave={() => setTip(null)}
-                    onFocus={(e) =>
-                      show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
-                    }
-                    onBlur={() => setTip(null)}
-                  >
-                    {item.icon}
-                    <span className="rail__label">{item.label}</span>
-                    {badge && (
-                      <>
-                        <span className="rail__count" aria-hidden="true">
-                          {badge.text}
-                        </span>
-                        <span className="visually-hidden">, {badge.label}</span>
-                      </>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ))}
-      </nav>
-      {props.footer && <div className="rail__foot">{props.footer}</div>}
+      <div
+        className="rail__scroll"
+        ref={scroller}
+        data-more-up={more.up || undefined}
+        data-more-down={more.down || undefined}
+      >
+        <nav className="rail__nav" aria-label="Main">
+          {groups.map((items) => (
+            <ul key={items[0]?.key} className="rail__group">
+              {items.map((item) => {
+                const current = item.key === props.current;
+                const badge = props.badges?.[item.key];
+                return (
+                  <li key={item.key}>
+                    <Link
+                      to={props.hrefOf(item)}
+                      className="rail__link"
+                      aria-current={current ? "page" : undefined}
+                      onClick={props.onNavigate}
+                      onMouseEnter={(e) =>
+                        show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
+                      }
+                      onMouseLeave={() => setTip(null)}
+                      onFocus={(e) =>
+                        show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
+                      }
+                      onBlur={() => setTip(null)}
+                    >
+                      {item.icon}
+                      <span className="rail__label">{item.label}</span>
+                      {badge && (
+                        <>
+                          <span className="rail__count" aria-hidden="true">
+                            {badge.text}
+                          </span>
+                          <span className="visually-hidden">, {badge.label}</span>
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+        </nav>
+        {props.footer && <div className="rail__foot">{props.footer}</div>}
+      </div>
       {tip && (
         <span className="rail__tip" style={{ top: tip.top }} aria-hidden="true">
           {tip.label}

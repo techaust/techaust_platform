@@ -3,7 +3,8 @@
 // Every amount is the server's, formatted through core; nothing is added or rounded here.
 import type { Currency } from "../../api.ts";
 import { Markdown } from "../../components/markdown.tsx";
-import { ScrollCue, useScrollCue } from "../../components/scroll-cue.tsx";
+import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
+import { useScrollRegion } from "../../components/scroll-region.ts";
 import { TRIGGER_LABELS, UNIT_LABELS } from "../../lib/catalogue-labels.ts";
 import {
   DOC_COPY,
@@ -101,6 +102,8 @@ export function LineTax(props: {
   figures: LineFigures | undefined;
   currency: Currency;
   supply: Supply | null;
+  /** admin-10 L13: the names on screen too (the editable line, where no column says which half is which). */
+  shown?: boolean | undefined;
 }) {
   const parts = lineTaxText(props.figures, props.currency, props.supply).split(" + ");
   if (parts.length < 2) return <>{parts[0]}</>;
@@ -110,7 +113,7 @@ export function LineTax(props: {
       {parts.map((part, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: CGST then SGST, a fixed pair that never reorders (equal amounts)
         <span key={i} className="read-lines__tax">
-          <span className="visually-hidden">{names[i]} </span>
+          <span className={props.shown ? "read-lines__tax-name" : "visually-hidden"}>{names[i]} </span>
           {part}
         </span>
       ))}
@@ -122,12 +125,11 @@ export function LineTax(props: {
 export function LinesTable(props: { lines: ViewLine[]; currency: Currency; supply: Supply | null }) {
   const { currency } = props;
   // On a phone the table is wider than its box: the edge shade says so (final sweep A7).
-  const [box, more] = useScrollCue<HTMLElement>();
+  // admin-10 C26: a Tab stop (and a named region) only while it scrolls sideways (a phone), so keyboard users can scroll it (WCAG 2.1.1)
+  const [box, more, region] = useCuedRegion<HTMLElement>("Lines");
   return (
     <ScrollCue more={more}>
-      {/* A box that may scroll sideways on a phone is a Tab stop of its own, so keyboard users can scroll it (WCAG 2.1.1). */}
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable */}
-      <section ref={box} className="read-lines" aria-label="Lines" tabIndex={0}>
+      <section ref={box} className="read-lines" {...region}>
         <table>
           <caption className="visually-hidden">Lines</caption>
           <thead>
@@ -197,9 +199,9 @@ export function LinesTable(props: { lines: ViewLine[]; currency: Currency; suppl
 
 /** A sent version's payment schedule (docs/06 §7.4: instalment, trigger, share, amount; what you get and the target date). */
 export function ScheduleTable(props: { steps: ViewStep[]; currency: Currency }) {
+  const [box, region] = useScrollRegion<HTMLElement>("Payment schedule");
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable
-    <section className="read-lines read-lines--schedule" aria-label="Payment schedule" tabIndex={0}>
+    <section ref={box} className="read-lines read-lines--schedule" {...region}>
       <table>
         <caption className="visually-hidden">Payment schedule</caption>
         <thead>

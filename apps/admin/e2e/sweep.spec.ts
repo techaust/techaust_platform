@@ -1,4 +1,7 @@
-// The admin sweep (FX-3, audit A3 1 and 2; ADM-G-03, NFR-1): every route, signed in as an Owner, at 768 and 1024 px.
+// The admin sweep (FX-3, audit A3 1 and 2; ADM-G-03, NFR-1): every route, signed in as an Owner, at 375, 768, 1024 and 1440 px (admin-10 d1 added
+// the phone and the laptop), and for reflow at 320 px (WCAG 1.4.10) and 1280 to 1920 px.
+//   - Every screen names itself in the browser's tab: "{screen} · TecHaust Admin", never the bare default (admin-10 L1, WCAG 2.4.2).
+//   - A row's own link is a 44 px target where the audit found one short (admin-10 L6, D24, L20).
 //   - The page never scrolls sideways: `scrollWidth` ≤ `clientWidth` on the document (a wide table scrolls inside its own box).
 //   - axe finds no moderate, serious or critical violation (WCAG 2.2 AA), in the light and the dark theme. This includes
 //     `scrollable-region-focusable`: a box that scrolls sideways is a keyboard stop (components/scroll-region.ts).
@@ -10,7 +13,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const FAILING = new Set(["moderate", "serious", "critical"]);
-const WIDTHS = [768, 1024] as const;
+const WIDTHS = [375, 768, 1024, 1440] as const;
+/** The row links the audit measured under 44 px (admin-10 L6, D24) and the send panel's section names (L20): each a full target now. */
+const ROW_LINKS = ".ml-to, .dp-row-open, .fin-list__main, a.rf-date, a.blockers__place";
 const THEMES = ["light", "dark"] as const;
 
 const LISTS = [
@@ -105,13 +110,15 @@ async function records(page: Page): Promise<Record<string, string>> {
 /** Waits until the route has drawn its content: no skeleton and nothing busy (the lists load after the shell). */
 async function settled(page: Page) {
   await page.waitForLoadState("networkidle");
-  await expect(page.locator(".skeleton, [aria-busy='true']")).toHaveCount(0);
+  // admin-10 d1: a sweep this fast meets the per-session limit (240 a minute); a read answered 429 is retried after its Retry-After with the skeleton
+  // kept (M7.5 L32, by design), so the wait covers one limiter window
+  await expect(page.locator(".skeleton, [aria-busy='true']")).toHaveCount(0, { timeout: 75_000 });
   await page.evaluate(() => document.fonts.ready);
 }
 
 test.describe("admin sweep", () => {
-  // Each test visits every route (about 45), with axe on each: minutes, not seconds.
-  test.describe.configure({ timeout: 15 * 60_000 });
+  // Each test visits every route (about 65), with axe on each, and meets the per-session limit (admin-10 d1): minutes, not seconds.
+  test.describe.configure({ timeout: 30 * 60_000 });
   let routes: string[] = [];
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
@@ -150,6 +157,17 @@ test.describe("admin sweep", () => {
           });
           if (sideways.scroll > sideways.client)
             problems.push(`${route}: the page scrolls sideways (${sideways.scroll} > ${sideways.client})`);
+          const title = await page.title();
+          if (!/^.+ · TecHaust Admin$/.test(title)) problems.push(`${route}: the tab's title is "${title}"`);
+          const short = await page.evaluate((sel) => {
+            const out: string[] = [];
+            for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height < 44) out.push(`${el.className} ${Math.round(r.height)} px`);
+            }
+            return out;
+          }, ROW_LINKS);
+          for (const s of short) problems.push(`${route}: a row link under 44 px: ${s}`);
           const results = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
             .analyze();
@@ -166,9 +184,9 @@ test.describe("admin sweep", () => {
     }
   }
 
-  // The other widths of the audit's set (a phone, a laptop, a wide screen): no sideways page scroll, in the light theme. One test per width (M7.3 D2):
+  // The other widths of the audit's set (the smallest phone, WCAG 1.4.10's 320 px; a laptop; wide screens): no sideways page scroll, in the light theme. One test per width (M7.3 D2):
   // together they visit every route three times, and on a loaded machine that once outran one test's 15 minutes (M7.3 D1's run; about 4 minutes in all here).
-  for (const width of [375, 1280, 1600] as const) {
+  for (const width of [320, 1280, 1600, 1920] as const) {
     test(`every route at ${width} px: no sideways page scroll`, async ({ page }) => {
       const problems: string[] = [];
       await page.setViewportSize({ width, height: 900 });

@@ -324,16 +324,20 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
                 </p>
               )}
             </div>
-            <BlockerList
-              blockers={v.blockers}
-              clientId={v.client.id}
-              currency={v.client.currency}
-              maxAgeDays={v.fx?.maxAgeDays}
-              onLine={focusLine}
-              onLines={focusLines}
-              onFx={canWrite ? () => setDialog("fx") : undefined}
-            />
-            {!v.typeIssuable && v.blockers.length === 0 && (
+            {/* admin-10 L14: while a save is on its way the server's blockers describe the draft before it ("Add at least one line." just after a
+                line was added), so they wait for its answer; the save line above says "Saving…" meanwhile */}
+            {!s.saving && (
+              <BlockerList
+                blockers={v.blockers}
+                clientId={v.client.id}
+                currency={v.client.currency}
+                maxAgeDays={v.fx?.maxAgeDays}
+                onLine={focusLine}
+                onLines={focusLines}
+                onFx={canWrite ? () => setDialog("fx") : undefined}
+              />
+            )}
+            {!s.saving && !v.typeIssuable && v.blockers.length === 0 && (
               <p className="approval-line" data-state="expired">
                 <Alert size={16} />
                 <span>{INV_ERRORS.type_not_issuable}</span>

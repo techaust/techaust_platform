@@ -1161,17 +1161,23 @@
   color: var(--color-link-hover);
 }
 
-/* A link inside a sentence (a section's name in the send panel and the gap notes, "Add the text in Catalogue") is a 44 px target: padding above and
-   below an inline link widens what takes the click without moving a line of text (final sweep A14; the invoice side's rows already are). */
-a.blockers__link {
-  --hit-pad: calc((var(--target-min) - 1em) / 2);
-  padding-block: var(--hit-pad);
+/* admin-10 L20: a link inside a wrapping sentence ("Add the text in Catalogue") keeps WCAG's inline exception and no padding: padded targets on
+   wrapped lines reached over each other, and a click on one opened another. The send panel's section names are a list of 44 px rows instead. */
+.blockers__sections {
+  display: grid;
+  gap: var(--space-1);
 }
 
-/* The focus ring hugs the words (2 px out from them, as everywhere), not the taller target, so it never crosses the lines around it: the padding
-   only serves a pointer, and inline padding moves nothing, so dropping it while the link has keyboard focus changes no layout. */
-a.blockers__link:focus-visible {
-  padding-block: 0;
+.blockers__places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a.blockers__place {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 /* The approvals queue's result line: where focus lands after a decision when no other request waits. */
@@ -2091,4 +2097,19 @@ a.pdf-panel__action:hover {
   max-width: var(--container-prose);
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+/* admin-10 L13: the editable line names its tax halves on screen (CGST, SGST): small and quiet before each amount */
+.read-lines__tax-name {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+/* admin-10 L14: a figure the server hasn't sent yet (the line is on its way) */
+.qledger__wait {
+  display: inline-block;
+  width: 5rem;
+  height: 0.875rem;
+  vertical-align: middle;
 }

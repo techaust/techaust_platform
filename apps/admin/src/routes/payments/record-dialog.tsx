@@ -20,11 +20,11 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Info } from "../../components/icons.tsx";
 import { LoadFailed } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { Notice } from "../../components/ui.tsx";
+import { LiveRegion, Notice } from "../../components/ui.tsx";
 import { ra41ConfirmLine } from "../../lib/copy-zo.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { clientsFoundLine } from "../../lib/copy-zw.ts";
@@ -531,9 +531,10 @@ function RecordBody(props: {
           <FormField id="pay-amount" label={tds ? PAY_COPY.tdsAmount : PAY_COPY.amount} error={errors.amount}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{sym}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={sym} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.amount}
@@ -594,9 +595,10 @@ function RecordBody(props: {
               <FormField id="pay-charges" label={PAY_COPY.charges} optional error={errors.charges}>
                 {(a) => (
                   <div className="money-in">
-                    <span aria-hidden="true">{sym}</span>
+                    <CurrencyMark id={`${a.id}-cur`} symbol={sym} />
                     <input
                       {...a}
+                      aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                       inputMode="decimal"
                       autoComplete="off"
                       value={form.charges}
@@ -609,9 +611,10 @@ function RecordBody(props: {
                 <FormField id="pay-inr" label={PAY_UI.inrReceived} optional error={errors.inr}>
                   {(a) => (
                     <div className="money-in">
-                      <span aria-hidden="true">₹</span>
+                      <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                       <input
                         {...a}
+                        aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                         inputMode="decimal"
                         autoComplete="off"
                         value={form.inr}
@@ -643,12 +646,14 @@ function RecordBody(props: {
                     {capped && <p className="hint">{showingFirstLine(OPEN_DOCS_CAP)}</p>}
                   </>
                 )}
-                {leftover && (
-                  <p className="pay-line" role="status" data-kind={leftover.kind}>
-                    <Info size={16} />
-                    <span>{leftover.text}</span>
-                  </p>
-                )}
+                <LiveRegion>
+                  {leftover && (
+                    <p className="pay-line" data-kind={leftover.kind}>
+                      <Info size={16} />
+                      <span>{leftover.text}</span>
+                    </p>
+                  )}
+                </LiveRegion>
               </fieldset>
             )}
             <EarlierMonthWarning month={month} />

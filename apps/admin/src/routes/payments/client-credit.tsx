@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { type ClientCredit, type Currency, paymentsApi } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { LoadFailed } from "../../components/states.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
@@ -188,9 +188,10 @@ export function ClientCreditDialog(props: {
           <FormField id="pay-credit-amount" label={PAY_UI.amountToUse} error={errors.amount}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={text}
