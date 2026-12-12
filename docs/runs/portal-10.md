@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q1–Q4, 07-ZX X1–X22); meanwhile the analyst drafts P's builder brief and the code audit of stream D runs
+Status: WAITING ON OWNER (07-ZX X23 only; Q1–Q4 and X1–X22 answered 2026-12-12); analyst drafting P's builder brief, code audit of stream D running
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -68,6 +68,15 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 
 **Missing tests:** (1) `DocumentScreen` starts clean per document, old answers never win (P-C1, P-C17); (2) the Pay dialog's error mapping (P-C2); (3) a failed "Show more" message (P-C3); (4) a 5xx says "our side" (P-C4); (5) unit words match `unitWord` (P-C6); (6) sign-out on 429/500 (P-C8); (7) 429 wording with wait time (P-C9); (8) malformed percent-escape (P-C10); (9) `pdfFailure` signed in (P-C11); (10) control characters in request details (P-C12); (11) a missing R2 object leaves `viewed_at` NULL (P-C13); (12) `Modal busy` blocks Escape (P-C15); (13) non-JSON 200 (P-C18); (14) malformed `#t=` (P-C19).
 
+### From the code and content stream (Q, main session's message 2026-12-12 16:05 IST)
+- **P-Q1 (low):** Biome `noDescendingSpecificity` × 4: `apps/portal/src/portal.css:2800`, `screens/m71/m71.css:319, 369, 620`.
+- **P-Q2 (low):** a dead export `_setReturned` in `apps/portal/src/lib/pay.ts:178`.
+- **P-Q3 (low, optional):** the copy-gate boilerplate in `apps/portal/src/copy-*.ts` (every switch is on).
+- **P-Q4 (low, held):** hand-written IST "today" helpers in `apps/portal/src/lib/invoices.ts:30` and `src/lib/pay.ts:417` (and `apps/jobs/src/signin-unfinished.ts:23`): left until the PC's `istIsoDay` in `@techaust/core/dates` is on main (the main session says when).
+- **D-Q1 (low):** Biome `noNonNullAssertion` × 10 in `packages/pdf/test/{envelope,render,variants}.test.ts`.
+- **D-Q2 (low):** a dead export `shortIstDate` in `packages/pdf/src/format.ts:14`.
+- **D-Q3 (low):** hand-written capped body readers in `apps/jobs/src/hooks/shared.ts:49` and `apps/jobs/src/usage.ts:49`: use `@techaust/core/body`.
+
 ### Live sweep (reviewer with browser, 2026-12-12; verdict SEND BACK: 3 high)
 Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12 px, targets < 44 px, clipping, h1, title, console), 320 px on every route with axe, text spacing 1.4.12 at 375/1440 and a spill detector at 320/640/375/768/1440, forced colours on 15 screens, 1920 on 10, a Tab pass on 13, Escape/focus return on 6 menus and dialogs, 20 interactive states, 13 form refusal/success paths, the real local path (`portal:sample` → `portal:link` → callback → every section empty → 404 → account → sign out), offline/500/expired/slow by interception, sign-in sent/429/500 by stubbing. Scripts and JSON results: `.logs/portal-10-audit/`; 907 screenshots: `.logs/shots/portal-10-audit/` (crops in `crops/`). **Skills:** `frontend-design` did not load in the cloud session ("plugin did not load: load error"; docs/06 applied by hand); the Playwright MCP browser can't run here (its `chrome-for-testing` build isn't installed), so every check ran as scripts on Playwright 1.64.1 + `@axe-core/playwright`.
 
@@ -108,6 +117,7 @@ Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12
 - 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
 - 2026-12-12 15:55 IST: two security-stream findings in the portal (S rows M1, L2), added as P-S1 and P-S2 under "Audit P". USAGE 33 at 2026-12-12T15:55+05:30.
 - 2026-12-12: USAGE 61 at 2026-12-12T15:52+05:30 (the window resets at 16:40 IST).
+- 2026-12-12 16:05 IST: the owner's answers (Q1–Q4 all A; X1–X22 approved); stream Q's items in the area (P-Q1–P-Q4, D-Q1–D-Q3). USAGE about 70 at 2026-12-12T16:05+05:30.
 
 ## Questions for the owner
 Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-appendix/ZX-portal-10.md) (X1–X22).
@@ -124,6 +134,13 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - **Q4 (P-V12): money on the way.** While an online payment is being checked, or after a proforma is paid online and its tax invoice is still to come, the invoice says "Due" with the full balance in large type.
   - A **(Recommended):** show "Processing" and a quieter "Balance due after we confirm: {amount}" (07-ZX X13).
   - B: keep "Due" (the line beside it already says the payment arrived).
+
+**Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
+- Q1 A: the emailed "View & pay" link needs one press of "Open invoice" before the invoice shows (as sign-in); the label is the new line X23 in 07-ZX ("[Placeholder]" until approved).
+- Q2 A: the theme switch as admin (System, Light, Dark; legend "Theme") in the portal's account menu, with admin's words.
+- Q3 A: the export invoice screen shows the INR amount and the LUT or zero-rated line, word for word as on the PDF.
+- Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
+- 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
 
 ## Builder report
 

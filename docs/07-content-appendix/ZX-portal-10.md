@@ -1,8 +1,8 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **WAITING ON OWNER (X1–X22, portal; the PDF and email lines follow after audit D).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23–X24 WAITING ON OWNER. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
-## Portal lines for the owner
+## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
 ### Home and lists
 - **X1.** Home, the button on each row of "Invoices to pay". Now: "Pay now" (also on USD invoices paid by card or PayPal, and on invoices that can only be paid by bank transfer). **Recommended:** "View and pay".
@@ -43,6 +43,11 @@ Status: **WAITING ON OWNER (X1–X22, portal; the PDF and email lines follow aft
 
 ### For screen readers only (not shown on screen)
 - **X22.** **Recommended:** the name of the portal's menu (now "Portal"): "Portal sections"; the name of an invoice's lines table (now "Description"): "Items on this invoice".
+
+## New lines for the owner (2026-12-12, after the answers)
+- **X23.** The button on an emailed "View & pay" link, pressed once before the document shows (owner's answer to Q1, 2026-12-12). It is the same link for invoices, proformas, credit notes and debit notes, and the page can't tell which it is before the press. **Recommended:** "Open invoice" (the owner's own words in the answer; alternative: "Open document", which also fits a credit note).
+- **X24.** The line above that button. **Recommended:** "Your document from TecHaust Technologies is ready. Press the button to see it on this device." (Like sign-in's "Continue to open the client portal on this device.")
+- The theme switch (Q2) uses admin's words unchanged: "Theme", "System", "Light", "Dark" (owner, 2026-12-12).
 
 ## Changes that use lines already approved (no answer needed)
 - The pay dialog's raw server texts ("Not found", "Too many requests. Please try again later.", "Request refused", "Something went wrong") are replaced by approved lines: 07-ZI line 14 / 07-ZN line 13, the link-ended line, and the rate-limit line with its wait time.
