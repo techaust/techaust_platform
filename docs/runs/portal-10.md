@@ -684,6 +684,36 @@ Builder, 2026-12-12, branch `fix/portal-10-bd` (from `origin/design/portal-10` 1
 
 **Open questions:** none for the owner. For the lead: whether a later task should make the Markdown renderer lazy (screen change in `DocumentPaper`, about 2 KB gz).
 
+### Builder report CodeQL (builder in the cloud session, 2026-12-12, branch `fix/portal-10-codeql` from `origin/design/portal-10`)
+
+The CodeQL alerts on #233 (check run 150816338520), each fixed in code; none dismissed or suppressed. `scripts/check-spa-headers.mjs` left to the main session.
+
+**Skills:** `security-review` tried first and failed in the cloud (`git diff origin/HEAD...`: no `origin/HEAD` here); `code-review` not loaded (same `origin/HEAD` dependency). The `cloudflare:*` skills of docs/14 §9 aren't available in a cloud session (no plugins); the change touches no binding, config or route. The review was done by hand: every walk is compared with the old regex on real email HTML and on 400 seeded random strings.
+
+**Polynomial regexes (13 alerts, all now `indexOf` walks with the same output):**
+- `apps/jobs/src/leads.ts:85`, `staff-alerts.ts:158` (`/\/+$/`): new `apps/jobs/src/url.ts` `withoutTrailingSlashes` (index walk). The same trim in `alerts.ts`, `billing-shared.ts`, `digest.ts`, `offers.ts`, `reports.ts`, `staff-notify.ts` moved to it too (same pattern, same package; CodeQL would flag them on the next scan of main). Test `apps/jobs/test/url.test.ts`: 100 KB of `/` (before `x`, alone, after a host) under 50 ms (in workerd the clock may stand still without I/O, so the test's 2 s timeout also bounds it; the old regex took about 7.6 s on that input in Node), and the same result as `/\/+$/` on 8 ordinary URLs. The existing m24b/alerts/offers tests check the built `admin_url`s.
+- `packages/email/src/templates.ts:160` (`spaces`, `/>([^<]+)</g`): a walk from each ">" to the next "<" (`spaceText` does the date, time and "v{n}" replacements on each run as before).
+- `:172` (preheader, `<p class="tx"…</p>` and `<h1…</h1>`): `innerOf(html, open, close)`.
+- `:173` (`/<[^>]+>/g`, also the "may still contain `<script`" alert): `textOfHtml`, one linear pass that removes every tag and escapes any "<" no tag closes, so its output never holds a "<". Our HTML escapes every "<" of its text already, so the preheader is unchanged for every template.
+- `:536` (`/\s+$/`): `body.trimEnd()` (the same white-space set).
+- `:787` (`<div data-preheader…&zwnj;`) and `:794` (`<body…>`): `replaceInner` and `insertAfterOpen`.
+- Test `packages/email/test/linear-scans.test.ts` (7 tests): 100 KB of each repetition CodeQL names (`>;` after `>`; `<p class="tx"`, `<p class="tx">a`, `<h1`, `<h1>a`; `<`; spaces before a word and after it; `<div data-preheader`, `<div data-preheader>`, `<body`), each under 50 ms (the old regexes took 0.03 to 11.6 s in Node on the same inputs). Same output: every template's rendered HTML through `keepTogether`, `preheaderOf`, the test-notice edits against the old regex code kept in the test as the reference; 400 seeded random strings over the tokens the walks look for; nested `<scr<script>ipt>`-style inputs leave no "<". The 235 email tests and every snapshot in `packages/email/test/__snapshots__/` are unchanged.
+- `packages/pdf/src/format.ts:37` (`/0+$/`, in `formatMicros`; `formatQty` had the same): `withoutTrailingZeros` (index walk, exported). Test `packages/pdf/test/linear-format.test.ts`: 100 KB of `0` (three shapes) under 50 ms (old: about 7.4 s), the same result as `/0+$/` on 10 digit strings, and `formatQty`/`formatMicros` outputs pinned.
+
+**Incomplete sanitisation and escaping in tests (5 alerts):**
+- `packages/email/test/all-templates.test.ts:37` (double unescaping of `&`; `<!--` may remain): `shownWords` now uses `packages/email/test/html-text.ts`: `stripMarkup` (one scan: Outlook-only blocks and comments removed with their content, `<wbr>` by nothing, other tags by a space; an unclosed one ends the text), `decodeEntities` (one regex, one pass, a lookup map: `&amp;lt;` reads `&lt;`), `cutFirst` for the head and the preheader.
+- `:137` (`<script` may remain): `stripMarkup(innerOf(r.html, "<h1", "</h1>") ?? "", "")`.
+- `packages/email/test/email.test.ts:87` (only the first `&`): `escapeHtml(bad)`, the package's own escape.
+- `apps/portal/src/components/ui.test.ts:10` (`<script` may remain): a one-pass tag scanner (an unclosed tag ends the text).
+
+**Files:** `apps/jobs/src/url.ts` (new), `apps/jobs/src/{alerts,billing-shared,digest,leads,offers,reports,staff-alerts,staff-notify}.ts`, `apps/jobs/test/url.test.ts` (new), `packages/email/src/templates.ts`, `packages/email/test/{all-templates,email}.test.ts`, `packages/email/test/html-text.ts` (new), `packages/email/test/linear-scans.test.ts` (new), `packages/pdf/src/format.ts`, `packages/pdf/test/linear-format.test.ts` (new), `apps/portal/src/components/ui.test.ts`, this run file.
+
+**Commands (all exit 0):** `bash tools/heavy.sh --log codeql-email pnpm --filter @techaust/email test` 18 files, 235 tests; `… codeql-pdf pnpm --filter @techaust/pdf test` passed, coverage 97.67 % statements, 92.11 % branches; `… codeql-jobs pnpm --filter @techaust/jobs test` 55 files, 843 tests; `… codeql-portal-ui pnpm --filter @techaust/portal exec vitest run src/components/ui.test.ts` 4 tests; typecheck of email, pdf, jobs and portal (`codeql-tc-*`); `pnpm exec biome check` on the 18 changed files clean; `… codeql-lint pnpm lint` exit 0 (3 infos outside these files). (One direct `vitest run` of email and of two pdf files before the queued runs, while writing the tests.)
+
+**Not verified:** CodeQL itself was not run here: whether the new scan of #233 is clean shows only on the next push. No jobs or admin build (no Worker bytes measured; the change adds one small file to jobs and removes regexes). The `performance.now()` bound in the jobs test may read 0 in workerd (its 2 s timeout is the real bound there); the email and pdf tests run in Node, where the clock is real.
+
+**Open questions:** none for the owner. For the lead: two more `/\/+$/` trims sit outside this brief's files and were left alone: `apps/admin/worker/receipt-send.ts` and `packages/core/src/offers.ts` (CodeQL didn't flag them on #233; a later scan of main may).
+
 ## Designer report
 
 ### Designer report D1
