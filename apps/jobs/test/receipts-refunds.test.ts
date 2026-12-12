@@ -4,6 +4,7 @@
 import { env as realEnv } from "cloudflare:workers";
 import { uuidv7 } from "@techaust/core";
 import { canonicalJson, sha256Hex } from "@techaust/core/hash";
+import { RECEIPT_PDF_PENDING_SQL } from "@techaust/db/receipts";
 import { describe, expect, it, vi } from "vitest";
 import { handleQueue } from "../src/queue.ts";
 import { processReceipt, processReceiptDeadLetter, receiptCopyGate } from "../src/receipts.ts";
@@ -56,7 +57,12 @@ describe("early check 2, finding 4: a void receipt is never rendered or emailed 
 
 let rseq = 0;
 /** A confirmed manual payment and its issued receipt with a sealed `receiptOf` (frozen `ageMs` ago), as the invoices Worker leaves them. */
-async function sealedReceipt(clientId: string, ownerId: string, ageMs: number) {
+async function sealedReceipt(
+  clientId: string,
+  ownerId: string,
+  ageMs: number,
+  o: { tampered?: boolean } = {},
+) {
   const now = Date.now();
   const paymentId = uuidv7();
   await realEnv.DB.prepare(
@@ -80,7 +86,8 @@ async function sealedReceipt(clientId: string, ownerId: string, ageMs: number) {
       `TH/RCT/9899/${n}`,
       now - ageMs,
       "h".repeat(64),
-      await sha256Hex(canonicalJson(receiptOf)),
+      // a tampered receipt: the stored seal is not the hash of its sealed values (the render refuses it)
+      o.tampered ? "0".repeat(64) : await sha256Hex(canonicalJson(receiptOf)),
       JSON.stringify({ receiptOf }),
     )
     .run();
@@ -417,5 +424,95 @@ describe("refunds and settlements on the leads queue [L37, L11]", () => {
         .bind(item?.id, owner.id)
         .first<{ n: number }>(),
     ).toEqual({ n: 1 });
+  });
+});
+
+// ---- portal-10 D-C8: a refused or stopped receipt is marked in pdf_failures (the pdf.ts pattern, AU10) -----------------------------------------------------
+
+/** `refused_at` of a document's `pdf_failures` row (undefined: no row). */
+const refusedAt = async (id: string) =>
+  (
+    await realEnv.DB.prepare("SELECT refused_at FROM pdf_failures WHERE document_id = ?1")
+      .bind(id)
+      .first<{ refused_at: number | null }>()
+  )?.refused_at;
+/** Whether the receipt sweep's own query still picks the receipt. */
+const pending = async (id: string, asOf: number) =>
+  (await realEnv.DB.prepare(RECEIPT_PDF_PENDING_SQL).bind(asOf, 3).all<{ id: string }>()).results.some(
+    (r) => r.id === id,
+  );
+/** The PC's `fix/pc-10-core` (4a703c45): the sweep's query reads the mark. Until it is on main, only the writes are tested. */
+const sweepReadsMark = /refused_at IS NULL/.test(RECEIPT_PDF_PENDING_SQL);
+
+describe("portal-10 D-C8: a refused or stopped receipt is marked, bell or no bell [JOB-PDF-01]", () => {
+  it("a tampered seal: the refusal batch rings the owners and marks the receipt refused, once (a second refusal keeps the first time)", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const id = await sealedReceipt(clientId, owner.id, 30 * 60_000, { tampered: true });
+    const env = makeEnv();
+    const t = Date.now();
+    expect(await processReceipt(env, { v: 1, kind: "receipt.render", receiptId: id, hop: 0 }, t)).toBe(
+      "refused",
+    );
+    expect(await refusedAt(id)).toBe(t);
+    expect(
+      await realEnv.DB.prepare(
+        "SELECT count(*) AS n FROM notifications WHERE kind = 'pdf.refused' AND entity_id = ?1 AND user_id = ?2",
+      )
+        .bind(id, owner.id)
+        .first<{ n: number }>(),
+    ).toEqual({ n: 1 });
+    expect(
+      await processReceipt(env, { v: 1, kind: "receipt.render", receiptId: id, hop: 0 }, t + 1_000),
+    ).toBe("refused");
+    expect(await refusedAt(id)).toBe(t);
+  });
+
+  it("a dead render on the third IST day marks the receipt stopped with its bell; before the third, no mark", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const id = await sealedReceipt(clientId, owner.id, 30 * 60_000);
+    const env = makeEnv();
+    const dead = { v: 1, kind: "receipt.render", receiptId: id, hop: 0 };
+    const day = 86_400_000;
+    const t = Date.now();
+    await processReceiptDeadLetter(env, dead, t);
+    await processReceiptDeadLetter(env, dead, t + day);
+    expect(await refusedAt(id)).toBeNull();
+    await processReceiptDeadLetter(env, dead, t + 2 * day);
+    expect(await refusedAt(id)).toBe(t + 2 * day);
+    // the bell came first (it reads the mark as still unset), then the mark; a fourth day changes neither
+    expect(
+      await realEnv.DB.prepare(
+        "SELECT count(*) AS n FROM notifications WHERE kind = 'pdf.refused' AND entity_id = ?1 AND user_id = ?2",
+      )
+        .bind(id, owner.id)
+        .first<{ n: number }>(),
+    ).toEqual({ n: 1 });
+    await processReceiptDeadLetter(env, dead, t + 3 * day);
+    expect(await refusedAt(id)).toBe(t + 2 * day);
+  });
+
+  it("once the bells are cleaned away (bell retention), the marks stay; once the sweep reads the mark, neither receipt is picked again", async () => {
+    // (a database with no active owner can't exist: a trigger keeps one, so a cleaned bell is the case that re-queued a refused receipt)
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const refused = await sealedReceipt(clientId, owner.id, 30 * 60_000, { tampered: true });
+    const stopped = await sealedReceipt(clientId, owner.id, 30 * 60_000);
+    const env = makeEnv();
+    const t = Date.now();
+    expect(await processReceipt(env, { v: 1, kind: "receipt.render", receiptId: refused, hop: 0 }, t)).toBe(
+      "refused",
+    );
+    const dead = { v: 1, kind: "receipt.render", receiptId: stopped, hop: 0 };
+    for (const d of [0, 1, 2]) await processReceiptDeadLetter(env, dead, t + d * 86_400_000);
+    for (const id of [refused, stopped])
+      await realEnv.DB.prepare("DELETE FROM notifications WHERE kind = 'pdf.refused' AND entity_id = ?1")
+        .bind(id)
+        .run();
+    for (const id of [refused, stopped]) expect(await refusedAt(id)).toBeTypeOf("number");
+    // the stopped one is left out by its three nights already; the refused one only by the mark, which the PC's RECEIPT_PDF_PENDING_SQL reads
+    expect(await pending(stopped, t + 3 * 86_400_000)).toBe(false);
+    if (sweepReadsMark) expect(await pending(refused, t + 60_000)).toBe(false);
   });
 });
