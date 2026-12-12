@@ -3,13 +3,16 @@
 // entries. Pure, so the wording and the CSV are tested without a browser.
 import { formatIstDateTime, MASKED } from "@techaust/core";
 import { csvCell } from "@techaust/core/csv-cell";
+import { isCurrency } from "@techaust/core/money";
 import { ROLE_LABELS } from "@techaust/core/permissions";
 import type { AuditEntry } from "../api.ts";
 import { Y } from "./copy-y.ts";
 import { WITHDRAW_COPY } from "./copy-zf.ts";
-import { PAY_AUDIT } from "./copy-zh.ts";
+import { PAY_AUDIT, PAYMENT_STATUS_LABELS } from "./copy-zh.ts";
 import { DEED_AUDIT, DEED_AUDIT_GROUP, DEED_RECORD_TYPE } from "./copy-zj.ts";
 import { NOTE_ISSUED } from "./copy-zl.ts";
+import { moneyText } from "./format.ts";
+import { DOCUMENT_TYPE_LABELS } from "./invoice-type-labels.ts";
 
 /** Every action the API writes today, in words. Unknown ones read as their own name ("lead.created"). */
 /** A label by its own key only: a free-form value such as "constructor" never reads an inherited property. */
@@ -418,9 +421,10 @@ export function fieldLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A value as one short line: empty, masked, text, or compact JSON for objects. */
+/** A value as one short line: empty ("none", 07-ZW S16), masked, text, a list's items, or compact JSON for objects. */
 export function valueText(v: unknown): string {
-  if (v === undefined || v === null || v === "") return "Empty";
+  if (v === undefined || v === null || v === "") return "none";
+  if (Array.isArray(v)) return v.length === 0 ? "none" : v.map((x) => valueText(x)).join(", ");
   if (v === MASKED) return "Masked";
   if (typeof v === "string") return v;
   if (typeof v === "boolean") return v ? "On" : "Off";
@@ -465,13 +469,60 @@ export function factText(key: string, v: unknown): string {
 export type DiffRow = { field: string; before: string; after: string; masked: boolean };
 export type Fact = { field: string; value: string };
 
+// ---- admin-10 L15 (07-ZW S16): the facts in plain words ------------------------------------------------------------------------------------------------
+
+/** Money facts by their plain label, shown as money in the summary's own currency. */
+const MONEY_LABELS: Record<string, string> = { amountMinor: "Amount", totalMinor: "Total" };
+/** Lists of what changed. */
+const LIST_LABELS: Record<string, string> = { parts: "Changed parts", fields: "Changed fields" };
+/** A text's fingerprint: the first 12 characters are enough to tell two apart. */
+const FINGERPRINT_KEYS = new Set(["contentSha256", "sha256"]);
+const FINGERPRINT_LABEL = "Text fingerprint";
+/** A record's id: shown under "Technical details" as it is; an empty one reads "none" under its plain name ("Milestone"). */
+const isIdKey = (k: string) => /[a-z]Id$/.test(k);
+/** The payment and document labels the admin already uses for an enum value (a key whose value isn't known keeps its value). */
+const ENUM_LABELS: Record<string, Readonly<Record<string, string>>> = {
+  status: PAYMENT_STATUS_LABELS,
+  type: DOCUMENT_TYPE_LABELS,
+};
+
+/**
+ * A fact in plain words (L15): money in its currency (when the summary names one; else the minor units as before, never a guessed currency), the changed parts
+ * and fields as lists, a fingerprint shortened, an enum by its label, an empty id as "none". Null: the fact is an id, for the technical fold.
+ */
+function plainFact(k: string, v: unknown, currency: unknown): Fact | null {
+  if (isIdKey(k)) {
+    if (v === undefined || v === null || v === "")
+      return { field: fieldLabel(k.slice(0, -2)), value: "none" };
+    return null;
+  }
+  if (k.endsWith("Minor") && typeof v === "number" && Number.isSafeInteger(v) && isCurrency(currency))
+    return { field: MONEY_LABELS[k] ?? fieldLabel(k.slice(0, -5)), value: moneyText(v, currency) };
+  if (Object.hasOwn(LIST_LABELS, k)) return { field: LIST_LABELS[k] as string, value: valueText(v) };
+  if (FINGERPRINT_KEYS.has(k) && typeof v === "string")
+    return { field: FINGERPRINT_LABEL, value: v.slice(0, 12) };
+  const labels = ENUM_LABELS[k];
+  if (labels && typeof v === "string" && Object.hasOwn(labels, v))
+    return { field: fieldLabel(k), value: labels[v] as string };
+  return { field: fieldLabel(k), value: factText(k, v) };
+}
+
 const isChange = (v: unknown): v is { before: unknown; after: unknown } =>
   typeof v === "object" && v !== null && !Array.isArray(v) && ("before" in v || "after" in v);
 
-/** A summary as rows: `{ field: { before, after } }` are changes; anything else is a plain fact ("Role: staff"). */
-export function readSummary(summary: Record<string, unknown> | null): { changes: DiffRow[]; facts: Fact[] } {
+/**
+ * A summary as rows: `{ field: { before, after } }` are changes; anything else is a plain fact ("Role: staff"); a record's id is a technical fact (L15: shown
+ * in the "Technical details" fold, unchanged).
+ */
+export function readSummary(summary: Record<string, unknown> | null): {
+  changes: DiffRow[];
+  facts: Fact[];
+  technical: Fact[];
+} {
   const changes: DiffRow[] = [];
   const facts: Fact[] = [];
+  const technical: Fact[] = [];
+  const currency = summary?.currency;
   for (const [k, v] of Object.entries(summary ?? {})) {
     if (isChange(v))
       changes.push({
@@ -480,9 +531,13 @@ export function readSummary(summary: Record<string, unknown> | null): { changes:
         after: valueText(v.after),
         masked: v.before === MASKED || v.after === MASKED,
       });
-    else if (!HIDDEN_FACTS.has(k)) facts.push({ field: fieldLabel(k), value: factText(k, v) });
+    else if (!HIDDEN_FACTS.has(k)) {
+      const plain = plainFact(k, v, currency);
+      if (plain) facts.push(plain);
+      else technical.push({ field: fieldLabel(k), value: valueText(v) });
+    }
   }
-  return { changes, facts };
+  return { changes, facts, technical };
 }
 
 /** One CSV cell (quoted when needed; a leading = + - @, tab or CR defused): the one shared writer, `@techaust/core/csv-cell` (M7.5 B1). */
@@ -492,10 +547,11 @@ export { csvCell };
 export function auditCsv(entries: AuditEntry[], names: ReadonlyMap<string, string> = new Map()): string {
   const head = ["Time (IST)", "Who", "Role", "Action", "Record", "Changes", "IP address", "Device"];
   const rows = entries.map((e) => {
-    const { changes, facts } = readSummary(e.summary);
+    const { changes, facts, technical } = readSummary(e.summary);
     const detail = [
       ...changes.map((c) => `${c.field}: ${c.before} to ${c.after}`),
       ...facts.map((f) => `${f.field}: ${f.value}`),
+      ...technical.map((f) => `${f.field}: ${f.value}`),
     ].join("; ");
     return [
       formatIstDateTime(e.at),

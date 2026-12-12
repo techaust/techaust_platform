@@ -9,7 +9,6 @@
 // Money: amounts are the server's minor units, formatted through core (`moneyText`); typed amounts are parsed through core. Nothing here adds,
 // multiplies or rounds money. The due date and the number are the server's; the screen never works them out.
 import { milestoneBillableRule } from "@techaust/core/invoices";
-import { SERIES, type Series } from "@techaust/core/numbering";
 import { PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
 import type { Currency } from "../api.ts";
 import { RequestError } from "../api.ts";
@@ -32,6 +31,7 @@ import {
 } from "./documents.ts";
 import type { ApprovalInfo, Discount, DiscountKind, LineFigures } from "./documents-api.ts";
 import { sentence as sentenceOf } from "./format.ts";
+import { typeLabel } from "./invoice-type-labels.ts";
 import {
   advanceLutMissing,
   fyLabel,
@@ -235,13 +235,6 @@ export function milestoneBillable(m: {
 
 // ---- types and badges --------------------------------------------------------------------------------------------------------------------------
 
-const SERIES_OF_TYPE: Record<InvoiceType, Series> = {
-  tax_invoice: "invoice",
-  export_invoice: "export",
-  credit_note: "creditNote",
-  debit_note: "debitNote",
-  proforma: "proforma",
-};
 export const INVOICE_TYPES: readonly InvoiceType[] = [
   "tax_invoice",
   "export_invoice",
@@ -249,9 +242,8 @@ export const INVOICE_TYPES: readonly InvoiceType[] = [
   "credit_note",
   "debit_note",
 ];
-/** The type's name: core's series label ("Tax invoice", "Export invoice", …). */
-export const typeLabel = (t: InvoiceType | string): string =>
-  Object.hasOwn(SERIES_OF_TYPE, t) ? SERIES[SERIES_OF_TYPE[t as InvoiceType]].label : t;
+/** The type's name: core's series label ("Tax invoice", "Export invoice", …); admin-10 L15: lib/invoice-type-labels.ts, shared with the audit log. */
+export { typeLabel };
 
 /**
  * The badges: 07-R's four, M5.2's "Converted" (07-S §6: a proforma a tax invoice was issued from) and "Paid" (docs/06 §5.5: the tax invoice issued for a

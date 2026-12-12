@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
+import { readSummary } from "./audit.ts";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
 import { INVITE_LINK_INCOMPLETE, PREFS_UNSAVED_WHAT, signInMissing } from "./copy-zw.ts";
 import { inviteStartFailure, moneyText } from "./format.ts";
@@ -165,6 +166,48 @@ describe("L4 (07-ZW S15): sign-in's empty fields", () => {
     expect(src).toContain("<form onSubmit={submitPassword} noValidate>");
     expect(src.indexOf("const missing = signInMissing(email, password);")).toBeLessThan(
       src.indexOf("await signIn.attempt("),
+    );
+  });
+});
+
+describe("L15 (07-ZW S16): the audit log in plain words", () => {
+  it("money in its currency, changed parts and fields, a short fingerprint, enums by their labels, an empty id as none, ids folded away", () => {
+    const r = readSummary({
+      amountMinor: 9_876_543_210,
+      totalMinor: 4_720_000,
+      currency: "INR",
+      parts: ["lines"],
+      fields: [],
+      contentSha256: "6142a15d29e5aa0011223344",
+      status: "pending_verification",
+      type: "tax_invoice",
+      milestoneId: null,
+      clientId: "7838ba72-0000-4000-8000-000000000001",
+    });
+    expect(r.facts).toEqual([
+      { field: "Amount", value: "₹9,87,65,432.10" },
+      { field: "Total", value: "₹47,200.00" },
+      { field: "Currency", value: "INR" },
+      { field: "Changed parts", value: "lines" },
+      { field: "Changed fields", value: "none" },
+      { field: "Text fingerprint", value: "6142a15d29e5" },
+      { field: "Status", value: "Waiting for the owner's check" },
+      { field: "Type", value: "Tax invoice" },
+      { field: "Milestone", value: "none" },
+    ]);
+    expect(r.technical).toEqual([{ field: "Client id", value: "7838ba72-0000-4000-8000-000000000001" }]);
+  });
+
+  it("with no currency named, money stays in minor units under its old label (never a guessed currency)", () => {
+    expect(readSummary({ amountMinor: 500 }).facts).toEqual([
+      { field: "Amount (minor units)", value: "500" },
+    ]);
+  });
+
+  it("the screen folds the ids under Technical details", () => {
+    const src = sources["../routes/audit.tsx"] as string;
+    expect(src).toMatch(
+      /technical\.length > 0 && \(\s*<details className="diff">\s*<summary>\s*Technical details/,
     );
   });
 });

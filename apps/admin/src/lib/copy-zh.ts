@@ -20,3 +20,11 @@ export const PAY_AUDIT = {
   "payment.credit_apply": ZH("used a client's credit on an invoice"),
   "payment.credit_release": ZH("moved an invoice's excess to the client's credit"),
 } as const;
+
+/** 07-ZH: a payment's state in words (payments.ts `STATUS_LABELS`, the audit log). */
+export const PAYMENT_STATUS_LABELS = {
+  pending_verification: ZH("Waiting for the owner's check"),
+  confirmed: ZH("Confirmed"),
+  rejected: ZH("Rejected"),
+  withdrawn: ZH("Withdrawn"),
+} as const;

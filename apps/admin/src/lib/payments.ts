@@ -14,7 +14,7 @@ import { reviewReason } from "../../worker/gateway/reasons.ts";
 import type { PaymentMode, PaymentStatus } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
-import { ZH } from "./copy-zh.ts";
+import { PAYMENT_STATUS_LABELS, ZH } from "./copy-zh.ts";
 import { dayText, docErrorText } from "./documents.ts";
 import { bpToPercent, moneyFrom } from "./settings-form.ts";
 
@@ -267,12 +267,8 @@ export const extensionNotLater = (date: string) => ZH(`The new last date must be
 export const extensionTooFar = (date: string) => ZH(`The new last date can't be after ${date}.`);
 
 /** Line 27: the status chip of an entry (docs/06 §5.5: pending verification is Warning with its own icon; never colour alone). */
-export const STATUS_LABELS: Record<PaymentStatus, string> = {
-  pending_verification: ZH("Waiting for the owner's check"),
-  confirmed: ZH("Confirmed"),
-  rejected: ZH("Rejected"),
-  withdrawn: ZH("Withdrawn"),
-};
+// admin-10 L15: the words live in copy-zh.ts, so the audit log names a payment's state without loading this module
+export const STATUS_LABELS: Record<PaymentStatus, string> = PAYMENT_STATUS_LABELS;
 export const STATUS_PILLS: Record<
   PaymentStatus,
   { tone: PillTone; icon: "clock" | "check" | "xCircle" | "undo"; outline?: boolean }
