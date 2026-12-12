@@ -2,6 +2,7 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-12 [#230](https://github.com/techaust/techaust_platform/pull/230) fix(scripts): the legal effective-date check is exact again (launch day or the later change day)
 - 2026-12-12 [#229](https://github.com/techaust/techaust_platform/pull/229) fix(brand): the mark is one closed outline per colour (no step at the top of the T); every brand output rebuilt
 - 2026-12-12 [#225](https://github.com/techaust/techaust_platform/pull/225) copy(site): the founder's title is "Founder and CEO" on the website, in the request emails and on the business card; privacy and terms 0.4
 - 2026-12-12 [#212](https://github.com/techaust/techaust_platform/pull/212) chore(deps): configure-aws-credentials v6.3.2 in the nightly backup (Renovate; the backup test's pin updated)
