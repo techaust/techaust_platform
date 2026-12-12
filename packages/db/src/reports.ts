@@ -668,20 +668,21 @@ export const EXPORT_STAGE_COUNTS_GROUPED_SQL =
 
 /**
  * The five exports nearest a deadline: in one of the four alert stages, the earliest deadline of the stage first (an overdue one before one that is approaching).
- * perf-10: the stage of each export of `openExportArms` is worked out once, in `x` (`LIMIT -1` on the compound keeps it from being flattened), and the due date
- * only for the exports in an alert stage. The reference twin is `EXPORT_NEXT_FULL_SQL` (tests only).
+ * perf-10: the stage of each export of `openExportArms` is worked out once, in `nx` (`LIMIT -1` on the compound keeps it from being flattened), and the due date
+ * only for the exports in an alert stage. Never alias it `x`: `femaDueSql` reads `realisation_extensions x`, whose own `x` would hide it (`x.document_id = x.id`).
+ * The reference twin is `EXPORT_NEXT_FULL_SQL` (tests only).
  */
 export const EXPORT_NEXT_SQL = /* @__PURE__ */ (() => {
   const p = settingsBinds("?1");
-  return `SELECT x.id, x.number_display, x.issue_date, x.currency, x.balance_minor, x.client_id, c.code AS client_code, x.stage,
-       CASE WHEN x.stage IN ('gst_approaching', 'gst_overdue') THEN ${gstDueSql("x", p)} ELSE ${femaDueSql("x", p)} END AS due
+  return `SELECT nx.id, nx.number_display, nx.issue_date, nx.currency, nx.balance_minor, nx.client_id, c.code AS client_code, nx.stage,
+       CASE WHEN nx.stage IN ('gst_approaching', 'gst_overdue') THEN ${gstDueSql("nx", p)} ELSE ${femaDueSql("nx", p)} END AS due
    FROM (${openExportArms(
      (from, where) =>
        `SELECT d.id, d.number_display, d.issue_date, d.currency, d.balance_minor, d.client_id, ${stageSql("d", p)} AS stage FROM ${from} WHERE ${where}`,
-   )} LIMIT -1) x
-   JOIN clients c ON c.id = x.client_id
-   WHERE x.stage IN (${ALERT_STAGE_LIST})
-   ORDER BY due, x.id LIMIT 5`;
+   )} LIMIT -1) nx
+   JOIN clients c ON c.id = nx.client_id
+   WHERE nx.stage IN (${ALERT_STAGE_LIST})
+   ORDER BY due, nx.id LIMIT 5`;
 })();
 /** The reference twin of `EXPORT_NEXT_SQL` (tests only): today's text before perf-10, one walk of every export in `documents_export_issued`. */
 export const EXPORT_NEXT_FULL_SQL = /* @__PURE__ */ (() => {

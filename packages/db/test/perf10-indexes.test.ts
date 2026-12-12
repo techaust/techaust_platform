@@ -47,6 +47,7 @@ const TODAYS = [
   "2025-07-01",
   "2026-03-15",
   "2026-06-02",
+  "2026-09-15",
   "2026-12-13",
   "2027-06-01",
   "2028-02-01",
@@ -86,6 +87,12 @@ async function ageingPages(sql: (after: boolean) => string, today: string): Prom
   throw new Error("the ageing pages never ended");
 }
 
+/** The next-five statement with every row (its `LIMIT 5` lifted), for a fuller twin check. */
+const unlimited = (sql: string): string => {
+  expect(sql).toMatch(/ LIMIT 5$/);
+  return sql.replace(/ LIMIT 5$/, " LIMIT -1");
+};
+
 /** Each new statement against its reference twin, on every day (and every keyset page). */
 async function twins(): Promise<{ stages: number; next: number; open: number; ageing: number }> {
   let stages = 0;
@@ -101,6 +108,10 @@ async function twins(): Promise<{ stages: number; next: number; open: number; ag
     stages += counts.length;
     const n = await all(EXPORT_NEXT_SQL, today);
     expect(n, today).toEqual(await all(EXPORT_NEXT_FULL_SQL, today));
+    // and every export in an alert stage, not only the first five (the same statements without their LIMIT)
+    expect(await all(unlimited(EXPORT_NEXT_SQL), today), today).toEqual(
+      await all(unlimited(EXPORT_NEXT_FULL_SQL), today),
+    );
     next += n.length;
     const a = await ageingPages(AGEING_PAGE_SQL, today);
     expect(a, today).toEqual(await ageingPages(AGEING_PAGE_WALK_SQL, today));
@@ -273,7 +284,15 @@ describe("the new reads equal today's text (the reference twins) on every case o
     const paidOnly = await mkReportClient("INR");
     // 1. open exports, both routes, one a year back
     await exportDoc(usd, "2026-06-01");
-    await exportDoc(usd, "2025-06-01", {}, true);
+    const igst = await exportDoc(usd, "2025-06-01", {}, true);
+    // and the AD bank's extension of its FEMA period, so the next five's due date moves by it in both forms (the derived table must not be aliased `x`:
+    // `femaDueSql` reads `realisation_extensions x`)
+    await run(
+      "INSERT INTO realisation_extensions (id, document_id, extended_to, bank_ref, recorded_by) VALUES (?1, ?2, '2026-09-30', 'BANK-X', ?3)",
+      uuidv7(),
+      igst.id,
+      owner,
+    );
     // 2. a settled LUT export with a proof-awaited card payment (arm 2): its GST stages run on its dates
     const awaited = await exportDoc(usd, "2025-06-01");
     await proofAwaitedPayment(awaited.id, usd, awaited.computed.totalMinor);
@@ -390,6 +409,11 @@ describe("the new reads equal today's text (the reference twins) on every case o
     expect(ids).toEqual(expect.arrayContaining([awaited.id, released.id, short.id, refunded.id]));
     for (const gone of [proven.id, reduced.id, advised.id]) expect(ids).not.toContain(gone);
     expect(await stageOf(awaited.id, "2026-08-01")).toMatch(/^gst_/);
+    // the extension: FEMA due 2026-03-01 by the standard date, 2026-09-30 by the bank's letter (the new statement reads the extension of its own row)
+    const igstNext = (await all<{ id: string; due: string }>(unlimited(EXPORT_NEXT_SQL), "2026-09-15")).find(
+      (r) => r.id === igst.id,
+    );
+    expect(igstNext?.due).toBe("2026-09-30");
     // the proof-awaited settled LUT export is in arm 2 only; the released one and the short ones in arm 1 only
     const armOf = async (id: string) =>
       (
@@ -505,7 +529,7 @@ describe("how the new reads read (EXPLAIN QUERY PLAN)", () => {
     const ext = (p: string) => p.match(/realisation_extensions/g)?.length ?? 0;
     expect(ext(st), st).toBeLessThanOrEqual(2 * ext(await plan(EXPORT_STAGE_COUNTS_GROUPED_SQL, TODAY)));
     const nx = await plan(EXPORT_NEXT_SQL, TODAY);
-    expect(nx, nx).toMatch(/(CO-ROUTINE|MATERIALIZE) x\b/);
+    expect(nx, nx).toMatch(/(CO-ROUTINE|MATERIALIZE) nx\b/);
     expect(nx, nx).toMatch(/SEARCH c USING INDEX sqlite_autoindex_clients_1 \(id=\?\)/);
   });
 
