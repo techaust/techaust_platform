@@ -117,3 +117,68 @@ Items 4 to 6 are bounded by the number of export invoices (a subset of documents
 **Not verified:** the staging and production deploys of the minified website Worker (not run, hosted); the `taExplain` suite meta reaching a JSON report (Vitest writes test meta there; file meta was not checked). The admin and jobs full suites were not re-run whole after the two load timeouts.
 
 **Open for the lead:** the six pending reads above (index, counter or bounded-window design, and the analyst's check for any migration). Option to consider: teach the sweep that an unconstrained scan of a partial index reads only its subset (today each partial index is named in the allow-list).
+
+## Designer (2026-12-13)
+
+Branch `fix/perf-10-designer` from `origin/fix/perf-10` (2dffa5ec). Opus 5.5, high. Skills: `frontend-design:frontend-design` (loaded first; no visual change in scope: the rendered page with Archivo is unchanged, so it only set the bar for the screenshot pass), `cloudflare:web-perf` (CLS session-window method, layout-shift sources, the late-font lab set-up). Context7 not needed (no new library API).
+
+### Finding 5: fallback faces for Roboto and Helvetica Neue
+
+- **Faces** (`packages/ui/src/fonts/config.ts`): four new families, each on its own `local()` font so a device without Arial skips `Archivo Fallback` and takes the next family: `Archivo Fallback Roboto` and `Archivo Expanded Fallback Roboto` (`local("Roboto"), local("Roboto-Regular")`), `Archivo Fallback Helvetica Neue` and `Archivo Expanded Fallback Helvetica Neue` (`local("Helvetica Neue")`), at the same Archivo instances as the Arial faces (wght 400 wdth 100; wght 560 wdth 116).
+- **Stacks** (`tokens/tokens.json` `metricFallback` is now a list): `"Archivo", "Archivo Fallback", "Archivo Fallback Roboto", "Archivo Fallback Helvetica Neue", "Arial", "Helvetica", sans-serif` (display the same with the Expanded families). Print keeps the Arial face only (`fontStack(f, { print: true })`): a printed page and a PDF have Archivo already, and print.css, which `packages/pdf` inlines, stays byte-identical (no PDF asset change, portal-10's fence).
+- **Generated:** `fonts.css` (four new faces; the three Arial faces unchanged), `theme.css` and `tokens.css` (stacks), `fonts/metrics.json` (new `capsizeWidth` per web instance; Roboto and Helvetica Neue system entries with `weighting: "capsize"`). Font files and `print.css` unchanged.
+
+| Face | size-adjust | ascent | descent | line gap |
+|---|---|---|---|---|
+| Archivo Fallback Roboto | 98.82 % | 88.85 % | 21.25 % | 0 |
+| Archivo Expanded Fallback Roboto | 120.29 % | 72.99 % | 17.46 % | 0 |
+| Archivo Fallback Helvetica Neue | 97.69 % | 89.88 % | 21.50 % | 0 |
+| Archivo Expanded Fallback Helvetica Neue | 118.91 % | 73.84 % | 17.66 % | 0 |
+
+### Metric sources (each in a code comment)
+
+- **No font file:** `C:\Windows\Fonts` has neither Roboto nor Helvetica Neue; the only Roboto file in `node_modules` (fontverter 2.0.0 `testdata/Roboto-400.ttf`, Roboto 2.137) is a subset without "e", so its advances can't be averaged. It confirms Roboto's units and vertical metrics (2048, 1900, -500, 0) and gives its `local()` names (full name "Roboto", PostScript "Roboto-Regular").
+- **Numbers used:** Capsize's metrics collection as copied into Astro 7.4.7 (`dist/assets/fonts/infra/system-fallbacks-provider.js` `SYSTEM_METRICS`): Roboto 2048 / 1900 / -500 / 0, xWidthAvg 911; Helvetica Neue 1000 / 952 / -213 / 28, xWidthAvg 450. `local("Helvetica Neue")` is the name Astro writes for that entry (`dist/assets/fonts/utils.js`).
+- **Same weighting on both sides:** Capsize's `xWidthAvg` uses its own character weightings, not our `LETTER_WEIGHTS` (for Arial they differ by 0.6 %: 98.10 % ours vs 98.70 % Capsize's). So the generator now also measures each Archivo instance by Capsize's weightings (`capsizeWidth`, vendored with the MIT notice in `src/fonts/capsize-weightings.ts`) and compares a Capsize-sourced system font only with that. Check: Capsize's weightings over the Windows 11 `arial.ttf` and `arialbd.ttf` give exactly the table's 913 and 983 (`@capsizecss/unpack` 4.0.1 `fromBuffer`, 2026-12-13).
+- **No bold:** the table has no Roboto Bold or Helvetica Neue Bold, so these families have no 600–700 face; bold text on them is the browser's synthetic bold of the regular face (about 4 % narrower than Archivo 600, as Arial was before the project-10 bold face). Needs real bold metrics (a Roboto Bold file or the full Capsize collection: a package, the owner's go-ahead).
+
+### Late-font CLS (home, fonts held back 2.5 s, Windows Chrome 159 headless through playwright-core, static `apps/web/dist`)
+
+| Variant (CSS rewritten in flight) | 412 px | Note |
+|---|---|---|
+| before (new faces removed) | 0.0801 | the audit's 0.078 |
+| after (this branch) | 0.0801 | Windows uses the Arial faces, unchanged; the Roboto and Helvetica Neue faces stay `unloaded` (no cost) |
+| no match (Arial faces fail, plain Arial unadjusted: what a phone without a matched font got) | 0.0800 | |
+| skip check (Arial faces fail; the Roboto families pointed at Arial) | 0.0004 | Chrome skips the failed family and loads `Archivo Fallback Roboto` (`document.fonts`: loaded): the stack order works |
+
+**Android and Apple CLS: not measured** (no Roboto or Helvetica Neue on this PC; Roboto Flex in a browser extension is a different font). The skip check proves the mechanism, not the phones' numbers.
+
+**New finding (for the lead; not changed here):** the remaining 0.08 at 412 px on Windows is not the regular face. The hero's two buttons (weight 600, `white-space: nowrap`) wrap onto two rows in the fallback and fit on one in Archivo, because the Arial Bold face's browser-measured 103.45 % is wider than Archivo 600; everything below moves up 64 px. Bold face scale (same set-up):
+
+| Page, width | 103.45 % (today) | 99.00 % | 94.15 % (computed) |
+|---|---|---|---|
+| home 375 | 0.0001 | 0.0002 | 0.0003 |
+| home 412 | **0.0801** | **0.0801** | 0.0003 |
+| /delivery-policy 375 | 0.0037 | 0.0011 | **0.0438** |
+| /delivery-policy 412 | 0.0037 | 0.0012 | 0.0019 |
+| /refund-policy 375 | 0.0045 | 0.0008 | 0.0014 |
+| /refund-policy 412 | 0.0075 | 0.0035 | 0.0078 |
+
+No single scale clears both home 412 and /delivery-policy 375; the home CTA row has almost no slack at 412 px, so it's a layout question (the CTA row's wrap point) as much as a font one. The config comment says to re-measure before changing the bold scale, so it is left as it was.
+
+### Files
+`packages/ui/src/fonts/{config,metrics,capsize-weightings}.ts`, `packages/ui/scripts/build-fonts.ts`, `packages/ui/src/tokens/{model,render}.ts`, `packages/ui/tokens/tokens.json`, `packages/ui/test/fonts.test.ts`; generated `packages/ui/fonts/metrics.json`, `packages/ui/generated/{fonts,theme,tokens}.css`.
+
+### Screenshots (`.logs/shots/perf-10/`, git-ignored)
+- `home-{375,768,1280,1920}-{light,dark}.png`: home with Archivo loaded, unchanged from before (checked 375 light and 1280 dark).
+- `home-412-{before,after,no-match,skip-to-roboto}.png`, `shot_-412-*.png`, `shot_{delivery,refund}-policy-{375,412}-*.png`: the end state of each CLS variant above.
+- `cls_*.json`: each run's CLS, shift sources and `document.fonts` statuses; `cls-probe.mjs`: the probe script.
+
+### Checks
+- `bash tools/heavy.sh --log perf10-ui pnpm --filter @techaust/ui test`: 6 files, 481 passed, 2 skipped (drift tests compare the regenerated outputs; new tests: the stack order and each family's `local()`, the Capsize scale formula, the vendored table unchanged, print keeps the Arial face).
+- `build:tokens` and `build:fonts` re-run after formatting: no diff.
+- `bash tools/heavy.sh --log perf10-web-build pnpm --filter @techaust/web build`: ok (dist checks pass; the new faces are in the site CSS).
+- Keyboard pass on home at 375 px: skip link, logo, Menu, both CTAs, currency switch, each with a 2 px solid outline; no console errors (except `/api/geo` 404, absent on a static server).
+- `bash tools/heavy.sh --log perf10-check pnpm check`: ok. `pnpm lint`: see the last line of the reply.
+
+**Not verified:** CLS on a real Android phone or Apple device; whether Chrome on Android 12+ (variable system Roboto) matches `local("Roboto")` or `local("Roboto-Regular")`; Safari's `local()` matching of "Helvetica Neue" (Apple platforms also ship Arial, which comes first in the stack, so they most likely keep the Arial faces).
