@@ -2,7 +2,7 @@
 // certificate downloaded. The same screen serves a signed-in contact (`/proposals/:id`, the session) and an email link (`/o`, the
 // link's token in each request body); `OfferSource` is the only difference. Every figure and word of the document is the server's
 // `PdfView`; the record after a decision is the server's answer.
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   type AcceptRecord,
   type DeclineAnswer,
@@ -18,6 +18,7 @@ import { PageTitle } from "../components/shell/portal-shell.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
 import { errorText, FINAL, pdfName, saveDownload } from "../lib/offers.ts";
+import { useRequestSeq } from "../lib/request-seq.ts";
 import { DocumentPage } from "../screens/document-page.tsx";
 import { NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 
@@ -63,40 +64,38 @@ export function OfferScreen(props: {
   const [problem, setProblem] = useState<string | null>(null);
   const [alert, setAlert] = useState<{ at: "top" | "sheet"; text: string } | null>(null);
   const [downloading, setDownloading] = useState<"pdf" | "accepted" | "certificate" | null>(null);
-  const alive = useRef(true);
+  // P-C17: only the newest read's answer sets state; leaving the page ends them all.
+  const seq = useRequestSeq();
 
   const load = useCallback(
     async (quiet: boolean) => {
+      const n = seq.next();
       if (!quiet) setState({ phase: "loading" });
       try {
         const r = await source.load();
-        if (!alive.current) return;
+        if (!seq.isCurrent(n)) return;
         if ("superseded" in r) {
           if (!(r.superseded.latestId && onSuperseded(r.superseded.latestId))) setState({ phase: "missing" });
           return;
         }
         setState({ phase: "ready", page: r });
       } catch (e) {
-        if (!alive.current) return;
+        if (!seq.isCurrent(n)) return;
         if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
         else if (e instanceof RequestError && e.status === 401)
           return; // the session provider shows sign-in
         else setState({ phase: "failed", error: e });
       }
     },
-    [source, onSuperseded],
+    [source, onSuperseded, seq],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads again only for another document (loadKey)
   useEffect(() => {
-    alive.current = true;
     setProblem(null);
     setAlert(null);
     setAcceptedHere(false);
     load(false);
-    return () => {
-      alive.current = false;
-    };
   }, [props.loadKey]);
 
   if (state.phase === "loading") return <ScreenSkeleton label={COPY.loading} />;

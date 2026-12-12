@@ -30,6 +30,7 @@ import { N, WORDS } from "../../copy-documents.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
 import { formatMoneyOf, plainProblem } from "../../lib/m71.ts";
 import { dateText } from "../../lib/offers.ts";
+import { useRequestSeq } from "../../lib/request-seq.ts";
 import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../home.tsx";
 import { invoiceHref } from "../invoices.tsx";
 import { EmptyLine, FilesTable, NoteCard, ProjectPill, projectHref, useDownloads } from "./shared.tsx";
@@ -154,15 +155,20 @@ type PageState =
 export function ProjectRoute() {
   const { id = "" } = useParams();
   const [state, setState] = useState<PageState>({ phase: "loading" });
+  // P-C17: a slow answer for the previous project never replaces this one's.
+  const seq = useRequestSeq();
   const load = useCallback(async () => {
+    const n = seq.next();
     setState({ phase: "loading" });
     try {
-      setState({ phase: "ready", page: await portalApi.project(id) });
+      const page = await portalApi.project(id);
+      if (seq.isCurrent(n)) setState({ phase: "ready", page });
     } catch (e) {
+      if (!seq.isCurrent(n)) return;
       if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
       else if (!(e instanceof RequestError && e.status === 401)) setState({ phase: "failed", error: e });
     }
-  }, [id]);
+  }, [id, seq]);
   useEffect(() => {
     load();
   }, [load]);

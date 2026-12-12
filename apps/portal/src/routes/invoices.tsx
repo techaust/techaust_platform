@@ -45,6 +45,7 @@ import {
   takePayReturn,
   waitingGatewayOf,
 } from "../lib/pay.ts";
+import { useRequestSeq } from "../lib/request-seq.ts";
 import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { InvoicePage, InvoicesScreen } from "../screens/invoices.tsx";
 import { useMe } from "../session.tsx";
@@ -91,7 +92,8 @@ function DocumentScreen(props: {
   // M6.5: the receipt being downloaded, and a receipt's own message
   const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
   const [receiptProblem, setReceiptProblem] = useState<{ id: string; text: string } | null>(null);
-  const alive = useRef(true);
+  // P-C1: one counter for every read of this page (load, refresh, poll ticks): only the newest read's answer sets state; leaving the page ends them all.
+  const seq = useRequestSeq();
   const returnKind = props.returned?.kind ?? null;
   // M6.4 (run file G2): back from PayPal, the page's reads name our checkout (`GET /invoices/:id?c=…`) while PayPal's answer is still `processing`, so the
   // server captures THAT one and answers its state (`online.payPalReturn`); any other answer ends it, and later reads are plain.
@@ -112,43 +114,48 @@ function DocumentScreen(props: {
 
   /** One read of the document: while PayPal's answer is open, the read that names the checkout, and its state becomes the page's (07-ZN lines 4 to 11). */
   // Review 2 finding 7: an ask the pay quota refuses (429) reads the document plainly instead and leaves the page on line 4; the next ask names it again.
-  const read = useCallback(async (): Promise<{ document: InvoiceSummary }> => {
-    const ask = source.payPalReturn;
-    if (!(askPayPal.current && payPalCheckout && ask)) return source.load();
-    const got = await readPayPalReturn(() => ask(payPalCheckout), source.load);
-    if (!got.asked) return got.answer;
-    const r = got.answer;
-    const phase = payPalPhaseOf(payPalReturnOf(r.document.online?.payPalReturn), r.document);
-    if (alive.current) {
-      if (phase?.phase !== "checking") askPayPal.current = false;
-      if (phase?.phase === "received") forgetPay();
-      setPayState(phase);
-    }
-    return r;
-  }, [source, payPalCheckout]);
+  const read = useCallback(
+    async (n: number): Promise<{ document: InvoiceSummary }> => {
+      const ask = source.payPalReturn;
+      if (!(askPayPal.current && payPalCheckout && ask)) return source.load();
+      const got = await readPayPalReturn(() => ask(payPalCheckout), source.load);
+      if (!got.asked) return got.answer;
+      const r = got.answer;
+      const phase = payPalPhaseOf(payPalReturnOf(r.document.online?.payPalReturn), r.document);
+      if (seq.isCurrent(n)) {
+        if (phase?.phase !== "checking") askPayPal.current = false;
+        if (phase?.phase === "received") forgetPay();
+        setPayState(phase);
+      }
+      return r;
+    },
+    [source, payPalCheckout, seq],
+  );
 
   const load = useCallback(async () => {
+    const n = seq.next();
     setState({ phase: "loading" });
     try {
-      const r = await read();
-      if (alive.current) setState({ phase: "ready", doc: r.document });
+      const r = await read(n);
+      if (seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
     } catch (e) {
-      if (!alive.current) return;
+      if (!seq.isCurrent(n)) return;
       if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
       else setState({ phase: "failed", error: e });
     }
-  }, [read]);
+  }, [read, seq]);
 
   // The document again without the loading screen (review L3): the page swaps its view in place and keeps the download's message; a failed
   // reload keeps the page as it was, and the message says why.
   const refresh = useCallback(async () => {
+    const n = seq.next();
     try {
       const r = await source.load();
-      if (alive.current) setState({ phase: "ready", doc: r.document });
+      if (seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
     } catch {
       /* the page stays; its message stands */
     }
-  }, [source]);
+  }, [source, seq]);
 
   const docId = state.phase === "ready" ? state.doc.id : null;
   const press = useMemo(
@@ -180,8 +187,9 @@ function DocumentScreen(props: {
       try {
         const ask = late && !refreshed && source.refresh ? source.refresh : source.load;
         if (ask === source.refresh) refreshed = true;
+        const n = seq.next();
         const r = await ask();
-        if (!stopped && alive.current) setState({ phase: "ready", doc: r.document });
+        if (!stopped && seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
       } catch {
         /* the page stays; the next ask may answer */
       }
@@ -195,7 +203,7 @@ function DocumentScreen(props: {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [payPalMode, checking, source]);
+  }, [payPalMode, checking, source, seq]);
   // M6.4 (early check 2, "Designer must know" 2): while PayPal's answer is `processing`, ask again every 30 s (each ask may capture, and shares the `p:pay:`
   // quota), for 5 minutes at most; then stop, still on 07-ZN line 4 (the invoice shows the payment once it's confirmed). A failed ask keeps the page as it is.
   const ready = state.phase === "ready";
@@ -207,8 +215,9 @@ function DocumentScreen(props: {
     const tick = async () => {
       if (stopped || !askPayPal.current) return;
       try {
-        const r = await read();
-        if (!stopped && alive.current) setState({ phase: "ready", doc: r.document });
+        const n = seq.next();
+        const r = await read(n);
+        if (!stopped && seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
       } catch {
         /* the page stays on line 4; the next ask may answer */
       }
@@ -221,17 +230,13 @@ function DocumentScreen(props: {
       if (timer) clearTimeout(timer);
     };
     // Armed once the first answer is in (`checking` and the page ready); each answer swaps the document in place, which doesn't restart it.
-  }, [payPalMode, checking, ready, read]);
+  }, [payPalMode, checking, ready, read, seq]);
 
   useEffect(() => {
-    alive.current = true;
     void props.loadKey;
     // Re-check N2: another document (a note's parent link) starts without the previous one's download message; `refresh()` keeps it (L3).
     setPdfProblem(null);
     load();
-    return () => {
-      alive.current = false;
-    };
   }, [load, props.loadKey]);
 
   if (state.phase === "loading") return <ScreenSkeleton label={COPY.loading} />;
@@ -413,10 +418,17 @@ export function InvoiceLinkRoute() {
   );
 }
 
-/** `/invoices/:id`: the same page for a signed-in contact. */
+/**
+ * `/invoices/:id`: the same page for a signed-in contact. P-C1: one keyed child per document, so moving to another invoice (a note's "Against invoice" link)
+ * starts clean: its own pay return, payment state, notice and PayPal ask, never the last document's.
+ */
 export function InvoiceRoute() {
-  const me = useMe();
   const { id = "" } = useParams();
+  return <InvoiceDocument key={id} id={id} />;
+}
+
+function InvoiceDocument({ id }: { id: string }) {
+  const me = useMe();
   const source = useMemo<Source>(
     () => ({
       load: () => invoicesApi.get(id),

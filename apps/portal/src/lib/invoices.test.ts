@@ -219,15 +219,28 @@ describe("a PDF download that fails (ADM-INV-10, review L3) [POR-06]", () => {
 describe("re-check N2: another document starts without the last one's download message [POR-06]", () => {
   it("clears the message when the page loads a different document, and keeps it on the in-place refresh (L3)", () => {
     const effect = routeSource.slice(
-      routeSource.indexOf("alive.current = true;"),
+      routeSource.indexOf("void props.loadKey;"),
       routeSource.indexOf("[load, props.loadKey]"),
     );
     expect(effect).toMatch(/setPdfProblem\(null\);\s*load\(\);/);
     const refresh = routeSource.slice(
       routeSource.indexOf("const refresh = useCallback"),
-      routeSource.indexOf("}, [source]);", routeSource.indexOf("const refresh = useCallback")),
+      routeSource.indexOf("}, [source, seq]);", routeSource.indexOf("const refresh = useCallback")),
     );
+    expect(refresh.length).toBeGreaterThan(0);
     expect(refresh).not.toContain("setPdfProblem");
+  });
+});
+
+describe("P-C1: each invoice page is its own keyed screen; only the newest read sets state [POR-06]", () => {
+  it("InvoiceRoute renders one keyed child per id, which takes its own pay return", () => {
+    expect(routeSource).toMatch(/<InvoiceDocument key=\{id\} id=\{id\} \/>/);
+    const child = routeSource.slice(routeSource.indexOf("function InvoiceDocument("));
+    expect(child).toContain("useState(() => takePayReturn(id))");
+  });
+  it("no shared alive flag is left; reads go through the request counter", () => {
+    expect(routeSource).not.toContain("alive.current");
+    expect(routeSource).toContain("useRequestSeq()");
   });
 });
 
