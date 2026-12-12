@@ -227,3 +227,29 @@ Contact and Get a quote have no row of two or more buttons.
 **Screenshots** (`.logs/shots/perf-10/final/`, light and dark at 375, 412 and 1280 px, each with Archivo and with the fonts blocked (`-fallback`): `home-*`, `services_app-rescue-*`, `404-*`, and the CTA band (`-band`) on `home` and `about`). I opened home 412 light (Archivo and fallback: the same stacked buttons), home 1280 dark band (two full-width buttons in the column), about 412 light band and 404 375 dark: spacing, alignment and contrast fine, no overflow. Keyboard pass on home at 375 px: skip link, logo, Menu, both hero buttons, currency switch, each with a 2 px outline.
 
 **Checks:** `pnpm --filter @techaust/web build` (heavy.sh): ok, 145,905 bytes. `pnpm --filter @techaust/web test` (heavy.sh): 53 files, 1,274 passed, 3 skipped. `pnpm check` (heavy.sh): ok (css collisions ok). `pnpm lint` (final, heavy.sh): exit 0, 14 warnings and 3 infos, none in `apps/web/src` or `packages/ui`. Every server and browser the probes started was closed.
+
+### Container widths in em, not ch (lead's decision 1 of 2026-12-13)
+
+**Why:** `ch` is the width of "0" in the font in use, so a box sized in ch is about 5 % narrower while the fallback face stands in for Archivo, and its text re-wraps when Archivo arrives (the /404 lede at 768 and 1280 px).
+
+**Values:** each width is the old ch count × Archivo's "0" at the instance that uses it, as Chrome 159 lays it out (100ch at 100 px, 2026-12-13): 0.573 em at wght 400 wdth 100 (also 0.574 at 500, 0.575 at 600), 0.688 em at wght 560 wdth 116. The font file instanced by HarfBuzz gives 573 and 689 units; the browser is what lays the page out, so its figures are used.
+- `tokens/tokens.json`: `--container-prose` 68ch → **38.964em**, `--container-lede` 60ch → **34.38em** (body text), `--container-heading` 22ch → **15.136em** (`t-display-1`, `t-display-2`, `t-h2`, the portal's `.screen__title`: all Expanded 560). `build:tokens` rewrote `theme.css` and `tokens.css`; `print.css` and `email.ts` are unchanged. A ui test pins the three values to that formula; docs/06 §4 says so.
+- Website text boxes sized in ch (all Archivo 400 text, or Expanded 560 for the thanks title), changed to the same width in em with a comment: `SiteFooter.astro` 38ch, 52ch; `Steps.astro` 36ch; `industries/index.astro` 34ch, 52ch; `thanks.astro` 18ch (Expanded 560: 12.384em); `forms.css` 52ch.
+- Kept in ch: `security.astro` 2ch (an indent, not a box); `Prose.astro` `pre` gets its own `max-inline-size: 68ch`, because it is set in the browser's monospace (no web font, nothing swaps) and the em token would have made it 24 px wider on /security.
+- **Admin and portal, listed, not changed** (admin-10 and portal-10 own `apps/admin` and `apps/portal`; their screens load after sign-in, where the fonts are cached): literal ch widths in `apps/admin/src/` care.css (18, 26, 40ch), catalogue.css (65ch), deeds.css (65ch), invoices.css (62ch ×2), notes.css (68ch ×4, 64ch, 11ch), payments.css (68ch ×4, 62ch, 60ch, 56ch, 52ch, 48ch, 18ch), refunds.css (65ch ×3), shell.css (68ch, 60ch); `apps/portal/src/portal.css` (24ch, 60ch). Their uses of the three tokens move to em with everything else: only `.screen__title` (portal) sets its own font in the same rule, and it is Expanded 560, matching the heading value; the others take the text font from their parents (not checked in a browser).
+
+**Pixel identity with Archivo** (`.logs/shots/perf-10/em/`, before = the build of `82c17945`, after = `cb688d7a`):
+- Full-page screenshots of home, About, `/services/app-rescue` and 404 at 375, 768 and 1280 px, light and dark: 24 pairs. The first after-run: all 24 identical byte for byte. After the `pre` fix (which touches only /security): 23 identical, and `about-1280-light` differs in one channel of one pixel by 1 (160 to 159 at x 841, y 735); nothing on /about changed between the two runs, so it is rendering noise.
+- Every element's box on all 37 built pages at 375, 768 and 1280 px (83,928 boxes): 215 differ, and only in width by at most 0.15 px (boxes held by the heading or lede max width, rounding of em against ch); no x, y or height changed anywhere, so no line wraps differently. `compare.txt` has the list.
+
+**CLS matrix again** (`cls-matrix-em.{txt,json}`, same 160 loads): /404 768 0.0188 → **0.0006**, /404 1280 0.0112 → **0.0007**, /privacy 1280 0.0016 → 0.0003; everything else as before. The only values at or above 0.01 are the three kept below.
+
+### Kept, with reason (lead, 2026-12-13)
+Each is text that wraps onto a different number of lines in the fallback than in Archivo; all are far under the 0.1 "good" threshold, and moving the bold or Expanded scale to fix one makes other pages worse (the bold-scale table above).
+- `/services/app-rescue` at 375 px: **0.0233** (light and dark). The h1 (`t-display-2`, Expanded 560) is 5 lines in the Expanded fallback, 4 in Archivo (200 to 160 px, same width).
+- `/` at 360 px: **0.0119**. The eyebrow (12 px, weight 600, letter-spaced) is 2 lines in the Arial Bold face (103.45 %), 1 in Archivo.
+- `/about` at 320 px: **0.0106**. A long paragraph is one line longer in the fallback (290 to 263 px).
+
+**Checks (each through heavy.sh):** `pnpm --filter @techaust/ui test`: 6 files, 484 passed, 2 skipped. `pnpm --filter @techaust/web build`: ok, 145,905 bytes. `pnpm --filter @techaust/web test`: 53 files, 1,274 passed, 3 skipped. `pnpm --filter @techaust/admin build`: ok (bundle checks pass). `pnpm --filter @techaust/portal build`: ok. `pnpm check`: ok. `pnpm lint` (final): exit 0, 14 warnings and 3 infos, none in the files of this run. Every server and browser the probes started was closed.
+
+**Not verified:** the admin and portal screens in a browser (the builds pass; their token uses take the text font from their parents, which wasn't checked on screen); CLS on a real Android or Apple device.
