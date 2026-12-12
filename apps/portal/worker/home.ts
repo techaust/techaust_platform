@@ -27,7 +27,8 @@ export const HOME_ROWS = 5;
  * converted (part-paid through its first tax invoice), with a balance, never void or withdrawn (a withdrawn proforma is void).
  */
 export const TO_PAY_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at,
-     ${gatewayPaymentPendingSql("d")} AS payment_pending, ${proformaOnlinePendingSql("d", "?1")} AS proforma_pending
+     CASE WHEN d.balance_minor > 0 THEN ${gatewayPaymentPendingSql("d")} ELSE 0 END AS payment_pending,
+     CASE WHEN d.balance_minor > 0 AND d.type = 'proforma' THEN ${proformaOnlinePendingSql("d", "?1")} ELSE 0 END AS proforma_pending
    FROM documents d
    WHERE d.client_id = ?1 AND d.frozen_at IS NOT NULL AND d.voided_at IS NULL AND d.balance_minor > 0
      AND ((d.type IN ('tax_invoice', 'export_invoice', 'debit_note') AND d.status IN ${NOTICE_OPEN_STATUSES_SQL})

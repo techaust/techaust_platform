@@ -42,9 +42,12 @@ const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /**
  * ?1 client, ?2 and ?3 the last row's issue date and id (null on the first page), ?4 the page size plus one. Newest first. Q4 A (07-ZX X13): whether money
  * is on its way for the row (a gateway payment being checked, or a proforma paid online waiting for its tax invoice), the same rules as the page's Pay block.
+ * Early check 1 (rows read): both flags run only for a row with a balance (and the proforma flag only on a proforma), so a settled history costs no
+ * payment-row visits; `invoices-rows-read.test.ts` pins the page's rows read.
  */
 export const LIST_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at,
-     ${gatewayPaymentPendingSql("d")} AS payment_pending, ${proformaOnlinePendingSql("d", "?1")} AS proforma_pending
+     CASE WHEN d.balance_minor > 0 THEN ${gatewayPaymentPendingSql("d")} ELSE 0 END AS payment_pending,
+     CASE WHEN d.balance_minor > 0 AND d.type = 'proforma' THEN ${proformaOnlinePendingSql("d", "?1")} ELSE 0 END AS proforma_pending
    FROM documents d
    WHERE d.client_id = ?1 AND d.frozen_at IS NOT NULL AND ${openOrWithdrawnSql("d")} AND d.type IN (${TYPES_SQL})
      AND (?2 IS NULL OR d.issue_date < ?2 OR (d.issue_date = ?2 AND d.id < ?3))
