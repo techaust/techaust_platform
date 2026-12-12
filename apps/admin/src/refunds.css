@@ -27,6 +27,13 @@
   min-width: 0;
 }
 
+/* admin-10 R2: in a phone's card the waiting line ("Receipt being prepared") wraps inside the card's value column; at table width it keeps one line */
+@media (max-width: 47.99rem) {
+  .rf-receipt__wait {
+    white-space: normal;
+  }
+}
+
 /* the refunds under the entries: the same ledger lines, their own heading */
 .rf-block {
   margin-top: var(--space-5);

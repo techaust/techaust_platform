@@ -252,16 +252,16 @@ function useRequestCount(enabled: boolean, pathname: string) {
  * admin-10 L16/R11: what waits for the Owner's approval, the count on the navigation's Approvals item (the tabs' own count and words, "3 pending"). Read like
  * the review count: when a section opens, with the bell's poll while visible, and at once when the Approvals page decides a request.
  */
-function useApprovalsCount(enabled: boolean, payments: boolean, pathname: string) {
+function useApprovalsCount(enabled: boolean, payments: boolean, section: string | null) {
   const [w, setW] = useState<Waiting | null>(null);
   const read = useCallback(() => {
     if (!enabled) return;
     readApprovalsWaiting(payments).then(setW, () => {});
   }, [enabled, payments]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new section is a fresh read
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new section is a fresh read (three requests: once per section, not per screen in it)
   useEffect(() => {
     read();
-  }, [read, pathname]);
+  }, [read, section]);
   useEffect(() => {
     window.addEventListener(APPROVALS_CHANGED, read);
     return () => window.removeEventListener(APPROVALS_CHANGED, read);
@@ -295,7 +295,7 @@ export function Component() {
   const approvalsBadge = useApprovalsCount(
     allowed(user.role, "approvals.decide"),
     allowed(user.role, "payments.read"),
-    pathname,
+    current ?? null,
   );
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {

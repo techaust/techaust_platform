@@ -806,13 +806,24 @@
   list-style: none;
 }
 
+/* admin-10 d2 (R2's long data): a row is the number, its note and the amount; when a 320 px dialog can't hold a crore amount beside the number, the
+   amount moves to its own line, still at the end (a grid kept the row at its full width, and the dialog's facts with it, 47 px past the dialog). */
 .pay-puton__list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
   align-items: baseline;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+.pay-puton__list li > .pay-lines__meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pay-puton__list li > .tnum {
+  margin-inline-start: auto;
 }
 
 .pay-puton__list li:last-child {
