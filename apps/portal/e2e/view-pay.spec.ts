@@ -117,5 +117,7 @@ for (const scheme of ["light", "dark"] as const)
         true,
       );
       await page.getByRole("button", { name: `${P}I've paid` }).click();
+      // the dialog fades in (app.css dialog-in): axe reads its colours once the fade has finished
+      await page.getByRole("dialog").evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
       expect(await axe(page)).toEqual([]);
     });
