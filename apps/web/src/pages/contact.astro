@@ -203,10 +203,12 @@ import { plainText } from "../lib/copy";
     white-space: nowrap;
   }
 
+  /* The quiet line under an item (the hours, the owner's lines); "pretty" keeps a last word from standing alone. */
   .details__note {
     display: block;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
+    text-wrap: pretty;
   }
 </style>

@@ -235,6 +235,11 @@ const groups = [
     color: var(--color-text-muted);
   }
 
+  .cf__signoff {
+    display: grid;
+    gap: var(--space-6);
+  }
+
   /* A hairline above a band (the contact row, the sign-off). */
   .cf :global(.cf__band) {
     padding-block-start: var(--space-8);
@@ -331,11 +336,6 @@ const groups = [
 
     /* c: the sign-off band: the lockup beside the brand line, the contact items under them (from 80rem the brand
        line and the contact items side by side); INR / USD after the ©, the legal links on the right. */
-    .cf__signoff {
-      display: grid;
-      gap: var(--space-6);
-    }
-
     .cf--c .cf__brand {
       flex-direction: row;
       align-items: baseline;
