@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q9 for the main session: four admin preview lines that mirror the approved emails); builder D held until the 21:40 IST reset, then the reviewer's re-check
+Status: WAITING ON OWNER (07-ZX X53 only); builder D held until the 21:40 IST reset (usage 93 %), then the reviewer's re-check
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -314,6 +314,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - `apps/admin/src/lib/invoice-send.test.ts:385` and `apps/admin/src/lib/offers.test.ts:182`: the plain text now puts the URL on its own line after the button label (D-V17), so `${label}: ${url}` → `${label}:\n${url}`.
   - A **(Recommended):** portal-10 makes exactly these four edits on its branch (mechanical mirrors of approved words; admin-10 doesn't touch these lines, or takes them from main afterwards).
   - B: admin-10 makes them; then admin-10's branch fails until portal-10's email changes are on main, and portal-10 merges after admin-10, so this needs both PRs merged together.
+
+**Answer (main session, lead's decision, 2026-12-12 19:15 IST): A.** Done in commit e5ce6382 (only those four lines; admin-10 told to leave them). One more admin preview check failed after the four edits: the sent-document emails' plain text had taken X32's "link below", which the owner approved for the reminders only. Fixed in packages/email (aea55f40), not in admin: a sent document's link-only plain text keeps the approved 07-U words; X53 asks the owner whether to extend X32 to it.
 
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
