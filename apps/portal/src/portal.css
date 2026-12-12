@@ -648,8 +648,10 @@ html:has(.mmenu[open]) {
   align-items: flex-start;
 }
 
+/* the words and their action share the column beside the icon at every width (the icon never sits on a line of its own) */
 .notice--action > div {
-  flex: 1 1 16rem;
+  flex: 1 1 0%;
+  min-width: 0;
 }
 
 .spill {
