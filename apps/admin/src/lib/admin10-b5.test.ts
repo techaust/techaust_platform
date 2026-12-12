@@ -1,8 +1,9 @@
 // admin-10 (project-10 stream A), fix step b5 after review 1 [ADM-G-03]: R4 (a USD refund's INR figure in rupees), and the steps that follow in this file.
 import { describe, expect, it } from "vitest";
 import { errorText, NETWORK, RequestError } from "../api.ts";
+import auditScreen from "../routes/audit.tsx?raw";
 import inviteSource from "../routes/invite.tsx?raw";
-import { auditCsv, readSummary } from "./audit.ts";
+import { auditCsv, entryActionText, readSummary } from "./audit.ts";
 import { INVITE_LINK_INCOMPLETE } from "./copy-zw.ts";
 import { inviteLinkRefused, inviteStartFailure } from "./format.ts";
 
@@ -110,5 +111,62 @@ describe("R5: the invite page calls only a broken link broken", () => {
     expect(inviteSource).toMatch(
       /if \(failed\)\s*return \(\s*<Card title="Set up your account">\s*<Notice tone="error">\{failed\}<\/Notice>/,
     );
+  });
+});
+
+describe("R7: a security alert row says what changed, never the raw code", () => {
+  const alert = (change: string, actorName = "Asha Verma") => ({
+    id: "a1",
+    at: Date.UTC(2026, 11, 12, 6, 0),
+    actorType: "staff",
+    actorId: "u1",
+    actorName,
+    role: "staff",
+    action: "alert.2fa_change",
+    entityType: "staff_user",
+    entityId: "u1",
+    summary: { ua: "Firefox", country: "IN", city: "Balurghat", change },
+    ip: null,
+    userAgent: null,
+  });
+
+  it("a password change reads as 07-ZW S42 after the name, with no Change fact", () => {
+    const e = alert("password_changed");
+    expect(entryActionText(e)).toBe("changed their password");
+    expect(entryActionText(e)).toBe(entryActionText({ action: "auth.password_change", summary: null }));
+    expect(readSummary(e.summary).facts.map((f) => f.field)).not.toContain("Change");
+    expect(readSummary(e.summary).technical).toEqual([]);
+    const csv = auditCsv([e]);
+    expect(csv).toContain("changed their password");
+    expect(csv).not.toContain("password_changed");
+    expect(csv).not.toContain("changed two-step sign-in");
+  });
+
+  it("new recovery codes and an owner's reset read as their own action rows do", () => {
+    expect(entryActionText(alert("recovery_codes_regenerated"))).toBe("made new recovery codes");
+    expect(entryActionText(alert("reset_by_owner", "Rupa Owner"))).toBe("reset someone's sign-in");
+    for (const c of ["recovery_codes_regenerated", "reset_by_owner"]) {
+      const csv = auditCsv([alert(c)]);
+      expect(csv).not.toContain(c);
+    }
+  });
+
+  it("a recovery code used keeps the alert's label, its change in words", () => {
+    const e = alert("recovery_code_used");
+    expect(entryActionText(e)).toBe("changed two-step sign-in");
+    expect(readSummary(e.summary).facts).toContainEqual({ field: "Change", value: "Recovery code" });
+    expect(auditCsv([e])).not.toContain("recovery_code_used");
+  });
+
+  it("an alert with no change, or another action with a change key, reads as before", () => {
+    expect(entryActionText({ action: "alert.2fa_change", summary: null })).toBe("changed two-step sign-in");
+    expect(entryActionText({ action: "alert.new_device", summary: { change: "password_changed" } })).toBe(
+      "signed in on a new device",
+    );
+    expect(entryActionText(alert("constructor"))).toBe("changed two-step sign-in");
+  });
+
+  it("the audit screen names each entry through entryActionText", () => {
+    expect(auditScreen).toContain("const what = entryActionText(e);");
   });
 });

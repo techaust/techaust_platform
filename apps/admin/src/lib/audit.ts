@@ -339,9 +339,29 @@ export function entryDocType(e: Pick<AuditEntry, "summary">): string | null {
   return typeof t === "string" ? t : null;
 }
 
-/** An audit entry's action in words, a note's issue named as a note (07-ZL 1, 2). */
-export const entryActionText = (e: Pick<AuditEntry, "action" | "summary">): string =>
-  actionText(e.action, entryDocType(e));
+/**
+ * Review 1 R7: a security alert row (`alert.2fa_change`, worker/alerts.ts) by what changed (its summary's `change`), in words the log already uses for the
+ * same event: the member's own password change is 07-ZW S42 ("{name} changed their password", the alert's actor is the member); new recovery codes and an
+ * owner's reset read as their own action rows do (`auth.recovery_regenerate`, `user.reset_2fa`; the reset's actor is the owner). A recovery code used to
+ * sign in has no approved words of its own, so it keeps the alert's label ("changed two-step sign-in").
+ */
+const ALERT_CHANGE_LABELS: Record<string, string> = {
+  password_changed: ACTION_LABELS["auth.password_change"] as string,
+  recovery_codes_regenerated: ACTION_LABELS["auth.recovery_regenerate"] as string,
+  reset_by_owner: ACTION_LABELS["user.reset_2fa"] as string,
+};
+/** The `change` fact in words when the row's label doesn't already say it (a recovery code used: the sign-in method's own word, "Recovery code"). */
+const CHANGE_FACT_WORDS: Record<string, string> = { recovery_code_used: "Recovery code" };
+
+/** An audit entry's action in words, a note's issue named as a note (07-ZL 1, 2), a security alert by what changed (R7). */
+export const entryActionText = (e: Pick<AuditEntry, "action" | "summary">): string => {
+  const change = e.summary?.change;
+  if (e.action === "alert.2fa_change" && typeof change === "string") {
+    const label = own(ALERT_CHANGE_LABELS, change);
+    if (label) return label;
+  }
+  return actionText(e.action, entryDocType(e));
+};
 
 /** Who did it: a staff member's name, or what kind of actor it was (the log keeps no client names). */
 export function actorText(e: Pick<AuditEntry, "actorType" | "actorName">): string {
@@ -514,6 +534,11 @@ function plainFact(k: string, v: unknown, currency: unknown): Fact | null {
   if (Object.hasOwn(LIST_LABELS, k)) return { field: LIST_LABELS[k] as string, value: valueText(v) };
   if (FINGERPRINT_KEYS.has(k) && typeof v === "string")
     return { field: FINGERPRINT_LABEL, value: v.slice(0, 12) };
+  // R7: an alert's `change` in words (`CHANGE_FACT_WORDS`), never its raw code; one the row's label already says is left out (`readSummary`).
+  if (k === "change" && typeof v === "string") {
+    const words = own(CHANGE_FACT_WORDS, v);
+    if (words) return { field: fieldLabel(k), value: words };
+  }
   const labels = ENUM_LABELS[k];
   if (labels && typeof v === "string" && Object.hasOwn(labels, v))
     return { field: fieldLabel(k), value: labels[v] as string };
@@ -544,7 +569,9 @@ export function readSummary(summary: Record<string, unknown> | null): {
         after: valueText(v.after),
         masked: v.before === MASKED || v.after === MASKED,
       });
-    else if (!HIDDEN_FACTS.has(k)) {
+    else if (k === "change" && typeof v === "string" && Object.hasOwn(ALERT_CHANGE_LABELS, v)) {
+      // R7: the alert row's label says what changed (`entryActionText`)
+    } else if (!HIDDEN_FACTS.has(k)) {
       const plain = plainFact(k, v, currency);
       if (plain) facts.push(plain);
       else technical.push({ field: fieldLabel(k), value: valueText(v) });
