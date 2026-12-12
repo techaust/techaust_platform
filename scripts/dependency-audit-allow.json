@@ -2,12 +2,12 @@
   {
     "advisory": "GHSA-mrhx-c7xc-m3w5",
     "package": "zod",
-    "reason": "Build and dev tools only since the lead's update to zod 4.6.6 (owner's yes, 2026-10-30) in every Worker and package: the remaining 4.6.5 comes from astro 7.3.5 at build time, and 3.25.76 and 4.4.3 from other dev tools. Fixed in zod 4.6.6; waits for those tools' updates. Re-checked by the lead on 2026-12-12 against the CI audit run of PR #204: the advisory still matches only the versions and dev or build paths bound below; renewed for 90 days on the owner's yes (2026-12-12). First added 2026-10-30. Temporary.",
+    "reason": "Build and dev tools only since the lead's update to zod 4.6.6 (owner's yes, 2026-10-30) in every Worker and package: the remaining 3.25.76 comes from Lighthouse CI (puppeteer-core > chromium-bidi); astro now takes zod 4.6.7 and 4.6.5 is no longer in the lockfile (code-10 finding 18, 2026-12-12). Fixed in zod 4.6.6; waits for those tools' updates. Re-checked by the lead on 2026-12-12 against the CI audit run of PR #204: the advisory still matches only the versions and dev or build paths bound below; renewed for 90 days on the owner's yes (2026-12-12). First added 2026-10-30. Temporary.",
     "added": "2026-12-12",
     "addedBy": "builder, audit-workflows (A1 3); narrowed by the lead after the zod update; renewed by the lead, owner's yes, 2026-12-12",
     "expires": "2027-03-11",
-    "versions": ["3.25.76", "4.6.5"],
-    "via": ["apps__web>astro>zod", "apps__web>@lhci/cli>**>puppeteer-core>chromium-bidi>zod"]
+    "versions": ["3.25.76"],
+    "via": ["apps__web>@lhci/cli>**>puppeteer-core>chromium-bidi>zod"]
   },
   {
     "advisory": "GHSA-xjj6-f33q-929c",
