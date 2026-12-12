@@ -353,6 +353,18 @@ export type InvoiceSummary = {
     lut: { arn: string; fyLabel: string } | null;
     countryName: string;
   } | null;
+  /**
+   * Designer P follow-up 1 (Q3): the PDF's "Value in INR" block as frozen: the rate as the PDF prints it ("83.1234"), its source and ISO day, the taxable value
+   * in INR and, on the IGST route only, the IGST in INR (null on the LUT route). Null when the PDF prints no such block (INR, no rate, a proforma); absent
+   * from an older API.
+   */
+  inr?: {
+    rate: string;
+    source: string;
+    date: string;
+    taxableMinor: number;
+    igstMinor: number | null;
+  } | null;
   totals: {
     subtotalMinor: number;
     discountMinor: number;

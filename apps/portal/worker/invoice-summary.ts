@@ -1,7 +1,13 @@
 // What the client sees of an invoice, proforma, credit note or debit note (M5.4; POR-06, LD62; Researched 2026-10-28, s.34(3) CGST Act, Rule 53 (08-C RA-22)): a summary built from the FROZEN row of the document and its frozen lines, never from the
 // R2 envelope (the full document is the PDF, which this Worker streams but never builds) and never importing `@techaust/pdf` (a 40 KB module the portal does not carry). The same function answers the
 // emailed link (`/t/document`) and the signed-in routes (`/invoices/:id`), so the two can never disagree. Pure: no I/O.
-import { gstEstimateOfHeaderExtras, issueDateOf, NOTES_MAX, noteOfFromStored } from "@techaust/core/invoices";
+import {
+  formatFxRate,
+  gstEstimateOfHeaderExtras,
+  issueDateOf,
+  NOTES_MAX,
+  noteOfFromStored,
+} from "@techaust/core/invoices";
 import { formatMoney, money } from "@techaust/core/money";
 import {
   DEFAULT_ONLINE_MAX_USD_MINOR,
@@ -81,6 +87,10 @@ export const SUMMARY_PARENT_JOIN =
  */
 export const SUMMARY_COLS = `d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.subtotal_minor, d.discount_minor, d.taxable_minor, d.cgst_minor, d.sgst_minor, d.igst_minor,
     d.round_off_minor, d.total_minor, d.total_inr_minor, d.paid_minor, d.credited_minor, d.balance_minor, d.tds_minor, d.issuer, d.header_extras, d.pdf_r2_key, d.viewed_at, d.voided_at,
+    d.fx_rate_micros, d.fx_date, d.fx_source,
+    CASE WHEN json_valid(d.computed) THEN json_extract(d.computed, '$.inr.taxableMinor') END AS inr_taxable_minor,
+    CASE WHEN json_valid(d.computed) THEN json_extract(d.computed, '$.inr.igstMinor') END AS inr_igst_minor,
+    CASE WHEN json_valid(d.computed) THEN json_extract(d.computed, '$.supply.type') END AS computed_supply,
     p.number_display AS parent_number,
     CASE WHEN d.type IN ('credit_note', 'debit_note') AND p.frozen_at IS NOT NULL AND p.voided_at IS NULL AND p.status IN (${STATUSES_SQL})
        AND p.type IN (${TYPES_SQL}) THEN p.id END AS parent_open_id`;
@@ -146,6 +156,13 @@ export type SummaryRow = {
   voided_at: number | null;
   parent_number: string | null;
   parent_open_id: string | null;
+  /** Designer P follow-up 1 (Q3): the frozen exchange rate (`fx_*`, all three or none) and the frozen `computed.inr` figures and supply type. */
+  fx_rate_micros?: number | null;
+  fx_date?: string | null;
+  fx_source?: string | null;
+  inr_taxable_minor?: number | null;
+  inr_igst_minor?: number | null;
+  computed_supply?: string | null;
 };
 export type LineRow = {
   position: number;
@@ -314,6 +331,41 @@ export function exportFactsOf(type: string, headerExtras: string | null): Export
   };
 }
 
+/** Designer P follow-up 1 (Q3 A): the PDF's "Value in INR" block as data: the rate as the PDF prints it ("83.1234"), its source and ISO day, the INR figures. */
+export type InrValue = {
+  rate: string;
+  source: string;
+  /** ISO date of the rate (the PDF prints it short; the screen formats it). */
+  date: string;
+  taxableMinor: number;
+  /** The IGST in INR, on the IGST route only (`export_igst`), as the PDF prints its row; null on the LUT route and on a domestic supply. */
+  igstMinor: number | null;
+};
+
+const safeInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+
+/**
+ * The value in INR of a USD document exactly as the PDF prints it (`packages/pdf/src/invoice-view.ts` `inr`): only when the frozen row carries an exchange
+ * rate (`fx_rate_micros`, `fx_date`, `fx_source`, the seal's `fxOfRow`; never on a proforma, whose seal has none) and its frozen `computed.inr`; the IGST only
+ * on the IGST route. Null otherwise (an INR document, a USD one without a rate, damaged figures): never a throw, never a figure the PDF doesn't print.
+ * Researched 2026-10-28, Rule 34(2) CGST Rules (08-C RA-21): the rate and its day as frozen; display only, the PDF stays the tax invoice.
+ */
+export function inrValueOf(r: SummaryRow): InrValue | null {
+  if (r.type === "proforma") return null;
+  const micros = r.fx_rate_micros;
+  if (!safeInt(micros) || micros <= 0 || !isStr(r.fx_date) || !isStr(r.fx_source)) return null;
+  if (!safeInt(r.inr_taxable_minor)) return null;
+  const igstRoute = r.computed_supply === "export_igst";
+  if (igstRoute && !safeInt(r.inr_igst_minor)) return null;
+  return {
+    rate: formatFxRate(micros),
+    source: r.fx_source,
+    date: r.fx_date,
+    taxableMinor: r.inr_taxable_minor,
+    igstMinor: igstRoute ? (r.inr_igst_minor as number) : null,
+  };
+}
+
 /** Q4 A: the list rows' money-on-its-way columns (`gatewayPaymentPendingSql`, `proformaOnlinePendingSql`; 0 or 1). */
 export type PendingCols = { payment_pending?: number | null; proforma_pending?: number | null };
 
@@ -386,6 +438,8 @@ export function summaryOf(r: SummaryRow, lines: readonly LineRow[], creditNotes:
     noteReason: noteReasonOf(r.type, r.header_extras),
     /** Q3: an export invoice's sealed endorsement, LUT and country (the INR amount is `totals.totalInrMinor`); null on every other type. */
     exportFacts: exportFactsOf(r.type, r.header_extras),
+    /** Designer P follow-up 1 (Q3 A): the PDF's "Value in INR" block (rate, source, day, taxable and, on the IGST route, IGST in INR); null when the PDF has none. */
+    inr: inrValueOf(r),
     /** Final sweep P2: the issued credit notes against this invoice (the "Credited" row names them); empty on every other type. */
     creditNotes: isInvoice ? creditNotes.map((n) => ({ id: n.id, numberDisplay: n.number_display })) : [],
     /**

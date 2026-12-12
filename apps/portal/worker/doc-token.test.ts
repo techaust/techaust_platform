@@ -130,6 +130,8 @@ describe("a valid link opens exactly one document [POR-06]", () => {
         // FX-4 (A5 5): false here (a tax invoice); true only for a proforma sealed with the estimate marker
         "gstEstimate",
         "id",
+        // designer P follow-up 1 (Q3): the PDF's "Value in INR" block (null here, an INR invoice)
+        "inr",
         "issueDate",
         "lines",
         "numberDisplay",
@@ -165,6 +167,7 @@ describe("a valid link opens exactly one document [POR-06]", () => {
       status: "issued",
       currency: "INR",
       gstEstimate: false,
+      inr: null,
       issueDate: "2026-11-05",
       dueDate: "2026-11-12",
       total: "₹1,180.00",
