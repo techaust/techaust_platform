@@ -106,7 +106,23 @@ describe("statementView", () => {
     expect(usd.opening).toBe("$5,000.00");
     expect(usd.amountDue).toBeNull();
     expect(statementView(input({ closingMinor: -1_00 })).amountDue).toBeNull();
-    expect(statementView(input({ closingMinor: -1_00 })).closing).toBe("−₹1.00");
+    // 07-ZX X38: a balance in credit reads "{amount} (in credit)", never with a minus sign
+    expect(statementView(input({ closingMinor: -1_00 })).closing).toBe("₹1.00 (in credit)");
+  });
+
+  it("07-ZX X38: every balance below zero (opening, entries, closing) reads in credit; zero and above keep their figure", () => {
+    const v = statementView(input({ openingMinor: -2_500_00, closingMinor: -1_00 }));
+    expect(v.opening).toBe("₹2,500.00 (in credit)");
+    expect(v.closing).toBe("₹1.00 (in credit)");
+    expect(JSON.stringify(v)).not.toContain("−");
+    expect(statementView(input({ closingMinor: 0 })).closing).toBe("₹0.00");
+  });
+
+  it("07-ZX X44: the ageing summary is formatted by core and printed only while something is due", () => {
+    const due = statementView(input({ closingMinor: 15_000_00, ageingMinor: [10_000_00, 5_000_00, 0, 0] }));
+    expect(due.ageing).toEqual(["₹10,000.00", "₹5,000.00", "₹0.00", "₹0.00"]);
+    expect(statementView(input({ closingMinor: 0, ageingMinor: [0, 0, 0, 0] })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: 15_000_00 })).ageing).toBeNull();
   });
 
   it("a company without a separate legal name, address or GSTIN prints only what it has; a client without an address prints none", () => {
@@ -146,12 +162,12 @@ describe("statementViewSha256", () => {
   });
 
   it("the layout id is part of the hash: the same view under another layout id would be another object", async () => {
-    expect(STATEMENT_LAYOUT_ID).toBe("statement-5");
+    expect(STATEMENT_LAYOUT_ID).toBe("statement-6");
     const v = statementView(input());
     const content = v;
     const { canonicalJson, sha256Hex } = await import("../src/hash.ts");
     expect(await statementViewSha256(v)).toBe(
-      await sha256Hex(canonicalJson({ layout: "statement-5", ...content })),
+      await sha256Hex(canonicalJson({ layout: "statement-6", ...content })),
     );
     expect(await statementViewSha256(v)).not.toBe(
       await sha256Hex(canonicalJson({ layout: "statement-1", ...content })),
@@ -276,7 +292,7 @@ describe("AU45: a refund that came back", () => {
       againstNumber: null,
       debit: null,
       credit: "₹200.00",
-      balance: "−₹500.00",
+      balance: "₹500.00 (in credit)",
     });
     expect(v.entries[0]?.debit).toBe("₹200.00");
     expect(v.amountDue).toBeNull();

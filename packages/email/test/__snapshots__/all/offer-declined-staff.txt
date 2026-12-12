@@ -1,5 +1,8 @@
 Sample Person declined TH/PRP/2627/0001 v1. Reason: The timing doesn't work for us.
 
-Open in admin: https://example.test/sample/offer
+Open in admin:
+https://example.test/sample/offer
 
+-- 
+You're receiving this because you're a member of TecHaust admin.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

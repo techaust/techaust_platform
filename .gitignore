@@ -40,9 +40,9 @@ brand-incoming/
 # the published catalogue snapshot (ADM-CAT-05, published in M4.1); the site builds from the seed without it
 apps/web/catalogue-snapshot.json
 
-# PDF visual suite (M4.4): only the Linux baselines are committed (made by CI)
-packages/pdf/visual/__snapshots__/win32/
-packages/pdf/visual/__snapshots__/darwin/
+# PDF visual suite (M4.4)
+# the PDF screenshot baselines stay local on every platform (portal-10 D-V10, lead decision 2026-12-12)
+packages/pdf/visual/__snapshots__/
 packages/pdf/visual/test-results/
 # the quote form's list of services, written at build time from the catalogue snapshot (apps/web/src/lib/quotable-build.ts)
 apps/web/src/generated/

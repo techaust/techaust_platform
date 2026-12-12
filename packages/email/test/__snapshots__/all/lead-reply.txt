@@ -2,4 +2,6 @@ Hi Sample, a made-up reply that shows how a reply from the lead page reads.
 
 Regards, Sample Owner, TecHaust Technologies
 
+-- 
+You're receiving this because you sent us a message on techaust.com.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

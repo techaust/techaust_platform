@@ -14,9 +14,21 @@
 // country are printed because they ARE the evidence (docs/08 L-11).
 import { esc } from "../escape.ts";
 import { footerLine } from "../footer.ts";
-import { PDF_LOGOS, PDF_SYMBOL } from "../generated/assets.ts";
+import { countryName } from "../format.ts";
+import { PDF_LOGOS } from "../generated/assets.ts";
 import { PDF_COPY } from "./copy.ts";
-import { cssString } from "./styles.ts";
+import { pageFooterCss } from "./parts.ts";
+
+/**
+ * The country the acceptance came from, as recorded (a two-letter code), with its name in front: "India (IN)" (07-ZX X41, approved by the owner
+ * 2026-12-12). A code with no name (Cloudflare's "XX" unknown, "T1" Tor, ZZ) prints as recorded: the evidence is never reworded.
+ */
+export function countryWithName(code: string): string {
+  const c = code.trim();
+  if (!/^[A-Z]{2}$/.test(c) || c === "ZZ") return code;
+  const name = countryName(c);
+  return name && name !== c ? `${name} (${c})` : code;
+}
 
 /** What the certificate prints, as text already formatted by the jobs Worker (`buildCertificateView`). */
 export type CertificateView = {
@@ -76,7 +88,6 @@ export const CERTIFICATE_COPY = {
 } as const;
 
 const C = CERTIFICATE_COPY;
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
 
 /**
  * The certificate's stylesheet; `footer` is the page footer line (07-Q Q11: the frozen "Email on documents", through `footerLine`); `number` the accepted
@@ -88,30 +99,7 @@ html { font-kerning: normal; text-rendering: optimizeLegibility; }
 body { margin: 0; font-weight: 400; overflow-wrap: break-word; }
 p { margin: 0; }
 h1, h2 { margin: 0; }
-@page {
-  @bottom-left {
-    content: ${cssString(footer)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${number}${number ? "   " : ""}${PDF_COPY.page.word} `)} counter(page) ${cssString(` ${PDF_COPY.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}
+${pageFooterCss(footer, number, PDF_COPY.page)}
 .cert { font-size: var(--print-body); line-height: var(--print-body-leading); }
 .cert__mast { padding-bottom: 4mm; border-bottom: var(--print-swoosh-rule) solid var(--color-accent-decor); }
 .cert__logo svg { display: block; width: var(--print-logo-width); height: auto; }
@@ -181,7 +169,7 @@ ${row(C.email, v.email)}
 <section class="cert__block" aria-label="${esc(C.evidence)}">
 <p class="cert__label">${esc(C.evidence)}</p>
 <table>
-${row(C.how, v.via === "link" ? C.viaLink : C.viaSession)}${row(C.ip, v.ip)}${row(C.country, v.country)}${row(C.browser, v.userAgent)}
+${row(C.how, v.via === "link" ? C.viaLink : C.viaSession)}${row(C.ip, v.ip)}${row(C.country, countryWithName(v.country))}${row(C.browser, v.userAgent)}
 </table>
 <table data-testid="sha">
 ${row(C.pdfSha, v.pdfSha256, "mono")}${row(C.snapshotSha, v.snapshotSha256, "mono")}${row(C.termsVersion, v.termsVersion)}${row(C.termsSha, v.termsSha256, "mono")}

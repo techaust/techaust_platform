@@ -36,6 +36,7 @@ import { receiptSent } from "./receipts.ts";
 import { edfReminder, realisationAlert } from "./reports.ts";
 import { REQUEST_RECEIVED_KEYS, requestReceived } from "./requests.ts";
 import {
+  finishText,
   type LayoutOptions,
   leadAcknowledgement,
   leadAlert,
@@ -47,6 +48,7 @@ import {
   staffLockoutOwner,
   staffNewDevice,
   staffTwoFaChange,
+  WHY,
   withTestNotice,
 } from "./templates.ts";
 
@@ -58,6 +60,7 @@ export * from "./notifications.ts";
 export * from "./offers.ts";
 export * from "./receipts.ts";
 export * from "./reports.ts";
+export * from "./requests.ts";
 export * from "./templates.ts";
 export * from "./transport.ts";
 
@@ -120,6 +123,40 @@ const who = (get: (k: string) => string) => ({ name: get("name"), first_name: ge
 const pick = <K extends string>(get: (k: string) => string, keys: readonly K[]): Record<K, string> =>
   Object.fromEntries(keys.map((k) => [k, get(k)])) as Record<K, string>;
 
+/** The emails to a client's portal contacts: their "why" line names the client (07-ZX X36) when the message carries `client_name`. */
+const CLIENT_TEMPLATES: ReadonlySet<string> = new Set([
+  "invoice.sent",
+  "proforma.sent",
+  "credit_note.sent",
+  "debit_note.sent",
+  "reminder.sent",
+  "receipt.sent",
+  "refund.sent",
+  "refund.reversed",
+  "deed.signed",
+  "offer.sent",
+  "offer.accepted.client",
+  "request.received",
+]);
+/** The emails to someone who wrote to us on the website (07-ZX X36). */
+const WEBSITE_TEMPLATES: ReadonlySet<string> = new Set(["lead.acknowledgement", "lead.reply"]);
+/**
+ * The emails with no "why" line of ours: the invite (the reader isn't a member yet, and it says what to do if it wasn't expected), and the two whose own
+ * footer already says why (the digest's S2, the notification's S4).
+ */
+const NO_WHY: ReadonlySet<string> = new Set(["staff.invite", "digest.weekly", "staff.notification"]);
+
+/** Why the reader gets this email (07-ZX X36, ZX-S7): client contacts, website senders, staff; none when the line would have to guess. */
+export function whyLineFor(template: string, data: Data): string | undefined {
+  if (NO_WHY.has(template)) return undefined;
+  if (WEBSITE_TEMPLATES.has(template)) return WHY.website;
+  // the sign-in link names the client it signs in to
+  const client = (template === "portal.magic_link" ? data.org_name : data.client_name)?.trim() ?? "";
+  if (CLIENT_TEMPLATES.has(template) || template === "portal.magic_link")
+    return client ? WHY.client(client) : undefined;
+  return WHY.staff;
+}
+
 /**
  * Renders a queued message to its email and picks the sender. A message with `test_name` in its data is a Settings test send
  * (07-H): the subject and a first line say so.
@@ -127,9 +164,12 @@ const pick = <K extends string>(get: (k: string) => string, keys: readonly K[]):
 export function renderEmail(
   template: string,
   data: Data,
-  opts: LayoutOptions,
+  layoutOpts: LayoutOptions,
 ): Rendered & { from: { name: string; address: string }; replyTo: string; nonTransactional: boolean } {
-  const r = renderTemplate(template, data, opts);
+  const why = whyLineFor(template, data);
+  const opts: LayoutOptions = why ? { ...layoutOpts, why } : layoutOpts;
+  const rendered = renderTemplate(template, data, opts);
+  const r = { ...rendered, text: finishText(rendered.text, why) };
   const testName = data.test_name;
   // M7.2 (C.4, L16): whether the email is non-transactional (the weekly digest only): the consumer then adds the one-click headers and its configuration set.
   const nonTransactional = isNonTransactional(template);

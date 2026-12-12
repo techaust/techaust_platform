@@ -32,6 +32,40 @@ async function built(name: InvoiceLayoutFixture) {
   return { envelope, view, html: renderDocumentHtml(view) };
 }
 
+describe("bank details by currency (main session's email contract, 2026-12-12)", () => {
+  const INR_BANK = "Bank transfer (NEFT, RTGS or IMPS) to:";
+  const SWIFT = "International wire (SWIFT) to:";
+
+  it("a USD document with a SWIFT block prints the SWIFT details", async () => {
+    const h = body((await built("export-lut")).html);
+    expect(h).toContain(SWIFT);
+    expect(h).not.toContain(INR_BANK);
+  });
+
+  it("a USD document whose sealed block has only an INR account prints no bank rows, and keeps the rest of How to pay", async () => {
+    const { envelope, signature } = await buildInvoiceLayoutFixture("export-lut");
+    const inr = (await buildInvoiceLayoutFixture("short")).envelope.snapshot.header.issuer.bank.inr;
+    expect(inr).not.toBeNull();
+    const e = clone(envelope);
+    e.snapshot.header.issuer.bank = { ...e.snapshot.header.issuer.bank, inr, swift: null };
+    const view = toInvoiceView(e, DEFAULT_VIEW_CONFIG, { signature, portalLink: "portal.example.test" });
+    expect(view.currency).toBe("USD");
+    const h = body(renderDocumentHtml(view));
+    expect(h).toContain("How to pay");
+    expect(h).not.toContain(INR_BANK);
+    expect(h).not.toContain(SWIFT);
+    expect(h).not.toContain('class="inv-bank"');
+    expect(h).toContain("as the payment reference");
+  });
+
+  it("an INR document keeps its INR block", async () => {
+    const h = body((await built("short")).html);
+    expect(h).toContain(INR_BANK);
+    expect(h).toContain('class="inv-bank"');
+    expect(h).not.toContain(SWIFT);
+  });
+});
+
 describe("the export invoice (07-S §1)", () => {
   it("under LUT: the title and copy mark, the frozen endorsement as one text node, the LUT line, the country, the place of supply, the delivery address", async () => {
     const { html, view } = await built("export-lut");
@@ -173,6 +207,14 @@ describe("the proforma (07-S §2)", () => {
     }
   });
 
+  it("07-ZX ZX-S8: its stored supplier copy prints DUPLICATE FOR SUPPLIER, so it can be told from the client's (which has no mark)", async () => {
+    const { envelope, signature } = await buildInvoiceLayoutFixture("proforma");
+    const supplier = toInvoiceView(envelope, DEFAULT_VIEW_CONFIG, { signature, copy: "supplier" });
+    expect(supplier.copyLabel).toBe("DUPLICATE FOR SUPPLIER");
+    expect(body(renderDocumentHtml(supplier))).toContain("DUPLICATE FOR SUPPLIER");
+    expect(toInvoiceView(envelope, DEFAULT_VIEW_CONFIG, { signature }).copyLabel).toBeNull();
+  });
+
   it("its title, the frozen notice under it as one text node, no copy mark and no empty paragraph, 'Proforma number', 'Proforma date', 'Valid until'", async () => {
     const { html, view } = await built("proforma");
     const h = body(html);
@@ -219,7 +261,16 @@ describe("the invoice issued for a payment received (07-S §8, Q9)", () => {
     expect(h.indexOf('data-testid="advance"')).toBeLessThan(h.indexOf('class="parties"'));
     expect(h).toContain('<h1 class="masthead__title">Tax Invoice</h1>');
     expect(h).toContain("ORIGINAL FOR RECIPIENT");
-    expect(h).not.toContain("Balance due");
+    // 07-ZX X37 (D-V4): no due date; under the total, the money received and when, and the balance at zero (never the total)
+    expect(h).not.toContain("<dt>Due date</dt>");
+    const total = view.totals.find((t) => t.key === "total")?.value ?? "";
+    expect(h).toContain(
+      `<tr class="inv-received"><th scope="row">Amount received</th><td class="num" data-testid="amount-received">${total}<span class="inv-received__on">on 27 Oct 26</span></td></tr>`,
+    );
+    expect(h).toContain(
+      `<tr class="due"><th scope="row">Balance due</th><td class="num" data-testid="balance-due">${view.balanceDue}</td></tr>`,
+    );
+    expect(h.indexOf('data-testid="total"')).toBeLessThan(h.indexOf('data-testid="amount-received"'));
     // review 2 (builder question 2): paid at issue, so the view itself says nothing is due, never the total
     expect(view.balanceDue).toMatch(/^\D*0\.00$/);
     expect(view.balanceDue).not.toBe(view.totals.find((t) => t.key === "total")?.value);

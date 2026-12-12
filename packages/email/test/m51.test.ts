@@ -43,7 +43,7 @@ describe("approval.requested with kind issue [ADM-INV-02, ADM-APR-01]", () => {
     expect(r.text).toContain(
       "Sample Staff asked you to issue a draft invoice for Sample Client, total ₹59,000.00. Open the approvals queue to issue or reject it.",
     );
-    expect(r.text).toContain("Open in admin: https://admin.example.test/approvals/apr_sample_1?kind=issue");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/approvals/apr_sample_1?kind=issue");
     expect(r.html).toContain("Open in admin");
     expect(r.html).toContain("https://admin.example.test/approvals/apr_sample_1?kind=issue");
   });
@@ -79,7 +79,7 @@ describe("approval.decided with kind issue [ADM-INV-02, ADM-APR-02]", () => {
     expect(r.from).toEqual(SENDERS.noReply);
     expect(r.text).toContain("The owner issued it as TH/INV/2627/0012.");
     expect(r.text).not.toContain("Reason:");
-    expect(r.text).toContain("Open in admin: https://admin.example.test/invoices/doc_sample_1");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/invoices/doc_sample_1");
   });
 
   it("rejected: the 07-R words, and the reason as a sentence when the owner gave one", () => {

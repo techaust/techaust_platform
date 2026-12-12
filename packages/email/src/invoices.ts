@@ -1,14 +1,15 @@
 // M5.1: the two staff emails of an invoice issue request (ADM-INV-02, ADM-APR-01, ADM-APR-02), in the layout of the M4.5 discount approval
 // emails (./offers.ts `approvalRequested` / `approvalDecided`: the subject as the heading, the sentence, "Open in admin"), each with its
-// plain-text twin. Words: 07-R §3 "Approval emails" (PENDING the owner's word-for-word approval). A draft invoice has no number, so the
+// plain-text twin. Words: 07-R §3 "Approval emails" (approved by the lead under the owner's delegation, 2026-10-28). A draft invoice has no number, so the
 // request names the client and the total; the decision names the number it was issued as. Sent from no-reply@ (07-R §3). Every variable is
 // escaped before it reaches HTML (`securityEmail`). The jobs Worker queues them under the discount emails' keys with `kind: "issue"` in the data
 // (`approval.requested`, `approval.decided`), so the Settings list of templates is unchanged; `renderEmail` picks these for that kind.
 //
-// M5.3: the same two emails for a credit or debit note (07-T §8 "Approval emails, notes"; PENDING approval). The jobs Worker adds `document_type`
+// M5.3: the same two emails for a credit or debit note (07-T §8 "Approval emails, notes"; approved by the lead under the owner's delegation, 2026-10-28). The jobs Worker adds `document_type`
 // ("credit note" or "debit note") and `parent_number` (the invoice the note is against) only for a note, so an invoice's email is unchanged. Any
 // other `document_type` is not a note: the invoice's words are used.
 import { headerValue } from "./headers.ts";
+import { capital, sentence } from "./pieces.ts";
 import { type LayoutOptions, type Para, para, type Rendered, securityEmail } from "./templates.ts";
 
 /** The two document words a note's email may carry (07-T §8 "{credit/debit} note"); anything else reads as an invoice. */
@@ -17,7 +18,6 @@ type NoteWord = (typeof NOTE_WORDS)[number];
 const noteWordOf = (v: string | undefined): NoteWord | null =>
   (NOTE_WORDS as readonly string[]).includes(v ?? "") ? (v as NoteWord) : null;
 /** "credit note" at the start of a subject: "Credit note". */
-const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
 export type IssueRequestedData = {
   requester_name: string;
@@ -68,10 +68,6 @@ export type IssueDecidedData = {
   /** M5.3: "credit note" or "debit note" for a note (absent for an invoice): 07-R §3's words with "{credit/debit} note" (07-T §8). */
   document_type?: string | undefined;
 };
-
-/** A typed reason as a sentence: the full stop is added only when it does not already end in one. */
-const sentence = (text: string): string =>
-  /[.!?]$/.test(text.trimEnd()) ? text.trimEnd() : `${text.trimEnd()}.`;
 
 /** To the requester: 07-R §3 "Decided" (a note: the same with "{credit/debit} note", 07-T §8); the reason line only when the owner gave one. */
 export function staffApprovalIssueDecided(d: IssueDecidedData, opts: LayoutOptions): Rendered {

@@ -1,6 +1,9 @@
-Open in admin: https://example.test/sample
+TH/PRP/2627/0001 was opened by the client
 
---
-You get this email because proposal and estimate opened emails are on in your notification settings. Change notification settings: https://example.test/sample
+Open in admin:
+https://example.test/sample
 
+-- 
+You get this email because proposal and estimate opened emails are on in your notification settings. Change notification settings:
+https://example.test/sample
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

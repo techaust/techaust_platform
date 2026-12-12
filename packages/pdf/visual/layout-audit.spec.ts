@@ -22,6 +22,9 @@ const PAGES: Record<string, number> = {
   "proposal-short": 3,
   "proposal-every-unit-word": 3,
   "proposal-long": 9,
+  // portal-10 D-V1: a long cover runs on over the next pages, its facts kept whole after the text
+  "proposal-cover-1500-characters": 4,
+  "proposal-cover-6000-characters": 6,
   "proposal-usd": 2,
   "proposal-long-names": 3,
   "estimate-intra": 2,
@@ -66,6 +69,15 @@ const PAGES: Record<string, number> = {
   "statement-long-names": 1,
   // AU45: a refund that came back, with its note in the last lines
   "statement-refund-returned": 1,
+  // portal-10 (statement-6): 22/27-character references and ₹10 crore figures with the ageing summary; a client in credit throughout
+  "statement-long-references-crore-amounts-ageing": 1,
+  "statement-in-credit": 1,
+  // portal-10 (receipt-page-2): the receipts, here as well as in page-count.spec.ts, and one with what is still due on two invoices (07-ZX X43)
+  "receipt-inr-one": 1,
+  "receipt-usd-credit": 1,
+  "receipt-long-ten": 1,
+  "receipt-longest": 3,
+  "receipt-balance-remaining": 1,
   "deed-short-inr": 2,
   "deed-long-inr": 2,
   "deed-usd": 2,
@@ -74,6 +86,7 @@ const PAGES: Record<string, number> = {
 /** The blocks that must never be split over two pages (each checked where the document has one). */
 const WHOLE = [
   ".parties",
+  ".cover__facts",
   ".inv-band",
   ".totals",
   ".inv-summary-block",
@@ -82,9 +95,10 @@ const WHOLE = [
   ".stm-foot",
   ".deed .sign",
   ".cert__who",
+  ".rct-close",
 ];
 /** The ones the sweep checks at every step (the blocks nearest the end of a document, where a page break lands). */
-const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign"];
+const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign", ".rct-close"];
 
 async function print(page: Page, html: string, css = ""): Promise<{ pdf: PDFDocument; bytes: Buffer }> {
   await page.emulateMedia({ media: "print" });
@@ -126,7 +140,6 @@ function faults(pdf: PDFDocument, alone: number): string[] {
   return out;
 }
 
-/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 /**
  * The table cells whose text runs out of the cell (print media at the 178 mm text width): a unit word wider than its column, an amount over its
  * neighbour. Cells whose text may wrap never overflow; this catches the ones held on one line.
@@ -141,10 +154,15 @@ async function overflowingCells(page: Page, html: string): Promise<string[]> {
     for (const td of document.querySelectorAll("table td, table th")) {
       if (td.scrollWidth > td.clientWidth + 1) out.push("cell overflows: " + td.textContent.trim().slice(0, 40));
     }
+    // anything wider than the text width (a transformed bar counts) makes Chromium shrink every page to fit, and the page's clip then shaves what sits
+    // on its right edge (portal-10 D-V7: the acceptance box's cut)
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) out.push("the document is wider than the page: " + root.scrollWidth + " > " + root.clientWidth);
     return out;
   })()`)) as string[];
 }
 
+/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 async function splitBlocks(page: Page, html: string, selectors: string[], css = ""): Promise<string[]> {
   await page.setContent(html, { waitUntil: "load" });
   const present: string[] = [];

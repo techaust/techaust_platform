@@ -19,48 +19,16 @@
 // The explanations live here, not in the CSS: the string is bundled into the jobs Worker as written (its byte ceiling).
 // T6 (07-ZE line 3): `.replaces-note`, from version 2, sits under the Document facts in the totals note's small muted style, set off by a
 // hairline so it reads as a statement about the whole document rather than a fifth fact, wrapping within the column.
-import { PDF_SYMBOL } from "../generated/assets.ts";
 import type { PdfView } from "../types.ts";
 import { PDF_COPY as C } from "./copy.ts";
+import { cssString, pageFooterCss } from "./parts.ts";
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). Built once per isolate. */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
-/** A CSS string literal: every character that could end the string, the rule or the style element is written as a hex escape. */
-export function cssString(s: string): string {
-  return `"${s.replace(/[\\"'\n\r\f<>&]/g, (c) => `\\${(c.codePointAt(0) as number).toString(16)} `)}"`;
-}
+export { cssString };
 
 /** The page footer of one document, in CSS page-margin boxes (every page): the symbol and the 07-P line on the left; the number and
  * version with "Page X of Y" on the right. */
 export function pageCss(view: PdfView): string {
-  const number = `${view.numberDisplay} v${view.version}`;
-  return `@page {
-  @bottom-left {
-    content: ${cssString(view.footer.brand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${number}   ${C.page.word} `)} counter(page) ${cssString(` ${C.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(view.footer.brand, `${view.numberDisplay} v${view.version}`, C.page);
 }
 
 export const TEMPLATE_CSS = `
@@ -246,21 +214,27 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
 .terms { font-size: var(--print-table); line-height: 1.45; }
 .terms__line { margin-bottom: 2.4mm; }
 
-/* ---- the acceptance box: an ink outline with the mark's 45° cut on its top-right corner ---- */
+/* ---- the acceptance box: an ink outline with the mark's 45° cut on its top-right corner ----
+   The outline is an inset shadow, not a border: Chromium prints a 0.4 mm border snapped to one CSS pixel (0.26 mm), so the sides came out lighter
+   than the 0.4 mm cut. The shadow and the cut's bar are both exactly 0.4 mm, on every side (portal-10 D-V7). The padding keeps the old border's pixel,
+   so nothing inside moves. */
 .accept {
   position: relative;
   margin-top: 3mm;
-  padding: 5mm 12mm 5mm 5mm;
-  border: 0.4mm solid var(--color-text);
+  padding: calc(5mm + 1px) calc(12mm + 1px) calc(5mm + 1px) calc(5mm + 1px);
+  box-shadow: inset 0 0 0 0.4mm var(--color-text);
   clip-path: polygon(0 0, calc(100% - 7mm) 0, 100% 7mm, 100% 100%, 0 100%);
   break-inside: avoid;
 }
+/* the cut: a 0.4 mm bar whose top edge lies on the clip's diagonal, so the clip leaves exactly its 0.4 mm inside the box. It ends just inside the corner
+   (7 mm × √2 is 9.9 mm): a bar reaching past the box made a proposal wider than the page, so Chromium shrank every page and the page's own clip shaved
+   the box's right side (portal-10 D-V7) */
 .accept::after {
   content: "";
   position: absolute;
-  top: -0.4mm;
-  left: calc(100% - 6.6mm);
-  width: 10.4mm;
+  top: 0;
+  left: calc(100% - 7mm);
+  width: 9.85mm;
   height: 0.4mm;
   background: var(--color-text);
   transform-origin: 0 0;
@@ -284,7 +258,9 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
 }
 
 /* ---- the proposal cover (06 §7.4: a full page) ---- */
-.cover { height: 262mm; display: flex; flex-direction: column; break-after: page; }
+/* At least the whole first page (the facts sit at its foot); a long cover (up to core's 6,000 characters) runs on over the next page instead of printing
+   over page 2, and its facts stay together after the text (portal-10 D-V1). */
+.cover { min-height: 262mm; display: flex; flex-direction: column; break-after: page; }
 .cover .masthead { margin-bottom: 0; }
 .cover__main { margin-top: 62mm; max-width: 140mm; }
 .cover__title {
@@ -305,6 +281,7 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
   column-gap: var(--print-gutter);
   padding-top: 5mm;
   border-top: 0.2mm solid var(--color-border);
+  break-inside: avoid;
 }
 .cover__for { grid-column: 1 / span 7; margin: 0; }
 .cover__for-label { display: block; }

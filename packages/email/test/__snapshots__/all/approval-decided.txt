@@ -2,6 +2,9 @@ Sample Owner has approved your request for Sample website rebuild v1.
 
 Note: Fine for this client.
 
-Open in admin: https://example.test/sample
+Open in admin:
+https://example.test/sample
 
+-- 
+You're receiving this because you're a member of TecHaust admin.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

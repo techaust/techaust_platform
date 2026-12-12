@@ -12,19 +12,20 @@
 //   - AU45: a refund that came back prints like the refund it reverses (the gateway's refund id as its number, 07-ZU U1 as its details), in the Credit
 //     column; the note that explains it (07-ZU U2) is printed once, first in the last lines and only when the statement has such a line, so it travels
 //     with the closing row and never stands alone on a page.
+//   - portal-10 ("statement-6"): "To" over the client (07-ZX X39); a balance in credit reads "{amount} (in credit)" with the words under the figure (X38);
+//     the amount due by age under the figures (X44), when the view has it; references wrap in the Document column (D-V2); the figures never run
+//     together, and the "Amount due" box moves under them when they are wide (D-V6).
 // Statements are capped at 200 entries (STATEMENT_PDF_MAX_ENTRIES), so the longest is about six pages.
 //
 // No logic beyond formatting: every value is a pre-formatted string of the view (the jobs Worker formats through core). Every dynamic string goes through
 // `esc`. Data-testids (tests and the visual suite): `opening`, `closing`, `amount-due`, `entry`, `returned-note`, `generated`, `rupee`, `currency-symbol`.
 import type { StatementKind } from "@techaust/core/statement";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_PRINT_CSS, PDF_SYMBOL, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
+import { PDF_PRINT_CSS, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
 import { STATEMENT_PDF_COPY as C } from "./copy.ts";
+import { amountHtml, DOCUMENT_CSP, logoHtml, pageFooterCss } from "./parts.ts";
 import { partsLine } from "./parts-line.ts";
-import { cssString, TEMPLATE_CSS } from "./styles.ts";
-
-/** The CSP of every document page (render.ts has the same): nothing external, inline styles only. */
-const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
+import { TEMPLATE_CSS } from "./styles.ts";
 
 /** What a line of the statement is: core `StatementKind` itself (review low 1, AU45; M6.5 `refund` a debit, AU45 `refund_returned` a credit). */
 export type StatementLineKind = StatementKind;
@@ -52,6 +53,11 @@ export type StatementLayoutView = {
   closing: string;
   /** The closing balance when it is above zero (07-V: "Amount due" only then), else null. */
   amountDue: string | null;
+  /**
+   * portal-10 (07-ZX X44): the amount due by age (0–30, 31–60, 61–90, over 90 days), formatted; null or absent when nothing is due or the view has no
+   * ageing. Opening, closing and entry balances in credit already read "{amount} (in credit)" (X38).
+   */
+  ageing?: readonly [string, string, string, string] | null;
   entries: readonly {
     date: string;
     number: string;
@@ -78,13 +84,13 @@ export type StatementLayoutView = {
 
 const p = (cls: string, text: string, attrs = "") => `<p class="${cls}"${attrs}>${esc(text)}</p>`;
 
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string): string {
-  const sign = value.includes("₹") ? "₹" : value.includes("$") ? "$" : null;
-  if (sign === null) return esc(value);
-  const at = value.indexOf(sign);
-  const testid = sign === "₹" ? "rupee" : "currency-symbol";
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
+/** The words a balance in credit ends with (07-ZX X38): printed on a line of their own under the amount, so the figure keeps its column. */
+const IN_CREDIT = C.inCredit("");
+
+/** A balance: the amount, then "(in credit)" on its own line when the client is in credit. */
+function balanceHtml(value: string, amount: (v: string) => string = esc): string {
+  if (!value.endsWith(IN_CREDIT)) return amount(value);
+  return `${amount(value.slice(0, -IN_CREDIT.length))}<span class="stm-in-credit">${esc(IN_CREDIT)}</span>`;
 }
 
 /**
@@ -97,30 +103,25 @@ export function detailsOf(kind: StatementLineKind, againstNumber: string | null)
   return C.kinds[kind];
 }
 
-function logoHtml(view: StatementLayoutView): string {
-  const logos = PDF_LOGOS as Record<string, string | undefined>;
-  return `<div class="masthead__logo">${logos[view.logo] ?? logos["logo-primary-color.svg"] ?? ""}</div>`;
-}
-
 function header(view: StatementLayoutView): string {
   const from = `<div class="party"><p class="label">${esc(C.from)}</p>${p("party__name", view.company.name)}${view.company.lines
     .map((l) => partsLine("party__line", l))
     .join("")}</div>`;
-  const to = `<div class="party">${p("party__name stm-client", view.client.name)}${view.client.lines
+  const to = `<div class="party"><p class="label">${esc(C.to)}</p>${p("party__name", view.client.name)}${view.client.lines
     .map((l) => partsLine("party__line", l))
     .join("")}</div>`;
   const doc = `<div class="party party--doc stm-doc">${p("stm-period", C.period(view.period.from, view.period.to), ' data-testid="period"')}${p(
     "stm-currency",
     C.currency(view.currency),
   )}</div>`;
-  return `<header class="masthead">${logoHtml(view)}<h1 class="masthead__title">${esc(C.title)}</h1></header>
+  return `<header class="masthead">${logoHtml(view.logo)}<h1 class="masthead__title">${esc(C.title)}</h1></header>
 <section class="parties" aria-label="${esc(C.title)}">${from}${to}${doc}</section>`;
 }
 
 /** The four figures, the closing one on the double rule; "Amount due" beside them only when something is owed. */
 function balances(view: StatementLayoutView): string {
   const fig = (label: string, value: string, cls: string, testid: string) =>
-    `<div class="stm-fig ${cls}"><dt>${esc(label)}</dt><dd data-testid="${testid}">${amountHtml(value)}</dd></div>`;
+    `<div class="stm-fig ${cls}"><dt>${esc(label)}</dt><dd data-testid="${testid}">${balanceHtml(value, (v) => `<span class="stm-fig__amt">${amountHtml(v)}</span>`)}</dd></div>`;
   const due = view.amountDue ? p("stm-due", C.amountDue(view.amountDue), ' data-testid="amount-due"') : "";
   return `<section class="stm-band"><dl class="stm-figs">${fig(C.opening, view.opening, "", "opening")}${fig(
     C.debits,
@@ -128,6 +129,17 @@ function balances(view: StatementLayoutView): string {
     "",
     "debits",
   )}${fig(C.credits, view.credits, "", "credits")}${fig(C.closing, view.closing, "stm-fig--closing", "closing")}</dl>${due}</section>`;
+}
+
+/** The amount due by age (07-ZX X44), under the figures: a heading and one row of four amounts. Only when the view has it. */
+function ageing(view: StatementLayoutView): string {
+  if (!view.ageing) return "";
+  const A = C.ageing;
+  const head = A.columns.map((c) => `<th scope="col" class="num">${esc(c)}</th>`).join("");
+  const cells = view.ageing.map((v) => `<td class="num">${amountHtml(v)}</td>`).join("");
+  return `<section class="stm-ageing" data-testid="ageing" aria-labelledby="stm-ageing-title"><h2 class="stm-ageing__title" id="stm-ageing-title">${esc(
+    A.heading,
+  )}</h2><table class="grid stm-ageing__table"><thead><tr>${head}</tr></thead><tbody><tr>${cells}</tr></tbody></table></section>`;
 }
 
 function ledger(view: StatementLayoutView): string {
@@ -139,13 +151,13 @@ function ledger(view: StatementLayoutView): string {
   )}${th("num c-bal", K.balance)}</tr>`;
   const cell = (v: string | null) => `<td class="num">${v === null ? "" : esc(v)}</td>`;
   const edge = (date: string, label: string, balance: string, cls: string) =>
-    `<tr class="${cls}"><td class="c-date">${esc(date)}</td><td></td><th scope="row" class="c-details">${esc(label)}</th><td class="num"></td><td class="num"></td><td class="num">${esc(balance)}</td></tr>`;
+    `<tr class="${cls}"><td class="c-date">${esc(date)}</td><td></td><th scope="row" class="c-details">${esc(label)}</th><td class="num"></td><td class="num"></td><td class="num">${balanceHtml(balance)}</td></tr>`;
   const rows = view.entries
     .map(
       (e) =>
         `<tr data-testid="entry"><td class="c-date">${esc(e.date)}</td><td class="c-doc">${esc(e.number)}</td><td class="c-details">${esc(
           detailsOf(e.kind, e.againstNumber),
-        )}</td>${cell(e.debit)}${cell(e.credit)}<td class="num">${esc(e.balance)}</td></tr>`,
+        )}</td>${cell(e.debit)}${cell(e.credit)}<td class="num">${balanceHtml(e.balance)}</td></tr>`,
     )
     .join("");
   return `<table class="grid stm-ledger"><thead>${head}</thead><tbody>${edge(view.period.from, C.opening, view.opening, "stm-edge")}${rows}${edge(
@@ -160,41 +172,14 @@ function ledger(view: StatementLayoutView): string {
 export function statementBody(view: StatementLayoutView): string {
   return `<div class="doc doc--statement">${header(view)}
 ${balances(view)}
+${ageing(view)}
 ${ledger(view)}
 <footer class="stm-foot">${view.returnedNote === null ? "" : p("stm-note", view.returnedNote, ' data-testid="returned-note"')}${p("stm-questions", C.questions(view.email))}${p("stm-generated", C.generatedOn(view.generatedOn), ' data-testid="generated"')}</footer></div>`;
 }
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
 /** The page footer of a statement: the symbol and the billing@ line on the left; the client's code with "Page X of Y" on the right. */
 export function statementPageCss(view: StatementLayoutView): string {
-  return `@page {
-  @bottom-left {
-    content: ${cssString(view.footerBrand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${view.clientCode}   ${C.page.word} `)} counter(page) ${cssString(` ${C.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(view.footerBrand, view.clientCode, C.page);
 }
 
 /**
@@ -203,7 +188,6 @@ export function statementPageCss(view: StatementLayoutView): string {
  */
 export const STATEMENT_CSS = `
 .doc--statement { font-size: var(--print-body); line-height: var(--print-body-leading); }
-.doc--statement .stm-client { margin-top: calc(var(--print-small) * 1.3 + 1.6mm); }
 .doc--statement .stm-doc { text-align: right; }
 .doc--statement .stm-period {
   margin: 0 0 1.2mm;
@@ -214,19 +198,21 @@ export const STATEMENT_CSS = `
 }
 .doc--statement .stm-currency { margin: 0; color: var(--color-text-muted); }
 
-/* the four figures, read across; the closing one on the double rule */
+/* the four figures, read across; the closing one on the double rule. Each column is at least as wide as its figure, so figures never run together;
+   when the four and the "Amount due" box can't share the line (crore-scale amounts), the box moves under them, still on the right (portal-10 D-V6). */
 .doc--statement .stm-band {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 6mm;
+  gap: 4mm 6mm;
   margin: 5mm 0 6mm;
   break-inside: avoid;
 }
 .doc--statement .stm-figs {
-  flex: 1;
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   column-gap: var(--print-gutter);
   margin: 0;
 }
@@ -239,7 +225,7 @@ export const STATEMENT_CSS = `
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
 }
-.doc--statement .stm-fig--closing dd {
+.doc--statement .stm-fig--closing .stm-fig__amt {
   display: inline-block;
   font-weight: 600;
   padding-bottom: 0.6mm;
@@ -247,7 +233,7 @@ export const STATEMENT_CSS = `
 }
 .doc--statement .stm-due {
   flex: none;
-  margin: 0;
+  margin: 0 0 0 auto;
   padding: 2mm 3.4mm;
   border: 0.3mm solid var(--color-text);
   font-size: var(--print-totals);
@@ -259,7 +245,8 @@ export const STATEMENT_CSS = `
 
 /* the ledger: Date · Document · Details · Debit · Credit · Balance */
 .doc--statement .stm-ledger .c-date { width: 19mm; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
-.doc--statement .stm-ledger .c-doc { width: 36mm; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+/* a reference wraps inside its column (bank UTRs of 22 characters, gateway ids of 27; portal-10 D-V2): never over Details */
+.doc--statement .stm-ledger .c-doc { width: 36mm; overflow-wrap: anywhere; font-variant-numeric: tabular-nums lining-nums; }
 .doc--statement .stm-ledger .c-details { overflow-wrap: anywhere; }
 .doc--statement .stm-ledger tbody th { font-weight: 400; border-bottom: 0.2mm solid var(--color-border); }
 .doc--statement .stm-ledger .c-amt { width: 26mm; }
@@ -274,6 +261,16 @@ export const STATEMENT_CSS = `
   border-top: 0.3mm solid var(--color-text);
   border-bottom: 0.9mm double var(--color-text);
 }
+
+/* "(in credit)" (07-ZX X38) under its amount, smaller, so the figure keeps its column */
+.doc--statement .stm-in-credit { display: block; font-size: var(--print-small); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; }
+.doc--statement .stm-fig .stm-in-credit { margin-top: 0.4mm; }
+
+/* the amount due by age (07-ZX X44): a heading and one row of four amounts, under the figures */
+.doc--statement .stm-ageing { margin: 0 0 6mm; break-inside: avoid; }
+.doc--statement .stm-ageing__title { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; }
+.doc--statement .stm-ageing__table th,
+.doc--statement .stm-ageing__table td { width: 25%; white-space: nowrap; }
 
 .doc--statement .stm-foot { margin-top: 6mm; font-size: var(--print-table); line-height: 1.4; break-inside: avoid; break-before: avoid; }
 .doc--statement .stm-foot p { margin: 0 0 1mm; }

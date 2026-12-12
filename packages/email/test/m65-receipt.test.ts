@@ -33,7 +33,7 @@ describe("receipt.sent [ADM-MAIL-01][ADM-PAY-09]", () => {
     const r = receiptSent(data("0"), opts);
     expect(r.text).toContain("You can download receipt TH/RCT/2627/0001 from your client portal.");
     expect(r.html).toContain(RECEIPT_PORTAL_BUTTON);
-    expect(r.text).toContain(`${RECEIPT_PORTAL_BUTTON}: https://portal.example.test/invoices`);
+    expect(r.text).toContain(`${RECEIPT_PORTAL_BUTTON}:\nhttps://portal.example.test/invoices`);
   });
 
   it("is marked until the owner approves 07-ZO", () => {

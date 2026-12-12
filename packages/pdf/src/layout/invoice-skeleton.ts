@@ -17,12 +17,11 @@
 // `markdownBlocks`. Data-testids kept from the proposal layout: `rupee`, `currency-symbol`, `total`, `integrity`; new: `reverse-charge`, `copy-label`,
 // `signature`, `signatory`.
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_SYMBOL } from "../generated/assets.ts";
 import type { InvoiceView, InvoiceViewLine } from "../invoice-types.ts";
 import { markdownBlocks } from "../markdown-html.ts";
 import { unitWord } from "./copy.ts";
 import { DESIGNED_INVOICE_TYPES, supplierLinesHtml, TAX_INVOICE_CSS, taxInvoiceBody } from "./invoice.ts";
-import { cssString } from "./styles.ts";
+import { amountHtml, logoHtml, pageFooterCss } from "./parts.ts";
 
 /** The skeleton's words: 07-R §6 where it has a line (PENDING the owner's word-for-word approval), the rest plain. The designer takes them over in phase 2. */
 export const INVOICE_COPY = {
@@ -61,28 +60,13 @@ export const INVOICE_COPY = {
   page: { word: "Page", of: "of" },
 } as const;
 
-const RUPEE = "₹";
 const p = (cls: string, text: string) => `<p class="${cls}">${esc(text)}</p>`;
-
-function logoHtml(view: InvoiceView): string {
-  const logos = PDF_LOGOS as Record<string, string | undefined>;
-  const svg = logos[view.logo] ?? logos["logo-primary-color.svg"] ?? "";
-  return `<div class="masthead__logo">${svg}</div>`;
-}
-
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string, testid: string | null): string {
-  const sign = value.includes(RUPEE) ? RUPEE : value.includes("$") ? "$" : null;
-  if (sign === null || testid === null) return esc(value);
-  const at = value.indexOf(sign);
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
 
 const isInr = (view: InvoiceView) => view.currency === "INR";
 const intra = (view: InvoiceView) => view.supplyType === "intra";
 
 function masthead(view: InvoiceView): string {
-  return `<header class="masthead">${logoHtml(view)}<h1 class="masthead__title">${esc(view.docLabel)}</h1></header>`;
+  return `<header class="masthead">${logoHtml(view.logo)}<h1 class="masthead__title">${esc(view.docLabel)}</h1></header>`;
 }
 
 function parties(view: InvoiceView): string {
@@ -186,9 +170,11 @@ function summaryTable(view: InvoiceView): string {
 
 function paymentBlock(view: InvoiceView): string {
   const P = INVOICE_COPY.payment;
-  const bank = view.bank
-    ? `<dl class="facts">${view.bank.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`
-    : "";
+  // the INR account only on an INR document (a USD one prints bank details only from its SWIFT block)
+  const bank =
+    view.bank && view.currency === "INR"
+      ? `<dl class="facts">${view.bank.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`
+      : "";
   return `<div class="block"><h3>${P.heading}</h3>${p("party__line", `${P.dueDate}: ${view.dueDate}`)}${bank}</div>`;
 }
 
@@ -226,35 +212,7 @@ ${signatoryBlock(view)}
 export const INVOICE_SKELETON_CSS = `.doc--invoice { font-size: var(--print-proposal-body); line-height: var(--print-proposal-leading); }
 ${TAX_INVOICE_CSS}`;
 
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
-
 /** The page footer of an invoice (CSS page-margin boxes, every page): the symbol and the footer line on the left; the number and "Page X of Y" on the right. */
 export function invoicePageCss(view: InvoiceView): string {
-  const C = INVOICE_COPY;
-  return `@page {
-  @bottom-left {
-    content: ${cssString(view.footer.brand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${view.numberDisplay}   ${C.page.word} `)} counter(page) ${cssString(` ${C.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(view.footer.brand, view.numberDisplay, INVOICE_COPY.page);
 }

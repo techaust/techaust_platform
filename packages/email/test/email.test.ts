@@ -53,9 +53,11 @@ describe("templates (docs/07 §8)", () => {
     );
     expect(r.subject).toBe("We've received your request (L-7K3Q9)");
     expect(r.text).toBe(
-      "Hi Asha, thanks for getting in touch about Discovery Sprint. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). Your reference: L-7K3Q9. — TecHaust Technologies\n\nTecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n",
+      // 07-ZX X35: no sign-off (the footer names the company); the footer after "-- " (D-V17)
+      "Hi Asha, thanks for getting in touch about Discovery Sprint. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). Your reference: L-7K3Q9.\n\n-- \nTecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n",
     );
     expect(r.html).not.toContain("pick a call time");
+    expect(r.html).not.toContain("— TecHaust Technologies");
   });
 
   it("acknowledgement: the cal link appears when set; visitor text is escaped in HTML", () => {
@@ -85,7 +87,7 @@ describe("templates (docs/07 §8)", () => {
     expect(r.subject).toBe("New lead L-7K3Q9: Fractional CTO Bcc: x@y.z · 1l-3l · IN");
     expect(r.subject).not.toMatch(/[\r\n]/);
     expect(r.text).not.toContain("Phone:");
-    expect(r.text).toContain("Open in admin: https://admin.example/");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example/");
   });
 
   it("renderEmail picks hello@ with Reply-To hello@ and rejects unknown templates", () => {
