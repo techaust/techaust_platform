@@ -1,4 +1,4 @@
-Hi Sample, here is payment request TH/INV/2627/0001 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will follow once payment is received or the work is delivered.
+Hi Sample, here is payment request TH/INV/2627/0001 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. Your client portal shows any other ways to pay. A tax invoice will follow once payment is received or the work is delivered.
 
 The payment request is attached as a PDF, and it's also in your client portal.
 

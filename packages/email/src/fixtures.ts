@@ -174,6 +174,9 @@ export function sampleData(
         sender_name: who.name,
         reason: template === "credit_note.sent" || template === "debit_note.sent" ? "Price correction" : "",
         parent_balance: template === "credit_note.sent" ? "₹10,000.00" : "",
+        paid: "",
+        settled: "",
+        bank: template === "credit_note.sent" ? "" : "1",
       };
       return template === "reminder.sent"
         ? { ...document, offset_days: "3", when: "after", kind: "invoice" }

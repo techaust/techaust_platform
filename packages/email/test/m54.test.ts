@@ -23,6 +23,9 @@ const doc = {
   sender_name: "Sample Owner",
   reason: "",
   parent_balance: "",
+  paid: "",
+  settled: "",
+  bank: "1",
 };
 
 /** The words of the HTML body, tags and entities out, spaces collapsed (to compare with the text twin). */
@@ -94,7 +97,7 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.from).toEqual(SENDERS.billing);
     expect(r.subject).toBe("Payment request TH/PRO/2627/0002: ₹23,600.00");
     expect(r.text).toContain(
-      `${M}Hi Asha, here is payment request TH/PRO/2627/0002 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will follow once payment is received or the work is delivered.`,
+      `${M}Hi Asha, here is payment request TH/PRO/2627/0002 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. Your client portal shows any other ways to pay. A tax invoice will follow once payment is received or the work is delivered.`,
     );
     expect(r.text).toContain(`${M}View payment request:\n`);
     const attached = renderEmail("proforma.sent", { ...doc, attached: "1" }, opts);
@@ -421,5 +424,53 @@ describe("every M5.4 template, with exactly the data the jobs Worker queues", ()
   it("a subject never carries a line break from the data", () => {
     const r = renderEmail("invoice.sent", { ...doc, number: "TH/INV\r\nBcc: x@example.test" }, opts);
     expect(r.subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("paid, settled and bank (07-ZX X29, X30, X45; the core contract of 2026-12-12)", () => {
+  it("X30: with sealed bank details, the bank sentence and the portal line; without, the portal line alone", () => {
+    const withBank = renderEmail("invoice.sent", doc, opts);
+    expect(withBank.text).toContain(
+      "You can pay by bank transfer; the bank details are on the invoice. Your client portal shows any other ways to pay.",
+    );
+    const noBank = renderEmail("invoice.sent", { ...doc, bank: "" }, opts);
+    expect(noBank.text).toContain("Your client portal shows the ways to pay.");
+    expect(noBank.text).not.toContain("bank transfer");
+    const pro = renderEmail("proforma.sent", { ...doc, bank: "1" }, opts);
+    expect(pro.text).toContain(
+      "the bank details are on the payment request. Your client portal shows any other ways to pay.",
+    );
+  });
+
+  it("X29: a paid invoice says paid and never due or how to pay", () => {
+    const r = renderEmail("invoice.sent", { ...doc, paid: "1", settled: "1", balance: "₹0.00" }, opts);
+    expect(r.subject).toBe("Invoice TH/INV/2627/0007 from TecHaust Technologies (paid)");
+    expect(r.text).toContain("issued on 5 Nov 2026 for the payment we received. Nothing is due on it.");
+    for (const t of [r.subject, r.text]) {
+      expect(t).not.toMatch(/due on 12|due 12|bank transfer|ways to pay/);
+    }
+  });
+
+  it("X45: settled by credit notes with nothing paid says nothing is due, never paid", () => {
+    const r = renderEmail("invoice.sent", { ...doc, paid: "", settled: "1", balance: "₹0.00" }, opts);
+    expect(r.subject).toBe("Invoice TH/INV/2627/0007 from TecHaust Technologies (nothing due)");
+    expect(r.text).toContain(
+      "issued on 5 Nov 2026. Our credit notes cover it in full, so nothing is due on it.",
+    );
+    expect(r.text).not.toMatch(/\(paid\)|payment we received|bank transfer|ways to pay/);
+  });
+
+  it("a settled payment request or debit note asks for no money", () => {
+    const pro = renderEmail("proforma.sent", { ...doc, settled: "1", paid: "1" }, opts);
+    expect(pro.text).not.toMatch(/bank transfer|ways to pay/);
+    expect(pro.text).toContain(
+      "A tax invoice will follow once payment is received or the work is delivered.",
+    );
+    const debit = renderEmail(
+      "debit_note.sent",
+      { ...doc, parent_number: "TH/INV/2627/0001", settled: "1", paid: "1" },
+      opts,
+    );
+    expect(debit.text).not.toContain("Please pay");
   });
 });
