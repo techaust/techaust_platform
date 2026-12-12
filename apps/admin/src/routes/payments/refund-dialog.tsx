@@ -20,8 +20,8 @@ import { CurrencyMark, describedWith, FormField, FormNote } from "../../componen
 import { Alert, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
-import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
-import { refundIdInvalidLine } from "../../lib/copy-zw.ts";
+import { gw, periodText, ZO_UI } from "../../lib/copy-zo.ts";
+import { refundIdInvalidLine, refundReviewLine } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { MODE_LABELS, moneyText, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
@@ -277,6 +277,11 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
     setAmount(m > 0 ? plainAmount(m, cur) : "");
   }
 
+  const parsed = moneyFrom(amount, cur);
+  const readBack = parsed.ok && parsed.minor > 0 ? moneyText(parsed.minor, cur) : null;
+  const wayWords = way === "gateway" ? gw(provider) : ZO_UI.wayManual.replace(/^By /, "");
+  const review = props.mode === "refund" && readBack ? refundReviewLine(readBack, wayWords) : null;
+
   async function submit() {
     const e: Record<string, string> = {};
     const m = moneyFrom(amount, cur);
@@ -518,6 +523,8 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
               label={chargeback ? ZO_UI.disputeAmountLabel : ZO_UI.amountLabel}
               hint={source !== "pending" && !chargeback ? ZO_UI.amountMost(moneyText(most, cur)) : undefined}
               error={errors.amount}
+              // admin-10 M7 (07-ZW S41): the amount read back as the admin writes money, as it is typed (the digits are easy to miscount)
+              status={readBack ?? undefined}
             >
               {(a) => (
                 <div className="money-in">
@@ -743,6 +750,8 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
           </>
         )}
       </div>
+      {/* admin-10 M7 (07-ZW S41, WCAG 3.3.4): what is about to be refunded, once more, before the final button */}
+      {!showNoteFirst && review && <p className="rf-review">{review}</p>}
       {!showNoteFirst && code.field}
       {failure && (
         <Notice tone="error" ref={refusal.ref}>

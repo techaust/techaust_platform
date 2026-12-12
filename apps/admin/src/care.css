@@ -782,6 +782,11 @@
   order: 3;
 }
 
+/* admin-10 L25: on a phone the reports come before the activity list, so they are never at the far end of a long page */
+.tile--reports {
+  order: 3;
+}
+
 .tile--activity {
   order: 4;
 }
@@ -917,6 +922,17 @@
 .mini-facts--row {
   grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
   gap: 0 var(--space-4);
+}
+
+/* admin-10 L25: the care tile's three counts always share one row (never two, then one under them); a label wraps inside its own third, and the
+   figures line up at the foot */
+.tile--care .mini-facts--row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--space-3);
+}
+
+.tile--care .mini-facts--row > div {
+  align-content: end;
 }
 
 .mini-facts--row > div {

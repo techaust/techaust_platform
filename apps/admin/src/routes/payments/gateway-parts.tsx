@@ -23,6 +23,7 @@ import { StatusPill } from "../../components/display.tsx";
 import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import {
   Alert,
+  ChevronDown,
   Clock,
   Copy,
   CreditCard,
@@ -357,6 +358,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         <details className="pay-link__earlier">
           <summary>
             {GW_UI.earlierLinks} <span className="tnum">({earlier.length})</span>
+            <ChevronDown size={16} />
           </summary>
           <ul className="pay-link__list">
             {earlier.map((l) => (
@@ -578,6 +580,7 @@ export function PayPalPayments(props: {
         <details className="pay-link__earlier">
           <summary>
             {ZN_UI.earlier} <span className="tnum">({earlier.length})</span>
+            <ChevronDown size={16} />
           </summary>
           <ul className="pay-link__list">
             {earlier.map((l) => (

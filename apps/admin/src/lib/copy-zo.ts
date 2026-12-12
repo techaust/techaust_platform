@@ -6,7 +6,7 @@
 import type { RefundOrigin, RefundReason, RefundStatus } from "@techaust/core/refunds";
 
 /** The gateway's name as the screens write it (manual: our bank transfer). */
-const gw = (provider: string): string =>
+export const gw = (provider: string): string =>
   provider === "stripe"
     ? "Stripe"
     : provider === "paypal"

@@ -42,7 +42,9 @@ import {
   noteIssuedToast,
   rateLine,
   reasonHint,
+  reasonLine,
   reasonsOf,
+  reasonText,
   taxToAddHint,
 } from "../../lib/notes.ts";
 import {
@@ -516,6 +518,12 @@ function NoteDialogBody(props: {
   ) : (
     <>
       <div className="dialog__body note-dialog__body note-confirm">
+        {/* admin-10 M6: the reason printed on the note is shown with what is signed off (07-T §1's "Reason: {reason}") */}
+        {form.reasonCode && (
+          <p className="note-preview__reason">
+            {reasonLine(reasonText({ code: form.reasonCode, text: form.reasonText }))}
+          </p>
+        )}
         {saved && <NotePreview kind={kind} parent={p} saved={saved} />}
         <p className="note-final">{NOTE_COPY.finalStatement}</p>
         {blockers.length > 0 && (

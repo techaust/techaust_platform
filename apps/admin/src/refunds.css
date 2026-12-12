@@ -35,7 +35,7 @@
 }
 
 /* the same inside a narrow Payments panel, where the refunds stack as cards too (payments.css, the pay-panel container) */
-@container pay-panel (max-width: 43.99rem) {
+@container pay-panel (max-width: 51.99rem) {
   .rf-lines .rf-lines__acts {
     grid-column: 1 / -1;
   }
@@ -447,4 +447,12 @@ a.rf-date {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+}
+
+/* admin-10 M7 (07-ZW S41): the refund said once more above the final button, in ink with a rule beside it, so it is read before the press */
+.rf-review {
+  margin: 0 var(--space-6) var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-border-control);
+  font-weight: 560;
 }

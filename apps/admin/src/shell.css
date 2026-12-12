@@ -534,7 +534,8 @@ body:has(.shell) {
   padding-inline: var(--space-10);
   background: var(--color-bg);
   border-color: var(--color-border-control);
-  /* admin-10 L26: a narrow bar ends the placeholder with an ellipsis, never mid-word */
+  /* admin-10 L26: a narrow bar ends the placeholder with an ellipsis, never mid-word, and clear of the shortcut's key ("Ctrl K") */
+  padding-inline-end: calc(var(--space-3) + 3.75rem);
   text-overflow: ellipsis;
 }
 
@@ -3349,4 +3350,22 @@ table.diff__table td.diff__arrow {
 
 .settings__body .dtable__table thead th {
   position: static;
+}
+
+/* ---------- S-M2: Your account › Password (routes/account-password.tsx) ----------
+   The three fields at a readable measure, one under the other (a password is never side by side with its repeat), the button under them. */
+.pw-change {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 28rem;
+}
+
+.pw-change .field {
+  margin: 0;
+}
+
+.pw-change__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
