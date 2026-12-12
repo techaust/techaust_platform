@@ -4,9 +4,11 @@
 // call early shows up. The dry run never throws, writes nothing anywhere, logs nothing, counts no request and sets no first-run mark.
 
 import { firstRun } from "@techaust/auth";
+import { isUuidV7 } from "@techaust/core/ids";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, nextRequestNumber, requestFacts } from "./app.ts";
+import { type Ctx, newId, warmId } from "./context.ts";
 import { forwardRoutes } from "./forward.ts";
 import { transportOf } from "./gateway/config.ts";
 import { ROUTES } from "./guard.ts";
@@ -156,6 +158,8 @@ describe("the start-up dry run [CPU warm-up (b)1]", () => {
       [
         "POST /invoices/:id/issue 409",
         "GET /invoices/:id 200",
+        "PATCH /invoices/:id 200",
+        "POST /invoices/:id/advance-invoice 201",
         "GET /dashboard 200",
         "GET /invoices 200",
         "GET /approvals 200",
@@ -170,11 +174,19 @@ describe("the start-up dry run [CPU warm-up (b)1]", () => {
       ]
     `);
     // Fix round decision 1c: the issue call carries a content hash that is not the draft's, so it reads, recomputes the invoice and answers 409
-    // `content_changed` before its first new id; PATCH and the advance invoice are not dry-run (they would reach a new id). No refused operation at all.
+    // `content_changed` before its first new id. admin-10 F5 (NFR-3): PATCH and the advance invoice are dry-run too, their new ids from the warm request's
+    // counter (context.ts `newId`), so both run to their answers (200, 201) and their batch reaches the made-up D1. No refused operation at all.
     // The fourth admin Worker (brief D.7): finance's "Try again" answers 200 through the made-up env's ADMIN_ADVANCE stub, which never calls out.
     // M7.3 C8 (changed on purpose): "All payments" (`payments_received`) joins finance's dry run.
-    expect([invoices.count, finance.count]).toEqual([4, 4]);
+    expect([invoices.count, finance.count]).toEqual([6, 4]);
     expect(invoices.refused + finance.refused).toBe(0);
+    // admin-10 F5: each write call put its own batch to the made-up D1 (the document's update, the advance's issue), every id in it a made-up counter id.
+    const writes = (call: string) =>
+      (invoices.statements[call] ?? []).filter((x) => !x.read).map((x) => x.sql);
+    expect(writes("PATCH /invoices/:id").some((q) => /^UPDATE documents SET /.test(q))).toBe(true);
+    expect(
+      writes("POST /invoices/:id/advance-invoice").some((q) => /\bINSERT INTO advance_receipts\b/.test(q)),
+    ).toBe(true);
   });
 
   it("the API Worker's hot routes answer on the made-up rows", async () => {
@@ -266,7 +278,7 @@ describe("the start-up dry run [CPU warm-up (b)1]", () => {
       FRONT_WARM_SECRETS,
       late,
     );
-    expect([invoices.count, finance.count, api.count, front.count]).toEqual([4, 4, 5, 9]);
+    expect([invoices.count, finance.count, api.count, front.count]).toEqual([6, 4, 5, 9]);
     expect(invoices.refused + finance.refused + api.refused + front.refused).toBe(0);
   });
 
@@ -279,6 +291,25 @@ describe("the start-up dry run [CPU warm-up (b)1]", () => {
     expect(real.rid).toBe("ray-2");
     expect(real.iso).not.toBe("warm");
     expect(requestFacts(false, undefined).rid).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("newId: a UUIDv7 in a real request, the request's next made-up counter id in a warm one, never a random value (admin-10 F5)", async () => {
+    const ctxOf = (warm: boolean) => {
+      const vars: Record<string, unknown> = warm ? { warm } : {};
+      return {
+        var: vars,
+        set: (k: string, v: unknown) => {
+          vars[k] = v;
+        },
+      } as unknown as Ctx;
+    };
+    expect(isUuidV7(newId(ctxOf(false)))).toBe(true);
+    const warm = ctxOf(true);
+    const before = refusals;
+    const ids = await atGlobalScope(async () => [newId(warm), newId(warm), newId(ctxOf(true))]);
+    expect(ids).toEqual([warmId(1), warmId(2), warmId(1)]);
+    expect(ids.every(isUuidV7)).toBe(true);
+    expect(refusals).toBe(before);
   });
 
   // Early check 2: a fixture gone stale (a hot route's SQL changed and `node scripts/cpu-probe.mjs --write-fixtures` was not re-run) must fail here, not

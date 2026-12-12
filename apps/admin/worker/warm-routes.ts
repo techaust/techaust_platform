@@ -8,8 +8,9 @@
 // Global scope refuses a Request with a body, a Response with a body, random values, timers and I/O, so a warm call is a bodiless Request whose JSON is handed
 // to Hono's body cache, `c.json` answers without a body, and a step that needs a random value (a new id) would end that call there (silently). Since the fix
 // round (early check finding 1) no call reaches one: each refusal cost workerd about 12 ms of start-up, so the issue call is sent to refuse (409
-// `content_changed`) after its recompute, and the calls that would only stop at a new id (TOTP, PATCH, the advance invoice) are not dry-run; a test counts
-// the refusals (warm-routes.test.ts). Nothing is stored, sent or logged, no request is counted and no `f: 1` first-run mark is set (app.ts). Never throws: each call
+// `content_changed`) after its recompute, and TOTP (its session needs random values) is not dry-run; a test counts the refusals (warm-routes.test.ts).
+// Since admin-10 F5 (NFR-3) a write route's new ids come from `newId` (context.ts), which in a warm request is a made-up counter id, so the invoice save
+// (PATCH) and the invoice for a payment received run to their answers here, their batches answered by the made-up D1 and dropped. Nothing is stored, sent or logged, no request is counted and no `f: 1` first-run mark is set (app.ts). Never throws: each call
 // is caught, and the result is the number of calls that answered below 400 (a test pins it under global-scope rules, warm-routes.test.ts).
 
 // The made-up D1, its answer book's types and key, and the start-up probe's hook are shared with the portal's dry run (M7.5 L39): @techaust/db/warm.
@@ -23,6 +24,7 @@ import {
   warmDb,
 } from "@techaust/db/warm";
 import { type App, warmBodies } from "./app.ts";
+import { warmId } from "./context.ts";
 
 export {
   exposeToStartupProbe,
@@ -53,7 +55,7 @@ const advanceAnswers = { issueGatewayAdvance: async () => ({ result: "issued" as
 /** Made-up ids in UUIDv7 form from a counter (`00000000-0000-7000-8000-000000000001`, …): global scope refuses random values (warm-rpc.ts, warm-advance.ts). */
 export function warmIds(): () => string {
   let n = 0;
-  return () => `00000000-0000-7000-8000-${(++n).toString(16).padStart(12, "0")}`;
+  return () => warmId(++n);
 }
 
 /**

@@ -51,6 +51,8 @@ export type Vars = {
   accessDone?: boolean;
   /** M7.2: the start-up dry run's app (createApp `warm`): a handler draws no random value (global scope refuses one). */
   warm?: boolean;
+  /** admin-10 F5: how many made-up ids `newId` has handed out in this warm request (the warm app's only id source). */
+  warmIdCount?: number;
 };
 
 export type AppEnv = { Bindings: Env; Variables: Vars };
@@ -89,6 +91,21 @@ export const err = (
     status,
   );
 
+/** The n-th made-up id of a start-up dry run, in UUIDv7 form (`00000000-0000-7000-8000-000000000001`, …): global scope refuses random values. */
+export const warmId = (n: number): string => `00000000-0000-7000-8000-${n.toString(16).padStart(12, "0")}`;
+
+/**
+ * A new row id (admin-10 F5, NFR-3): a UUIDv7, except in the start-up dry run's warm app (createApp `warm`), where it is the request's next made-up counter
+ * id (`warmId`), so a write route (the invoice save, the invoice for a payment received) runs to its answer at start-up instead of stopping at a refused
+ * random value. A warm request's writes go to the made-up D1 and are dropped (warm-routes.ts); a real request never has `warm` set.
+ */
+export function newId(c: Ctx): string {
+  if (c.var.warm !== true) return uuidv7();
+  const n = (c.var.warmIdCount ?? 0) + 1;
+  c.set("warmIdCount", n);
+  return warmId(n);
+}
+
 /** Who and where, for audit and access rows. */
 export const requestInfo = (c: Ctx) => ({ requestId: c.var.rid, ip: c.var.ip, ua: c.var.ua });
 
@@ -99,6 +116,8 @@ export const geo = (c: Ctx) => {
 };
 
 export const accessEntry = (c: Ctx, status: number, actorId?: string | null): AccessEntry => ({
+  // A warm request's access row (it reaches the made-up D1 only, inside `mutate`'s batch) takes a made-up id; a real one lets the writer draw a UUIDv7.
+  ...(c.var.warm === true ? { id: newId(c) } : {}),
   ...requestInfo(c),
   actorId: actorId ?? c.var.user?.id ?? null,
   method: c.req.method,
@@ -159,7 +178,7 @@ export type Mutation = {
 export async function mutate(c: Ctx, m: Mutation): Promise<boolean> {
   const db = c.env.DB;
   const user = c.var.user as Actor;
-  const auditId = uuidv7();
+  const auditId = newId(c);
   const stmts: D1PreparedStatement[] = [];
   if (c.var.touch) stmts.push(c.var.touch);
   const g = guardSql({ auditId });
