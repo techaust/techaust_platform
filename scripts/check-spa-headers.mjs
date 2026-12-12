@@ -137,7 +137,8 @@ export function checkSpaHeaders(app, text) {
   // sign-in while the build stayed green (FX-2 review, finding 5).
   const turnstile = "https://challenges.cloudflare.com";
   for (const dir of ["script-src", "frame-src"])
-    if (!(csp[dir] ?? []).includes(turnstile))
+    // Exact source tokens (parseCsp splits on whitespace), never a substring test of a URL (CodeQL js/incomplete-url-substring-sanitization).
+    if (!(csp[dir] ?? []).some((source) => source === turnstile))
       problems.push(p(`CSP ${dir} must list ${turnstile} (the Turnstile widget at sign-in)`));
   const all = Object.values(csp).flat();
   for (const bad of FORBIDDEN_SOURCES[app] ?? [])
