@@ -15,6 +15,7 @@ import {
   type DeedSchedules,
   type DeedSnapshot,
   type DeedText,
+  deedSchedulesEditable,
   deedSignatureLine,
   deedSnapshotJson,
   deedSnapshotOf,
@@ -521,7 +522,9 @@ function deedView(c: Ctx, b: Bundle) {
       reason: h.cancel_reason,
     })),
     can: {
-      editSchedules: d?.status === "draft" && !anonymised && can("deeds.editSchedules"),
+      // code stream Q3: core's rule, not a second copy of it
+      editSchedules:
+        d !== null && deedSchedulesEditable(d.status) && !anonymised && can("deeds.editSchedules"),
       finalise: d?.status === "draft" && !anonymised && can("deeds.finalise"),
       uploadSigned: d?.status === "final" && !anonymised && can("deeds.uploadSigned"),
       cancel: d?.status === "draft" && can("deeds.cancel"),

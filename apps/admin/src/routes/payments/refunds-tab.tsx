@@ -3,7 +3,7 @@
 // the gateway's dashboard, "Record lost dispute" for a chargeback, L7, L40), with the invoice's ledger read first so the dialog knows what the payment holds.
 import "../../refunds.css";
 import type { Role } from "@techaust/core/permissions";
-import type { RefundStatus } from "@techaust/core/refunds";
+import { REFUND_STATUSES, type RefundStatus } from "@techaust/core/refunds";
 import { useState } from "react";
 import { Link } from "react-router";
 import { paymentsApi, type ReviewItem } from "../../api.ts";
@@ -27,7 +27,8 @@ import { isOpen, needsInr, RefundActions, RefundInrButton, RefundState } from ".
 /** The IST day of a moment (UTC ms). */
 const istDay = (ms: number) => new Date(ms + 19_800_000).toISOString().slice(0, 10);
 
-const STATES: RefundStatus[] = ["requested", "processing", "succeeded", "failed"];
+// code stream Q3: core's list, not a second copy of it
+const STATES: readonly RefundStatus[] = REFUND_STATUSES;
 
 export function RefundsTab(props: { role: Role }) {
   const toast = useToast();
