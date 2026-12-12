@@ -436,7 +436,8 @@ export function spaFirstVisits(html, readBytes, { layout = null, landing }) {
   if (paths.length === 0)
     problems.push("index.html names no script: the SPA's first visit could not be measured");
   for (const p of missing) problems.push(`${p} could not be read`);
-  const readable = (p) => !missing.includes(p);
+  const missed = new Set(missing);
+  const readable = (p) => !missed.has(p);
   const entryFiles = new Set([...staticClosure(paths, graph)].filter(readable));
   // Route chunks are the import() targets of the entry (and, below, of the layout); an import() a route makes later (a password-strength dictionary, a CSV
   // builder) loads when that screen asks for it, not on the visit, so it is listed in `onDemand`, never gated.
@@ -465,9 +466,8 @@ export function spaFirstVisits(html, readBytes, { layout = null, landing }) {
   const layoutBytes = sum(layoutFiles);
   const loaded = (p) => entryFiles.has(p) || layoutFiles.has(p);
   const extraOf = (file) => [...staticClosure([file], graph)].filter((p) => readable(p) && !loaded(p));
-  const routeFiles = [...new Set([...chunks, ...targetsOf(layoutFiles)])].filter(
-    (p) => p !== layoutFile && !loaded(p),
-  );
+  // The layout chunk is in layoutFiles, so `loaded` leaves it out of the routes and the on-demand list.
+  const routeFiles = [...new Set([...chunks, ...targetsOf(layoutFiles)])].filter((p) => !loaded(p));
   const routes = routeFiles
     .map((file) => {
       const adds = extraOf(file);
@@ -482,9 +482,8 @@ export function spaFirstVisits(html, readBytes, { layout = null, landing }) {
     })
     .sort((a, b) => b.total - a.total || a.file.localeCompare(b.file));
   const routeSet = new Set(routeFiles);
-  const onDemand = [...graph.keys()]
-    .filter((p) => readable(p) && !loaded(p) && !routeSet.has(p) && p !== layoutFile)
-    .filter((p) => [...graph.values()].some((n) => n.dynamic.includes(p)))
+  const onDemand = targetsOf(graph.keys())
+    .filter((p) => !loaded(p) && !routeSet.has(p))
     .map((file) => ({ file, gzipBytes: sum(extraOf(file)) }))
     .sort((a, b) => b.gzipBytes - a.gzipBytes || a.file.localeCompare(b.file));
   const landingFile = named(landing, "landing");
