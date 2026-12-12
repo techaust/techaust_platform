@@ -179,6 +179,6 @@ No single scale clears both home 412 and /delivery-policy 375; the home CTA row 
 - `build:tokens` and `build:fonts` re-run after formatting: no diff.
 - `bash tools/heavy.sh --log perf10-web-build pnpm --filter @techaust/web build`: ok (dist checks pass; the new faces are in the site CSS).
 - Keyboard pass on home at 375 px: skip link, logo, Menu, both CTAs, currency switch, each with a 2 px solid outline; no console errors (except `/api/geo` 404, absent on a static server).
-- `bash tools/heavy.sh --log perf10-check pnpm check`: ok. `pnpm lint`: see the last line of the reply.
+- `bash tools/heavy.sh --log perf10-check pnpm check`: ok. `pnpm lint` (final): exit 0, 14 warnings and 3 infos, none in `packages/ui`.
 
 **Not verified:** CLS on a real Android phone or Apple device; whether Chrome on Android 12+ (variable system Roboto) matches `local("Roboto")` or `local("Roboto-Regular")`; Safari's `local()` matching of "Helvetica Neue" (Apple platforms also ship Arial, which comes first in the stack, so they most likely keep the Arial faces).
