@@ -41,9 +41,11 @@ import {
   refusalOf,
   VIEW_SQL,
 } from "./offer-sql.ts";
+import { type AnyScope, bound } from "./scope.ts";
 
 export type Principal = {
-  clientId: string;
+  /** The organisation: the session's `ClientScope` or the link's `LinkScope` (P-S2: every statement binds `?1` from it). */
+  scope: AnyScope;
   contactId: string;
   /** The session id (hash) on a signed-in route; null on a link. */
   sessionId: string | null;
@@ -55,20 +57,6 @@ export type Principal = {
 
 /** What turns the stored snapshot text into the client's view (the PDF's `toPdfView`); injected, wired to `@techaust/pdf/view` in stage B. */
 export type OfferViewer = (snapshotText: string) => unknown;
-
-const SCOPED = /\bclient_id\s*=\s*\?1(?!\d)/;
-const HIGHEST = /\?(\d+)/g;
-
-/**
- * A statement for one organisation: `all[0]` is the client id (`?1`), `all[1..]` are `?2...`. The SQL must say `client_id = ?1`.
- * D1 wants exactly as many values as the highest placeholder, so the list is cut there: one shared list serves every statement.
- */
-export function bound(db: D1Database, sql: string, all: readonly unknown[]): D1PreparedStatement {
-  if (!SCOPED.test(sql)) throw new Error("a client-scoped query must say `client_id = ?1`");
-  let max = 0;
-  for (const m of sql.matchAll(HIGHEST)) max = Math.max(max, Number(m[1]));
-  return db.prepare(sql).bind(...all.slice(0, max));
-}
 
 /** 409 and 404 bodies carry the code and any extra fields the SPA needs (`latestId`, who accepted and when). */
 export function refuse(c: Ctx, r: Refusal) {
@@ -99,7 +87,7 @@ export async function listOffers(c: Ctx, p: Principal, limit: number, after: str
   const sentAt = at !== null && /^\d{1,15}$/.test(at ?? "") ? Number(at) : null;
   const take = Math.min(Math.max(limit, 1), 50);
   const rows = (
-    await bound(c.env.DB, LIST_SQL, [p.clientId, sentAt, sentAt === null ? null : (id ?? ""), take + 1]).all<{
+    await bound(c.env.DB, p.scope, LIST_SQL, [sentAt, sentAt === null ? null : (id ?? ""), take + 1]).all<{
       id: string;
       type: string;
       title: string | null;
@@ -164,12 +152,12 @@ export async function loadOffer(
   docId: string,
 ): Promise<{ body: OfferAnswer; viewWrites: D1PreparedStatement[]; viewAuditId: string | null } | null> {
   const db = c.env.DB;
-  const all = [p.clientId, docId];
+  const all = [docId];
   const [doc, acc, cert, latest] = await db.batch([
-    bound(db, DOC_SQL, all),
-    bound(db, ACCEPTANCE_SQL, all),
-    bound(db, CERTIFICATE_SQL, all),
-    bound(db, LATEST_SQL, all),
+    bound(db, p.scope, DOC_SQL, all),
+    bound(db, p.scope, ACCEPTANCE_SQL, all),
+    bound(db, p.scope, CERTIFICATE_SQL, all),
+    bound(db, p.scope, LATEST_SQL, all),
   ]);
   const d = doc?.results[0] as DocRow | undefined;
   if (!d || d.pdf_sha256 === null) return null;
@@ -225,7 +213,7 @@ export async function loadOffer(
   const viewWrites =
     viewAuditId !== null
       ? [
-          bound(db, VIEW_SQL, [p.clientId, d.id, now, todayIst(now)]),
+          bound(db, p.scope, VIEW_SQL, [d.id, now, todayIst(now)]),
           auditStmt(
             db,
             {
@@ -282,7 +270,7 @@ export async function streamPdf(
 
 /** The PDF of an offer of this organisation: 404 when it is not theirs, 409 `pdf_pending` while there is none. */
 export async function pdfDownload(c: Ctx, p: Principal, docId: string): Promise<Response> {
-  const row = await bound(c.env.DB, KEYS_SQL, [p.clientId, docId, p.group]).first<{
+  const row = await bound(c.env.DB, p.scope, KEYS_SQL, [docId, p.group]).first<{
     pdf_r2_key: string | null;
     number_display: string | null;
     version: number;
@@ -296,8 +284,8 @@ export async function pdfDownload(c: Ctx, p: Principal, docId: string): Promise<
 export async function certificateDownload(c: Ctx, p: Principal, docId: string): Promise<Response> {
   const db = c.env.DB;
   const [cert, acc] = await db.batch([
-    bound(db, CERT_KEY_SQL, [p.clientId, docId, p.group]),
-    bound(db, HAS_ACCEPTANCE_SQL, [p.clientId, docId, p.group]),
+    bound(db, p.scope, CERT_KEY_SQL, [docId, p.group]),
+    bound(db, p.scope, HAS_ACCEPTANCE_SQL, [docId, p.group]),
   ]);
   const row = cert?.results[0] as
     | { r2_key: string; number_display: string | null; version: number }
@@ -324,7 +312,7 @@ export type DecisionResult =
 const facts = (c: Ctx) => ({ ip: c.var.ip, ua: c.var.ua, country: countryOf(c.req.raw), rid: c.var.rid });
 
 async function reread(c: Ctx, p: Principal, docId: string): Promise<Reread | null> {
-  return (await bound(c.env.DB, REREAD_SQL, [p.clientId, docId, p.group]).first<Reread>()) ?? null;
+  return (await bound(c.env.DB, p.scope, REREAD_SQL, [docId, p.group]).first<Reread>()) ?? null;
 }
 
 async function sendQueued(c: Ctx, queue: "PDF_QUEUE" | "EMAIL_QUEUE", message: unknown) {
@@ -356,7 +344,7 @@ export async function acceptOffer(
   typedName: string,
 ): Promise<DecisionResult> {
   const db = c.env.DB;
-  const pre = await bound(db, PRE_SQL, [p.clientId, docId, p.group, p.contactId]).first<{
+  const pre = await bound(db, p.scope, PRE_SQL, [docId, p.group, p.contactId]).first<{
     version_group_id: string;
     version: number;
   }>();
@@ -367,7 +355,6 @@ export async function acceptOffer(
   const f = facts(c);
   const via = p.link ? "link" : "session";
   const all = [
-    p.clientId,
     docId,
     p.contactId,
     t,
@@ -390,9 +377,9 @@ export async function acceptOffer(
   let results: D1Result[] | null;
   try {
     results = await db.batch([
-      bound(db, ACCEPT_INSERT_SQL, all),
-      bound(db, ACCEPT_UPDATE_SQL, all),
-      bound(db, ACCEPT_AUDIT_SQL, all),
+      bound(db, p.scope, ACCEPT_INSERT_SQL, all),
+      bound(db, p.scope, ACCEPT_UPDATE_SQL, all),
+      bound(db, p.scope, ACCEPT_AUDIT_SQL, all),
       ...proposalEventStatements(db, pre.version_group_id, "proposal_accepted", t, guard),
     ]);
   } catch (e) {
@@ -441,7 +428,7 @@ export async function declineOffer(
   note: string | null,
 ): Promise<DecisionResult> {
   const db = c.env.DB;
-  const pre = await bound(db, PRE_SQL, [p.clientId, docId, p.group, p.contactId]).first<{
+  const pre = await bound(db, p.scope, PRE_SQL, [docId, p.group, p.contactId]).first<{
     version_group_id: string;
     contact_name: string | null;
   }>();
@@ -451,7 +438,6 @@ export async function declineOffer(
   const f = facts(c);
   const auditId = uuidv7();
   const all = [
-    p.clientId,
     docId,
     p.contactId,
     t,
@@ -475,8 +461,8 @@ export async function declineOffer(
     params: [auditId],
   };
   const results = await db.batch([
-    bound(db, DECLINE_UPDATE_SQL, all),
-    bound(db, DECLINE_AUDIT_SQL, all),
+    bound(db, p.scope, DECLINE_UPDATE_SQL, all),
+    bound(db, p.scope, DECLINE_AUDIT_SQL, all),
     ...proposalEventStatements(
       db,
       pre.version_group_id,

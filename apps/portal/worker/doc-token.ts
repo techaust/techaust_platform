@@ -58,6 +58,7 @@ import {
 import { streamPdf } from "./offer-core.ts";
 import { pdfFileName } from "./offer-sql.ts";
 import { createLink, payAnswer, payTokenBody, providerOf } from "./pay.ts";
+import { bound, issueLinkScope, type LinkScope } from "./scope.ts";
 import { json } from "./validate.ts";
 
 /** Document types a link may open: the whole invoice family (LD62; a receipt is M6). */
@@ -143,7 +144,8 @@ const linkLiveGuard = (documentId: string, clientId: string, hash: string, now: 
 });
 
 export type Found = SummaryRow & { link_contact_id: string; link_client_id: string; view_pay_live: number };
-export type Opened = { doc: Found; failKey: string; hash: string };
+/** `scope`: the link's client and contact (P-S2), issued once the link row was read live; every later statement binds `?1` from it. */
+export type Opened = { doc: Found; failKey: string; hash: string; scope: LinkScope };
 
 /**
  * The address lock and the link in ONE batch: a Response (429 or 404) or the live document the link opens. A wrong or unknown token is the 404 and counts on
@@ -177,7 +179,13 @@ export async function open(c: Ctx, token: string): Promise<Opened | Response> {
     await db.batch([accessStmt(db, accessEntry(c, 404, doc.link_contact_id))]);
     return err(c, NOT_FOUND, 404);
   }
-  return { doc, failKey, hash };
+  const scope = issueLinkScope({
+    client_id: doc.link_client_id,
+    contact_id: doc.link_contact_id,
+    token_hash: hash,
+    group: null,
+  });
+  return { doc, failKey, hash, scope };
 }
 
 export const docToken = new Hono<AppEnv>()
@@ -185,7 +193,7 @@ export const docToken = new Hono<AppEnv>()
     const { token } = c.req.valid("json");
     const o = await open(c, token);
     if (o instanceof Response) return o;
-    const { doc, hash } = o;
+    const { doc, hash, scope } = o;
     const db = c.env.DB;
     const t = Date.now();
     c.set("accessDone", true);
@@ -194,14 +202,14 @@ export const docToken = new Hono<AppEnv>()
     // the access row (both written only while the link is still live). The answer is served only from the re-read: a void, a revoke or a lost access
     // between `open()` and this batch answers the 404 (the link was valid when checked, so no `p:fail:` count) with one 404 access row.
     const throttle = auditThrottle(doc.id, doc.link_contact_id, t);
-    const live = linkLiveGuard(doc.id, doc.link_client_id, hash, t);
+    const live = linkLiveGuard(doc.id, scope.clientId, hash, t);
     const [, again, lines, credits, online] = await db.batch([
-      db.prepare(LINK_VIEW_SQL).bind(doc.link_client_id, doc.id, t, hash),
-      db.prepare(DOC_REREAD_SQL).bind(doc.link_client_id, doc.id, hash, t),
-      db.prepare(LINES_SQL).bind(doc.link_client_id, doc.id),
-      db.prepare(CREDIT_NOTES_SQL).bind(doc.link_client_id, doc.id),
+      bound(db, scope, LINK_VIEW_SQL, [doc.id, t, hash]),
+      bound(db, scope, DOC_REREAD_SQL, [doc.id, hash, t]),
+      bound(db, scope, LINES_SQL, [doc.id]),
+      bound(db, scope, CREDIT_NOTES_SQL, [doc.id]),
       // M6.2: the Pay now block, bound to the link's client.
-      db.prepare(ONLINE_SQL).bind(doc.link_client_id, doc.id, t),
+      bound(db, scope, ONLINE_SQL, [doc.id, t]),
       auditStmt(
         db,
         {
@@ -243,7 +251,7 @@ export const docToken = new Hono<AppEnv>()
     const provider = providerOf(o.doc.currency, asked);
     const r = await createLink(c.env, {
       provider,
-      clientId: o.doc.link_client_id,
+      clientId: o.scope.clientId,
       contactId: null,
       tokenHash: await tokenHash(token),
       documentId: o.doc.id,
@@ -270,16 +278,16 @@ export const docToken = new Hono<AppEnv>()
     // Review L1: the state is read again in the batch that writes the view, and the access row of a served (or pending) PDF is written only while the
     // document is still open (the same `openSql` as the check below). A withdrawal or a void that landed after `open()` answers as the document now is,
     // without reading R2: 409 `withdrawn` for a withdrawn proforma, else the 404. The link was valid when checked, so neither counts toward `p:fail:`.
-    const hash = await tokenHash(token);
+    const { hash, scope } = o;
     const at = Date.now();
     const [state] = await db.batch([
-      db.prepare(PDF_STATE_SQL).bind(doc.link_client_id, doc.id, hash, at),
-      db.prepare(LINK_VIEW_PDF_SQL).bind(doc.link_client_id, doc.id, at, hash),
+      bound(db, scope, PDF_STATE_SQL, [doc.id, hash, at]),
+      bound(db, scope, LINK_VIEW_PDF_SQL, [doc.id, at, hash]),
       // The access row of a served PDF, written only while the document is open, its PDF stored and the link live; any other outcome writes its own below.
       accessStmt(db, accessEntry(c, 200, doc.link_contact_id), {
         sql: (n) =>
           `EXISTS (SELECT 1 FROM documents d WHERE d.id = ?${n} AND d.client_id = ?${n + 1} AND ${openSql("d")} AND d.pdf_r2_key IS NOT NULL AND ${linkLiveSql(`?${n + 2}`, `?${n + 3}`)})`,
-        params: [doc.id, doc.link_client_id, hash, at],
+        params: [doc.id, scope.clientId, hash, at],
       }),
     ]);
     const now = state?.results[0] as PdfState | undefined;

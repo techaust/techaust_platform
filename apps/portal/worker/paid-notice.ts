@@ -22,9 +22,8 @@ import { Hono } from "hono/tiny";
 import { type AppEnv, accessEntry, type Ctx, err, NOT_FOUND, requestInfo } from "./context.ts";
 import { linkLiveSql, open } from "./doc-token.ts";
 import { openOrWithdrawnSql, TYPES_SQL } from "./invoice-summary.ts";
-import { bound } from "./offer-core.ts";
 import { alertStaff } from "./requests.ts";
-import { scope } from "./scope.ts";
+import { type AnyScope, bound, scope } from "./scope.ts";
 import { jsonFields } from "./validate.ts";
 
 const OPEN_COUNT = `(SELECT count(*) FROM payment_notices n INDEXED BY payment_notices_document WHERE n.document_id = d.id AND n.status = 'open')`;
@@ -89,7 +88,8 @@ const refusal = (code: string, balance?: { minor: number; currency: string }) =>
 });
 
 type NoticeFacts = {
-  clientId: string;
+  /** The session's scope, or the link's (P-S2): `?1` of both statements. */
+  scope: AnyScope;
   contactId: string;
   documentId: string;
   via: "portal" | "link";
@@ -110,7 +110,6 @@ async function writeNotice(c: Ctx, f: NoticeFacts): Promise<Response> {
   // The schema accepted the reference only if it has a stored form.
   const referenceNorm = normaliseReference(f.reference) ?? "";
   const params = [
-    f.clientId,
     f.documentId,
     id,
     f.via,
@@ -129,7 +128,7 @@ async function writeNotice(c: Ctx, f: NoticeFacts): Promise<Response> {
   try {
     results = await db.batch([
       ...touch,
-      bound(db, NOTICE_INSERT_SQL, params),
+      bound(db, f.scope, NOTICE_INSERT_SQL, params),
       auditStmt(
         db,
         {
@@ -147,7 +146,7 @@ async function writeNotice(c: Ctx, f: NoticeFacts): Promise<Response> {
         "changes",
       ),
       accessStmt(db, accessEntry(c, 201, f.contactId), { auditId }),
-      bound(db, NOTICE_AFTER_SQL, params),
+      bound(db, f.scope, NOTICE_AFTER_SQL, params),
     ]);
   } catch (e) {
     // The same reference sent twice at once: the partial unique index refuses the second (the WHERE's answer too).
@@ -218,7 +217,7 @@ export const paidNoticeRoutes = new Hono<AppEnv>().post(
     if (!ID.test(id)) return err(c, NOT_FOUND, 404);
     const b = c.req.valid("json");
     return writeNotice(c, {
-      clientId: s.clientId,
+      scope: s,
       contactId: s.contactId,
       documentId: id,
       via: "portal",
@@ -240,7 +239,7 @@ export const tokenPaidNoticeRoutes = new Hono<AppEnv>().post(
     const o = await open(c, b.token);
     if (o instanceof Response) return o;
     return writeNotice(c, {
-      clientId: o.doc.link_client_id,
+      scope: o.scope,
       contactId: o.doc.link_contact_id,
       documentId: o.doc.id,
       via: "link",

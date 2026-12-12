@@ -17,9 +17,8 @@ import { accessStmt, auditStmt } from "@techaust/db/log";
 import { REQUESTS_TODAY_SQL } from "@techaust/db/sql-rules";
 import { Hono } from "hono/tiny";
 import { type AppEnv, accessEntry, type Ctx, err, NOT_FOUND, requestInfo } from "./context.ts";
-import { bound } from "./offer-core.ts";
 import { type RequestRow, requestOf } from "./profile.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { json } from "./validate.ts";
 
 /** An open request of this kind by this contact (?2 contact, ?4 kind). */
@@ -89,7 +88,7 @@ export const requests = new Hono<AppEnv>().post("/", json(clientRequest), async 
   try {
     results = await db.batch([
       ...(c.var.touch ? [c.var.touch] : []),
-      bound(db, REQUEST_INSERT_SQL, [s.clientId, s.contactId, id, body.kind, details, now]),
+      bound(db, s, REQUEST_INSERT_SQL, [s.contactId, id, body.kind, details, now]),
       auditStmt(
         db,
         {
@@ -107,7 +106,7 @@ export const requests = new Hono<AppEnv>().post("/", json(clientRequest), async 
         "changes",
       ),
       accessStmt(db, accessEntry(c, 201), { auditId }),
-      bound(db, REQUEST_AFTER_SQL, [s.clientId, s.contactId, id, body.kind, now]),
+      bound(db, s, REQUEST_AFTER_SQL, [s.contactId, id, body.kind, now]),
     ]);
   } catch (e) {
     // Two requests of one kind in the same instant: the partial unique index refuses the second, which is the same answer as the WHERE's.

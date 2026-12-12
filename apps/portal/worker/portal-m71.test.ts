@@ -10,9 +10,9 @@ import { NOTICES_OPEN_MAX, REQUESTS_PER_DAY } from "@techaust/core/portal";
 import { describe, expect, it, vi } from "vitest";
 import { fixtures } from "./fixtures.ts";
 import { SESSION_READ } from "./guard.ts";
-import { bound } from "./offer-core.ts";
 import { NOTICE_INSERT_SQL } from "./paid-notice.ts";
 import { REQUEST_INSERT_SQL } from "./requests.ts";
+import { bound, issueScope } from "./scope.ts";
 import {
   attemptsRow,
   beforeBatch,
@@ -791,9 +791,10 @@ describe(`"I've paid" from the emailed link [POR-06, L10]`, () => {
     const token = await linkFor(who, doc);
     const hash = await tokenHash(token);
     const now = Date.now();
+    // P-S2: the statements take an issued scope (?1 is its client).
+    const sc = issueScope({ contactId: who.id, clientId, canSeeFinance: true, sessionId: "test" });
     // A new reference each time (an open duplicate would refuse the insert for another reason).
     const noticeParams = (via: "portal" | "link", ref = `UTRLCK${++seq}`) => [
-      clientId,
       doc,
       uuidv7(),
       via,
@@ -807,16 +808,16 @@ describe(`"I've paid" from the emailed link [POR-06, L10]`, () => {
       today(),
       via === "link" ? hash : "",
     ];
-    const requestParams = () => [clientId, who.id, uuidv7(), "data_access", null, now];
+    const requestParams = () => [who.id, uuidv7(), "data_access", null, now];
     // Live client: each insert writes (the control), then the client is anonymised and none does.
-    expect((await bound(env.DB, NOTICE_INSERT_SQL, noticeParams("portal")).run()).meta.changes).toBe(1);
-    expect((await bound(env.DB, REQUEST_INSERT_SQL, requestParams()).run()).meta.changes).toBe(1);
+    expect((await bound(env.DB, sc, NOTICE_INSERT_SQL, noticeParams("portal")).run()).meta.changes).toBe(1);
+    expect((await bound(env.DB, sc, REQUEST_INSERT_SQL, requestParams()).run()).meta.changes).toBe(1);
     await env.DB.prepare("UPDATE clients SET anonymised_at = ?2 WHERE id = ?1").bind(clientId, now).run();
     for (const via of ["portal", "link"] as const)
-      expect((await bound(env.DB, NOTICE_INSERT_SQL, noticeParams(via)).run()).meta.changes, via).toBe(0);
+      expect((await bound(env.DB, sc, NOTICE_INSERT_SQL, noticeParams(via)).run()).meta.changes, via).toBe(0);
     expect(
-      (await bound(env.DB, REQUEST_INSERT_SQL, [clientId, who.id, uuidv7(), "grievance", "x", now]).run())
-        .meta.changes,
+      (await bound(env.DB, sc, REQUEST_INSERT_SQL, [who.id, uuidv7(), "grievance", "x", now]).run()).meta
+        .changes,
     ).toBe(0);
   });
 });

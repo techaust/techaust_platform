@@ -5,8 +5,7 @@
 import { sharedNotesFor, sharedNotesForProject } from "@techaust/db/portal-shared";
 import { Hono } from "hono/tiny";
 import { type AppEnv, BAD_REQUEST, type Ctx, err, NOT_FOUND } from "./context.ts";
-import { bound } from "./offer-core.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 
 /** `limit` (1 to 50) and the cursor from the previous page (`<created_at ms>:<id>`). */
 const LIMIT = /^\d{1,2}$/;
@@ -104,7 +103,7 @@ export async function sharedPage<R extends { created_at: number; id: string }>(
   if (project === undefined)
     return { rows: (await all(db, s.clientId, page.take, page.after).all<R>()).results, take: page.take };
   const [found, items] = await db.batch([
-    bound(db, PROJECT_OF_SQL, [s.clientId, project]),
+    bound(db, s, PROJECT_OF_SQL, [project]),
     inProject(db, s.clientId, project, page.take, page.after),
   ]);
   if (!found?.results[0]) return err(c, NOT_FOUND, 404);

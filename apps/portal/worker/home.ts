@@ -9,10 +9,9 @@ import { NOTICE_OPEN_STATUSES_SQL, NOTICE_PROFORMA_STATUSES_SQL } from "@techaus
 import { Hono } from "hono/tiny";
 import type { AppEnv } from "./context.ts";
 import { listItemOf, type SummaryRow } from "./invoice-summary.ts";
-import { bound } from "./offer-core.ts";
 import { AWAITING_SQL } from "./offer-sql.ts";
 import { type ProjectRow, projectOf } from "./projects.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { type FileRow, fileOf, type NoteRow, noteOf } from "./shared.ts";
 
 /** How many rows each block of Home shows. */
@@ -86,15 +85,13 @@ export const home = new Hono<AppEnv>().get("/", async (c) => {
   const db = c.env.DB;
   const today = todayIst(Date.now());
   const base = [
-    bound(db, AWAITING_SQL, [s.clientId, today]),
-    bound(db, ACTIVE_PROJECTS_SQL, [s.clientId]),
+    bound(db, s, AWAITING_SQL, [today]),
+    bound(db, s, ACTIVE_PROJECTS_SQL),
     sharedNotesFor(db, s.clientId, HOME_ROWS),
     sharedFilesFor(db, s.clientId, HOME_ROWS),
   ];
   // Finance-only statements are not run at all for a contact without finance (the SQL never selects a money column for them).
-  const finance = s.canSeeFinance
-    ? [bound(db, TO_PAY_SQL, [s.clientId]), bound(db, RECENT_RECEIPTS_SQL, [s.clientId])]
-    : [];
+  const finance = s.canSeeFinance ? [bound(db, s, TO_PAY_SQL), bound(db, s, RECENT_RECEIPTS_SQL)] : [];
   const [offers, projects, notes, files, toPay, receipts] = await db.batch([...base, ...finance]);
   return c.json({
     awaiting: ((offers?.results ?? []) as OfferRow[]).map((r) => awaitingOf(r, today)),

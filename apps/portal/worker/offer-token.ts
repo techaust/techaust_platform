@@ -42,6 +42,7 @@ import {
 import { linkAcceptRequest, linkDeclineRequest, linkDocRequest, linkRequest } from "./offer-schemas.ts";
 import type { Refusal } from "./offer-sql.ts";
 import { alertStaff } from "./requests.ts";
+import { issueLinkScope } from "./scope.ts";
 import { json } from "./validate.ts";
 
 /** ?1 token hash, ?2 now. Tests EXPLAIN it (a primary-key lookup, the live contact, and the newest rendered version). */
@@ -96,7 +97,13 @@ async function open(c: Ctx, token: string): Promise<Opened | Response> {
     link,
     failKey,
     principal: {
-      clientId: link.client_id,
+      // P-S2: the link row's client and contact, read live above; never the body's.
+      scope: issueLinkScope({
+        client_id: link.client_id,
+        contact_id: link.contact_id,
+        token_hash: link.token_hash,
+        group: link.version_group_id,
+      }),
       contactId: link.contact_id,
       sessionId: null,
       link: link.token_hash,

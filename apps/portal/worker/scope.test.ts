@@ -1,12 +1,27 @@
 // Client scoping [POR-03, LD8]: the scope comes from the session alone, every statement of a signed-in request is
 // bound to that organisation, another organisation's thing is the same 404 as a missing one, and the portal never
 // names a staff table. The SQL spy and the cross-tenant harness are written to be reused by M4.5 and M7.1.
-import { describe, expect, it } from "vitest";
+import { env } from "cloudflare:workers";
+import { docTokenStmt, FAIL_SQL, IP_READ } from "@techaust/auth";
+import { describe, expect, it, vi } from "vitest";
 import { NOT_FOUND, type RouteDef } from "./context.ts";
+import { DOC_READ } from "./doc-token.ts";
 import { type Fixtures, fixtures } from "./fixtures.ts";
 import { ROUTES, SESSION_READ } from "./guard.ts";
 import { createApp, type TestRoute } from "./index.ts";
-import { forClient, issueScope, notFound, requireFinance, scope } from "./scope.ts";
+import { colleague, mkLink, mkOffer, testViewer } from "./offer-fixtures.ts";
+import { LINK_READ } from "./offer-token.ts";
+import {
+  bound,
+  type ClientScope,
+  forClient,
+  issueLinkScope,
+  issueScope,
+  type LinkScope,
+  notFound,
+  requireFinance,
+  scope,
+} from "./scope.ts";
 import {
   bodyOf,
   type CallInit,
@@ -547,6 +562,136 @@ describe("forClient [POR-03]", () => {
   });
 });
 
+describe("bound: the one scoped statement builder, for a session or a link [POR-03, P-S2]", () => {
+  const SQL = "SELECT 1 FROM documents WHERE client_id = ?1 AND id = ?2";
+  /** A database whose `prepare` is a spy: nothing may reach it when the scope is refused. */
+  const spyDb = () => {
+    const prepare = vi.fn();
+    return { db: { prepare } as unknown as D1Database, prepare };
+  };
+
+  it("only an issued scope type-checks: a string and a plain object shaped like a scope are compile errors (and throw)", () => {
+    const { db, prepare } = spyDb();
+    // @ts-expect-error a client id string is not a scope
+    expect(() => bound(db, "client-1", SQL, ["d1"])).toThrow("scope not issued");
+    // @ts-expect-error a plain object shaped like a link scope has no brand
+    expect(() => bound(db, { clientId: "c", contactId: "x", tokenHash: "h", group: null }, SQL)).toThrow(
+      "scope not issued",
+    );
+    const plain = { contactId: "x", clientId: "c", canSeeFinance: true, sessionId: "s" };
+    // @ts-expect-error a plain object shaped like a session scope has no brand
+    expect(() => forClient(db, plain, SQL)).toThrow("scope not issued");
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("a forged scope (a cast object) throws before prepare, for bound and for forClient", () => {
+    const { db, prepare } = spyDb();
+    const forgedLink = Object.freeze({
+      clientId: "B",
+      contactId: "x",
+      tokenHash: "h",
+      group: null,
+    }) as unknown as LinkScope;
+    const forgedSession = Object.freeze({
+      contactId: "x",
+      clientId: "B",
+      canSeeFinance: true,
+      sessionId: "s",
+    }) as unknown as ClientScope;
+    expect(() => bound(db, forgedLink, SQL, ["d1"])).toThrow("scope not issued");
+    expect(() => bound(db, forgedSession, SQL, ["d1"])).toThrow("scope not issued");
+    expect(() => forClient(db, forgedLink, SQL, "d1")).toThrow("scope not issued");
+    // a copy of an issued scope is not the issued value
+    const real = issueLinkScope({ client_id: "A", contact_id: "x", token_hash: "h", group: null });
+    expect(() => bound(db, { ...real } as LinkScope, SQL, ["d1"])).toThrow("scope not issued");
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("a link scope is frozen, binds ?1 to its client and cuts the rest at the highest placeholder", async () => {
+    const ls = issueLinkScope({
+      client_id: "client-L",
+      contact_id: "contact-L",
+      token_hash: "h",
+      group: "g",
+    });
+    expect(Object.isFrozen(ls)).toBe(true);
+    expect({ ...ls }).toEqual({ clientId: "client-L", contactId: "contact-L", tokenHash: "h", group: "g" });
+    const c = counted();
+    await bound(c.db, ls, SQL, ["d1", "unused", 3]).first();
+    await bound(c.db, ls, "SELECT 1 FROM documents WHERE client_id = ?1").first();
+    expect(c.seen.map((x) => x.params)).toEqual([["client-L", "d1"], ["client-L"]]);
+  });
+
+  it("refuses SQL without `client_id = ?1` for a link scope too, before anything reaches the database", () => {
+    const { db, prepare } = spyDb();
+    const ls = issueLinkScope({ client_id: "A", contact_id: "x", token_hash: "h", group: null });
+    expect(() => bound(db, ls, "SELECT 1 FROM documents WHERE id = ?1", ["d1"])).toThrow(/client_id = \?1/);
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  const linkApp = createApp({ viewer: testViewer });
+  const linkCall = callerFor(linkApp);
+  /** The link reads that FIND the link (and so the client) stay raw; everything after them is bound to the link's client. */
+  const LINK_RAW = [IP_READ, FAIL_SQL, LINK_READ, DOC_READ];
+
+  it("client A's offer link asking for client B's offer (PDF, certificate, accept) is the plain 404, and every statement is bound to A", async () => {
+    const f = await fixtures();
+    const tables = await tablesWithClientId();
+    const who = await colleague(f.a, "Scoped Link");
+    const mine = await mkOffer(f.a);
+    const theirs = await mkOffer(f.b);
+    const token = await mkLink(mine, who);
+    for (const [path, extra] of [
+      ["/t/offer/pdf", {}],
+      ["/t/offer/certificate", {}],
+      ["/t/offer/accept", { typedName: "Scoped Link", agree: true }],
+    ] as const) {
+      const c = counted();
+      const res = await linkCall(path, { body: { token, documentId: theirs.id, ...extra } }, c.env);
+      expect(res.status, path).toBe(404);
+      expect(await bodyOf(res), path).toEqual({
+        error: { code: NOT_FOUND.code, message: NOT_FOUND.message },
+      });
+      expect(unscoped(c.seen, f.a.id, tables, LINK_RAW), path).toEqual([]);
+      expect(
+        c.seen.some((x) => x.params[0] === f.a.id && /client_id\s*=\s*\?1/.test(x.sql)),
+        path,
+      ).toBe(true);
+    }
+  });
+
+  it("a document link opens only its own client's document: a link to another client's document can't be made, and every statement binds the link's client", async () => {
+    const f = await fixtures();
+    const tables = await tablesWithClientId();
+    const make = (contact: typeof f.a.finance, documentId: string) =>
+      docTokenStmt(env.DB, {
+        documentId,
+        purpose: "view_pay",
+        expiresAt: Date.now() + 86_400_000,
+        contactId: contact.id,
+        clientId: contact.clientId,
+        email: contact.email,
+        sendId: null,
+      });
+    // Client A's contact, client B's document: the database refuses the link row itself.
+    await expect((await make(f.a.finance, f.b.docs.issued)).stmt.run()).rejects.toThrow(
+      /doc_access_tokens_bound_insert/,
+    );
+    const { token, stmt } = await make(f.a.finance, f.a.docs.issued);
+    await stmt.run();
+    for (const path of ["/t/document", "/t/document/pdf"]) {
+      const c = counted();
+      const res = await linkCall(path, { body: { token } }, c.env);
+      expect([200, 404, 409], path).toContain(res.status);
+      if (path === "/t/document")
+        expect(((await bodyOf(res)).document as { id: string }).id, path).toBe(f.a.docs.issued);
+      else await res.body?.cancel();
+      expect(unscoped(c.seen, f.a.id, tables, LINK_RAW), path).toEqual([]);
+      expect(c.seen.length, path).toBeGreaterThan(1);
+    }
+  });
+});
+
 describe("cross-tenant: another organisation's, a missing and a hidden thing are one 404 [POR-03]", () => {
   // Every TENANT_CASES route, through the shared harness (the coverage test above makes the list complete).
   crossTenant(
@@ -584,6 +729,23 @@ describe("what the portal's own sources may and may not do [POR-03, LD8]", () =>
   it("only guard.ts (and scope.ts itself) mention issueScope: nothing else can build a scope", () => {
     const mentions = product.filter(([, text]) => text.includes("issueScope")).map(([n]) => n);
     expect(mentions.sort()).toEqual(["./guard.ts", "./scope.ts"]);
+  });
+
+  it("P-S2: only the two link openers (and scope.ts) mention issueLinkScope", () => {
+    const mentions = product.filter(([, text]) => text.includes("issueLinkScope")).map(([n]) => n);
+    expect(mentions.sort()).toEqual(["./doc-token.ts", "./offer-token.ts", "./scope.ts"]);
+  });
+
+  it("P-S2: no product file binds a client id by hand (`.bind(<client id>, ...)`): `bound`/`forClient` in scope.ts do it", () => {
+    let binds = 0;
+    for (const [name, text] of product) {
+      if (name === "./scope.ts") continue;
+      for (const m of text.matchAll(/\.bind\(\s*([^,)]*)/g)) {
+        binds++;
+        expect(m[1], `${name}: .bind(${m[1]}, ...)`).not.toMatch(/(client_?id|clientId)\b/i);
+      }
+    }
+    expect(binds, "the scan saw the raw binds that remain (link and lock reads)").toBeGreaterThan(5);
   });
 
   it("no route reads a client or contact id from the request (the handlers never touch the query or body for scope)", () => {

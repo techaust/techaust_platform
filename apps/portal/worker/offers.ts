@@ -22,7 +22,7 @@ import { json } from "./validate.ts";
 
 const principal = (c: Ctx): Principal => {
   const s = scope(c);
-  return { clientId: s.clientId, contactId: s.contactId, sessionId: s.sessionId, link: null, group: null };
+  return { scope: s, contactId: s.contactId, sessionId: s.sessionId, link: null, group: null };
 };
 
 /** An id the database could not hold is a 404 without a query. */

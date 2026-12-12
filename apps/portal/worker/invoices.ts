@@ -25,11 +25,11 @@ import {
   VIEW_PDF_SQL,
   VIEW_SQL,
 } from "./invoice-summary.ts";
-import { bound, streamPdf } from "./offer-core.ts";
+import { streamPdf } from "./offer-core.ts";
 import { pdfFileName } from "./offer-sql.ts";
 import { createLink, payAnswer, payBody, providerOf, refreshForClient } from "./pay.ts";
 import { reservePayReturn } from "./pay-return.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { json } from "./validate.ts";
 
 /** The list's query string: `limit` (1 to 50) and the cursor from the previous page (`issue date:id`). */
@@ -83,8 +83,7 @@ export const invoices = new Hono<AppEnv>()
     if (after !== null && !AFTER.test(after)) return err(c, BAD_REQUEST, 400);
     const take = Math.min(Math.max(rawLimit === undefined ? 50 : Number(rawLimit), 1), 50);
     const [date, id] = after ? (after.split(":") as [string, string]) : [null, ""];
-    const rows = (await bound(c.env.DB, LIST_SQL, [s.clientId, date, id, take + 1]).all<SummaryRow>())
-      .results;
+    const rows = (await bound(c.env.DB, s, LIST_SQL, [date, id, take + 1]).all<SummaryRow>()).results;
     const page = rows.slice(0, take);
     const last = page[page.length - 1];
     return c.json({
@@ -125,14 +124,14 @@ export const invoices = new Hono<AppEnv>()
     const payPalReturn = checkoutId !== undefined ? refreshed?.payPalReturn : undefined;
     const now = Date.now();
     const [, doc, lines, credits, online, receipts, refunds] = await c.env.DB.batch([
-      bound(c.env.DB, VIEW_SQL, [s.clientId, id, now]),
-      bound(c.env.DB, ONE_SQL, [s.clientId, id]),
-      bound(c.env.DB, LINES_SQL, [s.clientId, id]),
-      bound(c.env.DB, CREDIT_NOTES_SQL, [s.clientId, id]),
-      bound(c.env.DB, ONLINE_SQL, [s.clientId, id, now]),
+      bound(c.env.DB, s, VIEW_SQL, [id, now]),
+      bound(c.env.DB, s, ONE_SQL, [id]),
+      bound(c.env.DB, s, LINES_SQL, [id]),
+      bound(c.env.DB, s, CREDIT_NOTES_SQL, [id]),
+      bound(c.env.DB, s, ONLINE_SQL, [id, now]),
       // M6.5 (E): the receipts of the payments on this invoice, and its refunds that went out (clients see a refund only once it has gone through: 07-ZO).
-      bound(c.env.DB, RECEIPTS_OF_DOC_SQL, [s.clientId, id]),
-      bound(c.env.DB, REFUNDS_OF_DOC_SQL, [s.clientId, id]),
+      bound(c.env.DB, s, RECEIPTS_OF_DOC_SQL, [id]),
+      bound(c.env.DB, s, REFUNDS_OF_DOC_SQL, [id]),
     ]);
     const row = doc?.results[0] as SummaryRow | undefined;
     if (!row) return err(c, NOT_FOUND, 404);
@@ -174,8 +173,7 @@ export const invoices = new Hono<AppEnv>()
     // M6.3 ("What B2 must not forget" 7): the gateway the document's currency allows (one bound read), unless the request names one; finance re-checks it.
     const doc = asked
       ? null
-      : await bound(c.env.DB, "SELECT d.currency FROM documents d WHERE d.client_id = ?1 AND d.id = ?2", [
-          s.clientId,
+      : await bound(c.env.DB, s, "SELECT d.currency FROM documents d WHERE d.client_id = ?1 AND d.id = ?2", [
           id,
         ]).first<{ currency: string }>();
     const provider = providerOf(doc?.currency, asked);
@@ -197,8 +195,8 @@ export const invoices = new Hono<AppEnv>()
 
     // FX-5 (08-C RA-10): opening the PDF is a view too, written in the same batch as the read (as above), once the PDF exists.
     const [, doc] = await c.env.DB.batch([
-      bound(c.env.DB, VIEW_PDF_SQL, [s.clientId, id, Date.now()]),
-      bound(c.env.DB, ONE_SQL, [s.clientId, id]),
+      bound(c.env.DB, s, VIEW_PDF_SQL, [id, Date.now()]),
+      bound(c.env.DB, s, ONE_SQL, [id]),
     ]);
     const row = doc?.results[0] as SummaryRow | undefined;
     if (!row) return err(c, NOT_FOUND, 404);
@@ -223,7 +221,7 @@ export const receipts = new Hono<AppEnv>().get("/:id/pdf", async (c) => {
   const s = scope(c);
   const id = idOf(c);
   if (!id) return err(c, NOT_FOUND, 404);
-  const r = await bound(c.env.DB, RECEIPT_PDF_SQL, [s.clientId, id]).first<{
+  const r = await bound(c.env.DB, s, RECEIPT_PDF_SQL, [id]).first<{
     number_display: string;
     pdf_r2_key: string | null;
   }>();
