@@ -1,6 +1,6 @@
 # 07-ZW: admin-10 (project-10 stream A), admin screen copy
 
-Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). **S12–S18 approved as written by the main session's lead under the same delegation, 2026-12-12 16:50 IST** (S13: the fallback line whenever the next number can't be read with certainty, never a guessed number; S17: a tab name already plural is used as it is); the lead decisions with no new words (live C2, C8, C9) accepted. Any further staff lines come in one batch near the end of the second live pass. Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
+Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). **S12–S18 approved as written by the main session's lead under the same delegation, 2026-12-12 16:50 IST** (S13: the fallback line whenever the next number can't be read with certainty, never a guessed number; S17: a tab name already plural is used as it is); the lead decisions with no new words (live C2, C8, C9) accepted. Any further staff lines come in one batch near the end of the second live pass. **S19–S28 (S-M2) are drafted and go in that batch.** Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
 
 Run file: [admin-10](../runs/admin-10.md).
 
@@ -68,6 +68,19 @@ Each line: where it shows, the current text (if any), the proposed text, and the
 - **S18** (live C10, L10) Payments › Confirm: the toast is short and the long GST line moves into the payment panel, where it stays.
   - Toast: "Payment confirmed." (approved 07-ZH line); the RA-41 line ("This credit arrived in … record the advance in GSTR-1 Table 11 by hand.") unchanged, shown in the panel beside the confirmed payment instead of in the toast.
   - Recommendation: approve (no new words).
+- **S19–S29** (S-M2, the owner's decision 2026-12-12: staff change their own password in Your account). A "Password" section between "Where you're signed in" and "Recovery codes". The strength meter, the password rules' messages and the breach check reuse the approved invite lines (`routes/invite.tsx`, `lib/password-policy.ts`).
+  - **S19** heading: "Password"
+  - **S20** intro: "Changing your password signs you out on every other device. You'll confirm it with a code from your authenticator."
+  - **S21** labels: "Current password", "New password", "Type the new password again"
+  - **S22** button and busy text: "Change password" / "Changing your password…"
+  - **S23** the two entries differ: "The two new passwords don't match."
+  - **S24** same as the current one: "Choose a password you haven't used here before." (shown when the new password equals the current one)
+  - **S25** wrong current password: "That isn't your current password."
+  - **S26** locked after too many wrong tries: "Too many wrong passwords. Your account is locked for {wait}; try again after that." ({wait} as the sign-in screen writes it)
+  - **S27** success: "Password changed. You're still signed in here; every other device has been signed out."
+  - **S28** a member with no password set (break-glass in progress): "Your password can't be changed until the owner finishes resetting your account."
+  - **S29** a change made elsewhere at the same moment: the shared stale line "Someone else saved this at the same moment. Reload and try again." (no new words)
+  - Recommendation: approve S19–S28 as written.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
