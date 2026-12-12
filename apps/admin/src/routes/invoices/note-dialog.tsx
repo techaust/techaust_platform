@@ -12,6 +12,7 @@ import { RequestError, stepUpActive } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Pencil } from "../../components/icons.tsx";
+import { useScrollRegion } from "../../components/scroll-region.ts";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CodeField, FieldError, Notice, SkeletonRows, useFieldError } from "../../components/ui.tsx";
@@ -653,10 +654,11 @@ function NotePreview(props: { kind: NoteKind; parent: InvoiceWithNotes; saved: N
   const pv = saved.preview;
   const descOf = (line: number) => p.lines[line]?.description ?? "";
   const rate = p.currency === "USD" ? (p.fx?.value?.rate ?? null) : null;
+  // admin-10 C26: a Tab stop only while it scrolls sideways (WCAG 2.1.1)
+  const [linesBox, linesRegion] = useScrollRegion<HTMLElement>(INV_COPY.lines);
   return (
     <div className="note-preview">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that may scroll sideways on a phone is a Tab stop of its own (WCAG 2.1.1) */}
-      <section className="read-lines notes-lines" aria-label={INV_COPY.lines} tabIndex={0}>
+      <section ref={linesBox} className="read-lines notes-lines" {...linesRegion}>
         <table>
           <caption className="visually-hidden">{INV_COPY.lines}</caption>
           <thead>

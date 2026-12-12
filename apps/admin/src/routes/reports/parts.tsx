@@ -7,7 +7,7 @@ import type { Currency } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { FormField } from "../../components/form.tsx";
 import { AlertTriangle, Info } from "../../components/icons.tsx";
-import { ScrollCue, useScrollCue } from "../../components/scroll-cue.tsx";
+import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
 import { FieldError } from "../../components/ui.tsx";
 import { imsHeldLine } from "../../lib/copy-zd.ts";
 import { dateError } from "../../lib/date-field.ts";
@@ -146,12 +146,11 @@ export function WideList({
   className?: string;
   children: ReactNode;
 }) {
-  const [box, more] = useScrollCue<HTMLElement>();
+  // admin-10 C26: a Tab stop and a named region only while it scrolls sideways (WCAG 2.1.1)
+  const [box, more, region] = useCuedRegion<HTMLElement>(label);
   return (
     <ScrollCue more={more}>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard (WCAG 2.1.1) */}
-      {/* biome-ignore lint/a11y/noRedundantRoles: the region role is stated outright, as the other scrolling tables do (full audit A3 1, A5 14) */}
-      <section ref={box} className={className} tabIndex={0} role="region" aria-label={label}>
+      <section ref={box} className={className} {...region}>
         {children}
       </section>
     </ScrollCue>

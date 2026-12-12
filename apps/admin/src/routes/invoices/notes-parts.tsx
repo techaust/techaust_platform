@@ -12,7 +12,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { Currency } from "../../api.ts";
 import { Alert, Calendar, Plus, RotateCcw } from "../../components/icons.tsx";
-import { ScrollCue, useScrollCue } from "../../components/scroll-cue.tsx";
+import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
 import { DOC_COPY, dayText, inWords, lineColumns } from "../../lib/documents.ts";
@@ -387,11 +387,11 @@ export function ImsPanel({ view, onSaved }: { view: InvoiceWithNotes; onSaved: (
 /** A note's lines: each with the invoice line it is against (07-T §8), its taxable value, tax and amount; read from the note as saved or frozen. */
 export function NoteLinesTable({ view }: { view: InvoiceWithNotes }) {
   const takes = view.noteOf?.request.takes ?? [];
-  const [box, more] = useScrollCue<HTMLElement>();
+  // admin-10 C26: a Tab stop only while it scrolls sideways (WCAG 2.1.1)
+  const [box, more, region] = useCuedRegion<HTMLElement>(INV_COPY.lines);
   return (
     <ScrollCue more={more}>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that may scroll sideways on a phone is a Tab stop of its own (WCAG 2.1.1) */}
-      <section ref={box} className="read-lines notes-lines" aria-label={INV_COPY.lines} tabIndex={0}>
+      <section ref={box} className="read-lines notes-lines" {...region}>
         <table>
           <caption className="visually-hidden">{INV_COPY.lines}</caption>
           <thead>
