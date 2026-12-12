@@ -46,7 +46,14 @@ Cloud session `admin-10`, branch `design/admin-10` from `origin/main` (e4902fc6)
 
 ## Worker bytes
 
-(main and branch numbers from `scripts/worker-budget.mjs`)
+| Worker | main e4902fc6 (2026-12-12) | branch tip | ceiling |
+|---|---|---|---|
+| admin front | 123,612 bytes, startup 30.5 ms | | 150,000 |
+| admin API | 573,964 bytes, startup 74.3 ms | | 800,000 |
+| admin finance | 440,538 bytes, startup 70.7 ms | | 800,000 (plan line 500,000) |
+| admin invoices | 581,356 bytes, startup 90.3 ms | | 800,000 (plan line 650,000) |
+
+Measured in the cloud session: `pnpm --filter @techaust/admin build` (vite build), then `check-spa-headers` and `worker-budget.mjs` per Worker. Locally the plain build copies each Worker's `.dev.vars` into `dist/` and `check-spa-headers` refuses it (as designed); the copies were deleted from `dist/` before the budget run. The SPA's largest lazy chunks are the password-strength dictionaries (1.2 MB and 428 KB, loaded only by the password screens).
 
 ## Handover
 
