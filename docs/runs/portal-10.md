@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q7; 07-ZX X27–X44 and staff lines ZX-S4–S8, one batch); builder (P, stage 1) resumed after the limit; designer D1 (PDF and email layout) starting
+Status: builder (P, stage 1) and designer D1 (PDF and email layout) running; every question answered
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -83,6 +83,7 @@ Lead, 2026-12-12. Branch `fix/portal-10-d1` from `origin/design/portal-10`, own 
 6. **D-V10:** correct the `packages/pdf/playwright.config.ts` comment and git-ignore `packages/pdf/visual/__snapshots__/` (lead decision).
 7. **Emails (`packages/email/src/templates.ts` and the senders):** D-C5 a preheader (default the first paragraph's text; hidden span, `&zwnj;&nbsp;` padding) and a rule in `emailClientProblems`; D-C6 the text part starts with the heading when `before` is empty (staff-notification) plus a text/HTML parity test for every template; D-V3 fact tables stack label over value under ~400 px and numbers never break inside (a `nowrap` span or `<wbr>` only after "/"), the lead-alert table too; D-V15 non-breaking spaces inside dates and "{number} v{n}"; D-V16 the article wrapper (`role="article" aria-roledescription="email" aria-label="{subject}" lang="en-IN"`); D-V17 URLs on their own line in every `.txt` and the separator `-- `; D-V18 the VML button width from the label (or 240 px); D-C16 Outlook.com dark rules (`[data-ogsc]`, `[data-ogsb]`) for `.bt`/`.ac` and `dir="ltr"`; D-C20 an empty first name reads "Hi," and an empty title never leaves "Proposal:  (…)" (as billing's `hi()`). Update the committed snapshots (`packages/email/test/__snapshots__/all/`) and check every changed one by eye (screenshots at 600/375/320, light, dark, forced dark).
 8. **D-C17, D-C18:** one `packages/pdf/src/layout/parts.ts` (`amountHtml`, `logoHtml`, `DOCUMENT_CSP`, `SYMBOL_URI`, the `@page` margin block) and one `packages/email/src/pieces.ts` (`line`/`Piece`/`B`, `capital`, `sentence`), mechanical, no output change except where intended (snapshots prove it); stale "PENDING approval"/"[Placeholder]" comments; `requests.ts` re-exported; unused data keys noted (not removed if core lists them).
+**Extension (lead, 2026-12-12 16:55 IST, after the owner's answers):** also X37, X38, X39, X44 (in `statement-6`), X40, X42, X43 (`receipt-page-2`), X41, ZX-S8 and D-V12's invoice-family label/value rows in the PDFs; X27, X28, X31, X32, X33, X35, X36 and ZX-S4–S7 in the emails; word for word from 07-ZX, tests pinning the words, page counts re-pinned. Not yet: X29, X30 (the core keys `paid` and `bank` from the PC) and X34 (fenced `copy-zq.ts`). Lines whose words live in a fenced `packages/core/src/copy-*.ts` go to Follow-ups with the exact change.
 **Commands** (each through `bash tools/heavy.sh --log <name> …`, one at a time): `pnpm --filter @techaust/pdf test`, `pnpm --filter @techaust/email test`, the pdf visual specs (`layout-audit`, `page-count`, `certificate-scripts`), `pnpm --filter @techaust/jobs test` if a jobs file changes, typecheck of each touched package, and once at the end `pnpm lint`.
 **Done:** every item committed (or kept with a reason), tests and the three specs green, page counts pinned, screenshots under `.logs/shots/portal-10-d1/` looked at, a "Designer report D1" in the run file on your branch (files, commands and results, page counts changed, PDF sizes, screenshots, skills, follow-ups in exact text), branch pushed, no dev server left.
 
@@ -270,6 +271,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - B: build all three, the QR code included (it would lead to the invoice's page in the client portal).
   - C: build none; take all three out of the design system.
 
+**Answers (2026-12-12, 16:50 IST, relayed by the main session):** Q7 A (owner): build the statement's ageing summary and the receipt's "Thank you" and "Balance remaining" lines; no QR code, removed from docs/06 §7.3 (done on this branch). 07-ZX X27–X44 approved as written (owner). ZX-S4–S8 approved as written (lead, under the owner's delegation).
+
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
@@ -278,6 +281,7 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - Q3 A: the export invoice screen shows the INR amount and the LUT or zero-rated line, word for word as on the PDF.
 - Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
 - 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
+- 2026-12-12 16:50 IST: Q7 A, X27–X44 and ZX-S4–S8 approved (see Questions).
 - 2026-12-12: USAGE 0 at 2026-12-12T16:45+05:30 (reset); the builder (stopped by the limit after items 1–4) resumed by message; designer D1 started.
 - 2026-12-12: USAGE 96 at 2026-12-12T16:22+05:30: no new agent until the 16:40 IST reset; the builder told to push after every item; the D render reviewer writes no files.
 - 2026-12-12, 16:35 IST: X25 and X26 approved as written (owner, relayed by the main session); new client lines go in batches from now on.

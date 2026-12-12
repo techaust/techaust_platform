@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). **X27–X44 (PDFs and client emails) and staff lines ZX-S4–S8 WAITING ON OWNER / the main session (asked 2026-12-12).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). **X27–X44 (PDFs and client emails) APPROVED as written by the owner (2026-12-12, 16:50 IST). Staff lines ZX-S4–S8 APPROVED as written by the lead under the owner's delegation (2026-12-12).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -57,7 +57,7 @@ The owner decided on 2026-12-12 that staff can change their own password in admi
 - **ZX-S2.** The next line. **Recommended:** "If you made this change, you don't need to do anything."
 - **ZX-S3.** The "Not you?" line for an owner in this one email. The existing owner line ("Not you? Sign in now, choose Sign out everywhere under Account, and create new recovery codes.") doesn't fit here: if someone else changed the owner's password, the owner can't sign in with it. **Recommended:** "Not you? Your old password no longer works. Follow the incident runbook at once to reset your password and two-step sign-in." A member keeps the existing "Not you? Contact the owner immediately."
 
-## PDF and client email lines for the owner (X27–X44, asked 2026-12-12, one batch)
+## PDF and client email lines (X27–X44, approved by the owner as written, 2026-12-12, 16:50 IST)
 From the stream D audits (run file "Audit D": D-C*, D-CC*, D-V*, D-VCOPY*). Answer each with "as recommended", "keep the current words", or your own words.
 
 ### Invoice and payment request emails (approved 07-R, 07-S wording today)
@@ -87,7 +87,7 @@ From the stream D audits (run file "Audit D": D-C*, D-CC*, D-V*, D-VCOPY*). Answ
 - **X43.** The receipt's balance line (in the design system, not built; Q7). **Recommended:** "Balance remaining on {invoice number}: {amount}" (shown only when something is still due on it).
 - **X44.** The statement's ageing summary (in the design system, not built; Q7). **Recommended:** heading "Amount due by age"; columns "0–30 days", "31–60 days", "61–90 days", "Over 90 days".
 
-## Staff lines for the main session (ZX-S4–S8, under the owner's delegation; asked 2026-12-12)
+## Staff lines (ZX-S4–S8, approved by the lead under the owner's delegation, 2026-12-12)
 - **ZX-S4.** The realisation reminder (`packages/email/src/reports.ts:123`). Now: "If the payment has arrived, record it when payments are available; if your bank extended the date, keep its letter." (payments exist since M6.1). **Recommended:** "If the payment has arrived, record it under Payments; if your bank extended the date, keep its letter."
 - **ZX-S5.** The EDF reminder with one invoice (`reports.ts:54, 58`). Now "{count} export invoices" also for 1. **Recommended:** "EDF list for {month}: 1 export invoice" and "1 export invoice was issued in {month}." for a count of 1.
 - **ZX-S6.** The owner's lockout email (approved 07-G, `templates.ts:586`). Now "…deactivate the account under Users." **Recommended:** "…under Settings › Users."
