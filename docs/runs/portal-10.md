@@ -33,10 +33,15 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 
 ## Audit P (findings)
 
+### From the security stream (S, main session's message 2026-12-12 15:55 IST; [security-10](security-10.md) on `design/site-10`, rows M1 and L2)
+- **P-S1 (medium, Tier B; S row M1):** `apps/portal/public/_headers` sends no `X-Frame-Options` (only CSP `frame-ancestors 'none'`), so securityheaders.com likely grades the portal A, not A+. Fix: add `X-Frame-Options: DENY` to the `/*` block; make `scripts/check-spa-headers.mjs` require it for the portal only (admin-10 adds admin, the PC adds web). Confirm on both scanners after the deploy (main session).
+- **P-S2 (low, Tier A, client scoping; S row L2, ASVS 8.2.2):** `bound()` in `apps/portal/worker/offer-core.ts:66-71` checks the SQL text for `client_id = ?1` but binds whatever value it is given; every current call passes the session's or the link's client. Fix: `forClient(db, scope, …)` for session routes and a branded scope type for link-token routes. Analyst early check before the review.
+
 ## Audit D (findings)
 
 ## Messages from the main session
 - 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
+- 2026-12-12 15:55 IST: two security-stream findings in the portal (S rows M1, L2), added as P-S1 and P-S2 under "Audit P". USAGE 33 at 2026-12-12T15:55+05:30.
 
 ## Questions for the owner
 
