@@ -128,6 +128,9 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 
 | Time (IST) | Session | Event | Action | Basis |
 |---|---|---|---|---|
+| 15:17 | all | started from the desktop app | watcher armed, heartbeat every 30 minutes | SKILL.md step 4 |
+| 15:55–16:50 | both | security and code findings routed; owner's answers (Q1–Q4, X1–X26) and staff lines (ZW S1–S18, ZX-S1–S3) relayed | logged in 13 | SKILL.md steps 5, 7 |
+| 16:22 | all | usage 96 %, reset 16:40 IST | no new agents anywhere until the reset; running agents commit as they go. On resume: `/orchestrate resume` (re-arm watcher, send the new reading, resume PC agents by message) | SKILL.md step 6 |
 
 ## PR reviews (main session)
 
