@@ -46,7 +46,7 @@ export const KNOWN_OVER: { label: RegExp; what: "batch" | "calls"; reason: strin
  * Full scans allowed (bare, or an index scan with no constraint; perf-10), each with its reason: a table that stays a handful of rows, a scan that is the point, or a reported finding waiting for its index
  * (named, never silent). `sql`, when given, limits the entry to statements it matches. Anything else needs an index.
  */
-export const SCAN_ALLOWED: { table: string; sql?: RegExp; reason: string }[] = [
+export const SCAN_ALLOWED: { table: string; sql?: RegExp; index?: string; reason: string }[] = [
   {
     table: "settings",
     reason: "one row per settings group (about a dozen); the whole table is the settings read",
@@ -78,6 +78,141 @@ export const SCAN_ALLOWED: { table: string; sql?: RegExp; reason: string }[] = [
     sql: /^UPDATE staff_sessions SET revoked_at\b/,
     reason:
       '"Sign out everyone": every live staff session is the point (2 to 5 staff, sessions purged as they lapse)',
+  },
+  // perf-10 finding 4 (2026-12-12): what the sweep saw once it resolved aliases and counted unconstrained index scans. Small tables first.
+  {
+    table: "staff_users",
+    reason:
+      "2 to 5 staff; the team list (users.ts), its search and the search box's people (search.ts) read it whole by design",
+  },
+  {
+    table: "staff_invites",
+    reason:
+      "open invites only, a handful at a time (single use, they expire); the team screen lists them (users.ts)",
+  },
+  {
+    table: "terms_blocks",
+    reason:
+      "one row per terms kind and version (a few kinds, a version per owner edit); Settings reads the latest of each (settings.ts)",
+  },
+  {
+    table: "templates",
+    reason:
+      "append-only template versions (tens); the templates list reads the latest version of each kind and category (catalogue.ts)",
+  },
+  {
+    table: "retention_switches",
+    reason:
+      "one row per Owner flip of the retention switch (a few ever); the latest is read (data-protection.ts)",
+  },
+  {
+    table: "realisation_advices",
+    reason:
+      "one row per remittance advice (a few a month); the archive's keyset (`?1 IS NULL OR …`, advices.ts) is read from the top",
+  },
+  {
+    table: "care_plans",
+    reason:
+      "one row per care plan (tens: a plan per retained client); its list pages, the time-log picker and the care-hours report read it",
+  },
+  // Partial indexes whose own WHERE keeps them short: an unconstrained scan reads only that subset.
+  {
+    table: "payments",
+    index: "payments_pending",
+    reason:
+      "the partial index holds only payments waiting for the Owner (a handful); the dashboard count, the pending list and a document's waiting payments",
+  },
+  {
+    table: "payments",
+    index: "payments_proof_awaited",
+    reason:
+      "the partial index holds only card and PayPal payments still without a proof (RA-38; the advice archive keeps it near empty, realisation.ts)",
+  },
+  {
+    table: "payments",
+    index: "payments_confirmed",
+    sql: /WHERE p\.status = 'confirmed' AND p\.status = \?1\s+ORDER BY p\.received_on (?:DESC|ASC), p\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason:
+      "the confirmed payments' first page, no other filter: an ordered walk that stops at the page size (payments.ts)",
+  },
+  // Keyset first pages with no filter: an ordered walk of the sort index that stops at the page size (≤ 51 rows).
+  {
+    table: "audit_log",
+    sql: /FROM audit_log a LEFT JOIN staff_users u ON u\.id = a\.actor_id ORDER BY a\.at (?:DESC|ASC), a\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "the audit log's first page, no filter (audit.ts): stops at the page size",
+  },
+  {
+    table: "email_log",
+    sql: /FROM email_log INDEXED BY email_log_created ORDER BY created_at (?:DESC|ASC), id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "the email log's first page, no filter (emails.ts): stops at the page size",
+  },
+  {
+    table: "leads",
+    sql: /FROM leads AS l ORDER BY l\.\w+ (?:DESC|ASC), l\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "the leads list's first page, no filter (leads.ts): stops at the page size",
+  },
+  {
+    table: "clients",
+    sql: /FROM clients c ORDER BY c\.\w+ (?:DESC|ASC), c\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "the clients list's first page, no filter (clients.ts): stops at the page size",
+  },
+  {
+    table: "projects",
+    sql: /FROM projects p JOIN clients c ON c\.id = p\.client_id ORDER BY p\.\w+ (?:DESC|ASC), p\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "the projects list's first page, no filter (projects.ts): stops at the page size",
+  },
+  {
+    table: "projects",
+    sql: /WHERE p\.status <> 'cancelled' AND [\s\S]*ORDER BY p\.created_at DESC, p\.id DESC LIMIT 20$/,
+    reason:
+      "the time-log picker's 20 newest projects (time-logs.ts): stops after 20 rows that are not cancelled and whose client is live",
+  },
+  {
+    table: "payments",
+    index: "payments_received",
+    sql: /FROM payments p INDEXED BY payments_received JOIN clients c ON c\.id = p\.client_id ORDER BY p\.received_on (?:DESC|ASC), p\.id (?:DESC|ASC) LIMIT \d+$/,
+    reason: "every payment's first page, no filter (payments.ts): stops at the page size",
+  },
+  {
+    table: "documents",
+    index: "documents_export_issued",
+    sql: /d\.voided_at IS NULL\s+ORDER BY d\.issue_date, d\.id LIMIT \d+$/,
+    reason:
+      "the realisation list's first page of every export (reports.ts REALISATION_PAGE_SQL, show all): stops at the page size",
+  },
+  // Growing tables on read paths where an index can't narrow the read as written: listed for the lead (perf-10 Builder section), never silent.
+  {
+    table: "leads",
+    sql: /^SELECT stage, count\(\*\) AS n FROM leads GROUP BY stage$/,
+    reason: "perf-10: index pending, lead's decision",
+  },
+  {
+    table: "clients",
+    sql: /FROM \(SELECT z\.id, z\.code, z\.display_name, z\.anonymised_at, z\.inv, z\.pay, z\.ref,/,
+    reason: "perf-10: index pending, lead's decision",
+  },
+  {
+    table: "clients",
+    sql: /ORDER BY y\.id, cur\.currency$/,
+    reason: "perf-10: index pending, lead's decision",
+  },
+  {
+    table: "documents",
+    index: "documents_export_issued",
+    sql: /^SELECT st\.stage, CASE st\.stage/,
+    reason: "perf-10: index pending, lead's decision",
+  },
+  {
+    table: "documents",
+    index: "documents_export_issued",
+    sql: /ORDER BY due, d\.id LIMIT 5$/,
+    reason: "perf-10: index pending, lead's decision",
+  },
+  {
+    table: "documents",
+    index: "documents_export_issued",
+    sql: /d\.voided_at IS NULL AND \(d\.balance_minor > 0 OR d\.paid_minor \+/,
+    reason: "perf-10: index pending, lead's decision",
   },
 ];
 
@@ -250,10 +385,12 @@ const unquote = (s: string) => s.replace(/^["`[]|["`\]]$/g, "");
  * statement gives one (`FROM documents d` prints `SCAN d`), so it is resolved through the statement (`planNames`) before it means a table. The
  * pre-3.36 form `SCAN leads AS l` is still read (its name is the table). `USE TEMP B-TREE` lines are not reported (perf-10: left alone for now).
  */
-export function fullScanOf(detail: string): { name: string; via: "none" | "index" } | null {
-  const m = /^SCAN (\S+)(?: AS \S+)?(?: USING (?:COVERING )?INDEX \S+)?$/.exec(detail.trim());
+export function fullScanOf(detail: string): { name: string; via: "none" | "index"; index?: string } | null {
+  const m = /^SCAN (\S+)(?: AS \S+)?(?: USING (?:COVERING )?INDEX (\S+))?$/.exec(detail.trim());
   if (!m?.[1]) return null;
-  return { name: unquote(m[1]), via: /\bUSING (?:COVERING )?INDEX\b/.test(detail) ? "index" : "none" };
+  return m[2]
+    ? { name: unquote(m[1]), via: "index", index: unquote(m[2]) }
+    : { name: unquote(m[1]), via: "none" };
 }
 
 /** Words that can follow a table name in FROM/JOIN/INTO/UPDATE and are not an alias. */
@@ -334,15 +471,21 @@ export function fullScanTables(
   detail: string,
   names: Map<string, Set<string>>,
   tables: Set<string>,
-): { tables: string[]; name: string; via: "none" | "index" } | null {
+): { tables: string[]; name: string; via: "none" | "index"; index?: string } | null {
   const scan = fullScanOf(detail);
   if (!scan) return null;
   const mapped = names.get(scan.name);
   const out = mapped ? [...mapped] : tables.has(scan.name) ? [scan.name] : [];
-  return out.length > 0 ? { tables: out, name: scan.name, via: scan.via } : null;
+  return out.length > 0 ? { ...scan, tables: out } : null;
 }
 
 const PLANNED = /^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|REPLACE)\b/i;
+
+/** A statement on one line, its head and its tail when long (the WHERE, ORDER BY and LIMIT that tell a bounded page from a full read are at the end). */
+export function shortSql(text: string): string {
+  const one = text.replace(/\s+/g, " ").trim();
+  return one.length <= 400 ? one : `${one.slice(0, 200)} … ${one.slice(-180)}`;
+}
 
 /**
  * EXPLAIN QUERY PLAN over every SQL text taken (`takeSql`), on the real D1 and outside any invocation (so nothing is counted). A full read of a table
@@ -400,7 +543,10 @@ export async function explainSweep(
         const fk = fkChildren.has(table);
         if (fk && insert) continue;
         const allowed = SCAN_ALLOWED.some(
-          (a) => a.table === table && (a.sql === undefined || a.sql.test(text)),
+          (a) =>
+            a.table === table &&
+            (a.sql === undefined || a.sql.test(text)) &&
+            (a.index === undefined || a.index === hit.index),
         );
         if (allowed) continue;
         const why = fk
@@ -409,7 +555,7 @@ export async function explainSweep(
             ? "index scan with no constraint, every row"
             : "no index";
         const as = hit.name === table ? "" : ` AS ${hit.name}`;
-        problems.push(`SCAN ${table}${as} (${why}) in: ${text.replace(/\s+/g, " ").slice(0, 200)}`);
+        problems.push(`SCAN ${table}${as} (${why}) in: ${shortSql(text)}`);
       }
     }
   }

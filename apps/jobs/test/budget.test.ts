@@ -11,6 +11,7 @@ import {
   invocation,
   LIMITS,
   planNames,
+  SCAN_ALLOWED,
   sweepSummary,
   takeInvocations,
   takeSql,
@@ -102,8 +103,12 @@ describe("the EXPLAIN sweep (M7.5 L18, perf-10 finding 4)", () => {
     // SQLite >= 3.36 prints only the alias; the pre-3.36 form `SCAN leads AS l` names the table.
     expect(fullScanOf("SCAN d")).toEqual({ name: "d", via: "none" });
     expect(fullScanOf("SCAN leads AS l")).toEqual({ name: "leads", via: "none" });
-    expect(fullScanOf("SCAN clients USING INDEX clients_by_name")).toEqual({ name: "clients", via: "index" });
-    expect(fullScanOf("SCAN c USING COVERING INDEX x")).toEqual({ name: "c", via: "index" });
+    expect(fullScanOf("SCAN clients USING INDEX clients_by_name")).toEqual({
+      name: "clients",
+      via: "index",
+      index: "clients_by_name",
+    });
+    expect(fullScanOf("SCAN c USING COVERING INDEX x")).toEqual({ name: "c", via: "index", index: "x" });
     expect(fullScanOf("SEARCH clients USING INTEGER PRIMARY KEY (rowid=?)")).toBeNull();
     expect(fullScanOf("SEARCH d USING INDEX documents_by_status (status=?)")).toBeNull();
     expect(fullScanOf("SCAN CONSTANT ROW")).toBeNull();
@@ -187,5 +192,31 @@ describe("the EXPLAIN sweep (M7.5 L18, perf-10 finding 4)", () => {
     expect(sweepSummary(r)).toBe(
       "3 statements planned, 1 skipped (the planner could not read them with their first bound values), 2 full scans not allowed",
     );
+  });
+
+  it("an allow-list entry with an index covers a scan of that index only (a partial index's own subset)", async () => {
+    const sql = new Map<string, unknown[]>([
+      // `payments_pending` holds only pending payments: allowed by its index.
+      [
+        "SELECT count(*) AS n FROM payments p INDEXED BY payments_pending WHERE p.status = 'pending_verification'",
+        [],
+      ],
+      // The same count through `payments_received` reads every payment: not allowed.
+      ["SELECT count(*) AS n FROM payments p INDEXED BY payments_received", []],
+    ]);
+    const r = await explainSweep(env.DB, sql);
+    expect(r.checked).toBe(2);
+    // (SQLite prints this count's plan line under the table's name or its alias, by version: either resolves to `payments`.)
+    expect(r.problems).toHaveLength(1);
+    expect(r.problems[0]).toMatch(
+      /^SCAN payments(?: AS p)? \(index scan with no constraint, every row\) in: .*INDEXED BY payments_received$/,
+    );
+    // Every entry says why; the ones the lead decides carry the one reason, so they are found by it.
+    for (const a of SCAN_ALLOWED) expect(a.reason.length, a.table).toBeGreaterThan(20);
+    expect(
+      SCAN_ALLOWED.filter((a) => a.reason.startsWith("perf-10: index pending")).every(
+        (a) => a.reason === "perf-10: index pending, lead's decision",
+      ),
+    ).toBe(true);
   });
 });
