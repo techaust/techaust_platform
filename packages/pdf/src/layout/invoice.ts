@@ -587,7 +587,7 @@ export const TAX_INVOICE_CSS = `
 .doc--tax-invoice .inv-inr__table { width: 100%; }
 
 /* paying: the call-to-action box under the words, beside the totals */
-.doc--tax-invoice .inv-pay { margin: 4mm 0 0; padding-right: 9mm; font-size: var(--print-table); line-height: 1.4; }
+.doc--tax-invoice .inv-pay { margin: 4mm 0 0; padding-right: calc(9mm + 1px); font-size: var(--print-table); line-height: 1.4; }
 .doc--tax-invoice .inv-pay h3 { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; }
 .doc--tax-invoice .inv-pay p { text-wrap: wrap; }
 .doc--tax-invoice .inv-pay__intro { margin: 0 0 1mm; }

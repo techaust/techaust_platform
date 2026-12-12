@@ -148,6 +148,10 @@ async function overflowingCells(page: Page, html: string): Promise<string[]> {
     for (const td of document.querySelectorAll("table td, table th")) {
       if (td.scrollWidth > td.clientWidth + 1) out.push("cell overflows: " + td.textContent.trim().slice(0, 40));
     }
+    // anything wider than the text width (a transformed bar counts) makes Chromium shrink every page to fit, and the page's clip then shaves what sits
+    // on its right edge (portal-10 D-V7: the acceptance box's cut)
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) out.push("the document is wider than the page: " + root.scrollWidth + " > " + root.clientWidth);
     return out;
   })()`)) as string[];
 }

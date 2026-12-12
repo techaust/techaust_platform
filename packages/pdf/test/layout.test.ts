@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { portalHost, viewConfigFor } from "../src/config.ts";
 import { documentBody } from "../src/layout/document.ts";
-import { cssString, pageCss } from "../src/layout/styles.ts";
+import { cssString, pageCss, TEMPLATE_CSS } from "../src/layout/styles.ts";
 import { renderDocumentHtml } from "../src/render.ts";
 import type { Envelope } from "../src/types.ts";
 import { DEFAULT_VIEW_CONFIG, toPdfView } from "../src/view.ts";
@@ -188,6 +188,19 @@ describe("the money (07-P §1)", () => {
 });
 
 describe("terms, acceptance and the integrity line", () => {
+  it("portal-10 D-V7: the acceptance box's outline is a 0.4 mm inset shadow (no snapped border) and its cut ends inside the box", () => {
+    const rule = (sel: string) =>
+      TEMPLATE_CSS.slice(TEMPLATE_CSS.indexOf(`${sel} {`)).split("}")[0] as string;
+    expect(rule(".accept")).toContain("box-shadow: inset 0 0 0 0.4mm var(--color-text);");
+    expect(rule(".accept")).not.toMatch(/\bborder:/);
+    const bar = rule(".accept::after");
+    expect(bar).toContain("left: calc(100% - 7mm);");
+    // the bar runs along the 7 mm cut at 45°: longer than 7 mm × √2 would reach past the box (and the page)
+    const width = Number(/width: ([\d.]+)mm;/.exec(bar)?.[1]);
+    expect(width * Math.SQRT1_2).toBeLessThan(7);
+    expect(width * Math.SQRT1_2).toBeGreaterThan(6.9);
+  });
+
   it("prints the 07-O terms line only when the terms section has no text of its own", async () => {
     const own = await bodyOf("short-intra-inr");
     expect(own).not.toContain("The terms below are version");

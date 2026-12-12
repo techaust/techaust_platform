@@ -246,21 +246,27 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
 .terms { font-size: var(--print-table); line-height: 1.45; }
 .terms__line { margin-bottom: 2.4mm; }
 
-/* ---- the acceptance box: an ink outline with the mark's 45° cut on its top-right corner ---- */
+/* ---- the acceptance box: an ink outline with the mark's 45° cut on its top-right corner ----
+   The outline is an inset shadow, not a border: Chromium prints a 0.4 mm border snapped to one CSS pixel (0.26 mm), so the sides came out lighter
+   than the 0.4 mm cut. The shadow and the cut's bar are both exactly 0.4 mm, on every side (portal-10 D-V7). The padding keeps the old border's pixel,
+   so nothing inside moves. */
 .accept {
   position: relative;
   margin-top: 3mm;
-  padding: 5mm 12mm 5mm 5mm;
-  border: 0.4mm solid var(--color-text);
+  padding: calc(5mm + 1px) calc(12mm + 1px) calc(5mm + 1px) calc(5mm + 1px);
+  box-shadow: inset 0 0 0 0.4mm var(--color-text);
   clip-path: polygon(0 0, calc(100% - 7mm) 0, 100% 7mm, 100% 100%, 0 100%);
   break-inside: avoid;
 }
+/* the cut: a 0.4 mm bar whose top edge lies on the clip's diagonal, so the clip leaves exactly its 0.4 mm inside the box. It ends just inside the corner
+   (7 mm × √2 is 9.9 mm): a bar reaching past the box made a proposal wider than the page, so Chromium shrank every page and the page's own clip shaved
+   the box's right side (portal-10 D-V7) */
 .accept::after {
   content: "";
   position: absolute;
-  top: -0.4mm;
-  left: calc(100% - 6.6mm);
-  width: 10.4mm;
+  top: 0;
+  left: calc(100% - 7mm);
+  width: 9.85mm;
   height: 0.4mm;
   background: var(--color-text);
   transform-origin: 0 0;
