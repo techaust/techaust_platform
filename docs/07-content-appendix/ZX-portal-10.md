@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S3 await the main session's approval under the owner's delegation. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -49,7 +49,7 @@ Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-
 - **X24.** The line above that button. **Approved as written (owner, 2026-12-12):** "Your document from TecHaust Technologies is ready. Press the button to see it on this device."
 - The theme switch (Q2) uses admin's words unchanged: "Theme", "System", "Light", "Dark" (owner, 2026-12-12).
 
-## Staff lines (for the main session's approval under the owner's delegation)
+## Staff lines (ZX-S1–S3 approved by the lead under the owner's delegation, 2026-12-12)
 The owner decided on 2026-12-12 that staff can change their own password in admin (admin-10 builds the route; its run file proposes the audit row `alert.2fa_change` with `summary.change = "password_changed"`). The email goes out through the existing staff alert ("Security change on your account", 07 §8; the 07-G "Not you?" line by role stays as it is).
 - **ZX-S1.** The email's body, to the member. **Recommended:** "Hi {first name}, the password for your TecHaust admin account was changed on {time}, and you were signed out on your other devices."
 - **ZX-S2.** The next line. **Recommended:** "If you made this change, you don't need to do anything."

@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q5: the password-change name from admin-10; Q6: staff lines ZX-S1–S3); analyst drafting P's builder brief, code audit of stream D running
+Status: analyst drafting P's builder brief, code audit of stream D running (every question answered)
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -78,7 +78,7 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 - **D-Q3 (low):** hand-written capped body readers in `apps/jobs/src/hooks/shared.ts:49` and `apps/jobs/src/usage.ts:49`: use `@techaust/core/body`.
 
 ### New item for stream D (owner's decision 2026-12-12, main session's message 16:15 IST)
-- **D-N1 (Tier B, staff auth email):** the "password changed" staff alert. Admin-10's run file proposes `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action). That needs no core change: the change list lives only in `apps/jobs/src/staff-alerts.ts` (`CHANGES`), `packages/email/src/templates.ts` (`TwoFaChange`, `staffTwoFaChange`, subject "Security change on your account") and admin's own `worker/alerts.ts`. Portal-10 adds the jobs `CHANGES` value, the template branch (ZX-S1, ZX-S2, then the member's existing "Not you?" line or, for an owner, ZX-S3), the fixture and tests. Waits for admin-10's final change name (asked through the main session).
+- **D-N1 (Tier B, staff auth email):** the "password changed" staff alert. Admin-10's run file proposes `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action). That needs no core change: the change list lives only in `apps/jobs/src/staff-alerts.ts` (`CHANGES`), `packages/email/src/templates.ts` (`TwoFaChange`, `staffTwoFaChange`, subject "Security change on your account") and admin's own `worker/alerts.ts`. Portal-10 adds the jobs `CHANGES` value, the template branch (ZX-S1, ZX-S2, then the member's existing "Not you?" line or, for an owner, ZX-S3), the fixture and tests. Change name confirmed (main session, 2026-12-12 16:25 IST); ZX-S1–S3 approved.
 
 ### Live sweep (reviewer with browser, 2026-12-12; verdict SEND BACK: 3 high)
 Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12 px, targets < 44 px, clipping, h1, title, console), 320 px on every route with axe, text spacing 1.4.12 at 375/1440 and a spill detector at 320/640/375/768/1440, forced colours on 15 screens, 1920 on 10, a Tab pass on 13, Escape/focus return on 6 menus and dialogs, 20 interactive states, 13 form refusal/success paths, the real local path (`portal:sample` → `portal:link` → callback → every section empty → 404 → account → sign out), offline/500/expired/slow by interception, sign-in sent/429/500 by stubbing. Scripts and JSON results: `.logs/portal-10-audit/`; 907 screenshots: `.logs/shots/portal-10-audit/` (crops in `crops/`). **Skills:** `frontend-design` did not load in the cloud session ("plugin did not load: load error"; docs/06 applied by hand); the Playwright MCP browser can't run here (its `chrome-for-testing` build isn't installed), so every check ran as scripts on Playwright 1.64.1 + `@axe-core/playwright`.
@@ -120,6 +120,7 @@ Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12
 - 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
 - 2026-12-12 15:55 IST: two security-stream findings in the portal (S rows M1, L2), added as P-S1 and P-S2 under "Audit P". USAGE 33 at 2026-12-12T15:55+05:30.
 - 2026-12-12: USAGE 61 at 2026-12-12T15:52+05:30 (the window resets at 16:40 IST).
+- 2026-12-12 16:25 IST: Q5 and Q6 answered (see Questions). USAGE about 74 at 2026-12-12T16:25+05:30.
 - 2026-12-12 16:15 IST: the owner approved X23 as "Open document" and X24 as written. New stream D item **D-N1**: the staff email for the owner's 2026-12-12 "Change my password" (admin-10 builds the route and writes the audit row and the `staff.alert` message); portal-10 adds it to `apps/jobs/src/staff-alerts.ts` and `packages/email`; staff lines ZX-S1–S3 in 07-ZX.
 - 2026-12-12 16:05 IST: the owner's answers (Q1–Q4 all A; X1–X22 approved); stream Q's items in the area (P-Q1–P-Q4, D-Q1–D-Q3). USAGE about 70 at 2026-12-12T16:05+05:30.
 
@@ -141,6 +142,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 
 - **Q5 (to the main session, for admin-10; asked 2026-12-12 16:20 IST): the password-change alert's change name.** Admin-10's run file (Q-A1 option 1) proposes `alert.2fa_change` with `summary.change = "password_changed"`. Please confirm it is final. If it is, **no core change is needed**: the change list lives only in admin's `worker/alerts.ts` (`TwoFaChange`), jobs' `staff-alerts.ts` (`CHANGES`) and `packages/email` (`TwoFaChange`, `staffTwoFaChange`). Core's `staffAlertMessage` is only `{kind, auditId}`. Portal-10 adds the jobs and email side. Until both merge, jobs acks an unknown change as "ignored", so the email is dropped but nothing breaks.
 - **Q6 (to the main session, under the owner's delegation): staff lines ZX-S1–S3** in 07-ZX. ZX-S3 is a separate owner "Not you?" line for this one email, because the current owner line ("Sign in now…") can't work if someone else changed the owner's password.
+
+**Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
 - Q1 A: the emailed "View & pay" link needs one press of "Open invoice" before the invoice shows (as sign-in); the label is the new line X23 in 07-ZX ("[Placeholder]" until approved).
