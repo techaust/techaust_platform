@@ -324,7 +324,8 @@ describe("a lockout alert [ADM-AUTH-06]", () => {
       first_name: "Owner",
       member_name: "Meera Iyer",
       time: "23 Oct 2026, 14:05 IST",
-      admin_url: "https://admin.example/",
+      // portal-10 D-C15: Settings › Users, where the owner acts on it
+      admin_url: "https://admin.example/settings/users",
     });
     // the member's copy: the time alone (no device or place of whoever typed the passwords, no admin link)
     expect((mails.find((m) => m.to === staff.email) as EmailMessage).data).toEqual({

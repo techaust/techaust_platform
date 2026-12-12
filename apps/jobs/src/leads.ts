@@ -81,7 +81,8 @@ export function alertData(env: { ADMIN_URL: string }, m: LeadMessage, ref: strin
     source_page: m.sourcePage ?? "",
     type: m.type ?? "",
     plan: m.plan ?? "",
-    admin_url: env.ADMIN_URL,
+    // portal-10 D-C15: "Open in admin" opens the lead itself (`/leads/:id`, the bell's link; the stored id is `leadId(m)` whatever its reference)
+    admin_url: `${env.ADMIN_URL.replace(/\/+$/, "")}/leads/${leadId(m)}`,
   };
 }
 

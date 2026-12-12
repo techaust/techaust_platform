@@ -175,6 +175,19 @@ describe("SES transport", () => {
     spy.mockRestore();
   });
 
+  it("portal-10 D-C14: a 2xx with no MessageId (or an empty or non-string one, or no JSON) is sent with a null message id, never ''", async () => {
+    for (const answer of [
+      () => Response.json({}),
+      () => Response.json({ MessageId: "" }),
+      () => Response.json({ MessageId: 42 }),
+      () => new Response("not json", { status: 200 }),
+    ]) {
+      const spy = fetcher(answer);
+      expect(await sesTransport(cfg).send(input)).toEqual({ kind: "sent", messageId: null });
+      spy.mockRestore();
+    }
+  });
+
   it("derives the signing key once per day for all transports, and again when the date changes (CPU)", async () => {
     const own = { ...cfg, secretAccessKey: `secret-for-the-cache-test-${crypto.randomUUID()}` }; // unique, so the shared map starts empty for it
     const spy = fetcher(() => Response.json({ MessageId: "ses-1" }));

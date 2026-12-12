@@ -35,7 +35,8 @@ describe("AU39: the SES transport", () => {
   it("an answer over the cap is not read: a 200 is still sent (no message id), a 400 still permanent", async () => {
     const huge = `{"MessageId":"ses-2"${" ".repeat(SES_ANSWER_MAX_BYTES)}}`;
     answer(() => new Response(huge, { status: 200 }));
-    expect(await sesTransport(cfg).send(input)).toEqual({ kind: "sent", messageId: "" });
+    // portal-10 D-C14: no message id is null, never ""
+    expect(await sesTransport(cfg).send(input)).toEqual({ kind: "sent", messageId: null });
     answer(() => new Response(huge, { status: 400 }));
     expect((await sesTransport(cfg).send(input)).kind).toBe("permanent");
   });

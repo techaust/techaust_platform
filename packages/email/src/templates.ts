@@ -53,7 +53,7 @@ export type AlertData = {
   /** The quote link's `?type=` and `?plan=` (for example "pilot", "essential"). */
   type?: string;
   plan?: string;
-  /** "Open in admin" target (the admin home until M3). */
+  /** "Open in admin" target: the lead's own page (portal-10 D-C15), or the admin home for a lead that was never stored. */
   admin_url: string;
   /**
    * Set when the lead came from a dead-letter queue (it was not saved after 5 tries): the queue's name. The subject

@@ -150,7 +150,13 @@ export async function processStaffAlert(env: Env, body: unknown): Promise<StaffA
       add(
         owner.email,
         "staff.lockout_owner",
-        { ...who(owner), member_name: member.name, time, admin_url: env.ADMIN_URL },
+        // portal-10 D-C15: the button opens Settings › Users, where the owner signs the member out or deactivates the account (ZX-S6)
+        {
+          ...who(owner),
+          member_name: member.name,
+          time,
+          admin_url: `${env.ADMIN_URL.replace(/\/+$/, "")}/settings/users`,
+        },
         entity,
       );
   }
