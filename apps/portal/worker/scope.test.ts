@@ -736,16 +736,52 @@ describe("what the portal's own sources may and may not do [POR-03, LD8]", () =>
     expect(mentions.sort()).toEqual(["./doc-token.ts", "./offer-token.ts", "./scope.ts"]);
   });
 
-  it("P-S2: no product file binds a client id by hand (`.bind(<client id>, ...)`): `bound`/`forClient` in scope.ts do it", () => {
+  /** The full argument text of every `.bind(...)` call, nested parentheses included. */
+  const bindArgs = (text: string): string[] => {
+    const out: string[] = [];
+    for (let at = text.indexOf(".bind("); at >= 0; at = text.indexOf(".bind(", at + 1)) {
+      let depth = 0;
+      for (let i = at + ".bind".length; i < text.length; i++) {
+        if (text[i] === "(") depth++;
+        else if (text[i] === ")" && --depth === 0) {
+          out.push(text.slice(at + ".bind(".length, i));
+          break;
+        }
+      }
+    }
+    return out;
+  };
+
+  /**
+   * The raw binds that may carry the session's client id in a later argument, each with its reason. Anything else that names a client id in any argument of
+   * a `.bind(` fails: it must go through `bound`/`forClient` in scope.ts.
+   */
+  const CLIENT_BIND_ALLOWED: Record<string, string> = {
+    // The guard's session touch (TOUCH_SQL): keyed by the session id, and `?4` re-checks the session row's own client. It runs before any handler and is
+    // built from the session row the guard just read (the scope is issued from the same row); its text is pinned by the spy and the warm fixtures.
+    "./guard.ts:sessionId, t, t + PORTAL_IDLE_MS, s.client_id": "the session touch, keyed by the session id",
+  };
+
+  it("P-S2: no product file binds a client id by hand in any argument of `.bind(` (allow-list with reasons): `bound`/`forClient` in scope.ts do it", () => {
     let binds = 0;
+    const allowedSeen: string[] = [];
     for (const [name, text] of product) {
       if (name === "./scope.ts") continue;
-      for (const m of text.matchAll(/\.bind\(\s*([^,)]*)/g)) {
+      for (const raw of bindArgs(text)) {
         binds++;
-        expect(m[1], `${name}: .bind(${m[1]}, ...)`).not.toMatch(/(client_?id|clientId)\b/i);
+        const args = raw.replace(/\s+/g, " ").trim().replace(/,$/, "");
+        if (!/(client_?id|clientId)\b/i.test(args)) continue;
+        const key = `${name}:${args}`;
+        expect(
+          CLIENT_BIND_ALLOWED[key],
+          `${key}: route it through bound() or allow it with a reason`,
+        ).toBeDefined();
+        allowedSeen.push(key);
       }
     }
     expect(binds, "the scan saw the raw binds that remain (link and lock reads)").toBeGreaterThan(5);
+    // a stale allow-list entry fails too
+    expect(allowedSeen.sort()).toEqual(Object.keys(CLIENT_BIND_ALLOWED).sort());
   });
 
   it("no route reads a client or contact id from the request (the handlers never touch the query or body for scope)", () => {
