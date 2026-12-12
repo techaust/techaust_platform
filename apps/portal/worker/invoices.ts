@@ -25,7 +25,7 @@ import {
   VIEW_PDF_SQL,
   VIEW_SQL,
 } from "./invoice-summary.ts";
-import { streamPdf } from "./offer-core.ts";
+import { pdfResponse, readPdf, streamPdf } from "./offer-core.ts";
 import { pdfFileName } from "./offer-sql.ts";
 import { createLink, payAnswer, payBody, providerOf, refreshForClient } from "./pay.ts";
 import { reservePayReturn } from "./pay-return.ts";
@@ -193,25 +193,49 @@ export const invoices = new Hono<AppEnv>()
     const id = idOf(c);
     if (!id) return err(c, NOT_FOUND, 404);
 
-    // FX-5 (08-C RA-10): opening the PDF is a view too, written in the same batch as the read (as above), once the PDF exists.
-    const [, doc] = await c.env.DB.batch([
-      bound(c.env.DB, s, VIEW_PDF_SQL, [id, Date.now()]),
-      bound(c.env.DB, s, ONE_SQL, [id]),
+    // FX-5 (08-C RA-10): opening the PDF is a view too, written in the same batch as the read that decides to serve it, once the PDF exists.
+    // P-C13 (RA-10): and only once the stored PDF has been read. The row is read first (a batch of one), then R2, then the view's batch; a missing
+    // object is the plain 404 with no view, and a document that changed between (void, withdrawn) is answered from the re-read with no view either.
+    const db = c.env.DB;
+    const [first] = await db.batch([bound(db, s, ONE_SQL, [id])]);
+    const row = first?.results[0] as SummaryRow | undefined;
+    const refused = pdfRefusal(c, row);
+    if (refused || !row?.pdf_r2_key) return refused ?? err(c, NOT_FOUND, 404);
+    const object = await readPdf(c, row.pdf_r2_key);
+    if (!object) {
+      console.error(JSON.stringify({ level: "error", message: "pdf object missing", rid: c.var.rid }));
+      return err(c, NOT_FOUND, 404);
+    }
+    const [, again] = await db.batch([
+      bound(db, s, VIEW_PDF_SQL, [id, Date.now()]),
+      bound(db, s, ONE_SQL, [id]),
     ]);
-    const row = doc?.results[0] as SummaryRow | undefined;
-    if (!row) return err(c, NOT_FOUND, 404);
-    // ADM-INV-10 (Q3): a withdrawn proforma's stored PDF still carries the bank details, so it is never served (R2 is not read).
-    if (isWithdrawnRow(row)) return err(c, PDF_WITHDRAWN, 409);
-    if (!row.pdf_r2_key)
-      return c.json(
-        {
-          error: { code: "pdf_pending", message: "The document is still being prepared" },
-          request_id: c.var.rid,
-        },
-        409,
-      );
-    return streamPdf(c, row.pdf_r2_key, pdfFileName(row.number_display, 1));
+    const now = again?.results[0] as SummaryRow | undefined;
+    // `pdf_r2_key` is set once after freezing (`SET_ONCE_0001`), so a different key can't happen; if it ever did, the object read is not served.
+    if (!now || isWithdrawnRow(now) || now.pdf_r2_key !== row.pdf_r2_key) {
+      await object.body.cancel();
+      return pdfRefusal(c, now) ?? err(c, NOT_FOUND, 404);
+    }
+    return pdfResponse(object, pdfFileName(now.number_display, 1));
   });
+
+/**
+ * The signed-in PDF's refusals, as the row is: gone 404; a withdrawn proforma 409 `withdrawn` (ADM-INV-10 (Q3): its stored PDF still carries the bank
+ * details, so R2 is not read); no PDF yet 409 `pdf_pending`. Null: the PDF may be read.
+ */
+function pdfRefusal(c: Ctx, row: SummaryRow | undefined): Response | null {
+  if (!row) return err(c, NOT_FOUND, 404);
+  if (isWithdrawnRow(row)) return err(c, PDF_WITHDRAWN, 409);
+  if (!row.pdf_r2_key)
+    return c.json(
+      {
+        error: { code: "pdf_pending", message: "The document is still being prepared" },
+        request_id: c.var.rid,
+      },
+      409,
+    );
+  return null;
+}
 
 /**
  * M6.5 (E; POR-07 receipt download only): `GET /receipts/:id/pdf`, a payment receipt's PDF, bound to the session's client (finance-only at the guard): another

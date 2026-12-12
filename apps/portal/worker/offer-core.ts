@@ -238,34 +238,45 @@ export async function loadOffer(
 }
 
 /**
- * Streams an R2 object as a download: attachment, no sniffing, sandboxed, never cached, never indexed. M7.5 (C3b, L12; A1 F9): the shared download headers
- * (`default-src 'none'; sandbox` and `contentDisposition()`, which quotes and encodes the name) in place of a bare `sandbox` and a hand-built filename.
+ * Reads the stored PDF the client is served for `key`. Rebuild PDF (JOB-PDF-02, POR-05, POR-06, POR-07; L3): `key` is always the key the client-bound row
+ * records (scoping unchanged); the object read is the newest rebuilt file of that key, else the original, and the original again when a recorded rebuild's
+ * object is gone (`servedObject`, `@techaust/db/pdf-served`; one indexed D1 read). A file that is never rebuilt (the signed deed upload) passes
+ * `{ rebuildable: false }` and is read as is. Null: the object is missing.
  *
- * Rebuild PDF (JOB-PDF-02, POR-05, POR-06, POR-07; L3): `key` is always the key the client-bound row records (scoping unchanged); the object served is the
- * newest rebuilt file of that key, else the original, and the original again when a recorded rebuild's object is gone (`servedObject`,
- * `@techaust/db/pdf-served`; one indexed D1 read). A file that is never rebuilt (the signed deed upload) passes `{ rebuildable: false }` and is read as is.
+ * P-C13 (08-C RA-10): the invoice PDF routes call this BEFORE the batch that writes the first view, so a missing object never records a view.
  */
+export async function readPdf(
+  c: Ctx,
+  key: string,
+  opts: { rebuildable: boolean } = { rebuildable: true },
+): Promise<R2ObjectBody | null> {
+  if (!opts.rebuildable) return c.env.DOCS.get(key);
+  const served = await servedObject<R2ObjectBody>(c.env.DB, c.env.DOCS, key);
+  if (served.fellBack)
+    console.error(JSON.stringify({ level: "error", message: "rebuilt pdf object missing", rid: c.var.rid }));
+  return served.object;
+}
+
+/**
+ * An R2 object as a download: attachment, no sniffing, sandboxed, never cached, never indexed. M7.5 (C3b, L12; A1 F9): the shared download headers
+ * (`default-src 'none'; sandbox` and `contentDisposition()`, which quotes and encodes the name) in place of a bare `sandbox` and a hand-built filename.
+ */
+export function pdfResponse(object: R2ObjectBody, fileName: string): Response {
+  return new Response(object.body, {
+    headers: downloadHeaders({ contentType: "application/pdf", size: object.size, filename: fileName }),
+  });
+}
+
+/** `readPdf` then `pdfResponse`; a missing object is the plain 404 (offers, certificates, deeds and receipts: no view to write). */
 export async function streamPdf(
   c: Ctx,
   key: string,
   fileName: string,
   opts: { rebuildable: boolean } = { rebuildable: true },
 ): Promise<Response> {
-  let object: R2ObjectBody | null;
-  if (opts.rebuildable) {
-    const served = await servedObject<R2ObjectBody>(c.env.DB, c.env.DOCS, key);
-    if (served.fellBack)
-      console.error(
-        JSON.stringify({ level: "error", message: "rebuilt pdf object missing", rid: c.var.rid }),
-      );
-    object = served.object;
-  } else {
-    object = await c.env.DOCS.get(key);
-  }
+  const object = await readPdf(c, key, opts);
   if (!object) return err(c, NOT_FOUND, 404);
-  return new Response(object.body, {
-    headers: downloadHeaders({ contentType: "application/pdf", size: object.size, filename: fileName }),
-  });
+  return pdfResponse(object, fileName);
 }
 
 /** The PDF of an offer of this organisation: 404 when it is not theirs, 409 `pdf_pending` while there is none. */

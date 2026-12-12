@@ -19,6 +19,8 @@ import {
   extraContact,
   one,
   rows,
+  sessionFor,
+  spyConsole,
   withDb,
   writes,
 } from "./test-helpers.ts";
@@ -1008,5 +1010,108 @@ describe("M7.1 L13: the PDF is served only from the state read in the view's bat
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("%PDF-1.4 l13");
     expect(await viewedAt(doc)).not.toBeNull();
+  });
+});
+
+describe("P-C13 (08-C RA-10): a PDF view is written only once the stored PDF has been read", () => {
+  const viewedAt = async (id: string) =>
+    (await one<{ v: number | null }>("SELECT viewed_at AS v FROM documents WHERE id = ?", id))?.v ?? null;
+  const voidNow = (id: string) => () =>
+    env.DB.prepare("UPDATE documents SET status = 'void', voided_at = ?1, void_reason = 'test' WHERE id = ?2")
+      .bind(Date.now(), id)
+      .run();
+  /** A tax invoice whose row records a PDF key; `stored` puts the object in R2 too. */
+  async function keyed(orgId: string, stored: boolean) {
+    const key = `docs/tax_invoice/2026-27/${9700 + ++seq}-v1.pdf`;
+    if (stored) await env.DOCS.put(key, "%PDF-1.4 c13");
+    return frozenDoc(orgId, "tax_invoice", { pdfKey: key });
+  }
+
+  it("signed in: a key with no object is the plain 404, viewed_at stays NULL, logged with the request id only", async () => {
+    const f = await fixtures();
+    const doc = await keyed(f.a.id, false);
+    const { cookie } = await sessionFor(f.a.finance);
+    const spy = spyConsole();
+    try {
+      const res = await call(`/invoices/${doc}/pdf`, { cookie });
+      expect(res.status).toBe(404);
+      expect(await bodyOf(res)).toEqual(NOT_FOUND);
+    } finally {
+      spy.stop();
+    }
+    expect(await viewedAt(doc)).toBeNull();
+    expect(spy.lines.filter((l) => l.includes("pdf object missing"))).toHaveLength(1);
+    expect(spy.lines.some((l) => l.includes("docs/tax_invoice"))).toBe(false);
+  });
+
+  it("signed in: a void landing after the R2 read is the 404, no view; with nothing in between it is served with the view", async () => {
+    const f = await fixtures();
+    const { cookie } = await sessionFor(f.a.finance);
+    const doc = await keyed(f.a.id, true);
+    // batch 1 reads the row, then R2, then batch 2 writes the view: the void lands just before batch 2
+    const res = await call(`/invoices/${doc}/pdf`, { cookie }, withDb(beforeBatch(env.DB, 2, voidNow(doc))));
+    expect(res.status).toBe(404);
+    expect(await bodyOf(res)).toEqual(NOT_FOUND);
+    expect(await viewedAt(doc)).toBeNull();
+    const ok = await keyed(f.a.id, true);
+    const served = await call(`/invoices/${ok}/pdf`, { cookie });
+    expect(served.status).toBe(200);
+    expect(await served.text()).toBe("%PDF-1.4 c13");
+    expect(await viewedAt(ok)).not.toBeNull();
+  });
+
+  it("link: a key with no object is the 404 with one 404 access row; no view, no doc_token row, not counted", async () => {
+    const f = await fixtures();
+    const doc = await keyed(f.a.id, false);
+    const token = await link(f.a.finance, doc);
+    const ip = "192.0.2.191";
+    const spy = spyConsole();
+    try {
+      const res = await call("/t/document/pdf", {
+        body: { token },
+        ip,
+        headers: { "cf-ray": "ray-c13-gone" },
+      });
+      expect(res.status).toBe(404);
+      expect(await bodyOf(res)).toEqual(NOT_FOUND);
+    } finally {
+      spy.stop();
+    }
+    expect(await viewedAt(doc)).toBeNull();
+    expect(await rows("SELECT status FROM access_log WHERE request_id = 'ray-c13-gone'")).toEqual([
+      { status: 404 },
+    ]);
+    expect(
+      await rows("SELECT 1 FROM audit_log WHERE action = 'doc_token.use' AND entity_id = ?", doc),
+    ).toEqual([]);
+    expect(await attemptsRow(await portalFailKey(env.PORTAL_KEY_PEPPER, ip))).toBeNull();
+    expect(spy.lines.filter((l) => l.includes("pdf object missing"))).toHaveLength(1);
+  });
+
+  it("link: a void landing after the R2 read is the 404 with one 404 access row; no view, not counted", async () => {
+    const f = await fixtures();
+    const doc = await keyed(f.a.id, true);
+    const token = await link(f.a.finance, doc);
+    const ip = "192.0.2.192";
+    const get = vi.spyOn(env.DOCS, "get");
+    let res: Response;
+    try {
+      // batch 1 opens the link, batch 2 reads the state, then R2, then batch 3 writes the view: the void lands just before batch 3
+      res = await call(
+        "/t/document/pdf",
+        { body: { token }, ip, headers: { "cf-ray": "ray-c13-void" } },
+        withDb(beforeBatch(env.DB, 3, voidNow(doc))),
+      );
+      expect(get).toHaveBeenCalled();
+    } finally {
+      get.mockRestore();
+    }
+    expect(res.status).toBe(404);
+    expect(await bodyOf(res)).toEqual(NOT_FOUND);
+    expect(await viewedAt(doc)).toBeNull();
+    expect(await rows("SELECT status FROM access_log WHERE request_id = 'ray-c13-void'")).toEqual([
+      { status: 404 },
+    ]);
+    expect(await attemptsRow(await portalFailKey(env.PORTAL_KEY_PEPPER, ip))).toBeNull();
   });
 });

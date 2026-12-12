@@ -55,7 +55,7 @@ import {
   VIEW_PDF_SQL,
   VIEW_SQL,
 } from "./invoice-summary.ts";
-import { streamPdf } from "./offer-core.ts";
+import { pdfResponse, readPdf } from "./offer-core.ts";
 import { pdfFileName } from "./offer-sql.ts";
 import { createLink, payAnswer, payTokenBody, providerOf } from "./pay.ts";
 import { bound, issueLinkScope, type LinkScope } from "./scope.ts";
@@ -275,10 +275,22 @@ export const docToken = new Hono<AppEnv>()
       return err(c, PDF_WITHDRAWN, 409);
     }
     c.set("accessDone", true);
-    // Review L1: the state is read again in the batch that writes the view, and the access row of a served (or pending) PDF is written only while the
-    // document is still open (the same `openSql` as the check below). A withdrawal or a void that landed after `open()` answers as the document now is,
-    // without reading R2: 409 `withdrawn` for a withdrawn proforma, else the 404. The link was valid when checked, so neither counts toward `p:fail:`.
     const { hash, scope } = o;
+    // P-C13 (08-C RA-10): the stored PDF is read BEFORE the batch that writes the view, so a missing object never records one. First a read-only state
+    // read (review L1, M7.1 L13: a withdrawal, a void, a revoke or a lost access that landed after `open()` answers as the document now is, without
+    // reading R2; the link was valid when checked, so nothing counts toward `p:fail:`), then R2, then the view's batch as before.
+    const [pre] = await db.batch([bound(db, scope, PDF_STATE_SQL, [doc.id, hash, Date.now()])]);
+    const before = pre?.results[0] as PdfState | undefined;
+    const notServed = await pdfStateRefusal(c, before, doc.link_contact_id);
+    if (notServed || !before?.pdf_r2_key) return notServed ?? err(c, NOT_FOUND, 404);
+    const object = await readPdf(c, before.pdf_r2_key);
+    if (!object) {
+      console.error(JSON.stringify({ level: "error", message: "pdf object missing", rid: c.var.rid }));
+      await db.batch([accessStmt(db, accessEntry(c, 404, doc.link_contact_id))]);
+      return err(c, NOT_FOUND, 404);
+    }
+    // Review L1: the state is read again in the batch that writes the view, and the access row of a served PDF is written only while the document is
+    // still open (the same `openSql` as the check below). The PDF is served only when this read still holds the key that was read from R2.
     const at = Date.now();
     const [state] = await db.batch([
       bound(db, scope, PDF_STATE_SQL, [doc.id, hash, at]),
@@ -291,21 +303,44 @@ export const docToken = new Hono<AppEnv>()
       }),
     ]);
     const now = state?.results[0] as PdfState | undefined;
-    if (!now?.open || now.link_live !== 1) {
-      const withdrawn = now?.link_live === 1 && !!now.readable && isWithdrawnRow(now);
-      await db.batch([accessStmt(db, accessEntry(c, withdrawn ? 409 : 404, doc.link_contact_id))]);
-      return withdrawn ? err(c, PDF_WITHDRAWN, 409) : err(c, NOT_FOUND, 404);
-    }
-    // Served only from what the state read returned (L13): a PDF that finished after `open()` is served; one that has none yet is 409 `pdf_pending`.
-    if (!now.pdf_r2_key) {
-      await db.batch([accessStmt(db, accessEntry(c, 409, doc.link_contact_id))]);
-      return c.json(
-        {
-          error: { code: "pdf_pending", message: "The document is still being prepared" },
-          request_id: c.var.rid,
-        },
-        409,
+    // `pdf_r2_key` is set once after freezing (`SET_ONCE_0001`), so a different key can't happen; if it ever did, the object read is not served.
+    if (!now?.open || now.link_live !== 1 || now.pdf_r2_key !== before.pdf_r2_key) {
+      await object.body.cancel();
+      return (
+        (await pdfStateRefusal(c, now, doc.link_contact_id)) ?? accessRefused(c, 404, doc.link_contact_id)
       );
     }
-    return streamPdf(c, now.pdf_r2_key, pdfFileName(now.number_display, 1));
+    return pdfResponse(object, pdfFileName(now.number_display, 1));
   });
+
+/** A refused link PDF's own access row (the link was valid when checked: no `p:fail:` count), then the answer. */
+async function accessRefused(c: Ctx, status: 404 | 409, contactId: string, body = NOT_FOUND) {
+  await c.env.DB.batch([accessStmt(c.env.DB, accessEntry(c, status, contactId))]);
+  return err(c, body, status);
+}
+
+/**
+ * The link PDF's refusals as the state read is (each with its access row): not open or the link no longer live 404, or 409 `withdrawn` for a withdrawn
+ * proforma whose link is live; no PDF yet 409 `pdf_pending`. Null: the PDF may be read.
+ */
+async function pdfStateRefusal(
+  c: Ctx,
+  st: PdfState | undefined,
+  contactId: string,
+): Promise<Response | null> {
+  if (!st?.open || st.link_live !== 1) {
+    const withdrawn = st?.link_live === 1 && !!st.readable && isWithdrawnRow(st);
+    return withdrawn ? accessRefused(c, 409, contactId, PDF_WITHDRAWN) : accessRefused(c, 404, contactId);
+  }
+  if (!st.pdf_r2_key) {
+    await c.env.DB.batch([accessStmt(c.env.DB, accessEntry(c, 409, contactId))]);
+    return c.json(
+      {
+        error: { code: "pdf_pending", message: "The document is still being prepared" },
+        request_id: c.var.rid,
+      },
+      409,
+    );
+  }
+  return null;
+}
