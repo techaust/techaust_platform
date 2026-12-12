@@ -50,23 +50,30 @@
   margin: 0;
 }
 
+/* admin-10 d2: a label and its figure on one line while they fit; a crore balance in the display size with text spacing on a 320 px phone doesn't, so the
+   figure takes its own line, still at the end (a grid's shrinking label column drew "Balance" over the figure) */
 .pay-figures__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
 }
 
 .pay-figures dt {
+  /* its longest word decides when the figure moves to its own line; the label grows into the room left and wraps between its words */
+  flex: 1 1 auto;
+  width: min-content;
+  min-width: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
 }
 
 .pay-figures dd {
-  margin: 0;
+  margin: 0 0 0 auto;
   font-variant-numeric: tabular-nums lining-nums;
   text-align: end;
   white-space: nowrap;
@@ -817,12 +824,12 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.pay-puton__list li > .pay-lines__meta {
+.pay-puton__list .pay-lines__meta {
   flex: 1 1 0;
   min-width: 0;
 }
 
-.pay-puton__list li > .tnum {
+.pay-puton__list .tnum {
   margin-inline-start: auto;
 }
 
