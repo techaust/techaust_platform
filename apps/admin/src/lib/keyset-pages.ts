@@ -65,3 +65,96 @@ export function answerGuard(): AnswerGuard {
     fresh: (ticket) => ticket === generation,
   };
 }
+
+// ---- admin-10 C16–C18: one "Show more" pager for every keyset list ---------------------------------------------------------------------------------------
+
+/** A "Show more" list's own state past its first page: the rows read since, the cursor, and the press in flight or its failure. */
+export type MoreState<T> = {
+  readonly more: readonly T[];
+  /** The server's next cursor after the last page read here; undefined until a page is read (the first page's `next` stands). */
+  readonly next: string | null | undefined;
+  readonly loading: boolean;
+  /** The last press's failure (the cursor stays, so the next press tries the same page again); null when none. */
+  readonly error: unknown;
+  /** Reading on past empty pages (bounded lists). */
+  readonly checking: boolean;
+  /** The last press stopped at the empty-page limit (AU50); null when no press yet. */
+  readonly stalled: boolean | null;
+};
+
+export const MORE_START: MoreState<never> = {
+  more: [],
+  next: undefined,
+  loading: false,
+  error: null,
+  checking: false,
+  stalled: null,
+};
+
+/**
+ * The pager's rules, without React (tested in keyset-pages.test.ts; the screens use `useShowMore`): one press at a time (a second press while one runs is
+ * ignored: C16's double click), an answer for a list that started again is dropped (C6), a failure is kept for the screen's inline line and the cursor stays
+ * (C17), and a bounded list reads on past empty pages (AU32).
+ */
+export function morePager<T>(o: {
+  get: () => MoreState<T>;
+  set: (s: MoreState<T>) => void;
+  load: (cursor: string) => Promise<KeysetPage<T>>;
+  readOn?: boolean | undefined;
+}) {
+  const guard = answerGuard();
+  return {
+    /** The list starts again (a new key): any press in flight is dropped when it answers. */
+    reset() {
+      guard.reset();
+      o.set(MORE_START);
+    },
+    async more(cursor: string | null): Promise<void> {
+      const s = o.get();
+      if (!cursor || s.loading) return;
+      const ticket = guard.ask();
+      o.set({ ...s, loading: true, error: null });
+      try {
+        const page = o.readOn
+          ? await readPastEmptyPages(o.load, cursor, {
+              onEmpty: () => {
+                if (guard.fresh(ticket)) o.set({ ...o.get(), checking: true });
+              },
+            })
+          : await o.load(cursor);
+        if (!guard.fresh(ticket)) return;
+        const now = o.get();
+        o.set({
+          more: [...now.more, ...page.items],
+          next: page.next,
+          loading: false,
+          error: null,
+          checking: false,
+          stalled: stalledAt(page),
+        });
+      } catch (e) {
+        if (guard.fresh(ticket))
+          o.set({ ...o.get(), loading: false, checking: false, error: e ?? new Error("failed") });
+      }
+    },
+  };
+}
+
+/** The rows on screen: the first page, then the rows read since, each once (a row can move between pages while the list changes). */
+export function mergeRows<T>(first: readonly T[], more: readonly T[], idOf: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const x of [...first, ...more]) {
+    const id = idOf(x);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(x);
+  }
+  return out;
+}
+
+/** The cursor of the next press: the last page read here, else the first page's. */
+export const moreCursor = (
+  s: Pick<MoreState<unknown>, "next">,
+  firstNext: string | null | undefined,
+): string | null => (s.next === undefined ? (firstNext ?? null) : s.next);
