@@ -6,7 +6,8 @@ import logoColor from "@techaust/ui/brand/logo-primary-color.svg?url";
 import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 
 interface Props {
-  /** "auto" follows the theme; "on-dark" always uses the on-dark version (the ink footer). */
+  /** "auto" follows the theme; "on-dark" always uses the on-dark version on screen (the ink footer), the full-colour
+   *  one in print. */
   tone?: "auto" | "on-dark";
   /** Render as the home link (default) or as a plain image group (specimens). */
   link?: boolean;
@@ -28,7 +29,10 @@ const Tag = link ? "a" : "span";
 >
   {
     tone === "on-dark" ? (
-      <img src={logoDark} alt="" width={w} height={h} decoding="async" />
+      <>
+        <img class="logo__screen" src={logoDark} alt="" width={w} height={h} decoding="async" />
+        <img class="logo__paper" src={logoColor} alt="" width={w} height={h} decoding="async" />
+      </>
     ) : (
       <>
         <img class="only-light" src={logoColor} alt="" width={w} height={h} decoding="async" />
@@ -50,6 +54,21 @@ const Tag = link ? "a" : "span";
   .logo img {
     height: var(--logo-h, 1.5rem);
     width: auto;
+  }
+
+  /* "on-dark" on paper: the ink surface doesn't print, so the full-colour version does. */
+  .logo__paper {
+    display: none;
+  }
+
+  @media print {
+    .logo__screen {
+      display: none;
+    }
+
+    .logo__paper {
+      display: revert;
+    }
   }
 
   @media (min-width: 30rem) {

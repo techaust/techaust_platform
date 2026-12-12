@@ -198,17 +198,22 @@ import { plainText } from "../lib/copy";
     min-block-size: var(--target-min);
   }
 
+  /* Pressed: a heavier underline (hover turns the link verdigris, global.css). */
+  dd :global(a:active) {
+    text-decoration-thickness: 2px;
+  }
+
   /* The number never breaks inside a group (it fits a 375 px screen on one line). */
   .details__tel {
     white-space: nowrap;
   }
 
-  /* The quiet line under an item (the hours, the owner's lines); "pretty" keeps a last word from standing alone. */
+  /* The quiet line under an item (the hours, the owner's lines); balanced, so a last word never stands alone. */
   .details__note {
     display: block;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
-    text-wrap: pretty;
+    text-wrap: balance;
   }
 </style>

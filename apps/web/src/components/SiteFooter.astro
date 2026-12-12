@@ -158,31 +158,40 @@ const columns = [
 </footer>
 
 <style>
-  /* The footer is an ink surface in both themes: the semantic tokens are pointed at their on-dark palette values
-     here, so every child keeps using --color-text, --color-link, --color-focus… (contrast in the run file). */
   .site-footer {
-    --color-text: var(--color-mist);
-    --color-text-muted: var(--color-ink-300);
-    --color-link: var(--color-mist);
-    --color-link-hover: var(--color-verdigris-300);
-    --color-focus: var(--color-verdigris-300);
-    --color-border: var(--color-ink-600);
-    --placeholder-accent: var(--color-text);
+    /* The icons and the INR / USD bar: the page's accent on paper, verdigris-300 on the ink surface. */
+    --footer-accent: var(--color-text-accent);
     position: relative;
     overflow: hidden;
     isolation: isolate;
     margin-block-start: var(--section-y);
-    background: var(--color-ink-900);
     color: var(--color-text);
-    color-scheme: dark;
   }
 
-  :global(:root[data-theme="dark"]) .site-footer {
-    background: var(--color-ink-750);
-    border-block-start: 1px solid var(--color-ink-600);
+  /* On screen the footer is an ink surface in both themes: the semantic tokens are pointed at their on-dark palette
+     values here, so every child keeps using --color-text, --color-link, --color-focus… (contrast in the run file). In
+     print it is plain page content: paper takes no ink background (global.css prints the light theme's colours). */
+  @media screen {
+    .site-footer {
+      --color-text: var(--color-mist);
+      --color-text-muted: var(--color-ink-300);
+      --color-link: var(--color-mist);
+      --color-link-hover: var(--color-verdigris-300);
+      --color-focus: var(--color-verdigris-300);
+      --color-border: var(--color-ink-600);
+      --placeholder-accent: var(--color-text);
+      --footer-accent: var(--color-verdigris-300);
+      background: var(--color-ink-900);
+      color-scheme: dark;
+    }
+
+    :global(:root[data-theme="dark"]) .site-footer {
+      background: var(--color-ink-750);
+      border-block-start: 1px solid var(--color-ink-600);
+    }
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .site-footer {
       background: var(--color-ink-750);
       border-block-start: 1px solid var(--color-ink-600);
@@ -190,8 +199,8 @@ const columns = [
   }
 
   /* The mark, one tone above the footer, bleeding off the bottom-right corner (never redrawn: the generated symbol
-     file is the mask). Only where there is room for it. */
-  @media (min-width: 48rem) {
+     file is the mask). Only on screen, where there is room for it. */
+  @media screen and (min-width: 48rem) {
     .site-footer::before {
       content: "";
       position: absolute;
@@ -262,7 +271,7 @@ const columns = [
   .site-footer__contact :global(.icon),
   .site-footer__place :global(.icon) {
     flex: none;
-    color: var(--color-verdigris-300);
+    color: var(--footer-accent);
   }
 
   /* Every contact item has a quiet second line (the hours under phone and WhatsApp; owner, 2026-12-12: a line under
@@ -277,7 +286,7 @@ const columns = [
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
-    text-wrap: pretty;
+    text-wrap: balance;
   }
 
   /* "+91 98830 23931" never breaks inside (375 px included). */
@@ -301,18 +310,21 @@ const columns = [
   }
 
   /* Every link's first line sits at the same depth in its 44 px row, whether the name takes one line or two, so the
-     columns' rows line up across the footer and two-line names keep the same rhythm (audit A2 finding 14). */
+     columns' rows line up across the footer and two-line names keep the same rhythm (audit A2 finding 14). A name
+     that wraps is balanced ("Custom Web Apps / and Portals"), never one word left on a line of its own where a
+     balance exists. */
   .site-footer__col a {
     display: block;
     min-block-size: var(--target-min);
     padding-block: calc((var(--target-min) - var(--text-sm--line-height) * 1em) / 2);
     text-decoration: none;
     line-height: var(--text-sm--line-height);
+    text-wrap: balance;
   }
 
   /* The fieldset belongs to CurrencyToggle, so the footer's scoped styles reach it through :global. */
   .site-footer__col :global(.site-footer__currency) {
-    --cur-bar: var(--color-verdigris-300);
+    --cur-bar: var(--footer-accent);
     margin-block-start: var(--space-4);
   }
 
@@ -324,9 +336,15 @@ const columns = [
     color: var(--color-text-muted);
   }
 
+  /* Hover: the link turns verdigris (global.css) and underlines; pressed: a heavier underline. */
   .site-footer a:hover {
     text-decoration: underline;
     text-decoration-thickness: 1px;
+  }
+
+  .site-footer a:active {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 
   .site-footer__legal {
@@ -428,6 +446,18 @@ const columns = [
 
     .site-footer__legal {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* On paper: no INR / USD switch (a screen control); the rest prints as plain page content. */
+  @media print {
+    .site-footer {
+      margin-block-start: var(--space-8);
+      border-block-start: 1px solid var(--color-border);
+    }
+
+    .site-footer__col :global(.site-footer__currency) {
+      display: none;
     }
   }
 </style>
