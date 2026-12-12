@@ -155,9 +155,6 @@ export function lutReminder(today: string, luts: readonly Lut[]): LutReminder | 
   };
 }
 
-/** The most letters the `luts` list keeps. */
-export const LUTS_MAX = 20;
-
 /** A letter as the list stores it. */
 export type LutEntry = { fy: string; arn: string; filedOn: string | null };
 

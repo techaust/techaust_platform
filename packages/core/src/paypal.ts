@@ -112,9 +112,6 @@ export const PAYPAL_BRAND_NAME = "TecHaust Technologies";
 /** PayPal's bounds (Vendor facts row 3, CONFIRMED in the spec): beyond 127 the description is cut by PayPal, so we refuse it instead. */
 export const PAYPAL_DESCRIPTION_MAX = 127;
 export const PAYPAL_BRAND_MAX = 127;
-export const PAYPAL_INVOICE_ID_MAX = 127;
-/** `PayPal-Request-Id` ≤ 108 (Vendor facts row 6); keys are kept 6 hours, longer than our 3 h 30 min window. */
-export const PAYPAL_REQUEST_ID_MAX = 108;
 /** The `payer-action` URL we store in `short_url` (L17). */
 export const PAYPAL_APPROVE_URL_MAX = 200;
 
@@ -896,15 +893,6 @@ function base64Bytes(v: string): Uint8Array<ArrayBuffer> | null {
     return null;
   }
 }
-
-/** The five headers PayPal signs with (Vendor facts row 16), lower-cased as the hook reads them. */
-export const PAYPAL_SIGNATURE_HEADERS = [
-  "paypal-transmission-id",
-  "paypal-transmission-time",
-  "paypal-transmission-sig",
-  "paypal-cert-url",
-  "paypal-auth-algo",
-] as const;
 
 export type PayPalSignatureInput = {
   /** The RAW request body (never re-serialised JSON). */

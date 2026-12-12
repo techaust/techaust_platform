@@ -335,8 +335,7 @@ export type RefundSweepMessage = z.infer<typeof refundSweepMessage>;
 export type ReconFetchMessage = z.infer<typeof reconFetchMessage>;
 export type RefundMessage = RefundCheckMessage | RefundSweepMessage | ReconFetchMessage;
 export const REFUND_KINDS = ["refund.check", "refund.sweep", "recon.fetch"] as const;
-/** The most `refund.check` one sweep queues, and how long a refund stays idle before the sweep re-checks it. */
-export const REFUND_SWEEP_MAX = 20;
+/** How long a refund stays idle before the sweep re-checks it (the sweep queues at most 20 `refund.check`, `REFUNDS_IDLE_SQL` in `@techaust/db/refunds`). */
 export { REFUND_SWEEP_IDLE_MS } from "../gateway-rpc.ts";
 /** True for a body of the M6.5 refund family (valid or not), so a malformed one can never become a lead. */
 export const isRefundKind = (body: unknown): body is { kind: RefundMessage["kind"] } =>

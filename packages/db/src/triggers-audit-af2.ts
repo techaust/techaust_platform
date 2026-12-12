@@ -23,9 +23,6 @@ const q = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(", ");
 /** AU20: how a member's weekly digest went off; `complaint` is new (the SES hook, on a spam report of the digest itself). */
 export const DIGEST_OFF_VIA_AF2 = ["settings", "one_click", "complaint"] as const;
 
-/** The audit actions and the contact field a done consent withdrawal may name (AU26). */
-export const CONSENT_WITHDRAW_ACTIONS_AF2 = ["lead.consent_withdraw", "contact.update"] as const;
-
 /**
  * AU25 L1: an address `email` is held: a contact with it (itself or its client under a hold) or a lead with it under a hold. The frozen twin of the runtime
  * `HELD_EMAIL_SQL` (`retention.ts`; a db test holds them equal).
