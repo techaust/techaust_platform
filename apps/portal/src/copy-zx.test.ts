@@ -65,8 +65,55 @@ describe("07-ZX portal keys [POR-06, ADM-PROP-07]", () => {
     at(26, ZX_COPY.detailsInvalid);
   });
 
+  it("X1–X11, X14–X17, X21, X22: the screens' lines (designer P)", () => {
+    at(1, ZX_COPY.viewAndPay);
+    at(2, ZX_COPY.allInvoices);
+    at(2, ZX_COPY.allProjects);
+    at(3, ZX_COPY.projectsEmpty);
+    at(3, ZX_COPY.receiptsEmpty);
+    at(4, ZX_COPY.startsOn("{date}"));
+    at(5, ZX_COPY.formIntro);
+    at(6, ZX_COPY.detailsOptional);
+    at(7, ZX_COPY.requestSentBy("{date}"));
+    at(7, ZX_COPY.requestSent);
+    at(8, ZX_COPY.requestQuestion);
+    at(9, ZX_COPY.payTitle("{number}"));
+    at(10, ZX_COPY.saveHint);
+    for (const t of Object.values(ZX_COPY.returnTitle)) at(11, t);
+    at(14, ZX_COPY.linkEndedTitle);
+    at(15, ZX_COPY.offerLinkDecided);
+    at(16, ZX_COPY.badSignInTitle);
+    at(16, ZX_COPY.badSignInBody);
+    at(17, ZX_COPY.checkCantLoad);
+    at(21, ZX_COPY.acceptingAs);
+    at(22, ZX_COPY.navName);
+    at(22, ZX_COPY.linesCaption);
+  });
+
   it("no key carries a mark, an ampersand or an arrow", () => {
     const all = [
+      ZX_COPY.viewAndPay,
+      ZX_COPY.allInvoices,
+      ZX_COPY.allProjects,
+      ZX_COPY.projectsEmpty,
+      ZX_COPY.receiptsEmpty,
+      ZX_COPY.startsOn("1 Jan 2027"),
+      ZX_COPY.formIntro,
+      ZX_COPY.detailsOptional,
+      ZX_COPY.requestSentBy("1 Jan 2027"),
+      ZX_COPY.requestSent,
+      ZX_COPY.requestQuestion,
+      ZX_COPY.payTitle("TH/INV/2627/0001"),
+      ZX_COPY.saveHint,
+      ...Object.values(ZX_COPY.returnTitle),
+      ZX_COPY.linkEndedTitle,
+      ZX_COPY.offerLinkDecided,
+      ZX_COPY.badSignInTitle,
+      ZX_COPY.badSignInBody,
+      ZX_COPY.checkCantLoad,
+      ZX_COPY.acceptingAs,
+      ZX_COPY.navName,
+      ZX_COPY.linesCaption,
       ZX_COPY.payReturn.paypalOtherWay,
       ZX_COPY.payReturn.paypalStartAgain,
       ZX_COPY.status.processing,

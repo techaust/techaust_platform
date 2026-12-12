@@ -394,7 +394,7 @@ input[aria-invalid="true"] {
   color: var(--color-btn-primary-fg);
 }
 
-.btn--primary:hover:not(:disabled) {
+.btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-btn-primary-hover);
 }
 
@@ -405,7 +405,7 @@ input[aria-invalid="true"] {
   border-color: var(--color-border-control);
 }
 
-.btn--secondary:hover:not(:disabled) {
+.btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-surface-alt);
   border-color: var(--color-text-muted);
 }
@@ -419,11 +419,13 @@ input[aria-invalid="true"] {
   font-weight: 400;
 }
 
-.btn--text:hover:not(:disabled) {
+.btn--text:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--color-link-hover);
 }
 
-.btn:disabled {
+/* Disabled, or held while its request is out (BusyButton: aria-disabled keeps the button focusable, so focus never drops to the page; P-V1). */
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.7;
   cursor: not-allowed;
 }
@@ -667,12 +669,12 @@ input[aria-invalid="true"] {
   transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.btn--primary:hover:not(:disabled) .icon {
+.btn--primary:hover:not(:disabled, [aria-disabled="true"]) .icon {
   transform: translateX(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn--primary:hover:not(:disabled) .icon {
+  .btn--primary:hover:not(:disabled, [aria-disabled="true"]) .icon {
     transform: none;
   }
 }

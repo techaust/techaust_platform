@@ -12,6 +12,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { OfferKind, OfferStatus } from "../../api.ts";
 import { N, NOTICES, WORDS } from "../../copy-documents.ts";
 import { kindWord } from "../../lib/offers.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { ConfirmDialog } from "../dialog.tsx";
 import { Alert, CheckCircle, Clock, Download, Lock, XCircle } from "../icons.tsx";
 import { Moment } from "../moment.tsx";
@@ -108,26 +109,24 @@ export function DecisionPanel(props: DecisionProps) {
         </p>
         <p>{N.next}</p>
         <div className="record__actions">
-          <button
+          <BusyButton
             type="button"
             className="btn btn--secondary"
             onClick={() => props.onDownload("accepted")}
-            disabled={props.downloading === "accepted"}
-            aria-busy={props.downloading === "accepted" || undefined}
+            busy={props.downloading === "accepted"}
           >
             <Download size={20} />
             {WORDS.downloadAccepted}
-          </button>
-          <button
+          </BusyButton>
+          <BusyButton
             type="button"
             className="btn btn--secondary"
             onClick={() => props.onDownload("certificate")}
-            disabled={props.downloading === "certificate"}
-            aria-busy={props.downloading === "certificate" || undefined}
+            busy={props.downloading === "certificate"}
           >
             <Download size={20} />
             {WORDS.downloadCertificate}
-          </button>
+          </BusyButton>
         </div>
       </div>
     );

@@ -11,6 +11,7 @@ import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { Fragment, type ReactNode } from "react";
 import type { PdfView } from "../../api.ts";
 import { N, WORDS } from "../../copy-documents.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { Download } from "../icons.tsx";
 import { PageTitle } from "../shell/portal-shell.tsx";
 import { Markdown } from "./markdown.tsx";
@@ -423,16 +424,15 @@ export function DocumentPaper(props: {
                   {props.acceptOpen && (
                     <div className="validity">
                       <p className="validity__line">{view.validityNote}</p>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn btn--secondary"
                         onClick={props.onDownload}
-                        disabled={props.downloading}
-                        aria-busy={props.downloading || undefined}
+                        busy={props.downloading}
                       >
                         <Download size={20} />
                         {WORDS.downloadPdf}
-                      </button>
+                      </BusyButton>
                     </div>
                   )}
                   {props.decision}

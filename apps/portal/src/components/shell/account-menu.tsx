@@ -5,7 +5,7 @@ import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { N, WORDS } from "../../copy-documents.ts";
-
+import { BusyButton } from "../busy-button.tsx";
 import { ConfirmDialog } from "../dialog.tsx";
 import { ChevronDown, LogOut, Menu, X } from "../icons.tsx";
 import { Notice } from "../ui.tsx";
@@ -46,16 +46,10 @@ function AccountBody(props: AccountProps & { onConfirming: (v: boolean) => void 
         <p className="acct__org">{props.org}</p>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
-      <button
-        type="button"
-        className="btn btn--secondary btn--block"
-        onClick={signOut}
-        disabled={busy}
-        aria-busy={busy || undefined}
-      >
+      <BusyButton type="button" className="btn btn--secondary btn--block" onClick={signOut} busy={busy}>
         <LogOut size={20} />
         {busy ? WORDS.signingOut : WORDS.signOut}
-      </button>
+      </BusyButton>
       <div className="acct__all">
         <button
           type="button"

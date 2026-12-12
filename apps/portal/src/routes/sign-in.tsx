@@ -7,6 +7,7 @@
 import type { TurnstileWidget } from "@techaust/auth/client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
 import { Mail } from "../components/icons.tsx";
 import { TurnstileBox } from "../components/turnstile.tsx";
 import { Card, Field, Notice, Reference } from "../components/ui.tsx";
@@ -123,14 +124,9 @@ export function SignIn() {
           inputRef={emailRef}
         />
         <TurnstileBox action="portal_link" widgetRef={widget} />
-        <button
-          type="submit"
-          className="btn btn--primary btn--block"
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
+        <BusyButton type="submit" className="btn btn--primary btn--block" busy={busy}>
           {busy ? COPY.signIn.busy : COPY.signIn.submit}
-        </button>
+        </BusyButton>
         <p className="hint signin-notice">
           {NOTICES.signIn} {NOTICES.signInSee}{" "}
           <a href={`${__WEBSITE_ORIGIN__}/privacy`}>{NOTICES.privacyNotice}</a>.

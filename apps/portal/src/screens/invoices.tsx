@@ -5,6 +5,7 @@ import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { InvoiceItem, InvoiceSummary } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
 import { RTable } from "../components/document/rtable.tsx";
 import {
   Alert,
@@ -66,7 +67,10 @@ export function InvoiceStatusPill({ status }: { status: ClientInvoiceStatus }) {
 export const invoiceHref = (id: string) => `/invoices/${encodeURIComponent(id)}`;
 
 /** The button that was pressed has gone: focus moves to the line that says why, so it is read out and the keyboard has a place to start. */
-const focusOnShow = (el: HTMLElement | null) => el?.focus();
+const focusOnShow = (el: HTMLElement | null) => {
+  // the next frame: a dialog that closes in the same change still holds the page inert (P-C16)
+  if (el) requestAnimationFrame(() => el.focus());
+};
 
 /** The organisation's invoices, payment requests and notes, newest first (a table from md up, a card per document on phones). */
 export function InvoicesScreen(props: { items: InvoiceItem[]; more?: ReactNode; now?: number }) {
@@ -343,16 +347,15 @@ export function InvoicePage(props: {
                 {ZP.bankTransfer}
               </button>
             )}
-            <button
+            <BusyButton
               type="button"
               className={props.pay || bankShown ? "btn btn--secondary" : "btn btn--primary"}
               onClick={props.onPdf}
-              disabled={props.downloading}
-              aria-busy={props.downloading || undefined}
+              busy={props.downloading}
             >
               <Download size={20} />
               {INV.downloadPdf}
-            </button>
+            </BusyButton>
             {(props.pdfProblem || !d.pdfReady) && (
               <p className="inv-slip__note" role="status">
                 {props.pdfProblem ?? INV.pdfNotReady}
@@ -407,17 +410,16 @@ export function InvoicePage(props: {
                     </>
                   )}
                 </span>
-                <button
+                <BusyButton
                   type="button"
                   className="btn btn--secondary"
                   onClick={() => props.onReceipt?.(r.id, r.numberDisplay)}
-                  disabled={props.receiptBusy === r.id}
-                  aria-busy={props.receiptBusy === r.id || undefined}
+                  busy={props.receiptBusy === r.id}
                 >
                   <Download size={20} />
                   {PORTAL_RECEIPT_COPY.receiptLink}
                   <span className="visually-hidden">{` ${r.numberDisplay}`}</span>
-                </button>
+                </BusyButton>
                 {props.receiptProblem?.id === r.id && (
                   <p className="inv-receipts__note" role="status">
                     {props.receiptProblem.text}

@@ -6,6 +6,7 @@ import { offerExpiredNotice } from "@techaust/core/offers";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { PdfView } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
 import { DecisionPanel, type DecisionProps } from "../components/decision/decision-panel.tsx";
 import { DocumentPaper, sheetSections } from "../components/document/document-paper.tsx";
 import { Alert, ArrowLeft, ArrowRight, Clock, Download, Info } from "../components/icons.tsx";
@@ -53,16 +54,15 @@ function Aside(props: { view: PdfView; d: DecisionProps; onDownload: () => void;
               <ArrowRight size={20} />
             </a>
           )}
-          <button
+          <BusyButton
             type="button"
             className="btn btn--secondary btn--block"
             onClick={props.onDownload}
-            disabled={props.d.downloading === "pdf"}
-            aria-busy={props.d.downloading === "pdf" || undefined}
+            busy={props.d.downloading === "pdf"}
           >
             <Download size={20} />
             {WORDS.downloadPdf}
-          </button>
+          </BusyButton>
         </div>
       </div>
       {props.extra}

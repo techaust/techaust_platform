@@ -3,6 +3,7 @@
 // then exactly one POST. A missing token and a refused link (401) read the same, with a way to request a new one.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { BusyButton } from "../components/busy-button.tsx";
 import { ArrowRight } from "../components/icons.tsx";
 import { Card, Notice, Reference } from "../components/ui.tsx";
 import { COPY, waitText } from "../copy.ts";
@@ -71,13 +72,7 @@ export function Callback() {
           {COPY.server}
         </Notice>
       )}
-      <button
-        type="button"
-        className="btn btn--primary btn--block"
-        onClick={onContinue}
-        disabled={busy}
-        aria-busy={busy || undefined}
-      >
+      <BusyButton type="button" className="btn btn--primary btn--block" onClick={onContinue} busy={busy}>
         {busy ? (
           COPY.callback.busy
         ) : (
@@ -86,7 +81,7 @@ export function Callback() {
             <ArrowRight size={20} />
           </>
         )}
-      </button>
+      </BusyButton>
       <p className="hint hint--foot">{COPY.callback.why}</p>
     </Card>
   );

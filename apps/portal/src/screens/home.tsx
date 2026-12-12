@@ -5,6 +5,7 @@ import { validityDateIst } from "@techaust/core/offers";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { OfferItem } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
 import { ArrowRight, FileText } from "../components/icons.tsx";
 import { Moment } from "../components/moment.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
@@ -66,15 +67,9 @@ export function DocCard(props: { doc: OfferItem; href: string }) {
 export function MoreButton(props: { onMore: () => void; busy: boolean }) {
   return (
     <div className="more">
-      <button
-        type="button"
-        className="btn btn--secondary"
-        onClick={props.onMore}
-        disabled={props.busy}
-        aria-busy={props.busy || undefined}
-      >
+      <BusyButton type="button" className="btn btn--secondary" onClick={props.onMore} busy={props.busy}>
         {PENDING.showMore}
-      </button>
+      </BusyButton>
     </div>
   );
 }

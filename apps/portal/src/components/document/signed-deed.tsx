@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { deedsApi, type SignedDeed } from "../../api.ts";
 import { DEED_ZJ } from "../../copy-zj.ts";
 import { saveDownload } from "../../lib/offers.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { Alert, Download } from "../icons.tsx";
 import { LineWithMoment } from "../moment.tsx";
 
@@ -67,16 +68,15 @@ export function SignedDeedCard({ documentId }: { documentId: string }) {
           <dd className="deedcard__value deedcard__txn">{deed.esignTxn}</dd>
         </div>
       </dl>
-      <button
+      <BusyButton
         type="button"
         className="btn btn--secondary btn--block"
         onClick={() => download(deed)}
-        disabled={busy}
-        aria-busy={busy || undefined}
+        busy={busy}
       >
         <Download size={20} />
         {DEED_ZJ.download}
-      </button>
+      </BusyButton>
       {failed && (
         <div className="notice notice--error deedcard__alert" role="alert">
           <Alert size={20} />

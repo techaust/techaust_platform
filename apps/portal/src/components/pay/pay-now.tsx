@@ -22,6 +22,7 @@ import {
   rememberPay,
   upperOf,
 } from "../../lib/pay.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { Modal } from "../dialog.tsx";
 import { Lock } from "../icons.tsx";
 import { FieldError, Notice } from "../ui.tsx";
@@ -297,9 +298,9 @@ function AmountForm(
           {COPY.home.cancel}
         </button>
         {!waiting && (
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+          <BusyButton type="submit" className="btn btn--primary" busy={busy}>
             {words.go}
-          </button>
+          </BusyButton>
         )}
       </div>
     </form>

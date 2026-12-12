@@ -10,6 +10,7 @@ import type { PaidNotice, PaidNoticeInput } from "../../api.ts";
 import { ZP } from "../../copy-zp.ts";
 import { todayIst } from "../../lib/invoices.ts";
 import { checkNotice, type NoticeErrors, noticeRefusal } from "../../lib/m71.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { DateField, useUnreadDates } from "../date-field.tsx";
 import { Modal } from "../dialog.tsx";
 import { Lock } from "../icons.tsx";
@@ -200,9 +201,9 @@ function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolea
         <button type="button" className="btn btn--secondary" onClick={props.onCancel} disabled={busy}>
           {ZP.cancel}
         </button>
-        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+        <BusyButton type="submit" className="btn btn--primary" busy={busy}>
           {ZP.send}
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

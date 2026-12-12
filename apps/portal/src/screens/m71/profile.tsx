@@ -27,6 +27,7 @@ import { useMe } from "../../session.tsx";
 import { MoreButton, ScreenSkeleton } from "../home.tsx";
 import { EmptyLine } from "./shared.tsx";
 import "./m71.css";
+import { BusyButton } from "../../components/busy-button.tsx";
 
 // P-C21: the kinds are core's own list (`REQUEST_KINDS` of `@techaust/core/dsr`: M7.1's five, then the two 07-A §6 promises); the labels stay here
 // (07-ZP, and 07-ZR C5 and C6), and m71-kinds.test.ts proves every core kind has one.
@@ -188,14 +189,9 @@ function DetailsForm(props: { me: ProfileMe; onReload: () => void }) {
           </Notice>
         )}
         <div className="m71-actions">
-          <button
-            type="submit"
-            className="btn btn--primary"
-            disabled={busy || !changed}
-            aria-busy={busy || undefined}
-          >
+          <BusyButton type="submit" className="btn btn--primary" busy={busy} held={!changed}>
             {ZP.save}
-          </button>
+          </BusyButton>
           <span className="m71-saved" role="status">
             {saved ? ZP.saved : ""}
           </span>
@@ -450,9 +446,9 @@ function RequestForm(props: {
         <button type="button" className="btn btn--secondary" onClick={props.onCancel} disabled={busy}>
           {ZP.cancel}
         </button>
-        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+        <BusyButton type="submit" className="btn btn--primary" busy={busy}>
           {ZP.send}
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

@@ -4,6 +4,7 @@ import "./m71.css";
 import { type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router";
 import { type Download as DownloadFile, RequestError, type SharedFile, type SharedNote } from "../../api.ts";
+import { BusyButton } from "../../components/busy-button.tsx";
 import { NoteMarkdown } from "../../components/document/markdown.tsx";
 import { RTable } from "../../components/document/rtable.tsx";
 import {
@@ -64,17 +65,16 @@ export function DownloadButton(props: {
   const problem = props.downloads.problem?.id === props.id ? props.downloads.problem.text : null;
   return (
     <span className="m71-dl">
-      <button
+      <BusyButton
         type="button"
         className={props.primary ? "btn btn--primary" : "btn btn--secondary"}
         onClick={props.onPress}
-        disabled={busy}
-        aria-busy={busy || undefined}
+        busy={busy}
       >
         <Download size={20} />
         {props.label}
         <span className="visually-hidden">{` ${props.what}`}</span>
-      </button>
+      </BusyButton>
       {problem && (
         <span className="m71-dl__note" role="status">
           {problem}

@@ -4,6 +4,7 @@
 import { DECLINE_NOTE_MAX } from "@techaust/core/offers";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { N, WORDS } from "../../copy-documents.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { Modal } from "../dialog.tsx";
 import { FieldError, Notice } from "../ui.tsx";
 
@@ -164,15 +165,9 @@ export function DeclineDialog(props: {
             >
               {N.back}
             </button>
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={confirm}
-              disabled={busy}
-              aria-busy={busy || undefined}
-            >
+            <BusyButton type="button" className="btn btn--primary" onClick={confirm} busy={busy}>
               {busy ? N.declining : N.decline}
-            </button>
+            </BusyButton>
           </div>
         </>
       )}
