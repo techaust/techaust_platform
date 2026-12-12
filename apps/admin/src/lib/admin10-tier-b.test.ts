@@ -112,3 +112,14 @@ describe("L1: every screen names itself in the browser's tab", () => {
       expect(sources[path], path).toContain("useEffect(() => setPageTitle(props.title), [props.title]);");
   });
 });
+
+describe("live C2: /proposals and /estimates name themselves as the menu does", () => {
+  it("the h1 and the table's caption are the menu item's label", () => {
+    const src = sources["../routes/documents.tsx"] as string;
+    expect(src).toContain(
+      'const heading = navItem(fromPath === "estimate" ? "estimates" : "proposals").label;',
+    );
+    expect(src).toMatch(/<PageHeader\s+title=\{heading\}/);
+    expect(src).toContain("caption={heading}");
+  });
+});
