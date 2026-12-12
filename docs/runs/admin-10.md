@@ -1,4 +1,4 @@
-Status: builder b1 running (Tier A part); live sweep running
+Status: WAITING ON OWNER (Q-A1 for the main session: who builds the password-change alert email); builder b1 running; live sweep running
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -41,7 +41,10 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 
 ## Questions for the owner
 
-(none for the owner yet)
+- **Q-A1 (to the main session, not the owner): who builds the password-change alert email?** S-M2's staff alert needs `apps/jobs/src/staff-alerts.ts` (portal-10), a template in `packages/email` and the message schema in `packages/core` (PC) to learn a new change, or the email is dropped as "ignored".
+  1. **(Recommended)** admin-10 writes the alert as `alert.2fa_change` with a new change value `password_changed` (no new audit action, so the retention and bell code paths stay as they are); the PC adds `password_changed` to core and the template, and portal-10 adds it to jobs' `CHANGES`; S-M2 merges only after both.
+  2. admin-10 makes the jobs, email and core changes itself under an exception to the fence.
+  3. Ship S-M2 without the email first (audit row and bell only), the email as a follow-up.
 
 **Answers:** 2026-12-12 16:00 IST, the main session's lead approved 07-ZW S1–S8 as written under the owner's delegation for staff-only lines: S5 dropped if an approved 07-ZI/07-ZM line already says it; S6's `{reason}` must end with a full stop; C20 reuses the approved optional-fields sentence.
 
@@ -54,6 +57,17 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 - **S-L1 (low, Tier A):** the refund id the Owner types (`packages/core/src/schemas/payments.ts:179`, `text(255)`) goes into the gateway URLs in `apps/admin/worker/gateway/{razorpay,stripe,paypal}.ts` unchecked and unencoded (GET only, Owner with step-up; ASVS 2.2.1). Fix: check the format per gateway in the admin route (Razorpay `rfnd_…`, Stripe `re_…`, PayPal `[A-Z0-9]{1,64}`) and `encodeURIComponent` it in the clients; the core schema is fenced (follow-up if wanted). Analyst early check.
 - **S-L3 (low, Tier A):** `/auth/salt` (`apps/admin/worker/auth.ts:464-474`) returns stored `pw_params` for real accounts and `DEFAULT_PARAMS` for unknown ones; equal today, but a change of the defaults would reveal which accounts exist (ASVS 6.3.8). Fix: derive the fake parameters like the fake salt, or pin a test that fails when they differ. Analyst early check.
 - S-M2 (staff can't change their own password) waits for the owner's decision: not started.
+
+### From the security stream: S-M2, the owner's decision (main session's message, 2026-12-12 16:05 IST)
+- **S-M2 (medium, Tier A staff auth): build it.** Staff change their own password in Your account: `POST /auth/password` on the **front** Worker, action `account.own`, TOTP step-up; the browser runs Argon2id on the current and the new password as sign-in does; the Worker checks the current password, stores the new one, ends the member's other sessions and writes the audit row and the staff alert in one batch. New staff lines in 07-ZW for the main session's approval. Analyst drafts the brief, then the analyst's early check.
+- **Fence note (lead):** the staff alert email is sent by `apps/jobs/src/staff-alerts.ts` (portal-10's area), which knows only `alert.new_device`, `alert.2fa_change` (changes `recovery_code_used`, `recovery_codes_regenerated`, `reset_by_owner`) and `alert.lockout`, and acks anything else as "ignored"; its template lives in `packages/email` and its message schema in `packages/core` (PC). A password-change alert written by admin would therefore be dropped until jobs, email and core learn it. Asked the main session who takes that part (see "Questions for the owner").
+
+### From the code stream (Q, PC; main session's message, 2026-12-12)
+- **Q1 hand-written IST "today"** (wait for core `istIsoDay` on main; follow-up until the main session says it is there): `ms + 19_800_000` in `src/lib/payments.ts:612`, `routes/payments/notices-tab.tsx:323`, `routes/payments/refund-parts.tsx:72,249,252`, `routes/payments/refunds-tab.tsx:26,219`, `routes/reconciliation.tsx:54`; local `toIsoDate(istDate(x))` in `worker/{care.ts:148, deeds.ts:436, recon.ts:50, refund-flow.ts:118, refunds.ts:218, report-delivery.ts:59, report-revenue.ts:54, time-logs.ts:139}` and `src/routes/time.tsx:55`.
+- **Q2 dead exports to delete:** `src/lib/documents.ts:291` `bellRequest`, `:504` `docName`; `src/lib/invoices.ts:699` `numberCell`; `src/lib/leads.ts:66` `serviceLabel`; `src/lib/m73-reports.ts:412` `shareOf`; `routes/documents/money.tsx:258` `untitledOr`; `routes/documents/parts.tsx:31` `LIST_CRUMB`; `routes/settings.tsx:82` `groupLabel`; `routes/settings/kit.tsx:236` `useFocusNew`; `worker/credit-held.ts:23` `CREDIT_HELD_PAGE`; `worker/gateway/messages.ts:176` `gatewayErrorOf`; `worker/invoice-model.ts:83` `NOT_A_DRAFT`, `NOT_AN_INVOICE`; `worker/payment-messages.ts:47` the two `VOID_PAYMENT_*_LINE`; `worker/quote-model.ts:43,71` `NOT_DRAFT`, `SCHEDULE_INVALID`, `SCHEDULE_STEPS_MAX`, `SECTIONS_PARSE_MAX`.
+- **Q3 rules re-written inline:** `worker/deeds.ts:524` → core `deedSchedulesEditable`; `worker/refunds.ts:221` and `routes/payments/refunds-tab.tsx:28` → `z.enum(REFUND_STATUSES)` from core; a test pinning the SQL `IN ('requested','processing')` lists (`gateway/refund-events.ts:44`, and `packages/db/src/refunds.ts`, tested from admin) to core `OPEN_REFUND_STATUSES`.
+- **Q4 Biome infos:** 2 × `useTemplate` in `worker/reports.test.ts:105,108`.
+- **Q5 optional when touched:** split `src/api.ts` (2,633 lines) by area and `worker/clients.ts` by tab; replace the copy-gate boilerplate in `src/lib/copy-*.ts` (all switches on).
 
 ### Code read, part 1 (C1–C27): reviewer claude-opus-5-5/high, 2026-12-12, on e4902fc6
 
