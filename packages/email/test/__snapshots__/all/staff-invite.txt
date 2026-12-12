@@ -7,4 +7,5 @@ https://example.test/sample/invite
 
 If you weren't expecting this, you can ignore this email.
 
+-- 
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

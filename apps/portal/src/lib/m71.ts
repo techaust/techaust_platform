@@ -2,12 +2,15 @@
 // new routes' messages carry the same approved words since the full audit, AU13), and the checks "I've paid", Profile and a new request make before sending (the server checks again).
 // Money is parsed and formatted only through core (`parseMoney`, `formatMoney`): nothing here adds amounts up.
 import { formatDate, istDate } from "@techaust/core/dates";
-import { compare, formatMoney, money, parseMoney } from "@techaust/core/money";
+import { compare, money, parseMoney } from "@techaust/core/money";
+import { DETAILS_REQUIRED_KINDS } from "@techaust/core/portal";
 import { RequestError } from "../api.ts";
 import { COPY, waitText } from "../copy.ts";
 import { PENDING } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
 import { GAP, ZP } from "../copy-zp.ts";
+import { ZX_COPY } from "../copy-zx.ts";
+import { moneyText } from "./money.ts";
 
 export type Cur = "INR" | "USD";
 export const curOf = (c: string): Cur => (c === "USD" ? "USD" : "INR");
@@ -24,10 +27,6 @@ export function sizeText(bytes: number): string {
   const mb = Math.round(bytes / 100_000) / 10;
   return `${mb} MB`;
 }
-
-/** The words of a failed request that has no line of its own: the network, or our side. */
-export const plainProblem = (e: unknown) =>
-  e instanceof RequestError && e.code !== "network" ? COPY.server : COPY.network;
 
 /** The receipt list's "For" cell: the invoice numbers, and how many more were left out (G1, marked until the owner gives the words). */
 export function forText(f: { numbers: readonly string[]; more: number }): string {
@@ -65,7 +64,7 @@ export function checkNotice(
     const r = parseMoney(f.amount, curOf(o.currency));
     if (!r.ok || r.value.amount <= 0) errors.amount = GAP.amountUnread;
     else if (compare(r.value, moneyOf(o.balanceMinor, o.currency)) > 0)
-      errors.amount = ZP.noticeErrors.amount_above_balance(formatMoneyOf(o.balanceMinor, o.currency));
+      errors.amount = ZP.noticeErrors.amount_above_balance(moneyText(o.balanceMinor, o.currency));
     else amountMinor = r.value.amount;
   }
   if (o.dateUnread) errors.paidOn = GAP.dateInvalid;
@@ -73,8 +72,6 @@ export function checkNotice(
   if (f.reference.trim() === "") errors.reference = GAP.referenceMissing;
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, amountMinor };
 }
-
-export const formatMoneyOf = (minor: number, currency: string) => formatMoney(moneyOf(minor, currency));
 
 /**
  * A notice the server refused, by its code (C15; G6, G8, G9 and G12 for a 400 `bad_request`, by the fields it names), with the field each belongs to. `link`: the emailed
@@ -86,7 +83,7 @@ export function noticeRefusal(e: unknown, currency: string, o: { link?: boolean 
     case "amount_above_balance": {
       const b = e.extra.balanceMinor;
       return typeof b === "number"
-        ? { amount: ZP.noticeErrors.amount_above_balance(formatMoneyOf(b, currency)) }
+        ? { amount: ZP.noticeErrors.amount_above_balance(moneyText(b, currency)) }
         : { form: ZP.noticeErrors.not_payable };
     }
     case "date_in_future":
@@ -121,12 +118,20 @@ export function noticeRefusal(e: unknown, currency: string, o: { link?: boolean 
 
 // ---- Profile and requests ---------------------------------------------------------------------------------------------------------------------------------
 
-/** A request refused, by its code (C24; G5 for the details). */
-export function requestRefusal(e: unknown): string {
+/**
+ * A request refused, by its code (C24; G5 for the details). P-C12: a 400 names its refused fields (the server's `jsonFields`): `details` refused while the
+ * details sent were blank for a kind that needs them is the missing line; `details` refused otherwise is a character the server can't accept (07-ZX X26);
+ * any other 400 is our side.
+ */
+export function requestRefusal(e: unknown, sent: { kind: string; details: string | null }): string {
   if (!(e instanceof RequestError) || e.code === "network") return COPY.network;
   if (e.code === "request_open") return ZP.requestOpen;
   if (e.code === "too_many_requests") return ZP.tooManyRequests;
-  if (e.code === "bad_request") return GAP.detailsMissing;
+  if (e.code === "bad_request") {
+    if (!refusedFields(e).includes("details")) return COPY.server;
+    const blank = (sent.details ?? "").trim() === "";
+    return blank && DETAILS_REQUIRED.has(sent.kind) ? GAP.detailsMissing : ZX_COPY.detailsInvalid;
+  }
   return COPY.server;
 }
 
@@ -138,12 +143,8 @@ export function profileRefusal(e: unknown): string {
   return COPY.server;
 }
 
-/** The kinds whose details are required (core `DETAILS_REQUIRED_KINDS`, the server's rule). */
-export const DETAILS_REQUIRED: ReadonlySet<string> = new Set([
-  "contact_change",
-  "data_correction",
-  "grievance",
-]);
+/** The kinds whose details are required: core's `DETAILS_REQUIRED_KINDS`, the server's own rule (P-C21: no copy of the list here). */
+export const DETAILS_REQUIRED: ReadonlySet<string> = new Set(DETAILS_REQUIRED_KINDS);
 export const DETAILS_MAX = 1000;
 
 /** A request's state line (C23): "Open", or "Closed {date}" and its outcome. */
@@ -158,4 +159,12 @@ export function requestState(r: { status: string; outcome: string | null; closed
     text: r.closedAt ? ZP.closedOn(istDayText(r.closedAt)) : ZP.closedOn(""),
     outcome: r.outcome === "done" ? ZP.done : r.outcome === "declined" ? ZP.declined : null,
   };
+}
+
+/**
+ * P-V8 (07-ZX X4): a project's start, "Starts {date}" while the day is after today in IST, else "Started {date}" (07-ZP). `iso` is the stored
+ * `YYYY-MM-DD`; `today` the IST day (`todayIst`), so the two compare as text.
+ */
+export function startText(iso: string, today: string, dateText: (iso: string) => string): string {
+  return iso > today ? ZX_COPY.startsOn(dateText(iso)) : ZP.started(dateText(iso));
 }

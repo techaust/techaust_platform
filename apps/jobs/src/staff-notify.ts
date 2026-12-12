@@ -25,6 +25,7 @@ import {
 import { firstNameOf } from "@techaust/core/offers";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** At most this many bell rows a message (one per member; a bell rings the owners and at most one sender). */
 export const NOTIFY_ROWS_MAX = 50;
@@ -81,7 +82,7 @@ const prefsRowOf = (r: PrefsCols): PrefsRow | null =>
       };
 
 const adminLink = (env: Pick<Env, "ADMIN_URL">, path: string): string =>
-  `${env.ADMIN_URL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+  `${withoutTrailingSlashes(env.ADMIN_URL)}${path.startsWith("/") ? path : `/${path}`}`;
 
 export type StaffNotifyResult = "queued" | "none" | "invalid";
 

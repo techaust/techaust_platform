@@ -374,6 +374,10 @@ describe("the dialog's email preview says what the template says", () => {
             sender_name: "Sample",
             reason: f.reason,
             parent_balance: f.parentBalance,
+            // the core email contract (#231): the dialog previews an unpaid document whose seal carries bank details
+            paid: "",
+            settled: "",
+            bank: "1",
           },
           { assetBase: "https://assets.example.test/brand/" },
         );
@@ -382,8 +386,9 @@ describe("the dialog's email preview says what the template says", () => {
         if (note) expect(body.paragraphs.join(" ")).toContain("Reason: Price correction (rate typed wrong).");
         if (type === "credit_note")
           expect(body.paragraphs.join(" ")).toContain("The amount due on the invoice is now ₹11,800.00.");
-        expect(r.text).toContain(`${body.button}: https://portal.example.test/i#t=SAMPLE`);
-        expect(r.text).toContain(body.closing);
+        expect(r.text).toContain(`${body.button}:\nhttps://portal.example.test/i#t=SAMPLE`);
+        // 07-ZX X32/X53: the plain text says "link" where the HTML (and this preview) says "button"
+        expect(r.text.replaceAll("with the link below", "with the button below")).toContain(body.closing);
         expect(`${r.from.name} <${r.from.address}>`).toBe("TecHaust Technologies <billing@techaust.com>");
       });
     }

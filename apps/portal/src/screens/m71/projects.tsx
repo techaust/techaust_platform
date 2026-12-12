@@ -1,7 +1,7 @@
 // Projects (M7.1; POR-08, ADM-PRJ-03/-04 portal side; run file G.3, L6, L7): the organisation's projects in every status, newest first, 50 a page; and one
 // project's page: its status and dates, the milestones in order (amounts and the invoice link only for a contact who can see finance: the API leaves the keys
 // out otherwise, RB-31), the notes shared with the client (through `parseNoteMarkdown`, author "TecHaust") and the shared files with Download. Another
-// organisation's project, or an id with nothing at it, is the plain "Page not found" (POR-03). Words: copy-zp.ts C4, C6 to C10 (marked until approved).
+// organisation's project, or an id with nothing at it, is the plain "Page not found" (POR-03). Words: copy-zp.ts C4, C6 to C10 (approved), 07-ZX X3 and X4.
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import {
@@ -24,59 +24,22 @@ import {
   Receipt,
 } from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
+import { More } from "../../components/more.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
-import { N, WORDS } from "../../copy-documents.ts";
+import { WORDS } from "../../copy-documents.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
-import { formatMoneyOf, plainProblem } from "../../lib/m71.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
+import { todayIst } from "../../lib/invoices.ts";
+import { startText } from "../../lib/m71.ts";
+import { moneyText } from "../../lib/money.ts";
 import { dateText } from "../../lib/offers.ts";
-import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../home.tsx";
+import { usePaged } from "../../lib/paged.ts";
+import { problemText } from "../../lib/problem.ts";
+import { useRequestSeq } from "../../lib/request-seq.ts";
+import { NotFoundScreen, ScreenSkeleton } from "../home.tsx";
 import { invoiceHref } from "../invoices.tsx";
 import { EmptyLine, FilesTable, NoteCard, ProjectPill, projectHref, useDownloads } from "./shared.tsx";
-
-/** A list read page by page: the rows so far, the next cursor, a failed first read or a failed later page. */
-function usePaged<T>(read: (after?: string) => Promise<{ rows: T[]; next: string | null }>) {
-  const [rows, setRows] = useState<T[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [moreProblem, setMoreProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const page = useCallback(
-    async (after?: string) => {
-      setBusy(true);
-      setMoreProblem(null);
-      try {
-        const r = await read(after);
-        setRows((was) => (after && was ? [...was, ...r.rows] : r.rows));
-        setNext(r.next);
-        setError(null);
-      } catch (e) {
-        if (e instanceof RequestError && e.status === 401) return;
-        if (after) setMoreProblem(plainProblem(e));
-        else setError(e);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [read],
-  );
-  return { rows, next, error, busy, moreProblem, page };
-}
-
-/** "Show more" under a list with another page, and the line that says why a page didn't load. */
-function More(props: { next: string | null; busy: boolean; problem: string | null; onMore: () => void }) {
-  if (!props.next) return null;
-  return (
-    <>
-      <MoreButton onMore={props.onMore} busy={props.busy} />
-      {props.problem && (
-        <p className="m71-more-problem" role="status">
-          {props.problem}
-        </p>
-      )}
-    </>
-  );
-}
 
 const readProjects = async (after?: string) => {
   const r = await portalApi.projects(after);
@@ -85,7 +48,7 @@ const readProjects = async (after?: string) => {
 
 /** `/projects`. */
 export function ProjectsRoute() {
-  const list = usePaged(readProjects);
+  const list = usePaged<ProjectItem>(readProjects);
   const { page } = list;
   useEffect(() => {
     page();
@@ -96,14 +59,7 @@ export function ProjectsRoute() {
   return (
     <ProjectsScreen
       projects={list.rows}
-      more={
-        <More
-          next={list.next}
-          busy={list.busy}
-          problem={list.moreProblem}
-          onMore={() => list.next && page(list.next)}
-        />
-      }
+      more={<More next={list.next} busy={list.busy} problem={list.moreProblem} onMore={list.more} />}
     />
   );
 }
@@ -117,7 +73,7 @@ export function ProjectsScreen(props: { projects: ProjectItem[]; more?: ReactNod
         </PageTitle>
       </header>
       {props.projects.length === 0 ? (
-        <EmptyLine icon={<FolderKanban size={24} />}>{N.soon.projects}</EmptyLine>
+        <EmptyLine icon={<FolderKanban size={24} />}>{ZX_COPY.projectsEmpty}</EmptyLine>
       ) : (
         <ul className="drows m71-plist">
           {props.projects.map((p) => (
@@ -131,7 +87,7 @@ export function ProjectsScreen(props: { projects: ProjectItem[]; more?: ReactNod
                   <ProjectPill status={p.status} />
                 </span>
                 <span className="m71-plist__dates">
-                  {p.startDate && <span>{ZP.started(dateText(p.startDate))}</span>}
+                  {p.startDate && <span>{startText(p.startDate, todayIst(), dateText)}</span>}
                   {p.targetDate && <span>{ZP.target(dateText(p.targetDate))}</span>}
                 </span>
               </Link>
@@ -154,15 +110,20 @@ type PageState =
 export function ProjectRoute() {
   const { id = "" } = useParams();
   const [state, setState] = useState<PageState>({ phase: "loading" });
+  // P-C17: a slow answer for the previous project never replaces this one's.
+  const seq = useRequestSeq();
   const load = useCallback(async () => {
+    const n = seq.next();
     setState({ phase: "loading" });
     try {
-      setState({ phase: "ready", page: await portalApi.project(id) });
+      const page = await portalApi.project(id);
+      if (seq.isCurrent(n)) setState({ phase: "ready", page });
     } catch (e) {
+      if (!seq.isCurrent(n)) return;
       if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
       else if (!(e instanceof RequestError && e.status === 401)) setState({ phase: "failed", error: e });
     }
-  }, [id]);
+  }, [id, seq]);
   useEffect(() => {
     load();
   }, [load]);
@@ -203,7 +164,7 @@ export function ProjectScreen(props: { page: ProjectPage }) {
         setFilesNext(r.next);
       }
     } catch (e) {
-      setProblem({ part, text: plainProblem(e) });
+      setProblem({ part, text: problemText(e) });
     } finally {
       setBusy(null);
     }
@@ -225,7 +186,7 @@ export function ProjectScreen(props: { page: ProjectPage }) {
         </PageTitle>
         <div className="m71-project__meta">
           <ProjectPill status={p.status} />
-          {p.startDate && <span>{ZP.started(dateText(p.startDate))}</span>}
+          {p.startDate && <span>{startText(p.startDate, todayIst(), dateText)}</span>}
           {p.targetDate && <span>{ZP.target(dateText(p.targetDate))}</span>}
         </div>
       </header>
@@ -335,7 +296,7 @@ function MilestoneRow({ m }: { m: Milestone }) {
       {finance && (m.amountMinor != null || m.invoice) && (
         <div className="m71-ms__money">
           {m.amountMinor != null && m.currency && (
-            <span className="m71-ms__amount">{formatMoneyOf(m.amountMinor, m.currency)}</span>
+            <span className="m71-ms__amount">{moneyText(m.amountMinor, m.currency)}</span>
           )}
           {m.invoice && (
             <Link to={invoiceHref(m.invoice.id)} className="textlink">

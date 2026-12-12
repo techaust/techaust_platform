@@ -119,4 +119,14 @@ describe("lead.reply email", () => {
     const x = renderEmail("lead.reply", { subject: "Hi\r\nBcc: x@y.z", body: "Hello" }, opts);
     expect(x.subject).not.toMatch(/[\r\n]/);
   });
+  it('portal-10 R-D3: a "--" signature line the sender typed stays where they put it, above the footer\'s own separator', () => {
+    for (const mark of ["--", "-- "]) {
+      const body = `Hi Asha,\n\nThanks for the call.\n\n${mark}\nRupak Sarkar\nTecHaust Technologies`;
+      const x = renderEmail("lead.reply", { subject: "Re: x", body }, opts);
+      // the message as typed, then the separator, then the 07 section 8 line: nothing of the message is moved below it
+      expect(x.text).toBe(
+        `${body}\n\n-- \nYou're receiving this because you sent us a message on techaust.com.\nTecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n`,
+      );
+    }
+  });
 });

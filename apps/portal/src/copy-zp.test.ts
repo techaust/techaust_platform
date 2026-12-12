@@ -7,6 +7,7 @@ import { RequestError } from "./api.ts";
 import { COPY } from "./copy.ts";
 import { INV } from "./copy-invoices.ts";
 import { APPROVED_07ZP, GAP, ZP, zpAllText } from "./copy-zp.ts";
+import { ZX_COPY } from "./copy-zx.ts";
 import {
   checkNotice,
   forText,
@@ -151,10 +152,33 @@ describe("the M7.1 screens' checks and refusals", () => {
       expect(JSON.stringify(noticeRefusal(err(409, code), "INR"))).not.toContain("C15");
   });
   it("word request and profile refusals from their codes (C17, C24)", () => {
-    expect(requestRefusal(err(409, "request_open"))).toBe(ZP.requestOpen);
-    expect(requestRefusal(err(429, "too_many_requests"))).toBe(ZP.tooManyRequests);
+    const sent = { kind: "grievance", details: "Concern" };
+    expect(requestRefusal(err(409, "request_open"), sent)).toBe(ZP.requestOpen);
+    expect(requestRefusal(err(429, "too_many_requests"), sent)).toBe(ZP.tooManyRequests);
     expect(profileRefusal(err(409, "stale_version"))).toBe(ZP.stale);
     expect(profileRefusal(err(400, "bad_request"))).toBe(GAP.detailsRefused);
+  });
+  it("P-C12: a refused request's details: missing for a kind that needs them, an unacceptable character otherwise; any other 400 is our side", () => {
+    const bad = (fields: unknown) => err(400, "bad_request", { fields });
+    // details refused and blank for a kind that needs them: the missing line
+    for (const details of [null, "", "   "])
+      expect(requestRefusal(bad(["details"]), { kind: "grievance", details })).toBe(GAP.detailsMissing);
+    // details refused while some were sent, or on a kind where they are optional: a character the server can't accept (07-ZX X26)
+    expect(requestRefusal(bad(["details"]), { kind: "grievance", details: "a\u0007b" })).toBe(
+      ZX_COPY.detailsInvalid,
+    );
+    expect(requestRefusal(bad(["details"]), { kind: "data_access", details: "\u0007" })).toBe(
+      ZX_COPY.detailsInvalid,
+    );
+    expect(requestRefusal(bad(["details"]), { kind: "data_access", details: null })).toBe(
+      ZX_COPY.detailsInvalid,
+    );
+    // a 400 that names no field we know (an unknown key) or none at all: our side
+    expect(requestRefusal(bad([]), { kind: "grievance", details: "x" })).toBe(COPY.server);
+    expect(requestRefusal(bad(["kind"]), { kind: "grievance", details: "x" })).toBe(COPY.server);
+    expect(requestRefusal(err(400, "bad_request"), { kind: "grievance", details: "x" })).toBe(COPY.server);
+    expect(requestRefusal(err(500, "internal"), { kind: "grievance", details: "x" })).toBe(COPY.server);
+    expect(requestRefusal(new TypeError("x"), { kind: "grievance", details: "x" })).toBe(COPY.network);
   });
   it("say what a receipt is for, with the ones left out", () => {
     expect(forText({ numbers: ["TH/INV/2627/0001"], more: 0 })).toBe("TH/INV/2627/0001");

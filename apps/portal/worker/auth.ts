@@ -56,7 +56,7 @@ import {
   requestInfo,
 } from "./context.ts";
 import { sessionAllowed, signOutAddressAllowed, tooMany } from "./rate-limit.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { type MagicLink, queueSender } from "./sender.ts";
 import { json } from "./validate.ts";
 
@@ -318,11 +318,13 @@ export const authRoutes = new Hono<AppEnv>()
     c.set("touch", undefined); // the session is about to end: nothing to refresh
     c.set("accessDone", true);
     const [revoked] = await db.batch([
-      db
-        .prepare(
-          "UPDATE client_sessions SET revoked_at = ?3 WHERE contact_id = ?1 AND client_id = ?2 AND revoked_at IS NULL",
-        )
-        .bind(s.contactId, s.clientId, now()),
+      // P-S2 (early check finding 4): through the scoped builder, `?1` the session's client.
+      bound(
+        db,
+        s,
+        "UPDATE client_sessions SET revoked_at = ?3 WHERE client_id = ?1 AND contact_id = ?2 AND revoked_at IS NULL",
+        [s.contactId, now()],
+      ),
       auditStmt(
         db,
         {

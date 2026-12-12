@@ -2,42 +2,47 @@
 // sign in, so a change of it is a request), the organisation's people with portal access (names and titles only; Settled by the lead on the safest reading,
 // 2026-11-05 (08-C RB-45): name and title serve the purpose, never an email, phone or id), and the contact's own requests with a "New request" dialog (the
 // five kinds, one channel per DPDP s.11 to s.13 right; Researched 2026-10-29, 08-C RB-36; RB-13 for the reply within a month). A stale save says so (C17)
-// and offers to reload. Words: copy-zp.ts C16 to C24 (marked until approved), G2 to G5.
+// and offers to reload. Words: copy-zp.ts C16 to C24 and G2 to G5 (07-ZP, approved), 07-ZX X5 to X10 and X26.
 import { NEW_KIND_LABELS, PORTAL_REQUEST_COPY } from "@techaust/core/copy-zr";
+import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Profile, type ProfileMe, portalApi, RequestError, type RequestItem } from "../../api.ts";
+import { BusyButton } from "../../components/busy-button.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { MessageSquare, Plus, Users } from "../../components/icons.tsx";
+import {
+  Alert,
+  Archive,
+  CheckCircle,
+  Clock,
+  MessageSquare,
+  Plus,
+  Users,
+  XCircle,
+} from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { COPY } from "../../copy.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import {
   DETAILS_MAX,
   DETAILS_REQUIRED,
   istDayText,
-  plainProblem,
   profileRefusal,
   requestRefusal,
   requestState,
 } from "../../lib/m71.ts";
+import { problemText } from "../../lib/problem.ts";
 import { useMe } from "../../session.tsx";
 import { MoreButton, ScreenSkeleton } from "../home.tsx";
 import { EmptyLine } from "./shared.tsx";
-import "./m71.css";
 
-// M7.4 (E, L9): the two kinds 07-A §6 promises, after M7.1's five; their labels are 07-ZR C5 and C6 (the owner's, "[Placeholder]" until approved)
-const KINDS = [
-  "contact_change",
-  "data_access",
-  "data_correction",
-  "data_erasure",
-  "grievance",
-  "consent_withdrawal",
-  "nomination",
-] as const;
-const kindLabel = (k: string): string => ZP.kinds[k] ?? (NEW_KIND_LABELS as Record<string, string>)[k] ?? k;
+// P-C21: the kinds are core's own list (`REQUEST_KINDS` of `@techaust/core/dsr`: M7.1's five, then the two 07-A §6 promises); the labels stay here
+// (07-ZP, and 07-ZR C5 and C6), and m71-kinds.test.ts proves every core kind has one.
+const KINDS = REQUEST_KINDS;
+export const kindLabel = (k: string): string =>
+  ZP.kinds[k] ?? (NEW_KIND_LABELS as Record<string, string>)[k] ?? k;
 
 /** `/profile`. */
 export function ProfileRoute() {
@@ -137,6 +142,7 @@ function DetailsForm(props: { me: ProfileMe; onReload: () => void }) {
           void save();
         }}
       >
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <div className="field">
           <label htmlFor={`${id}-name`}>{ZP.name}</label>
           <input
@@ -193,18 +199,25 @@ function DetailsForm(props: { me: ProfileMe; onReload: () => void }) {
           </Notice>
         )}
         <div className="m71-actions">
-          <button
+          <BusyButton
             type="submit"
             className="btn btn--primary"
-            disabled={busy || !changed}
-            aria-busy={busy || undefined}
+            busy={busy}
+            held={!changed}
+            aria-describedby={!changed && !saved ? `${id}-save-hint` : undefined}
           >
             {ZP.save}
-          </button>
+          </BusyButton>
           <span className="m71-saved" role="status">
             {saved ? ZP.saved : ""}
           </span>
         </div>
+        {/* X10 (P-V23): why Save is held, while nothing has changed (after a save, "Saved." says it instead) */}
+        {!changed && !saved && (
+          <p className="hint m71-save-hint" id={`${id}-save-hint`}>
+            {ZX_COPY.saveHint}
+          </p>
+        )}
       </form>
     </section>
   );
@@ -238,6 +251,14 @@ function Colleagues(props: { organisation: string; people: Profile["colleagues"]
 
 // ---- Requests -------------------------------------------------------------------------------------------------------------------------------------------
 
+/**
+ * P-C16: the sent notice takes focus when it appears, on the next frame (the dialog closing in the same change still holds the page inert); the dialog
+ * then leaves that focus where it is.
+ */
+const focusOnShow = (el: HTMLElement | null) => {
+  if (el) requestAnimationFrame(() => el.focus());
+};
+
 function Requests(props: { first: RequestItem[]; next: string | null }) {
   const id = useId();
   const [items, setItems] = useState(props.first);
@@ -245,8 +266,14 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
   const [busy, setBusy] = useState(false);
   const [moreProblem, setMoreProblem] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState(false);
-  const sentRef = useRef<HTMLDivElement>(null);
+  // P-C15: while the request is being sent, Escape doesn't close the dialog.
+  const [requestBusy, setRequestBusy] = useState(false);
+  const closeRequest = () => {
+    setOpen(false);
+    setRequestBusy(false);
+  };
+  /** X7: the notice after a request is sent, with its reply date when it has one (07-ZR C1). */
+  const [sent, setSent] = useState<string | null>(null);
   async function more() {
     if (!next) return;
     setBusy(true);
@@ -256,7 +283,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       setItems((was) => [...was, ...r.requests.filter((x) => !was.some((w) => w.id === x.id))]);
       setNext(r.requestsNext);
     } catch (e) {
-      setMoreProblem(plainProblem(e));
+      setMoreProblem(problemText(e));
     } finally {
       setBusy(false);
     }
@@ -272,7 +299,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
           type="button"
           className="btn btn--secondary"
           onClick={() => {
-            setSent(false);
+            setSent(null);
             setOpen(true);
           }}
         >
@@ -281,8 +308,8 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
         </button>
       </div>
       {sent && (
-        <div ref={sentRef} tabIndex={-1} className="m71-sent">
-          <Notice tone="success">{ZP.requestSent}</Notice>
+        <div ref={focusOnShow} tabIndex={-1} className="m71-sent">
+          <Notice tone="success">{sent}</Notice>
         </div>
       )}
       {items.length === 0 ? (
@@ -296,25 +323,38 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       )}
       {next && <MoreButton onMore={more} busy={busy} />}
       {moreProblem && (
-        <p className="m71-more-problem" role="status">
-          {moreProblem}
+        <p className="more__problem" role="status">
+          <Alert size={16} />
+          <span>{moreProblem}</span>
         </p>
       )}
-      <Modal open={open} title={ZP.newRequest} onClose={() => setOpen(false)}>
+      <Modal open={open} title={ZP.newRequest} onClose={closeRequest} busy={requestBusy}>
         {open && (
           <RequestForm
-            onCancel={() => setOpen(false)}
+            onBusy={setRequestBusy}
+            onCancel={closeRequest}
             onSent={(r) => {
               setItems((was) => [r, ...was]);
-              setOpen(false);
-              setSent(true);
-              requestAnimationFrame(() => sentRef.current?.focus());
+              closeRequest();
+              setSent(
+                typeof r.replyBy === "number"
+                  ? ZX_COPY.requestSentBy(istDayText(r.replyBy))
+                  : ZX_COPY.requestSent,
+              );
             }}
           />
         )}
       </Modal>
     </section>
   );
+}
+
+/** P-V22 (docs/06 §5.5): a request's state carries an icon as well as its words: open waits (a clock), closed done, declined or just closed. */
+function RequestIcon(props: { open: boolean; outcome: string | null }) {
+  if (props.open) return <Clock size={16} />;
+  if (props.outcome === "done") return <CheckCircle size={16} />;
+  if (props.outcome === "declined") return <XCircle size={16} />;
+  return <Archive size={16} />;
 }
 
 function RequestRow({ r }: { r: RequestItem }) {
@@ -326,11 +366,14 @@ function RequestRow({ r }: { r: RequestItem }) {
         {r.details && <p className="m71-req__details">{r.details}</p>}
       </div>
       <div className="m71-req__state">
-        <span className={`spill ${s.open ? "spill--info" : "spill--muted"}`}>{s.text}</span>
+        <span className={`spill ${s.open ? "spill--info" : "spill--muted"}`}>
+          <RequestIcon open={s.open} outcome={r.outcome} />
+          {s.text}
+        </span>
         {s.outcome && <span className="m71-req__outcome">{s.outcome}</span>}
         {/* the day it was sent, while it is open (a closed one says its closing day instead) */}
         {s.open && <span className="m71-req__when">{istDayText(r.createdAt)}</span>}
-        {/* M7.4 (E, C1): the day we reply by, in IST, while it is open (07-ZR C1, the owner's line; "[Placeholder]" until approved) */}
+        {/* M7.4 (E, C1): the day we reply by, in IST, while it is open (07-ZR C1, the owner's line) */}
         {s.open && typeof r.replyBy === "number" && (
           <span className="m71-req__reply">{PORTAL_REQUEST_COPY.replyBy(istDayText(r.replyBy))}</span>
         )}
@@ -339,13 +382,22 @@ function RequestRow({ r }: { r: RequestItem }) {
   );
 }
 
-function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => void }) {
+function RequestForm(props: {
+  onCancel: () => void;
+  onSent: (r: RequestItem) => void;
+  onBusy: (busy: boolean) => void;
+}) {
   const id = useId();
   const [kind, setKind] = useState<string | null>(null);
   const [details, setDetails] = useState("");
   const [errors, setErrors] = useState<{ kind?: string; details?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const firstRadio = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLTextAreaElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
@@ -366,13 +418,13 @@ function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => 
       detailsRef.current?.focus();
       return;
     }
-    setBusy(true);
+    hold(true);
     try {
       const r = await portalApi.request(kind as string, text || null);
       props.onSent(r.request);
     } catch (err) {
-      setBusy(false);
-      setFailure(requestRefusal(err));
+      hold(false);
+      setFailure(requestRefusal(err, { kind: kind as string, details: text || null }));
       requestAnimationFrame(() => failureRef.current?.focus());
     }
   }
@@ -389,8 +441,9 @@ function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => 
       }}
     >
       <div className="dialog__body m71-reqform">
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <fieldset className="radios" aria-describedby={errors.kind ? `${id}-kind-error` : undefined}>
-          <legend className="visually-hidden">{ZP.newRequest}</legend>
+          <legend>{ZX_COPY.requestQuestion}</legend>
           {KINDS.map((k, i) => (
             <label key={k} className="radio">
               <input
@@ -414,7 +467,10 @@ function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => 
           </p>
         )}
         <div className="field">
-          <label htmlFor={`${id}-details`}>{ZP.details}</label>
+          {/* X6: optional for a kind whose details aren't needed (until a kind is chosen, the plain label) */}
+          <label htmlFor={`${id}-details`}>
+            {kind !== null && !DETAILS_REQUIRED.has(kind) ? ZX_COPY.detailsOptional : ZP.details}
+          </label>
           <p className="hint" id={`${id}-details-hint`}>
             {ZP.detailsHint}
           </p>
@@ -442,9 +498,9 @@ function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => 
         <button type="button" className="btn btn--secondary" onClick={props.onCancel} disabled={busy}>
           {ZP.cancel}
         </button>
-        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+        <BusyButton type="submit" className="btn btn--primary" busy={busy}>
           {ZP.send}
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

@@ -17,16 +17,15 @@
 // "receipt-applied" (one per line), "receipt-more", "receipt-credit", "receipt-notice", "rupee" / "currency-symbol" (the visual suite's glyph check).
 import { RECEIPT_COPY } from "@techaust/core/copy-zo";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_PRINT_CSS, PDF_SYMBOL, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
-import { PDF_COPY } from "./copy.ts";
-import { cssString, TEMPLATE_CSS } from "./styles.ts";
+import { PDF_LOGOS, PDF_PRINT_CSS, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
+import { PDF_COPY, RECEIPT_PDF_COPY as R } from "./copy.ts";
+import { amountHtml, DOCUMENT_CSP, pageFooterCss } from "./parts.ts";
+import { TEMPLATE_CSS } from "./styles.ts";
 
 /** True while the page is the builder's placeholder. The designer's layout (2026-11-03) is the real page: receipts render and are stored everywhere. */
 export const RECEIPT_LAYOUT_PLACEHOLDER = false;
 /** The page's layout id (core `RECEIPT_LAYOUT_ID` is the id of the SEALED data shape; this is the page's, logged with each render). */
-export const RECEIPT_PDF_LAYOUT_ID = "receipt-page-1";
-
-const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
+export const RECEIPT_PDF_LAYOUT_ID = "receipt-page-2"; // portal-10 "receipt-page-2": "From" over our block (07-ZX X40), the balance still due on an invoice (X43, when the view has it) and the thanks (X42)
 
 /** What the page prints, every value already formatted (`receiptView`). */
 export type ReceiptLayoutView = {
@@ -42,20 +41,16 @@ export type ReceiptLayoutView = {
   appliedTo: readonly { number: string; amount: string }[];
   appliedMore: number;
   heldAsCredit: string | null;
+  /**
+   * portal-10 (07-ZX X43): what is still due on an invoice the money went on, one line each, only for invoices with something left to pay. Absent or empty:
+   * no such line (the sealed receipt doesn't carry it yet; the jobs Worker's view fills it once it does).
+   */
+  remaining?: readonly { number: string; amount: string }[] | undefined;
   /** The brand logo file (the default colour logo when absent). */
   logo?: string | undefined;
   /** The page footer's left line (`footerLine(email)`); none when absent. */
   footerBrand?: string | undefined;
 };
-
-/** A formatted amount with its currency sign in its own span (the visual suite asks the font of that glyph). */
-function amountHtml(value: string): string {
-  const sign = value.includes("₹") ? "₹" : value.includes("$") ? "$" : null;
-  if (sign === null) return esc(value);
-  const at = value.indexOf(sign);
-  const testid = sign === "₹" ? "rupee" : "currency-symbol";
-  return `${esc(value.slice(0, at))}<span data-testid="${testid}">${sign}</span>${esc(value.slice(at + 1))}`;
-}
 
 const fact = (label: string, value: string, testid = "") =>
   `<div><dt>${esc(label)}</dt><dd${testid ? ` data-testid="${testid}"` : ""}>${esc(value)}</dd></div>`;
@@ -64,7 +59,7 @@ function header(v: ReceiptLayoutView): string {
   const C = RECEIPT_COPY;
   const logos = PDF_LOGOS as Record<string, string | undefined>;
   const logo = logos[v.logo ?? ""] ?? logos["logo-primary-color.svg"] ?? "";
-  const issuer = `<div class="party"><p class="party__name">${esc(v.issuer.name)}</p>${v.issuer.lines
+  const issuer = `<div class="party"><p class="label">${esc(R.from)}</p><p class="party__name">${esc(v.issuer.name)}</p>${v.issuer.lines
     // each " · " part on its own line, wrapping inside the column (a long address never runs into the next block)
     .flatMap((l) => l.split(" · "))
     .map((l) => `<p class="party__line">${esc(l)}</p>`)
@@ -124,44 +119,27 @@ function appliedAndClose(v: ReceiptLayoutView): string {
     before.length === 0 && last
       ? `${title}<table class="grid rct-grid">${head}<tbody>${line(last)}</tbody></table>`
       : "";
-  return `${main}<div class="rct-close">${single}${tail}${notice}</div>`;
+  // X43: what is still due on each invoice, after the ledger; X42: the thanks, the last words before the closing line
+  const remaining = (v.remaining ?? [])
+    .map(
+      (r) =>
+        `<p class="rct-remaining" data-testid="receipt-remaining">${amountHtmlIn(R.balanceRemaining(r.number, r.amount), r.amount)}</p>`,
+    )
+    .join("");
+  const thanks = `<p class="rct-thanks" data-testid="receipt-thanks">${esc(R.thankYou)}</p>`;
+  return `${main}<div class="rct-close">${single}${tail}${remaining}${thanks}${notice}</div>`;
 }
 
-/** The symbol mark as a data URI for the page footer (the only image a margin box can carry). */
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
+/** A sentence with an amount in it: the amount's currency sign marked as everywhere else (the visual suite's glyph check). */
+function amountHtmlIn(sentence: string, amount: string): string {
+  const at = sentence.lastIndexOf(amount);
+  if (at < 0) return esc(sentence);
+  return `${esc(sentence.slice(0, at))}${amountHtml(amount)}${esc(sentence.slice(at + amount.length))}`;
+}
 
 /** The page footer: the symbol and the brand line on the left; the receipt number with "Page X of Y" on the right. */
 export function receiptPageCss(v: ReceiptLayoutView): string {
-  const P = PDF_COPY.page;
-  const left = v.footerBrand
-    ? `@bottom-left {
-    content: ${cssString(v.footerBrand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }`
-    : "";
-  return `@page {
-  ${left}
-  @bottom-right {
-    content: ${cssString(`${v.number}   ${P.word} `)} counter(page) ${cssString(` ${P.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+  return pageFooterCss(v.footerBrand ?? "", v.number, PDF_COPY.page);
 }
 
 /**
@@ -243,11 +221,16 @@ export const RECEIPT_CSS = `
   font-weight: 600;
 }
 
-/* the last line, "and n more", the credit and the closing line: one block, so the closing line never stands alone on a page */
-.doc--receipt .rct-close { break-inside: avoid; break-before: avoid; }
+/* what is still due on an invoice (07-ZX X43), then the thanks (X42), in the body size, before the closing line */
+.doc--receipt .rct-remaining { margin: 4mm 0 0; font-variant-numeric: tabular-nums lining-nums; }
+.doc--receipt .rct-remaining + .rct-remaining { margin-top: 1mm; }
+.doc--receipt .rct-thanks { margin: 6mm 0 0; font-weight: 500; }
+/* the last line, "and n more", the credit, the thanks and the closing line: one block, so the closing line never stands alone on a page. It carries the
+   last invoice line, so it may go over whole; a "keep with the ledger" rule here made Chromium split it instead (receipt-page-2) */
+.doc--receipt .rct-close { break-inside: avoid; }
 /* the closing line: what this page is, and is not; it ends the last page */
 .doc--receipt .rct-notice {
-  margin: 10mm 0 0;
+  margin: 6mm 0 0;
   padding-top: 2mm;
   border-top: 0.2mm solid var(--color-border);
   font-size: var(--print-small);

@@ -2,7 +2,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { serializeEnvelope } from "../src/envelope.ts";
-import { type CertificateView, certificateBody } from "../src/layout/certificate-skeleton.ts";
+import {
+  type CertificateView,
+  certificateBody,
+  countryWithName,
+} from "../src/layout/certificate-skeleton.ts";
 import { renderCertificateHtml } from "../src/render.ts";
 import { toPdfView } from "../src/view.ts";
 import * as entry from "../src/view-entry.ts";
@@ -103,6 +107,20 @@ describe("the acceptance certificate page", () => {
     expect(html).toContain("b".repeat(64));
     expect(html).toContain("From the emailed link");
     for (const id of ["typed-name", "time", "sha"]) expect(html).toContain(`data-testid="${id}"`);
+  });
+
+  it("portal-10 R-D4 (D-C11): the title is the h1 and the three section labels are h2s under it, in reading order", () => {
+    const html = renderCertificateHtml(view);
+    const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+    expect(levels).toEqual([1, 2, 2, 2]);
+    expect(html).not.toContain('<p class="cert__label">');
+    expect(html.match(/<h2 class="cert__label">/g)).toHaveLength(3);
+  });
+
+  it("07-ZX X41: the country prints as its name and code, 'India (IN)'; a code with no name prints as recorded", () => {
+    expect(renderCertificateHtml(view)).toContain("<td>India (IN)</td>");
+    expect(countryWithName("US")).toBe("United States (US)");
+    for (const raw of ["XX", "T1", "ZZ", "", "in"]) expect(countryWithName(raw)).toBe(raw);
   });
 
   it("says under its statement that it is a record, not the BSA 2023 s.63 certificate (07-A §9; Researched 2026-10-28, 08-C RB-20)", () => {

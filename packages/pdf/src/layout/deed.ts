@@ -22,9 +22,9 @@
 // `esc`; nothing is loaded from outside (the page's CSP refuses it anyway).
 import type { DeedText } from "@techaust/core/deeds";
 import { esc } from "../escape.ts";
-import { PDF_LOGOS, PDF_PRINT_CSS, PDF_SYMBOL, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
+import { PDF_LOGOS, PDF_PRINT_CSS, TECHAUST_PDF_FONT_DATA } from "../generated/assets.ts";
 import { DEED_PDF_COPY, PDF_COPY } from "./copy.ts";
-import { cssString } from "./styles.ts";
+import { DOCUMENT_CSP, pageFooterCss } from "./parts.ts";
 
 /** False: this is the designed layout (the jobs Worker renders and stores deeds in every environment). */
 export const DEED_LAYOUT_PLACEHOLDER = false;
@@ -33,9 +33,7 @@ export const DEED_LAYOUT_PLACEHOLDER = false;
 export const DEED_PDF_LAYOUT_ID = "deed-v1";
 
 /** The CSP of every document page (render.ts has the same): nothing external, inline styles only. */
-const DOCUMENT_CSP = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
 
-const SYMBOL_URI = `data:image/svg+xml,${encodeURIComponent(PDF_SYMBOL)}`;
 const RUPEE = "₹";
 
 /**
@@ -45,32 +43,7 @@ const RUPEE = "₹";
 const SIGN_TICKS = `<svg viewBox="0 0 84 32" xmlns="http://www.w3.org/2000/svg" focusable="false"><g fill="none" stroke="currentColor" stroke-width="0.3" stroke-linecap="square"><path d="M0 5V0H5"/><path d="M77 0H80.5L84 3.5V7"/><path d="M0 27V32H5"/><path d="M79 32H84V27"/></g></svg>`;
 
 /** The page footer: the symbol and the 07-P line on the left; the deed number and "Page X of Y" on the right (as every house document). */
-const pageCss = (number: string) => `@page {
-  @bottom-left {
-    content: ${cssString(PDF_COPY.footer.brand)};
-    padding-left: 6mm;
-    background: url("${SYMBOL_URI}") no-repeat left center / 3.6mm 3.6mm;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-text-muted);
-    vertical-align: middle;
-    width: 120mm;
-  }
-  @bottom-right {
-    content: ${cssString(`${number}   ${PDF_COPY.page.word} `)} counter(page) ${cssString(` ${PDF_COPY.page.of} `)} counter(pages);
-    white-space: pre;
-    font-family: var(--font-sans);
-    font-size: var(--print-small);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    line-height: 1;
-    color: var(--color-text-muted);
-    text-align: right;
-    vertical-align: middle;
-  }
-}`;
+const pageCss = (number: string) => pageFooterCss(PDF_COPY.footer.brand, number, PDF_COPY.page);
 
 const CSS = `
 html { font-kerning: normal; text-rendering: optimizeLegibility; }

@@ -1,5 +1,8 @@
 Hi Sample, Sample milestone for Sample Company was delivered on 1 Oct 2026, 25 days ago, and has no invoice yet.
 
-Open in admin: https://example.test/sample
+Open in admin:
+https://example.test/sample
 
+-- 
+You're receiving this because you're a member of TecHaust admin.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

@@ -60,7 +60,9 @@ test("A4 8: the whole agreement row is the label, a 44 px target", async ({ page
   await expect(box).toBeChecked();
 });
 
-test("A4 2: at 375 px the document number in the confirmation stays on one line", async ({ page }) => {
+test("A4 2, P-V2: at 375 px the document number in the confirmation breaks only after a slash, inside the dialog", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 760 });
   await open(page, "sample-names");
   await form(page).getByText("I have read and agree to the terms").click();
@@ -68,9 +70,10 @@ test("A4 2: at 375 px the document number in the confirmation stays on one line"
   await acceptButton(page).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const number = dialog.locator(".facts--confirm .nowrap").first();
-  const lines = await number.evaluate((el) => el.getClientRects().length);
-  expect(lines).toBe(1);
+  const number = dialog.locator(".facts--confirm dd").nth(1);
+  // the only break opportunities inside the number are the <wbr> after each "/" (DocNumber), and "v{n}" holds to its last part
+  expect(await number.locator("wbr").count()).toBe(3);
+  await expect(number).toHaveText(/^TH\/PRP\/2627\/\d{4}\u00a0v\d+$/);
   // The dialog's buttons stay in view.
   await expect(dialog.getByRole("button", { name: "Accept", exact: true })).toBeInViewport();
   const fits = await number.evaluate((el) => {

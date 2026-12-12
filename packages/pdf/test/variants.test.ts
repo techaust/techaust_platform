@@ -7,6 +7,12 @@ import type { Envelope } from "../src/types.ts";
 import { toPdfView } from "../src/view.ts";
 import { buildFixture } from "./fixtures/index.ts";
 
+/** The element a test fixture is known to hold (no non-null assertion: a missing one fails loudly). */
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("the fixture lacks this element");
+  return v;
+}
+
 const base = async (): Promise<Envelope> => structuredClone((await buildFixture("short-intra-inr")).envelope);
 
 describe("a minimal recipient and sparse parts", () => {
@@ -33,11 +39,11 @@ describe("a minimal recipient and sparse parts", () => {
 
   it("prints a fixed line discount, a dated schedule step with its detail, and an unknown trigger by its label", async () => {
     const e = await base();
-    e.snapshot.lines[0]!.discountKind = "fixed";
-    e.snapshot.lines[0]!.discountValue = 100_000;
-    e.snapshot.schedule[0]!.detail = "Sample detail";
-    e.snapshot.schedule[0]!.targetDate = "2026-11-01";
-    e.snapshot.schedule[1]!.trigger = "something_new";
+    must(e.snapshot.lines[0]).discountKind = "fixed";
+    must(e.snapshot.lines[0]).discountValue = 100_000;
+    must(e.snapshot.schedule[0]).detail = "Sample detail";
+    must(e.snapshot.schedule[0]).targetDate = "2026-11-01";
+    must(e.snapshot.schedule[1]).trigger = "something_new";
     const v = toPdfView(e);
     expect(v.lines[0]?.discount).toBe("₹1,000.00");
     expect(v.schedule[0]).toMatchObject({ detail: "Sample detail", date: "01 Nov 26" });
