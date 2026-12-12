@@ -333,3 +333,146 @@ describe("isWithdrawnRow [ADM-INV-10, early check B2]", () => {
       expect(isWithdrawnRow({ type: "proforma", status }), status).toBe(false);
   });
 });
+
+// Early check finding 3 (portal-10, P-C13; 08-C RA-10): the window AFTER the R2 read and before the view's batch. A change that lands there is answered from
+// the re-read in the view's batch: no view, the object's body cancelled unread, one access row, no `p:fail:` count.
+describe("P-C13: a change after the stored PDF was read, before the view [POR-06, RA-10]", () => {
+  let n = 0;
+  /** Spies R2 reads and the cancel of each object's body (the route must cancel what it read and does not serve). */
+  function spyR2() {
+    const original = env.DOCS.get.bind(env.DOCS) as (key: string) => Promise<R2ObjectBody | null>;
+    const cancels: string[] = [];
+    const get = vi.spyOn(env.DOCS, "get").mockImplementation((async (key: string) => {
+      const o = await original(key);
+      if (o) {
+        const body = o.body;
+        const cancel = body.cancel.bind(body);
+        Object.defineProperty(body, "cancel", {
+          value: (reason?: unknown) => {
+            cancels.push(key);
+            return cancel(reason);
+          },
+        });
+      }
+      return o;
+    }) as never);
+    return { get, cancels };
+  }
+  const failures = async (ip: string) =>
+    (await attemptsRow(await portalFailKey(env.PORTAL_KEY_PEPPER, ip)))?.failures ?? 0;
+
+  /** The link's PDF with `change` run just before its third batch (1 opens the link, 2 reads the state, R2, 3 writes the view). */
+  async function afterRead(contact: FxContact, documentId: string, change: () => Promise<unknown>) {
+    const token = await link(contact, documentId);
+    const ip = nextIp();
+    const rid = `ray-c13-after-${++n}`;
+    const spy = spyR2();
+    try {
+      const res = await call(
+        "/t/document/pdf",
+        { body: { token }, ip, headers: { "cf-ray": rid } },
+        withDb(beforeBatch(env.DB, 3, change)),
+      );
+      return {
+        res,
+        body: await bodyOf(res),
+        reads: spy.get.mock.calls.length,
+        cancels: [...spy.cancels],
+        ip,
+        rid,
+      };
+    } finally {
+      spy.get.mockRestore();
+    }
+  }
+
+  it("link: revoked, finance turned off, or the proforma withdrawn after the R2 read: 404, 404 and 409 withdrawn; no view, the body cancelled, one access row, not counted", async () => {
+    const f = await fixtures();
+    const cases = [
+      {
+        name: "revoke",
+        delivered: "none" as const,
+        change: (id: string) => () =>
+          env.DB.prepare("UPDATE doc_access_tokens SET revoked_at = ?1 WHERE document_id = ?2")
+            .bind(Date.now(), id)
+            .run(),
+        status: 404,
+        code: "not_found",
+      },
+      {
+        name: "finance off",
+        delivered: "none" as const,
+        change: () => () =>
+          env.DB.prepare("UPDATE contacts SET can_see_finance = 0 WHERE id = ?1").bind(f.a.finance.id).run(),
+        status: 404,
+        code: "not_found",
+      },
+      {
+        name: "withdrawn",
+        delivered: "emailed" as const,
+        change: (id: string) => () =>
+          env.DB.prepare(
+            "UPDATE documents SET status = 'void', voided_at = ?2, void_reason = ?3, updated_at = ?2 WHERE id = ?1",
+          )
+            .bind(id, Date.now(), REASON)
+            .run(),
+        status: 409,
+        code: "withdrawn",
+      },
+    ];
+    try {
+      for (const c of cases) {
+        const pf = await proforma(f.a.id, { delivered: c.delivered, voided: false });
+        const r = await afterRead(f.a.finance, pf.id, c.change(pf.id));
+        expect(r.res.status, c.name).toBe(c.status);
+        expect((r.body.error as { code: string }).code, c.name).toBe(c.code);
+        expect(r.reads, `${c.name}: R2 was read`).toBe(1);
+        expect(r.cancels, `${c.name}: the body read is cancelled`).toEqual([pf.key]);
+        expect(await viewedAt(pf.id), c.name).toBeNull();
+        expect(await rows("SELECT status FROM access_log WHERE request_id = ?", r.rid), c.name).toEqual([
+          { status: c.status },
+        ]);
+        expect(await failures(r.ip), c.name).toBe(0);
+        // the next case starts with finance on again
+        await env.DB.prepare("UPDATE contacts SET can_see_finance = 1 WHERE id = ?1")
+          .bind(f.a.finance.id)
+          .run();
+      }
+    } finally {
+      await env.DB.prepare("UPDATE contacts SET can_see_finance = 1 WHERE id = ?1")
+        .bind(f.a.finance.id)
+        .run();
+    }
+  });
+
+  it("signed in: a proforma withdrawn after the R2 read is 409 withdrawn; no view, the body cancelled", async () => {
+    const f = await fixtures();
+    const { cookie } = await sessionFor(f.a.finance);
+    const pf = await proforma(f.a.id, { delivered: "emailed", voided: false });
+    const spy = spyR2();
+    let res: Response;
+    try {
+      // batch 1 reads the row, then R2, then batch 2 writes the view: the withdrawal lands just before batch 2
+      res = await call(
+        `/invoices/${pf.id}/pdf`,
+        { cookie },
+        withDb(
+          beforeBatch(env.DB, 2, () =>
+            env.DB.prepare(
+              "UPDATE documents SET status = 'void', voided_at = ?2, void_reason = ?3, updated_at = ?2 WHERE id = ?1",
+            )
+              .bind(pf.id, Date.now(), REASON)
+              .run(),
+          ),
+        ),
+      );
+      expect(spy.get).toHaveBeenCalled();
+    } finally {
+      spy.get.mockRestore();
+    }
+    expect(res.status).toBe(409);
+    expect(((await bodyOf(res)).error as { code: string }).code).toBe("withdrawn");
+    expect(spy.cancels).toEqual([pf.key]);
+    expect(await viewedAt(pf.id)).toBeNull();
+  });
+});
