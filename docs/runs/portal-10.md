@@ -304,6 +304,128 @@ Please say when each is on main (or which you'd rather portal-10 leave as a foll
 
 ## Builder report
 
+### Early check: builder report
+Builder (stream P, stage 1), 2026-12-12, branch `fix/portal-10-builder` (from `origin/design/portal-10`; `origin/design/portal-10` merged in at the end, docs only, no conflicts). Stage 1 is done (items 1 to 8), and I have stopped for the analyst's early check.
+
+**Skills:** I tried `cloudflare:workers-best-practices` and `cloudflare:wrangler` first. Neither loaded: "plugins did not load in this session (load error)". I applied CLAUDE.md's Worker rules by hand: one D1 batch per decision, no `import()` in Worker code, `redirect: "manual"` untouched, the generated `Env`, the bytes and startup budget. The Context7 MCP also failed to connect (proxy). No library API new to the repo was used.
+
+**Commits (pushed):**
+1. `16bcca9` refactor(portal): one scoped statement builder, link routes take a LinkScope [POR-03].
+2. `699099c` fix(portal): write a PDF view only after the stored PDF is read [POR-06, RA-10].
+3. `6123fa6` fix(portal): request details refused by field [POR-11].
+4. `e2d12bb` feat(portal): export facts in the invoice answer [POR-06], plus `3d5b8270` test(portal): the link summary's keys include exportFacts. That test broke with commit 4 and I only caught it in the full run after item 8.
+5. `cb12b1e5` refactor(jobs): capped body reads through @techaust/core/body.
+6. `d7c59a84` fix(portal): X-Frame-Options DENY on the portal.
+7. `374551ee` feat(portal): return path, pay error mapping, link gate, problem text, processing status [ADM-PROP-07, POR-06].
+8. `d2e12f6a` feat(portal): processing on the invoices list and Home [POR-06].
+- Then a merge of `origin/design/portal-10` (`7c06b164`), so that `copy-zx.test.ts` reads the page as approved, and this report.
+
+**What each item did (and where it differs from the brief):**
+- **1 (P-S2):** `scope.ts` now holds the scoping pieces:
+  - `LinkScope`, with its own `unique symbol` brand and its own `WeakSet`;
+  - `issueLinkScope({client_id, contact_id, token_hash, group})`, which returns a frozen, registered value;
+  - `AnyScope`;
+  - `bound(db, s, sql, rest = [])`, which refuses an unissued value with "scope not issued" before `prepare`, keeps the `SCOPED` check, and binds `[s.clientId, ...rest]` cut at the highest placeholder;
+  - `forClient`, which now takes `AnyScope` with the same check.
+
+  `bound`, `SCOPED` and `HIGHEST` are gone from `offer-core.ts`. `Principal` is now `{scope, contactId, sessionId, link, group}`. Every session site and both link openers go through `bound`: `doc-token.ts` `open()` issues the `LinkScope`, `offer-token.ts` `open()` issues it with the version group, and `paid-notice.ts` has `NoticeFacts.scope`. `DOC_READ`, `LINK_READ`, `IP_READ` and `FAIL_SQL` stay raw, because they find the link. SQL text is unchanged.
+
+  Tests in `scope.test.ts`:
+  - `@ts-expect-error` for a string, a plain link-shaped object and a plain session-shaped object;
+  - a cast forged scope and a copied scope throw before a spied `prepare`;
+  - a link scope binds `?1` and cuts `rest`;
+  - a link scope also refuses SQL without `client_id = ?1`;
+  - source scans: `issueLinkScope` appears only in `doc-token.ts`, `offer-token.ts` and `scope.ts`, and no product file has a `.bind(` whose first argument matches `/(client_?id|clientId)\b/i`;
+  - client A's offer link asking for client B's offer (`/t/offer/pdf`, `/certificate`, `/accept`) gets the plain 404, and the SQL spy shows every statement bound to A.
+
+  For `/t/document`, a link can't name another client's document: the body is the token only, and the database refuses such a link row (`doc_access_tokens_bound_insert`, asserted). The test therefore proves the trigger plus "every statement binds the link's client" on `/t/document` and `/t/document/pdf`. `portal-m71.test.ts` now uses `issueScope`. `cross-tenant.test.ts` and the spy are unchanged and green.
+- **2 (P-C13):** `offer-core.ts` now has `readPdf` (which calls `servedObject` and logs the fellBack line), `pdfResponse`, and `streamPdf` as their composition. The two routes:
+  - **Signed in:** read the row with `ONE_SQL` (a batch of one), then refuse with 404, 409 `withdrawn` or 409 `pdf_pending` without reading R2. Then `readPdf`. A missing object gets the plain 404, a log line `{level: "error", message: "pdf object missing", rid}`, and no view. Then the unchanged `[VIEW_PDF_SQL, ONE_SQL]` batch. If the re-read row is gone or withdrawn, or its key differs, the route calls `object.body.cancel()` and answers from the re-read.
+  - **Link:** after the withdrawn check, a read-only `[PDF_STATE_SQL]` batch with today's refusals (access rows, no `p:fail:`), then `readPdf`. A missing object gets one 404 access row, a 404 and no view. Then today's batch, unchanged, served only when the re-read key equals the key that was read.
+
+  The "key differs" branch is defensive only: `pdf_r2_key` is set once after freezing (`SET_ONCE_0001`), so no test can make it happen.
+
+  New tests (`doc-token.test.ts`, describe "P-C13"):
+  - signed in and link, a key with no object: 404, `viewed_at` NULL. On the link, one 404 access row, no `doc_token.use` row and no `p:fail:`.
+  - a void after the R2 read: signed in uses `beforeBatch(…, 2, …)` and the link uses `beforeBatch(…, 3, …)`, which spies that R2 was read. Both answer 404 with `viewed_at` NULL.
+
+  `pdf-served.test.ts`'s fallback still answers 200 and now also asserts `viewed_at` is set.
+
+  **No `beforeBatch` index changed.** These stay at 2 and pass unchanged:
+  - `doc-token.test.ts`: lines 780, 810, 836, 844, 988 and 1007. In 780, 988 and 1007 the change now lands before the new read-only state batch: R2 is still not read, and the finished PDF is still served. 810, 836 and 844 are the summary route, whose batches didn't change.
+  - `invoices-withdrawn.test.ts:191`.
+  - `portal-m71.test.ts:762`.
+
+  No test's intent changed.
+- **3 (P-C12):** `requests.ts` uses `jsonFields`. Test: `{grievance, "a\u0007b"}`, `{data_access, "\u0007"}` and `{grievance}` with no details each give 400 with `fields: ["details"]`. An unknown key gives `fields: []`. Each request writes one 400 access row, and no request row is written.
+- **4 (Q3):** I checked the DB key first: the freeze writes `header_extras.export` (`headerExtrasJson`, `packages/db/src/documents.ts`). `summaryOf` adds `exportFacts`:
+  - it is read with `validExport`'s shape rules, the pinned declaration pair included;
+  - it is null for every other type and for a damaged or missing block, and never throws;
+  - the endorsement comes through byte for byte;
+  - `fyLabel` comes from core `fyLabelOfToken` (`@techaust/core/pdf-jobs`, which is exported, so no twin and no follow-up are needed). A token it can't read is printed as stored, which is the PDF's own fallback.
+
+  **No `inr` field:** the sealed FX block is not in `header_extras`. It comes from the `fx_*` columns (`fxOfRow`), so the INR amount stays `totals.totalInrMinor`. `src/api.ts` has the field, typed optional. Tests in `export-facts.test.ts`: LUT, IGST with `lut: null`, the declaration pair, other types, 13 malformed blocks, and `GET /invoices/:id` end to end.
+- **5 (D-Q3):** the hooks (`razorpay`, `stripe`, `ses`, `paypal` for both the body and the cert fetch) now use `readBodyCapped`. `usage.ts` uses `readTextCapped(res, MAX_ANSWER_BYTES)`. Both local copies are deleted. The behaviour change: a declared length over the cap now also cancels the body, and `usage` also refuses a declared length over its cap. New test in `gateway.test.ts`: a declared `content-length` over `HOOK_MAX_BYTES` gets 413 and the body's `cancel` runs. `usage.test.ts` now reads through `readTextCapped`.
+- **6 (P-S1):**
+  - `_headers` `/*` sends `X-Frame-Options: DENY`, with a comment.
+  - `check-spa-headers.mjs` has `REQUIRED_BY_APP = { admin: [], portal: ["x-frame-options"] }`; the portal's value must be DENY, compared case-insensitively.
+  - `x-frame-options` is root-only: setting it outside `/*` fails.
+  - `headers.test.ts` asserts `["DENY"]`.
+  - `node scripts/check-spa-headers.mjs --source` passes, and so does the fenced `apps/web/test/spa-headers.test.ts`, which I ran but did not edit (49 tests).
+- **7 (pure logic, unit-tested):**
+  - **`copy-zx.ts`:** one `APPROVED_07ZX` switch, because X25 and X26 are approved (lead, 16:35 IST), so there is no `ZXN`. The object is `ZX_COPY` with my keys: `payReturn.paypalOtherWay` and `paypalStartAgain` (X12), `status.processing` and `balanceAfterConfirm(amount)` (X13), `pdfMissing` (X18), `offerDocGone` (X19), `openDocument` (X23), `openLede` (X24), `rateLimitedSignedIn(wait)` (X25) and `detailsInvalid` (X26). The designer adds the rest of 07-ZX to the same object. `copy-zx.test.ts` checks every key against the quoted words after its decision on the page, and checks that no key has "&", an arrow or a mark.
+  - **`lib/return-to.ts`:** as briefed. `returnPathOf` also refuses "/" and anything with a trailing newline or space. Every listed refusal and edge is tested: exactly 30 minutes old is accepted, a minute ahead is accepted, and one millisecond past either is refused.
+  - **`lib/pay.ts`:** `PAY_WORDED_CODES` and `payFailureText(e, {provider, link})`. The worded-code check runs first, so `too_many_links` (a 429) keeps its approved words. A source scan pins the set to `payAnswer`'s `case`/`e("…")` codes, minus `not_found`.
+  - **`lib/invoices.ts` and `lib/offers.ts`:**
+    - A present but malformed `t` (including `#t=`) clears the stored token and returns null.
+    - On invoice links, any new `t` clears `ta.invoice-link-opened`.
+    - `invoiceLinkOpened(store)` and `markInvoiceLinkOpened(store)` are storage-safe.
+  - **`lib/problem.ts`:** `problemText(e, {link})`. Its callers are not rewired yet; that is item 13.
+  - **`clientStatus`:** returns "processing" from `online.paymentPending || online.proformaPending` while the balance is above 0. `statusLabel("processing")` is X13's word.
+  - **`requestRefusal(e, sent)`:** I updated its one caller, `screens/m71/profile.tsx`, to pass `{kind, details}`. `copy-zp.test.ts` has a test per branch.
+  - To compile, `screens/invoices.tsx` `LOOK` gained `processing: { tone: "info", Icon: Clock }`, marked as a holding look. **The designer owns the tone (Q4).**
+- **8 (Q4 list and Home):** `LIST_SQL` and `TO_PAY_SQL` select `gatewayPaymentPendingSql("d")` and `proformaOnlinePendingSql("d", "?1")`. `listItemOf` maps them to `online: {paymentPending, proformaPending}`, which is null on a withdrawn row. The EXPLAIN sweep flagged no bare `SCAN`: the full portal suite is green under `budgetHooks`. List rows now show "Processing", through the holding pill look above.
+
+  I regenerated the portal warm fixtures (`node scripts/cpu-probe.mjs --write-fixtures` after building portal, jobs and admin). The run also rewrote the six admin fixture files (new ids and timestamps). Admin is fenced, so I reverted them with `git checkout apps/admin`. Tests:
+  - `paypal.test.ts` (real SQL, a claimed PayPal capture): the list row and Home's `toPay` row move from `{false, false}` to `{paymentPending: true, proformaPending: false}`;
+  - `export-facts.test.ts`: `listItemOf` maps the flags (absent columns read false) and gives a withdrawn row `online: null`.
+
+**Worker bytes** (portal ceiling 200,000, plan line 180,000; jobs limit 1,000,000):
+
+| Worker | main (e4902fc) | after items 1–7 | after item 8 (tip) |
+|---|---|---|---|
+| portal | 165,670 bytes, startup 28.9 ms | 167,664 bytes, 34.5 ms | **167,742 bytes, 34.2 ms** |
+| jobs | 892,032 bytes, 83.9 ms | 891,335 bytes, 87.1 ms (item 5) | unchanged |
+
+Admin (built only for the probe, not changed): front 123,612; API 573,964; finance 440,538; invoices 581,356.
+
+**Commands and results** (each through `tools/heavy.sh`):
+- portal test, at the tip: **51 files, 1,019 tests passed** (baseline was 46 files, 966 tests).
+- jobs test: **54 files, 822 passed**.
+- `src` tests at item 7: 16 files, 146 passed.
+- Focused runs per item: `scope`, `portal-m71`, `offer-links`, `doc-token`, `pdf-served`, `invoices*`, `receipts`, `deeds`, `export-facts`, `warm-*`, `paypal`, `headers`, and the five jobs hook and usage files. All green.
+- portal typecheck (`wrangler types` + both tsconfigs): exit 0. jobs typecheck: exit 0.
+- portal build: passes `check-spa-headers` and `worker-budget`. jobs and admin builds: ok.
+- `node scripts/check-spa-headers.mjs --source`: ok.
+- web `spa-headers.test.ts`: 49 passed.
+- `cpu-probe --write-fixtures`: 7 files written; the 6 admin files were reverted.
+- `copy-zx.test.ts` after the merge: 7 passed.
+- Biome on every touched file: clean. The 4 `noDescendingSpecificity` CSS warnings belong to the designer and are untouched.
+- The whole-repo `pnpm lint` has not run yet. It is the final check, at the end of stage 2.
+
+**Not verified:**
+- No e2e or browser run in stage 1 (item 18 is stage 2).
+- The defensive "R2 key differs" branch can't be exercised (the key is set once).
+- A cross-client `/t/document` link can't exist: proved by the trigger and the spy, not by a request.
+- Q3 is display only. **VERIFY WITH CA/LEGAL which statutory lines belong on screen**: the PDF carries them all, and the sealed values are unchanged.
+- No staging CPU reading.
+
+**Follow-ups (for 12), exact text:**
+- `packages/db/src/portal-shared.ts`: `sharedNotesFor`, `sharedFilesFor`, `sharedNotesForProject`, `sharedFilesForProject` and `sharedFileFor` take `scope: { readonly clientId: string }` in place of `clientId: string` (and bind `scope.clientId`), so the portal passes its issued scope and no raw client id crosses into a bind (P-S2, portal-10). Then `apps/portal/worker/home.ts`, `projects.ts` and `shared.ts` (`sharedPage`'s `all` and `inProject` parameters) pass `s`.
+- `apps/web/test/spa-headers.test.ts` (fenced): add two cases for P-S1. The portal's file without `X-Frame-Options: DENY` (and with `X-Frame-Options: SAMEORIGIN`) fails with "X-Frame-Options must be DENY". Admin's file without it passes until admin-10 adds admin to `REQUIRED_BY_APP`.
+- `fyLabel`: no follow-up. Core's `fyLabelOfToken` is exported and used.
+- 07-ZX: none. X25 and X26 are recorded as approved on the page and in code.
+
 ## Designer report
 
 ## Review
