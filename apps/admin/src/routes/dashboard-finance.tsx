@@ -300,13 +300,35 @@ function ToCheckTile({ count }: { count: number }) {
   );
 }
 
-/** Invoiced, before GST (Q52): this month and this financial year side by side, per currency; a USD figure says its INR equivalent under it. */
+/** Invoiced, before GST (Q52): this month and this financial year side by side, per currency; a USD figure says its INR equivalent under it. In a
+ *  narrow tile (a phone, or text spacing) the same figures stack, one period under the other, so a crore figure keeps the display size and never runs past
+ *  the tile's border (admin-10 R3). Both forms are in the page; the tile's container query shows one (the other is `display: none`, so read once). */
 function InvoicedTile({ tile }: { tile: FinanceTile }) {
   const fy = tile.invoiced.fy;
   const month = new Map(tile.invoiced.month.map((m) => [m.currency, m]));
   const change = new Map((tile.invoiced.change ?? []).map((c) => [c.currency, c.taxableMinor]));
   const period = periodOf(tile);
   const many = fy.length > 1;
+  const monthFigure = (r: (typeof fy)[number]) => {
+    const m = month.get(r.currency);
+    return (
+      <>
+        <span className="fin-money__value fin-money--lg">{moneyText(m?.taxableMinor ?? 0, r.currency)}</span>
+        {r.currency !== "INR" && m && m.inrTaxableMinor !== null && (
+          <span className="fin-figure__sub">{F.inrEquivalent(moneyText(m.inrTaxableMinor, "INR"))}</span>
+        )}
+        <Delta minor={change.get(r.currency)} currency={r.currency} period={period} />
+      </>
+    );
+  };
+  const fyFigure = (r: (typeof fy)[number]) => (
+    <>
+      <span className="fin-money__value fin-money--lg">{moneyText(r.taxableMinor, r.currency)}</span>
+      {r.currency !== "INR" && r.inrTaxableMinor !== null && (
+        <span className="fin-figure__sub">{F.inrEquivalent(moneyText(r.inrTaxableMinor, "INR"))}</span>
+      )}
+    </>
+  );
   return (
     <FinTile
       id="fin-invoiced"
@@ -317,51 +339,48 @@ function InvoicedTile({ tile }: { tile: FinanceTile }) {
       className="fin-tile--invoiced"
     >
       <p className="fin-hint">{F.beforeGst}</p>
-      <table className="fin-invoiced">
-        <caption className="visually-hidden">{F.invoiced}</caption>
-        <thead>
-          <tr>
-            {many && <td />}
-            <th scope="col">{F.thisMonth}</th>
-            <th scope="col">{F.thisFy}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {fy.map((r) => {
-            const m = month.get(r.currency);
-            return (
+      <div className="fin-invoiced-box">
+        <table className="fin-invoiced">
+          <caption className="visually-hidden">{F.invoiced}</caption>
+          <thead>
+            <tr>
+              {many && <td />}
+              <th scope="col">{F.thisMonth}</th>
+              <th scope="col">{F.thisFy}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fy.map((r) => (
               <tr key={r.currency}>
                 {many && (
                   <th scope="row" className="docno fin-invoiced__cur">
                     {r.currency}
                   </th>
                 )}
-                <td>
-                  <span className="fin-money__value fin-money--lg">
-                    {moneyText(m?.taxableMinor ?? 0, r.currency)}
-                  </span>
-                  {r.currency !== "INR" && m && m.inrTaxableMinor !== null && (
-                    <span className="fin-figure__sub">
-                      {F.inrEquivalent(moneyText(m.inrTaxableMinor, "INR"))}
-                    </span>
-                  )}
-                  <Delta minor={change.get(r.currency)} currency={r.currency} period={period} />
-                </td>
-                <td>
-                  <span className="fin-money__value fin-money--lg">
-                    {moneyText(r.taxableMinor, r.currency)}
-                  </span>
-                  {r.currency !== "INR" && r.inrTaxableMinor !== null && (
-                    <span className="fin-figure__sub">
-                      {F.inrEquivalent(moneyText(r.inrTaxableMinor, "INR"))}
-                    </span>
-                  )}
-                </td>
+                <td>{monthFigure(r)}</td>
+                <td>{fyFigure(r)}</td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+        <div className="fin-invoiced-stack">
+          {fy.map((r) => (
+            <div key={r.currency} className="fin-invoiced-stack__cur">
+              {many && <p className="docno fin-invoiced__cur">{r.currency}</p>}
+              <dl>
+                <div>
+                  <dt>{F.thisMonth}</dt>
+                  <dd>{monthFigure(r)}</dd>
+                </div>
+                <div>
+                  <dt>{F.thisFy}</dt>
+                  <dd>{fyFigure(r)}</dd>
+                </div>
+              </dl>
+            </div>
+          ))}
+        </div>
+      </div>
     </FinTile>
   );
 }
