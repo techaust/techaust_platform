@@ -291,9 +291,10 @@
   line-height: var(--text-caption--line-height);
 }
 
-/* The Reports tile: one 44 px link per report; on a phone it follows the day's tiles (care.css orders the one-column dashboard). */
+/* The Reports tile: one 44 px link per report; on a phone it follows the day's tiles (care.css orders the one-column dashboard), before the activity
+   list (admin-10 L25: never at the far end of a long page). */
 .tile--reports {
-  order: 5;
+  order: 3;
 }
 
 .tile-links {
