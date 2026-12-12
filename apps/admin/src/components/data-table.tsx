@@ -218,6 +218,8 @@ export function Pager(props: {
   onPageSize: (n: number) => void;
   noun: string;
 }) {
+  // admin-10 C14: ids of its own (two lists on one page never share one)
+  const sizeId = useId();
   return (
     <nav className="pager" aria-label="Pages">
       <p className="pager__where">
@@ -226,12 +228,8 @@ export function Pager(props: {
           : `${props.noun[0]?.toUpperCase()}${props.noun.slice(1)} ${props.from}–${props.to}`}
       </p>
       <div className="pager__size">
-        <label htmlFor="page-size">Rows per page</label>
-        <select
-          id="page-size"
-          value={props.pageSize}
-          onChange={(e) => props.onPageSize(Number(e.target.value))}
-        >
+        <label htmlFor={sizeId}>Rows per page</label>
+        <select id={sizeId} value={props.pageSize} onChange={(e) => props.onPageSize(Number(e.target.value))}>
           <option value={25}>25</option>
           <option value={50}>50</option>
         </select>
@@ -280,7 +278,9 @@ export function FilterBar(props: {
   const active = query !== "" || props.groups.some((g) => g.selected.length > 0) || extraOn > 0;
   const on = props.groups.reduce((n, g) => n + g.selected.length, 0) + extraOn;
   const [open, setOpen] = useState(false);
-  const groupsId = useId();
+  // admin-10 C14: every id from useId; C15: the toggle controls the chip groups it shows and hides, not the section around itself
+  const baseId = useId();
+  const groupId = (key: string) => `${baseId}-chips-${key}`;
   // M6–M7 audit AU17 (B2 6): one chip group and nothing else (no search, no extra field) lays out in one column, so its chips run the panel's width
   // instead of wrapping inside the first column of the search-and-groups grid.
   const single = !props.searchLabel && props.groups.length === 1 && props.extra === undefined;
@@ -288,14 +288,14 @@ export function FilterBar(props: {
     .filter(Boolean)
     .join(" ");
   return (
-    <section className={classes} aria-label="Filters" data-open={open || undefined} id={groupsId}>
+    <section className={classes} aria-label="Filters" data-open={open || undefined}>
       {props.searchLabel && (
         <div className="filters__search">
-          <label htmlFor="filter-q">{props.searchLabel}</label>
+          <label htmlFor={`${baseId}-q`}>{props.searchLabel}</label>
           <div className="field-icon">
             <Search size={20} />
             <input
-              id="filter-q"
+              id={`${baseId}-q`}
               type="search"
               value={query}
               onChange={(e) => props.onQuery?.(e.target.value)}
@@ -309,7 +309,7 @@ export function FilterBar(props: {
         type="button"
         className="btn btn--secondary filters__toggle"
         aria-expanded={open}
-        aria-controls={groupsId}
+        aria-controls={props.groups.map((g) => groupId(g.key)).join(" ") || undefined}
         onClick={() => setOpen((o) => !o)}
       >
         <Filter size={20} />
@@ -317,8 +317,14 @@ export function FilterBar(props: {
       </button>
       {props.groups.map((g) => (
         // biome-ignore lint/a11y/useSemanticElements: a set of toggle buttons, not form controls in a fieldset
-        <div key={g.key} className="chips" role="group" aria-labelledby={`chips-${g.key}`}>
-          <span className="chips__label" id={`chips-${g.key}`}>
+        <div
+          key={g.key}
+          id={groupId(g.key)}
+          className="chips"
+          role="group"
+          aria-labelledby={`${groupId(g.key)}-label`}
+        >
+          <span className="chips__label" id={`${groupId(g.key)}-label`}>
             {g.label}
           </span>
           <div className="chips__row">

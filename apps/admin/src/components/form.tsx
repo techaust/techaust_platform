@@ -1,7 +1,7 @@
 // Form pieces of the admin (docs/06 §5.4): FormField (label, hint, error linked by aria-describedby), the
 // ErrorSummary that takes focus on submit, a Switch, a number with its unit, the settings row layout and the bar
 // that holds unsaved changes. Validation runs on blur and on submit, never while the first characters are typed.
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { FieldError } from "./ui.tsx";
 
 export type FieldA11y = {
@@ -62,6 +62,8 @@ export type SummaryError = { id: string; text: string };
 /** At the top of a form after a failed submit: links to each invalid field; takes focus so it is read first. */
 export function ErrorSummary({ errors, focusKey }: { errors: SummaryError[]; focusKey: number }) {
   const ref = useRef<HTMLElement>(null);
+  // admin-10 C14: its own id, so two summaries on one page (a settings form and a dialog's form) never share one
+  const titleId = useId();
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus again on every submit (focusKey changes)
   useEffect(() => {
     // focusKey counts submits: 0 means none yet, so nothing takes focus while the page loads.
@@ -69,8 +71,8 @@ export function ErrorSummary({ errors, focusKey }: { errors: SummaryError[]; foc
   }, [focusKey]);
   if (!errors.length) return null;
   return (
-    <section className="error-summary" ref={ref} tabIndex={-1} aria-labelledby="error-summary-title">
-      <h2 id="error-summary-title" className="error-summary__title">
+    <section className="error-summary" ref={ref} tabIndex={-1} aria-labelledby={titleId}>
+      <h2 id={titleId} className="error-summary__title">
         {errors.length === 1 ? "Fix 1 thing before saving" : `Fix ${errors.length} things before saving`}
       </h2>
       <ul>
