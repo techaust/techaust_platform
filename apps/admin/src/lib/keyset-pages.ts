@@ -44,3 +44,24 @@ export const stalledAt = (page: KeysetPage<unknown> | null | undefined): boolean
 /** The list foot's one live line: "Checking older payments…" while empty pages are read on, else AU50's line after a read that stopped, else nothing. */
 export const keysetFootLine = (checking: boolean, stalled: boolean): string =>
   checking ? CHECKING_OLDER_LINE : stalled ? NO_MORE_FOUND_LINE : "";
+
+/**
+ * admin-10 C6: a "Show more" answer belongs to the list it was asked for. The screen takes a ticket when it asks (`ask`) and moves the guard on when the list
+ * starts again (`reset`: a new key, such as a tick, an undo or another period); an answer whose ticket is no longer `fresh` is dropped, never appended to the
+ * new list (rows of another period, a row shown twice, a cursor from the old list). A pure counter, kept in a ref by the screen.
+ */
+export type AnswerGuard = {
+  readonly ask: () => number;
+  readonly reset: () => void;
+  readonly fresh: (ticket: number) => boolean;
+};
+export function answerGuard(): AnswerGuard {
+  let generation = 0;
+  return {
+    ask: () => generation,
+    reset: () => {
+      generation += 1;
+    },
+    fresh: (ticket) => ticket === generation,
+  };
+}

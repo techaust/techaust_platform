@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import creditHeldSource from "../routes/payments/credit-held-tab.tsx?raw";
 import reconciliationSource from "../routes/reconciliation.tsx?raw";
 import {
+  answerGuard,
   CHECKING_OLDER_LINE,
   EMPTY_PAGE_LIMIT,
   keysetFootLine,
@@ -111,4 +112,52 @@ describe("AU32: both screens read past empty pages and keep the server's next", 
       expect(src).not.toMatch(/items\.length > 0 \? r\.next : null/);
       expect(src).toMatch(/setNext\(r\.next\)/);
     });
+});
+
+describe('admin-10 C6: a "Show more" answer from before a reset is dropped [ADM-PAY-08, ADM-PAY-10]', () => {
+  it("a ticket taken before a reset is stale; one taken after it is fresh; asking twice without a reset keeps both fresh", () => {
+    const g = answerGuard();
+    const before = g.ask();
+    expect(g.fresh(before)).toBe(true);
+    g.reset();
+    expect(g.fresh(before)).toBe(false);
+    const after = g.ask();
+    expect(g.fresh(after)).toBe(true);
+    expect(g.fresh(g.ask())).toBe(true);
+    g.reset();
+    g.reset();
+    expect(g.fresh(after)).toBe(false);
+  });
+
+  it("a page asked for period A, answered after the switch to period B, never joins B's list", async () => {
+    const g = answerGuard();
+    let list: string[] = ["B-1"];
+    let release: (rows: string[]) => void = () => undefined;
+    const pending = new Promise<string[]>((r) => {
+      release = r;
+    });
+    const showMore = async () => {
+      const ticket = g.ask();
+      const rows = await pending;
+      if (g.fresh(ticket)) list = [...list, ...rows];
+    };
+    const running = showMore(); // asked while A was on screen
+    g.reset(); // the person picks B: the list starts again
+    list = ["B-1"];
+    release(["A-2", "A-3"]);
+    await running;
+    expect(list).toEqual(["B-1"]);
+  });
+
+  it("both screens take a ticket, drop a stale answer, and reset the guard with the list", () => {
+    for (const [name, src] of [
+      ["credit held", creditHeldSource],
+      ["reconciliation", reconciliationSource],
+    ] as const) {
+      expect(src, name).toContain("const [guard] = useState(answerGuard);");
+      expect(src, name).toContain("const ticket = guard.ask();");
+      expect(src, name).toContain("if (!guard.fresh(ticket)) return;");
+      expect(src, name).toMatch(/setSeen\([a-z]+\);\n\s+guard\.reset\(\);/);
+    }
+  });
 });

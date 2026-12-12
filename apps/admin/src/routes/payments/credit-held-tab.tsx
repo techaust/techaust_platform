@@ -15,7 +15,13 @@ import { KeysetFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
-import { keysetFootLine, readPastEmptyPages, showsEmpty, stalledAt } from "../../lib/keyset-pages.ts";
+import {
+  answerGuard,
+  keysetFootLine,
+  readPastEmptyPages,
+  showsEmpty,
+  stalledAt,
+} from "../../lib/keyset-pages.ts";
 import { amountText, payErrorText } from "../../lib/payments.ts";
 import { type CreditHeldRow, periodsFrom, refundsApi } from "../../lib/refunds-api.ts";
 import { day } from "./parts.tsx";
@@ -45,6 +51,19 @@ export function CreditHeldTab(_props: { role: Role }) {
   const [loading, setLoading] = useState(false);
   // AU50: the last "Show more" stopped at the page limit with nothing found (null: no "Show more" yet, the first read decides)
   const [moreStalled, setMoreStalled] = useState<boolean | null>(null);
+  // admin-10 C6 (RA-41: one period's figures): another period starts the list again, and a "Show more" still running for the old one is dropped, so rows
+  // of the previous period are never added to the one now chosen.
+  const [guard] = useState(answerGuard);
+  const [seen, setSeen] = useState(period);
+  if (seen !== period) {
+    setSeen(period);
+    guard.reset();
+    setMore([]);
+    setNext(undefined);
+    setMoreStalled(null);
+    setLoading(false);
+    setChecking(false);
+  }
   const rows = [...(list.data?.items ?? []), ...more];
   const cursor = next === undefined ? (list.data?.next ?? null) : next;
   const shown = list.data?.period;
@@ -57,25 +76,31 @@ export function CreditHeldTab(_props: { role: Role }) {
   const options = base ? periodsFrom(base.period, base.frequency) : [];
 
   async function showMore() {
-    if (!cursor || !shown) return;
+    // the page on screen must be the chosen period's (a period just picked shows the old one until its first page arrives)
+    if (!cursor || !shown || loading || list.state !== "ready" || (period !== undefined && shown !== period))
+      return;
+    const ticket = guard.ask();
     setLoading(true);
     try {
       const r = await readPastEmptyPages(
         (c) => refundsApi.creditHeld({ period: shown, cursor: c as string }),
         cursor,
         {
-          onEmpty: () => setChecking(true),
+          onEmpty: () => guard.fresh(ticket) && setChecking(true),
         },
       );
+      if (!guard.fresh(ticket)) return;
       setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.paymentId === x.paymentId))]);
       // AU32: the server's `next` whatever the page held (an empty page is not the end)
       setNext(r.next);
       setMoreStalled(stalledAt(r));
     } catch (e) {
-      toast("error", payErrorText(e));
+      if (guard.fresh(ticket)) toast("error", payErrorText(e));
     } finally {
-      setLoading(false);
-      setChecking(false);
+      if (guard.fresh(ticket)) {
+        setLoading(false);
+        setChecking(false);
+      }
     }
   }
 

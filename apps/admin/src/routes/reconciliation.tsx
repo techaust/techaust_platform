@@ -29,7 +29,13 @@ import { ZO_UI } from "../lib/copy-zo.ts";
 import { dateError } from "../lib/date-field.ts";
 import { GW_UI } from "../lib/gateway.ts";
 import { INV_COPY } from "../lib/invoices.ts";
-import { keysetFootLine, readPastEmptyPages, showsEmpty, stalledAt } from "../lib/keyset-pages.ts";
+import {
+  answerGuard,
+  keysetFootLine,
+  readPastEmptyPages,
+  showsEmpty,
+  stalledAt,
+} from "../lib/keyset-pages.ts";
 import { amountText, PAY_COPY, payErrorText, todayIst } from "../lib/payments.ts";
 import {
   refundsApi,
@@ -158,11 +164,16 @@ function usePages<T extends { id: string }>(
   const [moreStalled, setMoreStalled] = useState<boolean | null>(null);
   // Review part 2, P2-13: a new key (a tick, an undo) starts again from the first page, so no later page's row stays stale or shows twice.
   const [seen, setSeen] = useState(key);
+  // admin-10 C6: a "Show more" still running when the list starts again is dropped (its page belongs to the old list).
+  const [guard] = useState(answerGuard);
   if (seen !== key) {
     setSeen(key);
+    guard.reset();
     setMore([]);
     setNext(undefined);
     setMoreStalled(null);
+    setLoading(false);
+    setChecking(false);
   }
   const rows = [...(first.data?.items ?? []), ...more];
   const cursor = next === undefined ? (first.data?.next ?? null) : next;
@@ -180,19 +191,25 @@ function usePages<T extends { id: string }>(
     /** AU50: nothing found yet and the reading stopped: the foot's line stands in for the list (no empty table). */
     nothingYet: rows.length === 0 && stalled && first.state === "ready",
     async showMore() {
-      if (!cursor) return;
+      if (!cursor || loading || first.state !== "ready") return;
+      const ticket = guard.ask();
       setLoading(true);
       try {
-        const r = await readPastEmptyPages(load, cursor, { onEmpty: () => setChecking(true) });
+        const r = await readPastEmptyPages(load, cursor, {
+          onEmpty: () => guard.fresh(ticket) && setChecking(true),
+        });
+        if (!guard.fresh(ticket)) return;
         setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
         setNext(r.next);
         setMoreStalled(stalledAt(r));
       } catch (e) {
         // Code re-check of M6.5, finding 7: a failed "Show more" says so; the cursor stays, so the button can be pressed again
-        toast("error", payErrorText(e));
+        if (guard.fresh(ticket)) toast("error", payErrorText(e));
       } finally {
-        setLoading(false);
-        setChecking(false);
+        if (guard.fresh(ticket)) {
+          setLoading(false);
+          setChecking(false);
+        }
       }
     },
   };
