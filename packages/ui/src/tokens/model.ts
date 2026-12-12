@@ -10,8 +10,9 @@ export type TextToken = (Fluid | Fixed) & {
   family: "display" | "sans" | "mono";
   letterSpacing?: string;
 };
-/** `metricFallback` names the metric-matched @font-face in fonts.css; `stretch` is the font-stretch to use. */
-export type FontToken = { family: string; stretch?: string; fallback: string[]; metricFallback?: string };
+/** `metricFallback` names the metric-matched @font-face families in fonts.css, in stack order (Arial first, then each phone's own font: the browser
+ * skips a family whose `local()` font isn't installed); `stretch` is the font-stretch to use. */
+export type FontToken = { family: string; stretch?: string; fallback: string[]; metricFallback?: string[] };
 
 export type Tokens = {
   palette: Record<string, string>;
@@ -95,8 +96,11 @@ export function textSize(tok: TextToken, t: Tokens = tokens): string {
 }
 
 const quoteFamily = (f: string) => (/^[a-z-]+$/.test(f) ? f : `"${f}"`);
-/** CSS font stack: web font, its metric-matched fallback face, then system fallbacks. */
-export function fontStack(f: FontToken): string {
-  const names = [f.family, ...(f.metricFallback ? [f.metricFallback] : []), ...f.fallback];
+/** CSS font stack: web font, its metric-matched fallback faces, then system fallbacks. `print` keeps only the first (Arial) fallback face: a printed
+ * page and a PDF have Archivo already (the PDF inlines it), so the phones' faces never apply there, and print.css (inlined into the PDF assets) stays
+ * as it was (perf-10 finding 5). */
+export function fontStack(f: FontToken, { print = false }: { print?: boolean } = {}): string {
+  const metric = print ? (f.metricFallback ?? []).slice(0, 1) : (f.metricFallback ?? []);
+  const names = [f.family, ...metric, ...f.fallback];
   return names.map(quoteFamily).join(", ");
 }
