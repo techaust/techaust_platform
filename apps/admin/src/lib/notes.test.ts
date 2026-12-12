@@ -1,8 +1,9 @@
 // The credit and debit note screens' pure rules [ADM-INV-11, ADM-INV-01, ADM-SET-04]: 07-T word for word, the badges, the deadline banner, the
 // notes section's lines, the error and blocker sentences, the request a dialog sends, and the annual return dates of Settings › Tax.
 import { CREDIT_REASONS, DEBIT_REASONS, NOTE_BLOCKER_CODES } from "@techaust/core/invoices";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RequestError } from "../api.ts";
+import noteDialogSource from "../routes/invoices/note-dialog.tsx?raw";
 import { APPROVED_07Y, PLACEHOLDER_MARK } from "./copy-y.ts";
 import { deadlineWarnLine } from "./copy-zd.ts";
 import { BADGE_PILLS, badgeOf, blockerTarget, splitAtPlace } from "./invoices.ts";
@@ -40,7 +41,7 @@ import {
   splitDraftLine,
   taxToAddHint,
 } from "./notes.ts";
-import type { CreditDeadlineView, NoteOfView } from "./notes-api.ts";
+import { type CreditDeadlineView, type NoteOfView, notesApi } from "./notes-api.ts";
 
 /** An FY 2026-27 invoice to a registered client, default cutoff (rt1 T1): the return by 30 Nov 2027, the last day 31 Oct 2027, a monthly period. */
 const deadline = (d: Partial<CreditDeadlineView>): CreditDeadlineView => ({
@@ -655,5 +656,33 @@ describe("FX-4 (A5 6): the notes ledger names each row's type, and the balance c
       debit: [],
     });
     expect(partial.map((r) => r.id)).toEqual(["c4", "c3"]);
+  });
+});
+
+describe("admin-10 C27: the note dialog reads its open draft typed, and a failed read is a failed state, not a blank form [ADM-INV-11]", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("notesApi.draft reads GET /invoices/:id with the id encoded", async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "n/1", noteOf: null }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchFn);
+    const d = await notesApi.draft("n/1");
+    expect(fetchFn.mock.calls[0]?.[0]).toBe("/api/v1/invoices/n%2F1");
+    expect(d.noteOf).toBeNull();
+  });
+
+  it("the dialog shows LoadFailed with Try again on a failed read, skeletons while loading, and never casts the answer", () => {
+    expect(noteDialogSource).toContain("notesApi.draft(props.draftId)");
+    expect(noteDialogSource).not.toContain("as InvoiceWithNotes");
+    expect(noteDialogSource).toMatch(
+      /existing\.state === "failed"\)\s*return \(\s*<div className="dialog__body">\s*<LoadFailed error=\{existing\.error\} onRetry=\{\(\) => existing\.reload\(\)\}/,
+    );
+    expect(noteDialogSource).toContain("<SkeletonRows n={2} />");
   });
 });
