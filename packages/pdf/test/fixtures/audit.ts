@@ -438,6 +438,64 @@ function statementCrore(): StatementLayoutView {
   });
 }
 
+/**
+ * portal-10 D2 (X46–X51): the five-column ageing row with every bucket filled, the widest at ₹12 crore, through the jobs Worker's own view. Five invoices,
+ * nothing paid, so the five figures add up to the closing balance (the rule the jobs Worker prints it under). Made-up numbers.
+ */
+function statementAgeingEveryBucket(): StatementLayoutView {
+  const amounts = [47_200_00, 5_90_000_00, 12_34_56_789_01, 99_12_345_67, 1_18_00_000_00] as const;
+  const dates = ["2026-11-02", "2026-11-09", "2026-11-16", "2026-12-01", "2026-12-24"] as const;
+  let balance = 0;
+  const entries = amounts.map((amountMinor, i): StatementInputEntry => {
+    balance += amountMinor;
+    return {
+      kind: "tax_invoice",
+      date: dates[i] as string,
+      number: `TH/INV/2627/${String(21 + i).padStart(4, "0")}`,
+      amountMinor,
+      debitMinor: amountMinor,
+      creditMinor: 0,
+      balanceMinor: balance,
+    };
+  });
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries,
+    debitMinor: balance,
+    creditMinor: 0,
+    closingMinor: balance,
+    ageingMinor: {
+      d90_plus: amounts[0],
+      d61_90: amounts[1],
+      d31_60: amounts[2],
+      d1_30: amounts[3],
+      not_due: amounts[4],
+    },
+  });
+}
+
+/** portal-10 D2 (X46–X51): one invoice, not yet due: the ageing row with only "Not yet due" filled and four zeros. Made-up numbers. */
+function statementAgeingNotDueOnly(): StatementLayoutView {
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries: [
+      {
+        kind: "tax_invoice",
+        date: "2026-12-24",
+        number: "TH/INV/2627/0031",
+        amountMinor: 2_95_000_00,
+        debitMinor: 2_95_000_00,
+        creditMinor: 0,
+        balanceMinor: 2_95_000_00,
+      },
+    ],
+    debitMinor: 2_95_000_00,
+    creditMinor: 0,
+    closingMinor: 2_95_000_00,
+    ageingMinor: { not_due: 2_95_000_00, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 },
+  });
+}
+
 /** portal-10 (X38): a client in credit from the opening balance to the end (an overpayment held), every balance with its words. */
 function statementInCredit(): StatementLayoutView {
   return statementViewOf({
@@ -677,6 +735,18 @@ export const AUDIT_CASES: AuditCase[] = [
     case: "in credit",
     closing: ".stm-foot",
     html: async () => renderStatementHtml(statementInCredit()),
+  },
+  {
+    kind: "statement",
+    case: "ageing, every bucket filled",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementAgeingEveryBucket()),
+  },
+  {
+    kind: "statement",
+    case: "ageing, only not yet due",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementAgeingNotDueOnly()),
   },
   // the receipt (receipt-page-2): each fixture, and one with what is still due on two invoices (07-ZX X43)
   ...(["inr-one", "usd-credit", "long-ten", "longest"] as ReceiptFixtureName[]).map(
