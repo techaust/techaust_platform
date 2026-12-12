@@ -301,39 +301,42 @@ describe("the Turnstile site key (lib/turnstile.ts)", () => {
   });
 });
 
-describe.skipIf(!built(`${webDir}/dist/get-a-quote.html`))("the built form pages (skipped until apps/web/dist exists)", () => {
-  const page = (name: string) => readFileSync(`${webDir}/dist/${name}.html`, "utf8");
+describe.skipIf(!built(`${webDir}/dist/get-a-quote.html`))(
+  "the built form pages (skipped until apps/web/dist exists)",
+  () => {
+    const page = (name: string) => readFileSync(`${webDir}/dist/${name}.html`, "utf8");
 
-  it("post to the builder's endpoints with its field names and the spam-protection pieces", () => {
-    for (const [name, action] of [
-      ["contact", "contact"],
-      ["get-a-quote", "quote"],
-    ] as const) {
-      const html = page(name);
-      expect(html).toContain(`action="/api/forms/${action}"`);
-      expect(html).toMatch(
-        new RegExp(`name="${FORM_FIELDS.honeypot}"[^>]*tabindex="-1"[^>]*autocomplete="off"`),
-      );
-      expect(html).toMatch(/class="hp" aria-hidden="true"/);
-      expect(html).toContain(`name="${FORM_FIELDS.elapsed}"`);
-      expect(html).toContain(`data-action="${action}"`);
-      expect(html).toContain('data-sitekey="');
-      expect(html).toContain('name="noticeVersion"');
-      expect(html).not.toMatch(/name="marketing"[^>]*checked/);
-      expect(html).toContain(noJsNote);
-    }
-  });
+    it("post to the builder's endpoints with its field names and the spam-protection pieces", () => {
+      for (const [name, action] of [
+        ["contact", "contact"],
+        ["get-a-quote", "quote"],
+      ] as const) {
+        const html = page(name);
+        expect(html).toContain(`action="/api/forms/${action}"`);
+        expect(html).toMatch(
+          new RegExp(`name="${FORM_FIELDS.honeypot}"[^>]*tabindex="-1"[^>]*autocomplete="off"`),
+        );
+        expect(html).toMatch(/class="hp" aria-hidden="true"/);
+        expect(html).toContain(`name="${FORM_FIELDS.elapsed}"`);
+        expect(html).toContain(`data-action="${action}"`);
+        expect(html).toContain('data-sitekey="');
+        expect(html).toContain('name="noticeVersion"');
+        expect(html).not.toMatch(/name="marketing"[^>]*checked/);
+        expect(html).toContain(noJsNote);
+      }
+    });
 
-  it("the quote form has four steps; thanks is noindex and links How we work and Pricing", () => {
-    expect(page("get-a-quote").match(/data-qstep="/g)).toHaveLength(4);
-    const thanks = page("thanks");
-    expect(thanks).toContain('content="noindex, nofollow"');
-    expect(thanks).toContain('href="/how-we-work"');
-    expect(thanks).toContain('href="/pricing"');
-  });
+    it("the quote form has four steps; thanks is noindex and links How we work and Pricing", () => {
+      expect(page("get-a-quote").match(/data-qstep="/g)).toHaveLength(4);
+      const thanks = page("thanks");
+      expect(thanks).toContain('content="noindex, nofollow"');
+      expect(thanks).toContain('href="/how-we-work"');
+      expect(thanks).toContain('href="/pricing"');
+    });
 
-  it("publishes the email logos and the search icon at /brand/ (docs/06 §6; code-10 finding 6)", () => {
-    for (const f of ["logo-email-badge@2x.png", "logo-email-dark@2x.png", "icon-512.png"])
-      expect(existsSync(`${webDir}/dist/brand/${f}`)).toBe(true);
-  });
-});
+    it("publishes the email logos and the search icon at /brand/ (docs/06 §6; code-10 finding 6)", () => {
+      for (const f of ["logo-email-badge@2x.png", "logo-email-dark@2x.png", "icon-512.png"])
+        expect(existsSync(`${webDir}/dist/brand/${f}`)).toBe(true);
+    });
+  },
+);

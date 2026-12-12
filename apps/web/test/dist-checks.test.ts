@@ -63,9 +63,9 @@ describe("CSP and inline scripts (WEB-G-12)", () => {
     expect(c.checkHeaders(headers().replace("  X-Frame-Options: DENY\n", "")).join()).toContain(
       "x-frame-options",
     );
-    expect(c.checkHeaders(headers().replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join()).toContain(
-      "X-Frame-Options must be DENY",
-    );
+    expect(
+      c.checkHeaders(headers().replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join(),
+    ).toContain("X-Frame-Options must be DENY");
   });
 
   it.each([
@@ -325,10 +325,17 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
     );
   });
 
-  it.skipIf(!isBuilt)("uses the cached geo answer for 30 days, then rupees until a new answer arrives", () => {
-    expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 29 * 864e5 }) }).dataset.currency).toBe("usd");
-    expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 31 * 864e5 }) }).dataset.currency).toBe("inr");
-  });
+  it.skipIf(!isBuilt)(
+    "uses the cached geo answer for 30 days, then rupees until a new answer arrives",
+    () => {
+      expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 29 * 864e5 }) }).dataset.currency).toBe(
+        "usd",
+      );
+      expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 31 * 864e5 }) }).dataset.currency).toBe(
+        "inr",
+      );
+    },
+  );
 
   it.skipIf(!isBuilt)("survives corrupt storage and sets the theme and the js class before paint", () => {
     expect(run({ ta_geo: "{not json" }).dataset.currency).toBe("inr");
@@ -352,15 +359,12 @@ describe("the real build (skipped until apps/web/dist exists)", () => {
     30_000,
   );
 
-  it.skipIf(!built(`${webDir}/dist/404.html`))(
-    "has the head script's hash in the committed _headers",
-    () => {
-      const html = readFileSync(`${webDir}/dist/404.html`, "utf8");
-      const scripts = c.inlineScripts(html);
-      expect(scripts).toHaveLength(1);
-      expect(readFileSync(`${webDir}/public/_headers`, "utf8")).toContain(c.sha256Source(scripts[0]));
-    },
-  );
+  it.skipIf(!built(`${webDir}/dist/404.html`))("has the head script's hash in the committed _headers", () => {
+    const html = readFileSync(`${webDir}/dist/404.html`, "utf8");
+    const scripts = c.inlineScripts(html);
+    expect(scripts).toHaveLength(1);
+    expect(readFileSync(`${webDir}/public/_headers`, "utf8")).toContain(c.sha256Source(scripts[0]));
+  });
 });
 
 describe("links off techaust.com open in a new tab and say so (owner, 2026-10-23)", () => {

@@ -303,7 +303,12 @@ describe("RSS description and meta descriptions (07-F, owner-approved)", () => {
     const noindex = '<head><meta name="robots" content="noindex, nofollow"></head>';
     expect(c.checkMetaDescription("404.html", noindex)).toEqual([]);
     expect(
-      c.checkMetaDescription("blog.html", noindex.replace("</head>", '<meta name="description" content="x"></head>')).join(),
+      c
+        .checkMetaDescription(
+          "blog.html",
+          noindex.replace("</head>", '<meta name="description" content="x"></head>'),
+        )
+        .join(),
     ).toMatch(/noindex page carries no meta description/);
     expect(c.checkMetaDescription("404.html", "<head></head>").join()).toMatch(/no meta description/);
   });

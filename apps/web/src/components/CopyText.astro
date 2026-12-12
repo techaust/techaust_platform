@@ -48,7 +48,8 @@ type Bit =
   | { kind: "hours" };
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 /** Item 7: the runs kept on one line (a capture group, so `split` keeps them). */
-const KEEP = /((?<![\p{L}\d])[\p{L}\d:]{1,5}–[\p{L}\d:]{1,5}(?![\p{L}\d]),?|(?<![\p{L}\d-])\p{L}{1,4}(?:-\p{L}+)+)/u;
+const KEEP =
+  /((?<![\p{L}\d])[\p{L}\d:]{1,5}–[\p{L}\d:]{1,5}(?![\p{L}\d]),?|(?<![\p{L}\d-])\p{L}{1,4}(?:-\p{L}+)+)/u;
 type Part = Bit | PricePart;
 
 const parts: Part[] = [];
