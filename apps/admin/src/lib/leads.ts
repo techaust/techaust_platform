@@ -1,7 +1,6 @@
 // What the Leads screens show for the API's codes (M3.2, ADM-LEAD-01..06). Stage and lost-reason words are the PRD's
 // (docs/04 ADM-LEAD-02); the enquiry field names are the internal lead alert's (packages/email leadAlert). Pure: no I/O,
 // so the helpers are tested in lib/leads.test.ts.
-import { istDate, istDayEnd, parseIsoDate, toIsoDate } from "@techaust/core/dates";
 import { BAND_BOUNDS, budgetBandLabel, labelOf, TIMELINE_LABELS } from "@techaust/core/form-labels";
 import { REPLY_GAPS } from "@techaust/core/reply-templates";
 import { CATALOGUE } from "@techaust/db/catalogue";
@@ -43,12 +42,10 @@ export const SERVICE_OPTIONS: readonly { value: string; label: string }[] = [
 // The API keeps a moment (UTC ms); the screens ask for a day. A day is stored as its last moment in IST, so an action
 // due today becomes overdue only once today is over.
 
-export function dateToMs(iso: string): number | null {
-  const d = parseIsoDate(iso);
-  return d ? istDayEnd(d) : null; // core `isIstDayEnd` tells this moment apart, so it prints as a day (FX-3)
-}
+// admin-10 b3: the follow-up date helpers live in lib/lead-dates.ts (the lead drafts use them without loading this module)
+import { dateToMs, msToDate } from "./lead-dates.ts";
 
-export const msToDate = (ms: number | null): string => (ms === null ? "" : toIsoDate(istDate(ms)));
+export { dateToMs, msToDate };
 
 // ---- the timeline ---------------------------------------------------------------------------------------------------
 

@@ -13,7 +13,7 @@
 // answered "Stay" included). Its three answers go together (a budget band belongs to its currency), so someone else's change to
 // any of them, while the person changed one, drops the whole edit to the stored answers (`rebaseAnswers`), with the same notice.
 import type { LeadPatch } from "../../api.ts";
-import { dateToMs } from "../../lib/leads.ts";
+import { dateToMs } from "../../lib/lead-dates.ts";
 import type { Answers } from "./answers.tsx";
 
 export type Follow = { ownerId: string; date: string; note: string };
