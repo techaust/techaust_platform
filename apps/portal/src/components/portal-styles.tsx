@@ -48,7 +48,7 @@ export function WithPortalStyles({
   children,
   load = loadPortalStyles,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   load?: () => Promise<void>;
 }) {
   return (

@@ -8,7 +8,7 @@ import { tracked, WithPortalStyles } from "./portal-styles.tsx";
 
 const screen = createElement("p", null, "the screen");
 const html = (load: () => Promise<void>) =>
-  renderToStaticMarkup(createElement(WithPortalStyles, { load, children: screen }));
+  renderToStaticMarkup(createElement(WithPortalStyles, { load }, screen));
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("WithPortalStyles [R2-1, NFR-3]", () => {
