@@ -3,6 +3,7 @@
 import { OPEN_REFUND_STATUSES } from "@techaust/core/refunds";
 import { describe, expect, it } from "vitest";
 import dbRefunds from "../../../packages/db/src/refunds.ts?raw";
+import refundParts from "../src/routes/payments/refund-parts.tsx?raw";
 import refundEvents from "./gateway/refund-events.ts?raw";
 import refunds from "./refunds.ts?raw";
 
@@ -27,6 +28,18 @@ describe("one list of a refund's open statuses", () => {
     ] as const) {
       expect(src, name).toContain("OPEN_REFUND_STATUSES.map((s) =>");
       expect(src, name).not.toContain("('requested', 'processing')");
+    }
+  });
+
+  // Review 1 R10: the two status checks in code (the refund route's wait and the SPA's open-refund actions) read core's list too
+  it("the code's open checks are core's list, none written out", () => {
+    for (const [name, src] of [
+      ["refunds.ts", refunds],
+      ["src/routes/payments/refund-parts.tsx", refundParts],
+    ] as const) {
+      expect(src, name).toContain("(OPEN_REFUND_STATUSES as readonly string[]).includes(");
+      expect(src, name).not.toMatch(/===\s*"requested"\s*\|\|[^\n]*===\s*"processing"/);
+      expect(src, name).not.toMatch(/===\s*"processing"\s*\|\|[^\n]*===\s*"requested"/);
     }
   });
 });
