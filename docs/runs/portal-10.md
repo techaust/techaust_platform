@@ -16,7 +16,7 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 
 **Scope D (after P's audit is written):** `packages/pdf` (every layout: proposal, estimate, certificate, tax and export invoice, proforma, credit and debit notes, advance invoice, supplier duplicate, receipt, statement, deed; long data, both currencies, page breaks per `visual/layout-audit.spec.ts`), `packages/email` and the `apps/jobs` email templates (HTML and plain text, dark-mode clients, 07 copy). Rendering local only.
 
-**Gates (project-10 "What 10/10 means"):** WCAG 2.2 AA (axe 0 at 1440/768/375 px, both themes; keyboard, 200 % zoom, 320 px reflow, forced colours, text spacing 1.4.12, reduced motion); every state designed; docs/06 rules (tokens only, DateField/FormField/DataTable, 44 px targets, the in-app theme over the OS theme); no defect 320–1920 px; code quality; tests for every rule touched; Free-plan budgets (portal Worker ≤ 150,000 bytes, jobs ≤ 1,000,000).
+**Gates (project-10 "What 10/10 means"):** WCAG 2.2 AA (axe 0 at 1440/768/375 px, both themes; keyboard, 200 % zoom, 320 px reflow, forced colours, text spacing 1.4.12, reduced motion); every state designed; docs/06 rules (tokens only, DateField/FormField/DataTable, 44 px targets, the in-app theme over the OS theme); no defect 320–1920 px; code quality; tests for every rule touched; Free-plan budgets (portal Worker ≤ 200,000 bytes with a 180,000 plan line (main session, 2026-12-12), jobs ≤ 1,000,000).
 
 **Fence:** `packages/ui`, `packages/core`, `packages/db`, `packages/auth`, `apps/web`, `.github` are not edited here (changes go to "Follow-ups (for 12)" with the exact change). `apps/admin` belongs to `admin-10`. No migrations. Sealed layouts: a change to what a seal covers needs a new layout version.
 
@@ -28,12 +28,15 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 
 | Worker | main (e4902fc) | this branch |
 |---|---|---|
-| portal | 165,670 bytes, startup 28.9 ms (the build's `worker-budget.mjs` limit is 200,000; the prompt's 150,000 ceiling is already passed on main, see Follow-ups) | |
+| portal | 165,670 bytes, startup 28.9 ms (ceiling 200,000, plan line 180,000; owner 2026-11-07, M7.5 L47) | |
 | jobs | 892,032 bytes, startup 83.9 ms (limit 1,000,000) | |
 
 ## Audit P (findings)
 
 ## Audit D (findings)
+
+## Messages from the main session
+- 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
 
 ## Questions for the owner
 
@@ -50,7 +53,6 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 ## Proposed CLAUDE.md text
 
 ## Follow-ups (for 12)
-- **Portal byte ceiling:** CLAUDE.md and the run prompt say 150,000 for the portal, but `scripts/worker-budget.mjs` holds 200,000 and main's portal is 165,670 bytes (measured 2026-12-12 on e4902fc). The record should state the ceiling the script enforces (or the script should be lowered, which fails main today).
 - **A plain local build copies `.dev.vars` into `dist/`** (`check-spa-headers.mjs` catches it and fails the build, so it can't ship); measuring locally needs the file moved aside. Known since AU45; a build-side fix (exclude it from the Vite plugin's output) is still open.
 
 ## Handover
