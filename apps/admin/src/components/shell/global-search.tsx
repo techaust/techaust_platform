@@ -1,9 +1,24 @@
 // Global search (ADM-G-05): the WAI-ARIA combobox with a grouped listbox. Arrow keys move through the results,
-// Enter opens one, Escape closes the list (a second Escape clears the field). "/" anywhere outside a field jumps
-// here. Below md the field folds into a search button that opens it across the top bar.
+// Enter opens one, Escape closes the list (a second Escape clears the field). Ctrl+K (Cmd+K on a Mac) jumps here from
+// anywhere (admin-10 C2, WCAG 2.1.4: no one-key shortcut). Below md the field folds into a search button that opens it across the top bar.
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { RequestError } from "../../api.ts";
+import {
+  isMacPlatform,
+  isSearchShortcut,
+  SEARCH_OFFLINE,
+  SEARCH_REFUSED,
+  searchHint,
+  searchKeyLabel,
+  searchStatusLine,
+} from "../../lib/search-keys.ts";
 import { Search, X } from "../icons.tsx";
+
+/** Read once: the shortcut's modifier and its words follow the platform (navigator is the browser's; the tests never render this). */
+const MAC =
+  typeof navigator !== "undefined" &&
+  isMacPlatform(navigator as Navigator & { userAgentData?: { platform?: string } });
 
 export type SearchResult = { id: string; title: string; sub: string; href: string };
 export type SearchGroup = { label: string; icon: ReactNode; results: SearchResult[] };
@@ -23,7 +38,8 @@ export function GlobalSearch(props: {
   const [active, setActive] = useState(-1);
   const [unfolded, setUnfolded] = useState(false);
   const [found, setFound] = useState<{ term: string; groups: SearchGroup[] } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  // the term whose search failed, and the line for it (C11: the connection, or the server's refusal)
+  const [failed, setFailed] = useState<{ term: string; line: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -42,8 +58,12 @@ export function GlobalSearch(props: {
           setFailed(null);
           setFound({ term, groups });
         },
-        () => {
-          if (live) setFailed(term);
+        (e: unknown) => {
+          if (live)
+            setFailed({
+              term,
+              line: e instanceof RequestError && e.code !== "network" ? SEARCH_REFUSED : SEARCH_OFFLINE,
+            });
         },
       );
     }, DEBOUNCE_MS);
@@ -54,7 +74,8 @@ export function GlobalSearch(props: {
   }, [term, search]);
 
   const current = found && found.term === term ? found : null;
-  const pending = term.length >= 2 && !current && failed !== term;
+  const failure = failed && failed.term === term ? failed.line : null;
+  const pending = term.length >= 2 && !current && failure === null;
   const groups = useMemo(
     () => (term.length >= 2 && current ? current.groups.filter((g) => g.results.length) : []),
     [term, current],
@@ -64,9 +85,7 @@ export function GlobalSearch(props: {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (t.closest("input, textarea, select, [contenteditable]")) return;
+      if (!isSearchShortcut(e, MAC)) return;
       e.preventDefault();
       setUnfolded(true);
       requestAnimationFrame(() => input.current?.focus());
@@ -158,13 +177,13 @@ export function GlobalSearch(props: {
           }}
         />
         <span className="gsearch__key" aria-hidden="true">
-          /
+          {searchKeyLabel(MAC)}
         </span>
         <button type="button" className="icon-btn gsearch__fold" aria-label="Close search" onClick={fold}>
           <X />
         </button>
         <span id="gsearch-hint" className="visually-hidden">
-          Type at least 2 characters. Press slash to come back here from anywhere.
+          {searchHint(MAC)}
         </span>
       </div>
       <div className="gsearch__panel" hidden={!open}>
@@ -206,13 +225,11 @@ export function GlobalSearch(props: {
         </div>
         {term.length < 2 && <p className="gsearch__msg">{props.intro}</p>}
         {pending && <p className="gsearch__msg">Searching…</p>}
-        {term.length >= 2 && failed === term && (
-          <p className="gsearch__msg">Search didn't work just now. Check your connection and type again.</p>
-        )}
+        {term.length >= 2 && failure && <p className="gsearch__msg">{failure}</p>}
         {current && count === 0 && <p className="gsearch__msg">Nothing matches “{term}”.</p>}
       </div>
       <p className="visually-hidden" role="status">
-        {open && current ? (count === 1 ? "1 result" : `${count} results`) : ""}
+        {searchStatusLine({ open, term, pending, failure, count: current ? count : null })}
       </p>
     </div>
   );
