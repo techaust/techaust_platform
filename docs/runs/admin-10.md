@@ -1,6 +1,6 @@
-Status: PAUSED for usage (no new agent until the main session's reading after the 16:40 IST reset); b1 Tier A merged (early check: GO after one medium fix); second live pass running
+Status: builder b1 running (Tier B, live items, then S-M2 as b2); designer d1 next
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
-Usage: reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); analyst (b1 early check, S-M2 brief) running. 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
+Usage: reviewer (second live pass) claude-opus-5-5/high, skills code-review (stopped by the 5-hour limit once, resumed); analyst (b1 early check, S-M2 brief) claude-opus-5-5/high, skills security-review (its harness failed: no `origin/HEAD`); reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 44 at 2026-12-12T17:21+05:30 (climbing fast: the next agent starts only after the current one finishes); USAGE 14 at 2026-12-12T16:52+05:30 (resets 21:40 IST); USAGE 0 at 2026-12-12T16:45+05:30 (reset; the second live pass and builder b1 resumed); USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
 # Run: admin-10, project-10 stream A (every admin screen at 10/10)
 
@@ -39,13 +39,24 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 
 **Done for b1:** every item fixed or reported with a reason; `pnpm --filter @techaust/admin typecheck`, `pnpm --filter @techaust/admin test` and `pnpm lint` (once, at the end) green through `bash tools/heavy.sh --log …`; the four admin Worker byte counts from the build's `worker-budget.mjs` in the report (delete `dist/*/.dev.vars` before `check-spa-headers` locally); the report appended to this run file under "Builder report b1" with files, commands and results, what wasn't verified, open questions.
 
+### Fix step d1 (designer): screens, accessibility and the visual findings
+
+Sub-branch `fix/admin-10-d1` from `origin/design/admin-10` **after** builder b1/b2 is merged into it (the lead says when), own worktree, `TECHAUST_PORT_OFFSET=0`, the one browser. Load `frontend-design:frontend-design` if this session has it (it hasn't so far: say so) and `dataviz` for the dashboard tiles and charts. Shared components first, then by area. Every finding below is written in full under "Audit" (live sweep L*, second live pass M*, code reads C* and D*).
+
+- **Shell and shared parts first:** L2 (search open below 1024 px: hidden controls out of the tab order, `inert`), L3 and L11 and C25 and D11 (one shared way to keep focus somewhere sensible: a busy button keeps focus (`aria-disabled` + guarded handler instead of `disabled`), and after an action removes its control or a dialog/panel swaps content, focus goes to the next sensible element, e.g. the section heading or the row's successor), L5 (rail at 1280–1440 × 900: every item reachable, nothing cut, no overlap with "Collapse menu"), L6 and M11 and D24 (44 px targets for row links and the convert "Open" button), L7 (tab strips: scroll with an edge cue or wrap; no cut label), L9 and C5 (forced colours: the current nav item and the selected tab keep a visible mark; the rail's wordmark stays visible), L10 (toasts at 375 px: smaller, never over the field just edited; M9's toast over the panel), C1 (unit and currency words for screen readers in `NumberUnit` and every `.money-in` field: 07-ZW S8), C4 and C12 and D26 (status lines that mount with their text; the busy dialog's Escape), C17 and D13 (errors shown in place, not only in a toast; focus or announce them), C20 (the optional-fields line on every form with an optional field), C26 (lines tables a Tab stop only when they scroll), D12 (invite and sign-in field errors focused and announced), D21, D25, L19 (focus on the first enrolment step and sign-in), L4 (sign-in empty fields with the app's own errors: builder wires S15; check it).
+- **Areas:** L8 (statement tiles with crore amounts at 768 px), L13 (the editable line's Tax cell labels CGST/SGST or IGST), L14 (no stale "Add at least one line." while a line saves), L20 (the Send panel's wrapped section links overlap: hit areas must not cover each other), L21, L22, L23 (data-request steps: not fake checkboxes), L24 (care plan hours bar at 320 px), L25 (dashboard on a phone: activity rows capped with "Show all", Reports and usage reachable), L26, L27, M2, M3, M4 (S30), M5, M6, M7 (S41: read-back and review line; Tier A: the amount sent is unchanged, only shown), M8 (S31), M9 (focus after Send lands on a visible element, scrolled into view, not under the toast), M10 (S32), M11 and M12 (S33, S34; with the builder's convert logic), M13 (S40), M14 (the code field isn't an error before the first try), D8 (check the builder's S6 split shows as two messages in the right places).
+- **S-M2 screen:** the "Password" section in `routes/account.tsx` on the builder's b2 logic (brief "S-M2 brief", copy 07-ZW S19–S28).
+- **Gates for each screen you touch, then for every route** (reuse the audit scripts in `/tmp/claude-0/s/999591512705/scratchpad/admin-10-audit/` and `admin-10-audit-2/`; Owner, Accountant, Staff and Sales): axe 0 at 1440, 768 and 375 px in both themes (in-app theme against the opposite OS theme), no sideways page scroll 320–1920 px, keyboard and visible focus, forced colours, text spacing 1.4.12, 200 % zoom, reduced motion, 44 px targets, text ≥ 12 px. Screenshots under `.logs/admin-10/shots-d1/`.
+- **Tests:** extend `apps/admin/e2e/sweep.spec.ts` so CI's sweep covers 375 and 1440 px besides 768 and 1024, and a 320 px reflow check (no sideways scroll) on every route; pure tests for any new `src/lib` logic.
+- **Copy:** only 07-ZW lines (approved ones as written; unapproved show "[Placeholder]"). **Fence** as for the builder. Commit and push at least every 20 minutes and at each finished screen; stop every dev server before reporting; report under "## Designer report d1" (files, commands and results, screenshot paths, placeholders left, skills loaded, not verified).
+
 ## Questions for the owner
 
 - **Q-A1 (to the main session): who builds the password-change alert email?** **Answered 2026-12-12 16:15 IST by the main session:** portal-10 builds it (it owns `apps/jobs` and `packages/email`); admin writes the audit row and queues the existing `{kind: "staff.alert", auditId}` on `EMAIL_QUEUE` in the same batch as the password change, like the other staff alerts.
   - **The audit action (for portal-10): `alert.2fa_change` with `summary.change = "password_changed"`**, not a new action. Reason: the retention scrub of alert summaries after 13 months and its guard trigger (migration 0079, `ALERT_ACTIONS_0079` in `packages/db/src/dp-shared.ts`, used by `retention.ts`, `triggers-data-protection.ts` and `backup-scope.ts`) cover only `alert.new_device`, `alert.2fa_change` and `alert.lockout`; a new action would need a migration and a fenced change before its `ua`/`city`/`country` could be scrubbed. portal-10 adds `password_changed` to `CHANGES` in `apps/jobs/src/staff-alerts.ts` with its own 07-G-style body; the core message schema (`staffAlertMessage`) carries only `{kind, auditId}`, so core needs no change.
   - **Until portal-10's template is on main:** `processStaffAlert` reads the row, finds `alert.2fa_change` with an unknown `change`, logs `staff_alert.ignored {why: "change"}` and returns `"ignored"`; `apps/jobs/src/queue.ts:286-287` then acks the message. Nothing fails or retries; the email is simply not sent, and the audit row stays. No merge sequencing needed for safety; for the email to reach staff, portal-10's change must be on main before (or with) the production deploy.
 
-**Answers:** 2026-12-12 16:00 IST, the main session's lead approved 07-ZW S1–S8 as written under the owner's delegation for staff-only lines: S5 dropped if an approved 07-ZI/07-ZM line already says it; S6's `{reason}` must end with a full stop; C20 reuses the approved optional-fields sentence. 2026-12-12 16:50 IST: S12–S18 approved as written (S13 never shows a guessed number, the fallback line instead; S17 uses an already plural tab name as it is), and the lead decisions for live C2, C8, C9 accepted; further staff lines in one batch near the end of the live passes. 2026-12-12 16:45 IST: S9–S11 approved as written (S9 on the Payments panel only, other screens keep the current line; S10 names Razorpay, Stripe and PayPal as the admin does).
+**Answers:** 2026-12-12 16:00 IST, the main session's lead approved 07-ZW S1–S8 as written under the owner's delegation for staff-only lines: S5 dropped if an approved 07-ZI/07-ZM line already says it; S6's `{reason}` must end with a full stop; C20 reuses the approved optional-fields sentence. 2026-12-12 17:25 IST: batch 4 approved as written (S6's correction, S19–S28, S30–S41; the no-new-words decisions stand, S38 counts from the confirmation day); S-M2 notes: S26 is the sign-in's own counter and lockout, no second lock; S24 is checked on the server (the new password's client hash under the stored salt against the stored hash), never in the browser. 2026-12-12 16:50 IST: S12–S18 approved as written (S13 never shows a guessed number, the fallback line instead; S17 uses an already plural tab name as it is), and the lead decisions for live C2, C8, C9 accepted; further staff lines in one batch near the end of the live passes. 2026-12-12 16:45 IST: S9–S11 approved as written (S9 on the Payments panel only, other screens keep the current line; S10 names Razorpay, Stripe and PayPal as the admin does).
 
 ## Audit
 
@@ -295,6 +306,191 @@ C10. Payments › Confirm toast: "Payment confirmed. This credit arrived in Octo
 - Error states: a 500 JSON or 502 HTML answer shows "This didn't load. Something went wrong. Try again in a moment." with Try again. A network failure shows "You seem to be offline…". A 429 is retried silently with the skeleton kept (by design, M7.5 L32). The 404 page and "You don't have access" pages render for every refused route and role, with no crash and no console error.
 - Form validation: every create form (lead, client, project, care plan, catalogue item) shows the error summary with focus and field errors.
 - Hit test: apart from L20 and the rail in L5, no control's centre activates another control (`hitsweep.mjs`, 63 routes at 1280 and 375).
+
+### Second live pass (M1–M14): reviewer claude-opus-5-5/high with the browser, 2026-12-12, on design/admin-10
+Its copy questions Q1–Q11 are 07-ZW S30–S41 (batch 4). Notes from its `code-review` helper on the run file, checked by the lead: S-L1's shapes were the clients' existing regexes moved into one file and `pyr_` is accepted (`apps/admin/worker/gateway/refund-ids.ts`), so nothing changes there; D8 was done in b1's Tier A part; 07-ZW S6 misquoted the approved "Extension recorded." (corrected in batch 4).
+
+Base: main checkout, branch design/admin-10. Local only: `node scripts/dev.mjs admin|jobs|portal` (offset 0), local D1, `GATEWAY_TRANSPORT=stub`, sample data only (@example.test).
+Scripts: /tmp/claude-0/s/999591512705/scratchpad/admin-10-audit-2/. Shots: .logs/admin-10/shots2/.
+Scope: the flows the first pass (audit-live.md, L1–L27) could not run. Not re-reported: L1–L27, C*, D*.
+Note: the shared 5-hour usage was at 96 % when this pass started; findings are saved one by one.
+
+**Counts:** 0 critical, 2 high (M9, M11), 8 medium (M2, M3, M4, M5, M7, M8, M10, M12), 4 low (M1, M6, M13, M14); 11 copy questions (Q1–Q11).
+
+#### Findings
+
+##### M1. LOW (tooling, not a screen): in a cloud session the jobs Worker can't reach the admin Workers, so `pay-simulate.mjs` "succeeds" but nothing is paid
+- Where: local dev, `node scripts/dev.mjs admin` + `node scripts/dev.mjs jobs` at offset 0, Linux cloud VM.
+- What: the Vite plugin (1.67.0) registers the admin Workers under `~/.config/cloudflare/dev-registry/v5/`, while the jobs `wrangler dev` reads `~/.config/.wrangler/registry/`. Jobs prints `ADMIN_GATEWAY … [not connected]`, the hook answers 200 `{"ok":true}`, and the queue logs only `{"ev":"queue.error","queue":"techaust-local-leads","error":"Error"}`; the payment never lands. Probably why the first pass saw the gateway screens empty only.
+- Proof: restarting jobs with `WRANGLER_REGISTRY_PATH=MINIFLARE_REGISTRY_PATH=/root/.config/cloudflare/dev-registry/v5` gives `[connected]` and the simulated payment is confirmed with receipt TH/RCT/2627/0001.
+- Cause: `scripts/dev-ports.mjs:134` (`registryEnv`) sets a shared path only for non-zero offsets; at offset 0 each tool keeps its own default.
+- Fix: in `registryEnv`, set both variables to one path at every offset (or to the Vite plugin's v5 default at 0), and print a warning from `pay-simulate.mjs` when the queue errors. Not Tier A (dev tooling).
+
+##### M2. MEDIUM: Payments panel, a paid link: the "Payment link" card stops 78 px short of the panel, and "Earlier links (1)" has no disclosure cue
+- Screen and role: invoice page, Payments panel, after a Razorpay link was paid (TH/INV/2627/0003), Owner; 1440 light and dark, 375 dark.
+- What: (a) `.pay-link` has `max-width: 40rem`, so at 1440 its right edge (952 px) doesn't line up with the "Credit held" box above or the payments table below (1031 px); after the link is paid the card holds only a heading and the summary, so it reads as an empty box. (b) The summary "Earlier links (1)" is `display: inline-flex`, which drops the disclosure triangle: it looks like plain grey meta text, not a control (44 px tall, so the target itself passes).
+- docs/06 (panel alignment, one grid per panel); WCAG 3.2.4 / usability (a control that looks like text). Not an axe failure (axe 0).
+- Shots: `.logs/admin-10/shots2/flows/paid-rzp-1440-light-crop.png`, `paid-rzp-375-dark-tiles.png`.
+- Cause: `apps/admin/src/payments.css:933` (`max-width: 40rem`) and `payments.css:1028` (`.pay-link__earlier > summary`, no marker or chevron).
+- Fix: drop the max-width (or apply it to the text inside, not the card); add a chevron icon that turns on `[open]` to the summary. When the only content is the earlier links, show the paid line ("Paid on 12 Dec 2026") in the card instead of an empty head.
+- Tier A: no (presentation of a payment panel only).
+
+##### M3. MEDIUM: Payments panel at 1440: a card or PayPal payment's facts are squeezed into a 108 px "How it was paid" column (13 lines), the Payment ID wraps over 5 lines, "Proof awaited" and "Attach proof" break over two lines
+- Screen and role: invoice page, Payments panel, USD export invoice TH/EXP/2627/0001 paid by Stripe (stub), Owner; 1440 light and dark. The 375 layout (label/value pairs) is fine.
+- What: the panel is 728 px wide and the `table.pay-lines` has seven columns (99/108/85/75/114/99/148 px). The Stripe facts (S14: "INR credited by Stripe ₹3,36,000.00 (about ₹84.00 per USD; not the GST rate)", the fee and its GST) wrap to 13 lines in the second column while the row's other cells are one line, so the row is ~300 px tall with most of it empty. The Payment ID (`pi_…`, 40 characters in the stub; real `pi_` ids are 27) wraps over 5 lines. Same for a Razorpay payment (its id repeats inside "How it was paid", M6.2 design, and in Payment ID).
+- docs/06 §5.4 (DataTable: one fact per cell, no cramped columns); a visible defect.
+- Shot: `.logs/admin-10/shots2/flows/paid-stripe-1440-light-crop.png` (375: `paid-stripe-375-dark-crop.png`, fine).
+- Cause: `apps/admin/src/routes/payments/gateway-parts.tsx:123-147` (`OnlineMode` puts every fact in the cell) inside the seven-column `pay-lines` table (`routes/payments/panel.tsx`).
+- Fix: switch the panel's table to the stacked label/value layout below the panel's own container width (a container query at ~52rem, not the viewport), or move the gateway facts to a full-width row under the payment (`<tr class="pay-lines__facts"><td colspan=7>`). Keep `Proof` and `Receipt` cells `white-space: nowrap`.
+- Added evidence (same squeeze, another component): a USD proforma with a PayPal payment waiting (TH/PI/2627/0001), 1440 light: the waiting row (`li.pay-waiting__row--proforma`, `routes/payments/panel.tsx:750-800`) gives "Paid online, tax invoice to follow" about 90 px, so it breaks over 4 lines beside its icon and the PayPal id over 5, while "Confirm by issuing the tax invoice" takes 284 px. Shot `pp-pending-1440-light-crop.png`. Fix the same way: the facts on their own full-width line, the action under or beside the amount.
+- Tier A: no (layout of payment facts; the figures are right).
+
+##### M4. MEDIUM (raised from low): the invoice's "Refund" button sits in the "Credit held" box but refunds this invoice's payment, not the credit; with no credit it stands alone in an empty grey bar
+- Screen and role: the same Payments panel, Owner, all widths. With no USD credit held, the "Credit held" box keeps its tinted background and shows only the Refund button (an INR invoice shows "Credit held: ₹98,76,69,321.00" beside it).
+- What the Owner sees: a lone "Refund" in a box with no label; it isn't clear whether it refunds this invoice's payment or the client's credit.
+- Shot: `paid-stripe-1440-light-crop.png` (bar under Balance).
+- Fix: when credit is 0, either name the source ("Refund a payment on this invoice") or move Refund to the payment row it acts on. Copy question Q1.
+- Added evidence: on TH/INV/2627/0003 the box reads "Credit held: ₹98,76,69,321.00 [Refund]"; the button opens "Refund money to the client · Payment received ₹47,200.00 … This refund needs a credit note first", i.e. the invoice's Razorpay payment, not the ₹98 crore credit beside it (shot `refund-credit-1-1440-light.png`). An Owner who means to return the credit is sent to draft a credit note on a paid invoice.
+- Fix: put the invoice-payment Refund on the payment row (or label it "Refund a payment on this invoice") and keep the credit box for credit actions ("Use credit", a link to the client's credit refund).
+- Tier A: yes (refund path; the action is right, the placement misleads).
+
+##### M5. MEDIUM: after a refund, the Payments panel's tables spill 38 px past the panel's border at 1440 (both themes); with the stub's long ids the page scrolls 85 px sideways at 1280 and the Receipt column is cut
+- Screen and role: invoice page, Payments panel of TH/EXP/2627/0001 after a $500 refund through Stripe (credit note first), Owner; 1440 light, 1280 dark.
+- What: the new "Refunds" table (`div.rf-block` > `table.pay-lines.rf-lines`, columns 99/113/133/68/189/180 px; "Refunded on 12 Dec 2026" and "Record INR amount" don't wrap) has a min-content width of 781 px. `section.pay-panel` is a grid whose track is `auto`, so that grid item widens the track past the 720 px content box and drags the payments table with it: the Receipt link, "Record INR amount" and "Bank extended the date" sit 25–38 px outside the panel's border, over the gutter. Measured again with a real-length Stripe id (`pi_` + 24): still 38 px over at 1440 (1280 and 1366 then fit). With the stub's 40-character id the overflow is 125 px at 1280: page `scrollWidth` 1365, "TH/RCT/2627/0002" cut to "TH/RC".
+- WCAG 1.4.10 (reflow, at 1280 with long ids); docs/06 (panels hold their content); a visible defect.
+- Shots: `.logs/admin-10/shots2/flows/refunded-usd-1440-light-crop.png`, `refunded-usd-1280-dark-crop.png`.
+- Cause: `apps/admin/src/payments.css` `.pay-panel` grid (no `minmax(0, 1fr)` track) and `apps/admin/src/refunds.css` (`.rf-block` / `.rf-lines` with no `min-width: 0` and nowrap status and action cells); the stacked-card switch at `refunds.css:38` is `max-width: 43.99rem`, just under the 45rem panel at 1440.
+- Fix: give `.pay-panel` `grid-template-columns: minmax(0, 1fr)` (or `min-width: 0` on its children), let the refund status line and "Record INR amount" wrap, and raise the refunds' stacked switch to the payments table's 50rem so both tables change layout together.
+- Tier A: no (layout), but it's on the refunds screen, so re-check the refund figures stay visible after the fix.
+
+##### M6. LOW: the credit note's final step (preview + authenticator code) doesn't show the reason that will be printed on the note
+- Screen and role: "Credit note against TH/EXP/2627/0001" dialog (reached from Refund › "Draft the credit note"), Owner, 1440 light.
+- What: after "Issue credit note" the dialog swaps the form for the preview: lines, Taxable, IGST, "Total credited", in words, the reduction line, the rate, "Once issued, this note can't be changed." and the code field. The chosen reason ("Service deficient"), which is printed on the note and is part of the GST record, is not shown; the Owner signs off an unchangeable document without seeing it (the issued note does show "Reason: Service deficient").
+- docs/04 ADM-INV notes (reason required and printed); WCAG 3.3.4 (error prevention: review before a legal commitment).
+- Shot: `.logs/admin-10/shots2/flows/cn-issue-3-1440-light.png`.
+- Cause: `apps/admin/src/routes/invoices/note-dialog.tsx:518` (`NotePreview` gets no reason).
+- Fix: print "Reason: {label}" (from `NOTE_REASON_LABELS`, plus the text for "Other") in `NotePreview` above the lines. One-line-ish.
+- Tier A: yes (tax document issue confirmation).
+
+##### M7. MEDIUM: refund amounts are typed raw with no grouped read-back and no review step: a ₹9,87,65,432.10 bank-transfer refund was recorded in one click
+- Screen and role: payment page `/payments/:id` › Refund (and the invoice page's Refund), "By our bank transfer", Owner, 375 dark and 1440 light.
+- What: the amount box shows "98765432.10" exactly as typed (no Indian grouping, no "₹9,87,65,432.10" echo as the date field gives "12 Dec 2026" under its box), and "Refund" records the refund at once: no summary of amount, account, UTR and reason before it is written. A missed or extra digit on a crore-sized amount (the limit hint allows up to ₹98,76,54,321.00) goes straight into the ledger, and a recorded refund can't be edited (only a new entry). The step-up window (10 minutes) was still open, so there was no prompt either.
+- WCAG 3.3.4 Error Prevention (Legal, Financial, Data): financial submissions must be reversible, checked, or confirmed; docs/06 money fields (tabular, grouped).
+- Shot: `.logs/admin-10/shots2/flows/refund-bank-2-375-dark.png` (filled), result in `/payments?tab=refunds`.
+- Cause: `apps/admin/src/routes/payments/refund-dialog.tsx:508-525` (plain `money-in` input, no formatted hint of the parsed value; submit writes at once).
+- Fix: under the box, show the parsed amount in words or grouped (`amountText(parsed, cur)` live, as the record-payment dialog should too), and add a confirm step ("Refund ₹9,87,65,432.10 to the account the money came from, NEFT UTRREFUNDSAMPLE01?") for bank, outside and gateway refunds, as the credit note has.
+- Tier A: yes (refunds, money).
+
+##### M8. MEDIUM: a "Needs review" item for an unknown link shows no gateway id, so the Owner can't trace the money before "Mark as resolved"
+- Screen and role: Payments › Needs review (`/payments?tab=review`), Owner; 1440 light, 375 and 320 dark. Two real items made through the local hooks (`unknown_link`, Razorpay and Stripe).
+- What: each row reads "Razorpay · A payment arrived for a link we don't know. · Unknown · – · –". The item's `facts` hold the gateway's ids (`linkId` `plink_…`, `paymentId` `pay_…`; Stripe also `cs_test_…`, `pi_…`, our `checkoutId`) and the amount is null, but none of this is shown anywhere: the row has no detail view, and "Mark as resolved" offers only "Dismiss: nothing to record" with a note. Money that really arrived for a lost or mistyped link can be dismissed without anyone seeing which payment it was. "Try again" answers "Checked again. It still needs review." with a success tick.
+- docs/04 ADM-PAY (review items carry the facts to act on); 07-ZI line 20. Not an axe failure (axe 0 at every width).
+- Shot: `.logs/admin-10/shots2/flows/review-0-1440-light.png`, `review-retry-1-1440-light.png`.
+- Cause: `apps/admin/src/routes/payments/review-tab.tsx:95-145` (renders provider, reason, client, document and amount only; `facts` unused).
+- Fix: print the gateway ids from `facts` under the reason (`payment pay_…`, `link plink_…`, mono, copyable), and in "Mark as resolved" repeat them; for Razorpay/Stripe/PayPal link to the dashboard search only if the owner wants it (copy question Q2). Toast tone: neutral (info icon) when the item still needs review.
+- Tier A: yes (payments, review of money received).
+
+##### M9. HIGH: after "Send" in "Email payment request", focus lands on "Email again" below the fold and the page doesn't scroll to it (focus not visible); the toast covers that panel
+- Screen and role: proforma TH/PI/2627/0003, Emails panel › "Email to client" › tick "Asha Rao (sample)" › Send, Owner, 1440×900 light.
+- What: the dialog closes, the Emails panel grows (the new "Asha Rao (sample) · asha.rao@example.test · Sent by … · Queued" block), and focus ends on "Email again" at y = 910, entirely outside the 900 px viewport; nothing scrolls. The "Sent to 1 contact." toast sits over the bottom of the same panel. A keyboard user sees no focus at all; the next Tab moves on from a place they can't see.
+- WCAG 2.4.11 Focus Not Obscured (Minimum), 2.4.7 Focus Visible. (Different from L2 and L10: here the focused control is off-screen after a completed send at desktop width.)
+- Shot: `.logs/admin-10/shots2/flows/pf-send-2-1440-light.png` (focus measured: `{"label":"Email again","y":910,"h":44,"inView":false}`).
+- Cause: the opener "Email to client" is re-rendered as "Email again" and focused before the panel grows (`components/dialog-focus.ts:43-45` `endDialog` focuses the opener at close; the list above it is added afterwards), so the focus-time scroll is lost. The same pattern can hit any panel that grows after its dialog closes.
+- Fix: after the send's data reload, call `el.scrollIntoView({ block: "nearest" })` on the focused control (or focus the panel's new status line `Queued. It will be emailed in a moment.` with `tabIndex=-1`, which is what changed). Keep toasts out of the area of the control that took focus (bottom-left, or above the sticky edge).
+- Tier A: no.
+
+##### M10. MEDIUM: an accepted estimate has two regions named "Acceptance" (axe `landmark-unique`), the only axe violation on any state reached in this pass
+- Screen and role: an estimate after the client accepted it in the portal (TH/EST/2627/0001), Owner; 1440 light and 375 dark (both fail).
+- What: the side panel `section.offer-panel--accepted` (`aria-labelledby="acc-h"`, "Acceptance": who accepted, through what, the certificate) and the document's own section `section.doc-sheet__section` "Acceptance" (the 07-N §6 terms text) are both named regions with the same name. A screen-reader user's region list shows "Acceptance" twice with no way to tell the record from the terms.
+- axe best-practice `landmark-unique` (moderate); related to WCAG 1.3.1 / 2.4.6. The first pass had 0 axe results on every state including best-practice, so this is new and only appears once a document is accepted. (Rated medium, not high, because it is a best-practice rule, not a WCAG success-criterion failure; the lead may raise it.)
+- Shot: `.logs/admin-10/shots2/flows/est-accepted-0-1440-light.png`, `est-accepted-0-375-dark.png`.
+- Cause: `apps/admin/src/routes/documents/offer-panels.tsx:96` and the document sheet's "Acceptance" section (`lib/documents.ts:482` label).
+- Fix: name the side panel "Acceptance record" (copy question Q3), or give the panel `aria-label` "Client's acceptance" while the visible heading stays.
+- Tier A: no.
+
+##### M11. HIGH (as L6, the 44 px rule): after "Create invoice draft", the only way on to the new draft is an "Open it" text link 45×15 px, while "Done" is the big button
+- Screen and role: accepted estimate TH/EST/2627/0001 › "Convert to invoice" › "Create invoice draft", Owner, 1440 light (measured 45×15; a second "Open it" at 52×17 in the same state).
+- What: the dialog's done state reads "Invoice draft created. ₹59,000.00 to Riverside Traders (sample) · Open it · [Done]". The next step (open the draft to issue it) is a bare 15 px-tall link in its own paragraph; "Done" closes and leaves the Owner on the estimate. WCAG 2.5.8 passes on spacing, but the project's 44 px target rule (CLAUDE.md UI, docs/06) fails, the same rule as L6 (which covers table row links only).
+- Shot: `.logs/admin-10/shots2/flows/est-convert-2-1440-light.png`.
+- Cause: `apps/admin/src/routes/documents/dialogs.tsx:177-179` (`<p><Link …>{OPEN_IT}</Link></p>`).
+- Fix: render it as the dialog's primary action (`className="btn btn--primary"`, "Open the invoice draft", copy question Q4) beside a secondary "Done". One-line for the class.
+- Tier A: no.
+
+##### M12. MEDIUM: "Convert to invoice" says "Create an invoice draft … / Invoice draft created." but makes a proforma draft (the default advance mode)
+- Screen and role: accepted estimate TH/EST/2627/0001 › Convert, Owner, 1440 light.
+- What: the confirm reads "Create an invoice draft from TH/EST/2627/0001 v1?" and the done state "Invoice draft created." The draft made is a **proforma** ("Draft proforma for Riverside Traders (sample)", type Proforma invoice), as the worker intends under the default advance mode `proforma` (`apps/admin/worker/document-convert.ts:98-105`, 08-C RA-17). The Owner is told a tax-invoice draft exists; the difference matters (a proforma is not a GST invoice, its own series, no GST liability until payment).
+- docs/07 (copy must state what happens); docs/04 ADM-DOC convert; WCAG 3.3.4 (financial: say exactly what will be created).
+- Shot: `.logs/admin-10/shots2/flows/est-convert-1-1440-light.png`, `est-convert-2-1440-light.png`.
+- Cause: `apps/admin/src/routes/documents/dialogs.tsx` (`ConvertDialog` title and done line are fixed "invoice" strings; it doesn't read the advance mode).
+- Also: the estimate's "Next steps" panel then says "Converted to a draft invoice. Open it" (Owner, Accountant, Staff) and "Converted to an invoice draft." (Sales) for the same proforma: two wordings, both naming the wrong type.
+- Fix: name the type the server will make ("Create a proforma draft from …" / "Proforma draft created.") from the tax settings' advance mode, or from the convert answer's `type`. Copy question Q5.
+- Tier A: yes (tax document type shown to the Owner).
+
+##### M13. LOW: with a legal hold on, "Data tools" still offers "Erase this lead" and the dialog says nothing about the hold until it is submitted
+- Screen and role: lead L-AVG5X with a legal hold set, Data tools › "Erase this lead", Owner, 375 dark.
+- What: the page shows "Legal hold is on. Nothing about this record can be erased…", yet the menu offers "Erase this lead" and the dialog opens with the full erase text and reasons. Only after choosing a reason and pressing "Erase lead" does it say "A legal hold stands on this person. Lift it before erasing." (focus moves to that notice, which is good; the server refuses with 409 `legal_hold`, so nothing is lost).
+- docs/06 (don't offer an action that can't succeed; say why instead). Usability, not a WCAG failure.
+- Shot: `.logs/admin-10/shots2/flows/lead-erase-held-3-375-dark.png`.
+- Fix: while the page's hold is on, show the menu item disabled with the reason as its description, or open the dialog with the hold notice first and no form.
+- Tier A: yes (deletion path), presentation only.
+
+##### M14. LOW: "Turn on real deletion" shows the authenticator field and an error at the same moment ("Enter the 6-digit code…" in red) on the first press
+- Screen and role: Settings › Data retention › Real deletion switch › "Turn on real deletion", Owner without a fresh step-up (owner2), 375 dark.
+- What: the first confirm dialog has no code field. Pressing "Turn on real deletion" adds the "Authenticator code" field and, at the same time, marks it invalid with "Enter the 6-digit code from your authenticator app." and a red edge, before the Owner had any chance to type. Other step-up dialogs (Void proforma, credit note, Anonymise contact) show the code field from the start with a neutral hint.
+- WCAG 3.3.1 is met (the error is described), but the pattern blames the user for a field that didn't exist; docs/06 forms (errors only after an attempt on that field).
+- Shot: `.logs/admin-10/shots2/flows/ret-switch2-2-375-dark.png`.
+- Fix: show the code field in the first state of the dialog (as the other step-up dialogs do), or on reveal show the neutral hint and only mark the error after a submit with the field empty.
+- Tier A: yes (deletion switch), presentation only.
+
+#### More evidence for first-pass findings (not new findings)
+
+- **L3 / L11 (focus falls to `<body>` after an action):** seen again after every one of these completed actions: creating a payment link (invoice page); "Show" on the refunds register when no step-up was needed (with a step-up the focus goes to the result heading "1 refund read.", so the two paths differ); "Export data" for a lead (download done, toast shown); "Anonymise contact"; issuing a debit note; the "Invite sent" result inside the still-open dialog (focus on `<body>` until the first Tab, so the result isn't announced); Unmatched list switch on Reconciliation. Shots under `.logs/admin-10/shots2/flows/` (`paylink-*`, `refreg-show-*`, `contact-anon2-*`, `dn-3-*`, `invite2-*`).
+- **L6 (row links under 44 px):** the new Refunds tab's date links are 79×15 (1440) and 89×17 (375) (`refunds-tab-0-*.png`).
+- **L10 (toasts over content):** at 375 the "Proforma TH/PI/2627/0003 withdrawn." toast covers "Download PDF" (`pf-withdraw-3-375-dark.png`); at 1440 see M9.
+- **L12 (issue confirmation names neither client nor amount):** also on "Issue proforma" (`TH/PI/2627/` with an empty dashed box, no client, no total).
+- **L18 (console errors):** the first "Show" on the refunds register for an Owner without a fresh step-up logs `Failed to load resource: 403 (Forbidden)` (the step-up challenge) as a console error.
+
+#### Copy questions (exact current text, screen; not final wording)
+
+- Q1. Invoice Payments panel, the lone button in the credit box: "Refund" (M4). Name what it refunds?
+- Q2. Payments › Needs review, unknown link: "A payment arrived for a link we don't know." and the toast "Checked again. It still needs review." (M8). Add the gateway ids line; wording for it.
+- Q3. Accepted estimate, side panel heading "Acceptance" (same as the document's "Acceptance" section, M10). "Acceptance record"?
+- Q4. Convert done state: "Open it" (M11). "Open the invoice draft" / "Open the proforma draft"?
+- Q5. Convert: "Create an invoice draft from TH/EST/2627/0001 v1?", "Invoice draft created.", "Converted to a draft invoice. Open it", Sales: "Converted to an invoice draft." (M12).
+- Q6. Lift legal hold dialog, Reason hint: "What the hold is for, for example the notice or case it relates to. Kept in the hold's history." (the set-hold hint, reused for lifting).
+- Q7. Estimate send dialog before numbering: Subject "Estimate: App Rescue and Production-Readiness Audit (… v1)" and "Number … v1" (an ellipsis where the number will go).
+- Q8. Issue proforma dialog: "TH/PI/2627/" followed by an empty dashed box (the number to come).
+- Q9. Reconciliation › Fetch now toast: "Razorpay has no settlements for that day." (doesn't name the day fetched).
+- Q10. Bank payments not ticked: "Confirmed bank payments not yet ticked as seen in the bank statement after 7 days." A NEFT payment received 01 Dec 2026 and confirmed 12 Dec 2026 isn't listed, so the 7 days seem to count from confirmation; say which day?
+- Q11. Converted USD proforma still reads "This is not a tax invoice. A tax invoice will be issued when payment is received." beside "Tax invoice TH/EXP/2627/0002 issued for $2,000.00 on 12 Dec 2026." (statutory line on the document; the panel could say it in the past).
+
+#### What I could not verify, and why
+
+- **Deed draft, finalise and signed upload:** a deed needs a project started from an accepted offer, completed and paid in full; the accepted estimate converted to a proforma and no project was made from it, so the deed tab showed only its empty state and checklist ("No deed yet … The project wasn't started from an accepted proposal or estimate …", axe 0). Not run.
+- **Proposal send:** the sample proposal "Discovery Sprint" is blocked ("Write these sections or hide them before sending: Problem and goals, Timeline (milestones), Team (roles)"); only the estimate was sent and accepted (accept through the portal's own API, `POST /api/v1/offers/:id/accept`, as the signed-in sample contact; the portal UI itself wasn't driven).
+- **Whether the estimate page stays on "Draft" after "Send":** one screenshot 1–2 s after Send still shows Draft with the edit form and the Send button, beside the toast "Sent as TH/EST/2627/0001 v1. Sent to 1 contact." (`est-send-2-1440-light.png`); a fresh load shows Sent. I couldn't repeat it (the only sendable offer was then sent), so it isn't filed. Worth one check: `routes/documents/editor.tsx:590-591` calls `reload()` after the toast.
+- **Reconciliation with settlement lines:** the stub's Razorpay settlement endpoint answers an empty day (`apps/admin/worker/gateway/config.ts:90-102`), and hand-inserting settlement rows would need the full recon schema; the settlement detail and matched lines were not seen. Fetch now, the empty states and the three Unmatched lists were checked (axe 0, 1440/375/320).
+- **Credit at period end with rows:** no credit crossed a period end in the local data (the period shown ended before the sample payments), so only the empty state.
+- **Many rows / "Show more" in the new lists** (refunds, review, advices): fewer than 50 rows each; paging was covered by the first pass on leads.
+- **PDF content:** jobs renders a fixed stub PDF locally (`apps/jobs/src/browser.ts:41` `stubPdf`), so every document shows the same fingerprint `8955a2d5e489`; the PDF panels' ready state was seen, the layouts weren't.
+- **Emails:** queued and logged by jobs (`offer.send`, `invoice.send`, `staff.notification`); local transport is `log`, so no inbox check.
+- **Razorpay refund through the gateway, refund "recorded as made outside", Stripe/PayPal refund failure, chargeback:** only the Stripe gateway refund (after a credit note) and a bank-transfer refund from credit were run end to end.
+- **Real screen readers, other browsers, real devices:** as in the first pass (Chromium only).
+- The dev registry issue (M1) means earlier local runs may have seen gateway flows silently fail.
+
+#### What passed (this pass)
+
+- axe 0 on every state reached except M10: paid Razorpay/Stripe panels, the refund dialog (both modes), the credit note dialog and its step-up, Needs review with items, the Refunds tab and register (with step-up), proforma issue/void/withdraw, PayPal "Confirm by issuing" with the rate, debit note at crore size, estimate send, convert, legal hold set/lift, lead erase (refused under hold, then done), contact erase and anonymise, data export, retention dry-run report and real-deletion switch, bank details edit, invite, sign out everyone, gateways, reconciliation. Accountant, Staff and Sales on the new states: axe 0 except M10; Sales gets "You don't have access" on invoices, review and refunds.
+- No sideways scroll at 1440, 375 or 320 on any state reached, except M5 (1280 with stub-length ids).
+- Money: the crore debit note sums correctly (₹1,23,45,678.50 + CGST ₹11,11,111.07 + SGST ₹11,11,111.07, round-off ₹0.36, total ₹1,45,67,901.00, words "One Crore Forty-Five Lakh…"); ₹9,87,65,432.10 shows with Indian grouping in the Refunds tab; USD amounts show "$" with two decimals and the INR facts beside them.
+- Step-up: every Owner action that needs it asked for a fresh code when the 10-minute window had lapsed (credit note, void, anonymise, real deletion, refunds register for owner2) and not within it; the code field is focused on reveal.
+- Refusals: a held lead's erase is refused with a clear notice that takes focus; a proforma that was emailed can't be voided and the page says so ("Withdraw it instead").
+- Keyboard: the refund dialog's Tab order is logical (amount, way, reference, date, date button, paid-to, reason, note, Cancel, Refund) and wraps through the dialog; focus rings visible in dark at 375; Escape closes (first pass).
+- Gateways screen: three providers, keys "Configured", the last verified webhook time from the real local hooks, live locked.
+
+### From the main session's review of the PC branch (2026-12-12, after 17:25 IST)
+- **P1 NFR-3 (medium): the admin's first-visit JavaScript is over 250 KB gzipped.** Measured on an older build: the `index.html` entry 119,792 bytes, plus the shell chunk every signed-in page loads 225,032, plus the dashboard (the landing page) **259,942**. The PC's new gate in `scripts/worker-budget.mjs` measures entry + shell + the heaviest route and fails over 250,000; admin starts with an allow-list entry that expires in 30 days. Fix in stream A: code-split the heavy parts of the shell and the dashboard (charts, dialogs, rarely used panels load on demand) until the landing route **and** the heaviest route are under 250,000, without removing features; when the PC's PR is on `main`, remove admin's allow-list entry in this PR (the main session sends the file name). Builder step b3.
+- **P2 refund status lists:** `apps/admin/worker/refunds.ts:128` and `apps/admin/worker/gateway/refund-events.ts:44` use core `OPEN_REFUND_STATUSES` or a test pins them to it (joins Q3).
 
 ### Code read, part 1 (C1–C27): reviewer claude-opus-5-5/high, 2026-12-12, on e4902fc6
 
@@ -638,6 +834,7 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 - **portal-10:** `password_changed` in `CHANGES` of `apps/jobs/src/staff-alerts.ts` with its email body (template in `packages/email`), so S-M2's alert is sent; until then it is acked as "ignored".
 - **Q1 (code stream):** the hand-written IST "today" sites listed under "Audit" move to core `istIsoDay` once it is on `main`.
 - **Optional (core schema, PC):** the refund id shape check of S-L1 also in `packages/core/src/schemas/payments.ts:179` (`text(255)` today).
+- **Cloud dev tooling (M1, low; `scripts/dev-ports.mjs:134`):** in a cloud session the jobs dev server and the admin Vite plugin use different dev-registry folders, so `scripts/pay-simulate.mjs` answers `{"ok":true}` but nothing is paid unless jobs starts with `WRANGLER_REGISTRY_PATH`/`MINIFLARE_REGISTRY_PATH` at `~/.config/cloudflare/dev-registry/v5`. Shared tooling used by every stream: for the PC.
 - **Commit 810c473** on `fix/admin-10-b1` cites ADM-PAY-09 (Receipts) but is a refunds fix (ADM-PAY-08); the squash message carries the right ID.
 
 ## Worker bytes
@@ -745,7 +942,7 @@ Owner's decision 2026-12-12 16:05 IST (main session's message). Builder step **b
 
 **One batch through `mutate`, every condition in SQL:** `UPDATE staff_users SET pw_salt, pw_hmac, pw_params, updated_at WHERE id = ? AND status = 'active' AND pw_hmac = <the value read>` (a raced second change writes nothing: 409 `stale_version`); the `auth.password_change` audit row guarded on `changes() > 0` (never `= 1`: D1 counts trigger writes); the alert audit row `alert.2fa_change` with `summary.change = "password_changed"` and the same summary keys as the other alerts (ua, city, country), guarded on the first audit row; `UPDATE staff_sessions SET revoked_at = ? WHERE user_id = ? AND id <> <this session> AND revoked_at IS NULL`, guarded the same way; the account's failure counter cleared as `startSession` does. After the batch, `{kind: "staff.alert", auditId}` on `EMAIL_QUEUE` as the existing alerts do (jobs acks it as "ignored" until portal-10's template is on main). **This session is kept** (lead: it has just passed a step-up and the current password; ASVS asks for the *other* sessions to end), with its step-up.
 
-**Password rules.** The rules live in the browser (`apps/admin/src/lib/password-policy.ts`: length, zxcvbn score ≥ 3, the HIBP range check; as `routes/invite.tsx`), and "not the same as the current one" is checked there on the plain text. The server sees only a client hash and can't check them, as `/invite/finish` today: a known deviation for docs/08 §3.6 (follow-up for the PC), defended by the step-up, the current-password check and the lockout. No Turnstile (signed in, step-up, address limit, lockout).
+**Password rules.** The rules live in the browser (`apps/admin/src/lib/password-policy.ts`: length, zxcvbn score ≥ 3, the HIBP range check; as `routes/invite.tsx`), and "not the same as the current one" is **checked on the server** (main session, 17:25 IST): the browser also sends the new password's client hash under the **stored** salt and parameters (`newHashCurrentSalt`), and the Worker refuses 400 `same_password` (07-ZW S24) when `verifyPassword(PASSWORD_PEPPER, pw_salt, newHashCurrentSalt, pw_hmac)` holds; this costs a third Argon2id run in the browser. The server sees only a client hash and can't check them, as `/invite/finish` today: a known deviation for docs/08 §3.6 (follow-up for the PC), defended by the step-up, the current-password check and the lockout. No Turnstile (signed in, step-up, address limit, lockout).
 
 **SPA logic (builder) and screen (designer).** A pure module in `src/lib` (validation order, same-as-current, confirm mismatch, error placement by code, no 401 handling on `current_password_wrong`) and the api client call; the screen is a "Password" section in `routes/account.tsx`: current (`autocomplete="current-password"`), new (`new-password`, invite's strength meter, zxcvbn and HIBP through the same lazy import), confirm (`new-password`); `FormField`, `ErrorSummary`, the shared step-up; browser checks first with focus on the first invalid field, then Argon2id twice with a busy state, double submits guarded, then the request; success clears the fields, a notice says other devices were signed out, the sessions list reloads; errors: wrong current password on its field with focus, locked with the wait, stale, network and 5xx with the existing lines, a cancelled step-up does nothing; the password text is never kept after use.
 
