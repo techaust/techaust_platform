@@ -253,7 +253,7 @@ export const docToken = new Hono<AppEnv>()
       provider,
       clientId: o.scope.clientId,
       contactId: null,
-      tokenHash: await tokenHash(token),
+      tokenHash: o.hash,
       documentId: o.doc.id,
       amountMinor,
       returnTo: "pay_return",
