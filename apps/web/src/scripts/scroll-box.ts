@@ -24,3 +24,6 @@ if (boxes.length > 0 && "ResizeObserver" in window) {
     box.addEventListener("focusout", () => sync(box));
   }
 }
+
+// A module (not a global script), so `sync` can't collide with another script's top-level names.
+export {};

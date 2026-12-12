@@ -166,6 +166,8 @@ All through `tools/heavy.sh` unless noted; logs in `.logs/`.
 - Web tests (`pc10-web-test2`): 51 files, 1,256 passed, 3 skipped (the backup workflow's bash/openssl/PowerShell cases, not built-site tests).
 - `node scripts/css-collisions.mjs`: ok (29 stylesheets, 4 apps). `node scripts/web-content-lint.mjs`: ok.
 - Biome on the 44 changed files: clean. Repo-wide `pnpm lint` (`pc10-lint2`): 0 errors (the first run, `pc10-lint`, found 4 formatting errors in my files; fixed). 14 warnings and 8 infos are in files this branch doesn't touch.
+- `pnpm check` (`pc10fix-check2`): passes. The first run (`pc10fix-check`) failed web's typecheck: `scroll-box.ts` had no import or export, so TypeScript read it as a global script whose `sync` clashed with `currency.ts`'s; fixed with `export {}`.
+- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): see the line below.
 - axe (WCAG 2.0/2.1/2.2 A and AA), 37 pages × 1440/768/375 × light/dark: 222 runs, 0 violations.
 - Width sweep 320–1920 (every 40 px plus 479/480, 767/768, 1023/1024, 1279/1280, 1535/1536), 37 pages: 1,887 checks, 0 sideways scroll.
 - Text spacing (1.4.12) at 320: 0 px document overflow on refund-policy, privacy, cookies, delivery-policy and home; the only element flagged is the /cookies header cell "Duration", which is visually hidden (clipped on purpose) in the stacked layout; nothing visible overflows.
@@ -199,3 +201,36 @@ Screenshots (`.logs/pc-10-web/`):
 - The blog's `istIsoDay` change stays a later follow-up; the builder takes the bold fallback font.
 
 No open questions remain from this run.
+
+## Review fixes (designer, 2026-12-12)
+
+Branch `fix/pc-10-web`, from 8b54c50d. Skills: `frontend-design:frontend-design` (loaded first; it changed nothing visible this round: every fix keeps docs/06's look, and its "visible focus, no empty stops" floor drove finding 5's choice to keep a tab stop only where there is something to scroll); `cloudflare:web-perf` (Lighthouse and SEO: it set the re-measure of /blog and /about with the reviewer's method rather than trusting the grouping alone). `dataviz` doesn't apply (no chart or tile). The Playwright MCP didn't connect (timeout); browser checks ran from scratch scripts on the repo's `@playwright/test` with the system Chrome (`channel: "chrome"`), since Playwright's own Chromium isn't installed on this PC.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | High: `/blog` in the SEO group of `lighthouserc.json` | Fixed. First group `^((?!/(404\|blog)$).)*$` (performance 0.95; accessibility, best practices, SEO 1), second `/(404\|blog)$` (the same without SEO). JSON takes no comments, so the note "/blog returns to the SEO group with the first post" is in `scripts/web-lhci.mjs`'s header and in `test/lhci.test.ts`, which now proves every collected URL is in exactly one group, `/blog` only in the second, `/blog/<post>` in the first, and that the second keeps the three other floors. Re-measured the reviewer's way (dist copy without `X-Robots-Tag`, production robots, `wrangler dev` on 8798, Lighthouse 12.6.1 from the repo on the system Chrome): `/blog` SEO 0.54 (`is-crawlable`, `meta-description`: noindex and no description by design, now unasserted), `/about` SEO 1. |
+| 2 | Medium: no tests for the network line | Fixed. The choice of line is pure in `src/scripts/form-status.ts` (`statusLineFor`, `splitAtEmail`), used by `scripts/forms.ts`; `test/form-status.test.ts` (9 cases) covers no answer, a dropped read, a non-JSON answer, a JSON refusal, 429 and `rate_limited`, the token branch online and offline, a page without the network line, and the cut around `contact@techaust.com` for both lines. `e2e/forms.spec.ts` gains two cases: `/api/forms/*` aborted (network line, `a[href="mailto:contact@techaust.com"]`, nothing typed lost) and a 500 `text/html` answer (generic line with the link, not the network line). Both are answered by the route and never reach the Worker, so the file's 2-a-minute limit is untouched. Playwright's Chromium isn't on this PC, so `pnpm --filter @techaust/web e2e` wasn't run; the two new cases and the invalid-form case did pass locally on the system Chrome against the served dist (3 passed). |
+| 3 | Low: dropped connection after headers; offline token refresh | Fixed. `forms.ts` records the step that threw (`fetch`, `read`, `parse`, `answer`; `token` before sending): the body is read with `res.text()` and parsed separately, so a read that rejects (connection dropped mid-answer) shows the network line and only a body that isn't JSON shows the generic line. With no Turnstile token, `navigator.onLine === false` gives the network line, else the generic one. |
+| 4 | Low: print status colours | Fixed with the fallback: `fix/pc-10-core` has no palette names for the status colours yet (checked `origin/fix/pc-10-core` at 107e6dde), so `global.css`'s print block sets `--color-success/-warning/-danger/-info` to the light hex values from `tokens.json` (`#44700e`, `#8f5b00`, `#b3261e`, `#2b5797`) with a `TODO(pc-10-core)` comment. `test/print-status.test.ts` pins them to `tokens.json`'s `semantic.*.light` and accepts a `var(--color-…)` palette name once the core branch lands, so the two meet at merge without a test change. Checked: print media from the dark theme computes `--color-danger` `#b3261e` (`print-contact-errors-dark.png`). |
+| 5 | Low: empty tab stop on stacked legal tables | Fixed by script: `src/scripts/scroll-box.ts` (loaded by `LegalBlocks.astro`, covers every `.prose-table` on the page, ChangeLog's too) keeps `tabindex="0"` only while the box scrolls, re-checked by a ResizeObserver on the box and its table; a focused box keeps its stop until focus leaves. The HTML still ships `tabindex="0"`, right without JavaScript. Checked: /privacy, /cookies, /terms at 375/768/1280/1920 in both themes: no box scrolls and none has a tab stop; Tab through /cookies never lands on a box; a box narrowed to 20rem gets `tabindex="0"` and takes Tab, and loses it when restored; with JavaScript off both boxes keep `tabindex="0"`. |
+| 6 | Low: `\|\|` in `web-page-dates.mjs` | Fixed: `env.CATALOGUE_SNAPSHOT ?? join(...)`, as `lib/catalogue.ts` reads it. |
+| 7 | Low: `blog-live.ts` cache in dev | Fixed: cached only when `import.meta.env.PROD`; under `astro dev` each call reads the collection. |
+| 8 | Low: locality at position 0 or empty | Fixed: the search is skipped when the locality is empty; the street is what comes before the locality, so a locality first leaves no street line; an empty `streetAddress` or `addressLocality` is left out, never printed empty. Test added in `test/structured-data.test.ts`. |
+| 9 | Low: `labels.ts` citation | Fixed: "07 §1.1 "Breadcrumbs", the word 07 §5.12 gives the home page's link". |
+| 10 | Low: logo fills by position | Fixed: `test/logo.test.ts` compares the light and dark files' fill sequences in document order, `#14231F` (ink-900) to mist and `#1E6B5C` (verdigris-700) to verdigris-300. |
+
+Files: `apps/web/lighthouserc.json`, `apps/web/src/scripts/{forms,form-status,scroll-box}.ts`, `apps/web/src/components/legal/LegalBlocks.astro`, `apps/web/src/styles/global.css`, `apps/web/src/lib/{blog-live,structured-data}.ts`, `apps/web/src/content/labels.ts`, `apps/web/e2e/forms.spec.ts`, `apps/web/test/{form-status,print-status,lhci,logo,structured-data}.test.ts`, `scripts/{web-lhci,web-page-dates}.mjs`. Nothing in `packages/*`, the other apps or `.github`.
+
+Screenshots (`.logs/shots/pc-10-web-fixes/`, in the worktree):
+- `cookies-{375,768,1280,1920}-{light,dark}-table.png`: the /cookies table, stacked below 48rem and in columns above, unchanged in look.
+- `print-contact-errors-{light,dark}.png`: /contact with its errors under print media, the danger red in its light value from either theme (the grey header band in the capture is the header's colour transition caught mid-way after the switch to print, not a print style).
+- `report.json`, `lh-blog.json`, `lh-about.json`: the numbers above.
+
+Checks (logs in `.logs/`):
+- Web build (`pc10fix-web-build`, and `pc10fix-web-build2` after `scroll-box.ts` became a module): exit 0, the dist checks and the page-dates guard pass.
+- Web tests (`pc10fix-web-test`): 53 files, 1,271 passed, 3 skipped (the backup workflow's shell cases).
+- `pnpm check` (`pc10fix-check2`): passes. The first run (`pc10fix-check`) failed web's typecheck: `scroll-box.ts` had no import or export, so TypeScript read it as a global script whose `sync` clashed with `currency.ts`'s; fixed with `export {}`.
+- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): see the line below.
+- axe (WCAG 2.0/2.1/2.2 A and AA) on /privacy, /cookies, /terms at 375 and 1280, both themes: 12 runs, 0 violations. Console errors: none.
+
+Not verified: `pnpm --filter @techaust/web e2e` and `lhci` in full (Playwright's Chromium isn't installed here; CI runs both); a real offline Turnstile refresh (covered by the unit test of the branch only); NVDA. No placeholder text was added and no copy changed. No open questions.
