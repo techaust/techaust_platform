@@ -230,6 +230,15 @@ export const STATEMENT_PDF_COPY = {
     refund_returned: STATEMENT_REFUND_RETURNED_WORD,
   },
   amountDue: (closing: string) => `Amount due: ${closing}`,
+  /** portal-10 (07-ZX X39, approved by the owner 2026-12-12): the label over the client's block. */
+  to: "To",
+  /** portal-10 (07-ZX X38, approved by the owner 2026-12-12): a balance the client is in credit by, printed without a minus sign. */
+  inCredit: (amount: string) => `${amount} (in credit)`,
+  /** portal-10 (07-ZX X44, approved by the owner 2026-12-12; Q7 A): the ageing summary of the amount due. */
+  ageing: {
+    heading: "Amount due by age",
+    columns: ["0–30 days", "31–60 days", "61–90 days", "Over 90 days"],
+  },
   questions: (email: string) => `Questions about this statement? Write to ${email}.`,
   generatedOn: (date: string) => `Generated on ${date}.`,
   page: { word: "Page", of: "of" },

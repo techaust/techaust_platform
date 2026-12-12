@@ -69,6 +69,9 @@ const PAGES: Record<string, number> = {
   "statement-long-names": 1,
   // AU45: a refund that came back, with its note in the last lines
   "statement-refund-returned": 1,
+  // portal-10 (statement-6): 22/27-character references and ₹10 crore figures with the ageing summary; a client in credit throughout
+  "statement-long-references-crore-amounts-ageing": 1,
+  "statement-in-credit": 1,
   "deed-short-inr": 2,
   "deed-long-inr": 2,
   "deed-usd": 2,

@@ -6,6 +6,7 @@ import { placeOfSupplyLabel } from "@techaust/core/pdf-jobs";
 import type { StatementKind } from "@techaust/core/statement";
 import { footerLine } from "./footer.ts";
 import { countryName, shortIsoDate } from "./format.ts";
+import { STATEMENT_PDF_COPY } from "./layout/copy.ts";
 import type { StatementLayoutView } from "./layout/statement.ts";
 import type { Address } from "./types.ts";
 
@@ -51,6 +52,11 @@ export type StatementViewInput = {
   debitMinor: number;
   creditMinor: number;
   closingMinor: number;
+  /**
+   * portal-10 (07-ZX X44, Q7 A): the amount due split by age (0–30, 31–60, 61–90, over 90 days), in minor units, as the jobs Worker reads it; printed
+   * only while something is due. Absent or null: no ageing summary (the reader that fills it is the builder's).
+   */
+  ageingMinor?: readonly [number, number, number, number] | null;
   /** The address the footer sends questions to (Settings "Email" senders, billing). */
   billingEmail: string;
   /** The IST date the PDF was made, ISO. Part of the content hash: identical data is reused within one IST day only. */
@@ -66,7 +72,7 @@ export type StatementView = StatementLayoutView;
 // ---- the statement of account (M5.5b, LD79; ADM-CLI-04; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists, Q58) --------------------------------------------
 
 /** The layout the page is made by: part of the content hash (`statementViewSha256`), so a new layout makes a new PDF for the same data. The designer bumps it with the layout. */
-export const STATEMENT_LAYOUT_ID = "statement-5"; // AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
+export const STATEMENT_LAYOUT_ID = "statement-6"; // portal-10 "statement-6": references wrap in the Document column, the four figures never run together (the "Amount due" box moves under them when they are wide), a balance in credit reads "(in credit)" (07-ZX X38), "To" over the client (X39) and the ageing summary (X44); // AU45 "statement-5": AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
 
 const addressLinesOf = (a: Partial<Address> | null | undefined): string[] => {
   if (!a) return [];
@@ -84,6 +90,9 @@ const addressLinesOf = (a: Partial<Address> | null | undefined): string[] => {
  */
 export function statementView(input: StatementViewInput): StatementView {
   const fmt = (minor: number): string => formatMoney(money(minor, input.currency));
+  // a balance below zero is money the client is in credit by: printed as its size with the words (07-ZX X38), never with a minus sign
+  const balance = (minor: number): string =>
+    minor < 0 ? STATEMENT_PDF_COPY.inCredit(fmt(-minor)) : fmt(minor);
   const co = input.company;
   const from = shortIsoDate(input.from);
   const to = shortIsoDate(input.to);
@@ -106,11 +115,20 @@ export function statementView(input: StatementViewInput): StatementView {
     clientCode: input.client.code,
     period: { from, to },
     currency: input.currency,
-    opening: fmt(input.openingMinor),
+    opening: balance(input.openingMinor),
     debits: fmt(input.debitMinor),
     credits: fmt(input.creditMinor),
-    closing: fmt(input.closingMinor),
+    closing: balance(input.closingMinor),
     amountDue: input.closingMinor > 0 ? fmt(input.closingMinor) : null,
+    ageing:
+      input.closingMinor > 0 && input.ageingMinor
+        ? [
+            fmt(input.ageingMinor[0]),
+            fmt(input.ageingMinor[1]),
+            fmt(input.ageingMinor[2]),
+            fmt(input.ageingMinor[3]),
+          ]
+        : null,
     entries: input.entries.map((e) => ({
       date: shortIsoDate(e.date),
       number: e.number,
@@ -118,7 +136,7 @@ export function statementView(input: StatementViewInput): StatementView {
       againstNumber: e.againstNumber ?? null,
       debit: e.debitMinor === 0 ? null : fmt(e.debitMinor),
       credit: e.creditMinor === 0 ? null : fmt(e.creditMinor),
-      balance: fmt(e.balanceMinor),
+      balance: balance(e.balanceMinor),
     })),
     // AU45 (07-ZU U2): printed once, and only when a refund came back in the range.
     returnedNote: returnedNoteFor(input.entries),

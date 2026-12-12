@@ -294,6 +294,7 @@ function statementView(entries: number, longNames = false): StatementLayoutView 
     credits: "₹23,600.00",
     closing: "₹1,18,000.00",
     amountDue: "₹1,18,000.00",
+    ageing: ["₹59,000.00", "₹59,000.00", "₹0.00", "₹0.00"],
     entries: rows,
     returnedNote: null,
     generatedOn: "28 Oct 26",
@@ -301,6 +302,40 @@ function statementView(entries: number, longNames = false): StatementLayoutView 
     footerBrand: footerLine("billing@techaust.com"),
   };
 }
+
+/** The company, client and range of the statements built through the jobs Worker's view (sample data). */
+const STATEMENT_INPUT_BASE: Parameters<typeof statementViewOf>[0] = {
+  company: {
+    tradeName: "TecHaust Technologies",
+    legalName: null,
+    address: "Sample address line (fake), Balurghat, West Bengal 733101",
+    gstin: "19ABCDE1234F1ZX",
+    stateCode: "19",
+    logo: "logo-primary-color.svg",
+  },
+  client: {
+    code: "SAMPLE01",
+    legalName: "Sample client A (fake)",
+    address: {
+      line1: "1 Sample Road",
+      city: "Kolkata",
+      state: "West Bengal",
+      postalCode: "700001",
+      country: "IN",
+    },
+    gstin: "19ABCDE1234F1ZX",
+  },
+  currency: "INR",
+  from: "2026-11-01",
+  to: "2026-12-31",
+  openingMinor: 0,
+  entries: [],
+  debitMinor: 0,
+  creditMinor: 0,
+  closingMinor: 0,
+  billingEmail: "billing@techaust.com",
+  generatedOn: "2026-12-31",
+};
 
 /**
  * AU45: an overpayment refunded on 06 Nov that the card network returned on 05 Dec, between two invoices, a payment and a TDS line; built through the
@@ -361,6 +396,65 @@ function statementRefundReturned(): StatementLayoutView {
     closingMinor: 38_000_00,
     billingEmail: "billing@techaust.com",
     generatedOn: "2026-12-31",
+  });
+}
+
+/**
+ * portal-10 (D-V2, D-V6, X44): bank and gateway references of 22 and 27 characters in the Document column, and crore-scale figures in the band (₹10
+ * crore), with the ageing summary; through the jobs Worker's own view. Made-up references and amounts.
+ */
+function statementCrore(): StatementLayoutView {
+  const e = (
+    kind: StatementInputEntry["kind"],
+    date: string,
+    number: string,
+    side: "debit" | "credit",
+    amountMinor: number,
+    balanceMinor: number,
+  ): StatementInputEntry => ({
+    kind,
+    date,
+    number,
+    amountMinor,
+    debitMinor: side === "debit" ? amountMinor : 0,
+    creditMinor: side === "credit" ? amountMinor : 0,
+    balanceMinor,
+  });
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries: [
+      e("tax_invoice", "2026-11-02", "TH/INV/2627/0007", "debit", 10_00_00_000_00, 10_00_00_000_00),
+      e("receipt", "2026-11-04", "SBINR52026110412345678", "credit", 1_00_00_000_00, 9_00_00_000_00),
+      e("receipt", "2026-11-06", "pi_3QaBcDeFgHiJkLmNoPqRsTu", "credit", 50_00_000_00, 8_50_00_000_00),
+      e("refund", "2026-11-08", "re_3QaBcDeFgHiJkLmNoPqRsTu", "debit", 1_000_00, 8_50_01_000_00),
+      e("tax_invoice", "2026-11-18", "TH/INV/2627/0009", "debit", 1_50_03_999_99, 10_00_04_999_99),
+    ],
+    debitMinor: 11_50_04_999_99,
+    creditMinor: 1_50_00_000_00,
+    closingMinor: 10_00_04_999_99,
+    ageingMinor: [1_50_03_999_99, 8_50_01_000_00, 0, 0],
+  });
+}
+
+/** portal-10 (X38): a client in credit from the opening balance to the end (an overpayment held), every balance with its words. */
+function statementInCredit(): StatementLayoutView {
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    openingMinor: -20_000_00,
+    entries: [
+      {
+        kind: "tax_invoice",
+        date: "2026-11-02",
+        number: "TH/INV/2627/0007",
+        amountMinor: 11_800_00,
+        debitMinor: 11_800_00,
+        creditMinor: 0,
+        balanceMinor: -8_200_00,
+      },
+    ],
+    debitMinor: 11_800_00,
+    creditMinor: 0,
+    closingMinor: -8_200_00,
   });
 }
 
@@ -569,6 +663,18 @@ export const AUDIT_CASES: AuditCase[] = [
     case: "refund returned",
     closing: ".stm-foot",
     html: async () => renderStatementHtml(statementRefundReturned()),
+  },
+  {
+    kind: "statement",
+    case: "long references, crore amounts, ageing",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementCrore()),
+  },
+  {
+    kind: "statement",
+    case: "in credit",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementInCredit()),
   },
   {
     kind: "deed",
