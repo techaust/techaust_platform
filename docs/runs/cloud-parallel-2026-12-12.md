@@ -134,6 +134,8 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 | 16:45 | all | window reset; PC agents resumed by message, sessions sent USAGE 0 | resumed | SKILL.md resume |
 | 17:20–18:15 | PC | W and core reviews: both SEND BACK (W: /blog Lighthouse SEO; core: `paid` on a reopened advance invoice, NFR-3 gate false pass); both fix rounds done (web 985562ce, core ff9b5d36); re-checks wait for the reset | owner answers X45–X51, Q8 relayed; ZW batch 4 approved | SKILL.md steps 7, 8 |
 | 18:15 | all | usage 83 %, reset 21:40 IST | no new agents anywhere; re-checks after the reset | SKILL.md step 6 |
+| 18:21–21:21 | all | usage 85 → 99 %; everything paused; owner answered X52, X53; lead answered portal-10 Q9 (A: portal-10 edits four admin preview mirror lines, 13 row) | no new agents | SKILL.md steps 6, 7 |
+| 21:44 | all | window reset (0 %); sessions sent USAGE 0 and "continue"; PC re-check of `fix/pc-10-core` (ff9b5d36) started; web re-check follows it | resumed | SKILL.md resume |
 
 ## PR reviews (main session)
 
