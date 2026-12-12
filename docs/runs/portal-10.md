@@ -1,8 +1,8 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: audit running (stream P: code audit done, 23 findings, no critical or high; live sweep running)
+Status: WAITING ON OWNER (Q1–Q4, 07-ZX X1–X22); fixes for stream P starting meanwhile
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
-Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design, 5-h 23 → (running)
+Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
 Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main e4902fc), sub-branches `fix/portal-10-*`. Plan: [project-10](project-10.md) (on `design/site-10` until the main session merges it); prompt: [cloud-parallel-2026-12-12](cloud-parallel-2026-12-12.md) "Task 2". Copy file: [07-ZX](../07-content-appendix/ZX-portal-10.md).
 
@@ -68,13 +68,62 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 
 **Missing tests:** (1) `DocumentScreen` starts clean per document, old answers never win (P-C1, P-C17); (2) the Pay dialog's error mapping (P-C2); (3) a failed "Show more" message (P-C3); (4) a 5xx says "our side" (P-C4); (5) unit words match `unitWord` (P-C6); (6) sign-out on 429/500 (P-C8); (7) 429 wording with wait time (P-C9); (8) malformed percent-escape (P-C10); (9) `pdfFailure` signed in (P-C11); (10) control characters in request details (P-C12); (11) a missing R2 object leaves `viewed_at` NULL (P-C13); (12) `Modal busy` blocks Escape (P-C15); (13) non-JSON 200 (P-C18); (14) malformed `#t=` (P-C19).
 
+### Live sweep (reviewer with browser, 2026-12-12; verdict SEND BACK: 3 high)
+Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12 px, targets < 44 px, clipping, h1, title, console), 320 px on every route with axe, text spacing 1.4.12 at 375/1440 and a spill detector at 320/640/375/768/1440, forced colours on 15 screens, 1920 on 10, a Tab pass on 13, Escape/focus return on 6 menus and dialogs, 20 interactive states, 13 form refusal/success paths, the real local path (`portal:sample` → `portal:link` → callback → every section empty → 404 → account → sign out), offline/500/expired/slow by interception, sign-in sent/429/500 by stubbing. Scripts and JSON results: `.logs/portal-10-audit/`; 907 screenshots: `.logs/shots/portal-10-audit/` (crops in `crops/`). **Skills:** `frontend-design` did not load in the cloud session ("plugin did not load: load error"; docs/06 applied by hand); the Playwright MCP browser can't run here (its `chrome-for-testing` build isn't installed), so every check ran as scripts on Playwright 1.64.1 + `@axe-core/playwright`.
+
+**Passed:** axe 0 violations on every screen, width and theme (incl. 320 and 20 open states); no horizontal scroll 320–1920; no text < 12 px, no non-inline target < 44 px; one h1 per screen; no console errors except the expected `/me` 401 and the blocked Turnstile host; skip link first, visible focus, logical order; dialogs: no traps, Escape returns focus; reduced motion honoured.
+
+- **P-V1 (high, WCAG 2.4.3):** focus drops to `<body>` after any button that becomes `disabled` while busy: Download PDF (`screens/invoices.tsx:354, 418`; `/receipts`), file download (`screens/m71/shared.tsx:70`), the acceptance certificate (`components/document/document-paper.tsx:430`), `components/document/signed-deed.tsx`, profile Save (`screens/m71/profile.tsx:199`), sign-in submit after 429/500 (`routes/sign-in.tsx`). All widths and themes. Shots `state-pdf-pending-1440-light.png`, `state-file-gone-1440-light.png`, `form-profile-ok-375.png`, `signin-429-375-dark.png`. Fix: `aria-disabled="true"` + a busy guard (one shared busy-button helper), styled like `.btn:disabled` (`app.css:426`); after Save keep focus or move it to "Saved.".
+- **P-V2 (high, 1.4.10 and 1.4.12):** offer cards (Home "Awaiting your decision", `/proposals`): at 320 px the number overlaps the version (+33–36 px) and the total spills +19 px into "Valid until"; with text spacing the same at 375 and 768 (`.dcard__facts` `repeat(2, minmax(0,1fr))`, `portal.css:734-741`; `dd.nowrap`, `screens/home.tsx:36-50`). Offer paper (`/proposals/*`, `/o`): with text spacing at 375 the number overlaps the version and "Valid until … (IS" is cut at the edge; +4 px even at 1440 (`.facts`, `portal.css:1172`; `document-paper.tsx:155-171`). Crops `w320-home-offer-overlap.png`, `w320-proposals-total.png`, `ts375-prop-valid.png`, `ts768-home-card.png`. Fix: numbers break after "/" (`<wbr>` or `overflow-wrap: anywhere`), fact grids one column under ~22 rem, money `min-width: 0`; 320 px and text-spacing assertions in `e2e/portal.spec.ts`.
+- **P-V3 (high, brand and a11y):** forced colours in a light theme: the ink band becomes white but the lockup is always the on-dark file (`components/shell/portal-shell.tsx:33-38`, `TokenShell` `:139`), so the wordmark nearly vanishes. Shot `fc-inv-overdue-1440-light.png`. Fix: `<picture><source media="(forced-colors: active) and (prefers-color-scheme: light)">` with the colour lockup, or `forced-color-adjust: none` on `.pbar` with system colours.
+- **P-V4 (medium, POR-05/07-U):** units print the stored code (`document-paper.tsx:228-229`, `screens/invoices.tsx:479`) = P-C6.
+- **P-V5 (medium, docs/06 §5.5):** Overdue warning tone with a circle icon = P-C5 (use alert-triangle).
+- **P-V6 (medium, 2.4.2/2.4.6):** every `/pay/return` outcome and the ended `/i`, `/o` pages are titled "Invoices" or "Proposals and estimates" (h1 and `<title>`). Fix: one per outcome (`routes/pay-return.tsx`, ended branches in `routes/invoices.tsx`, `routes/offer-link.tsx`); words X-lines.
+- **P-V7 (medium):** `/pay/return` 503 says "You can pay another way shown on this page." and expired says "Start again to pay." with no such action on the page (`copy-zn.ts:27, 37`).
+- **P-V8 (medium):** a planned project starting in 10 days reads "Started 22 Dec 2026" (`copy-zp.ts:42`; `screens/m71/projects.tsx:134, 228`; `home.tsx:114`). Fix: "Starts {date}" when after today (IST).
+- **P-V9 (medium):** Turnstile can't load (blocker, network): the box stays an empty grey block (`app.css:342-357`) and only the submit reveals "Please try it again". Fix: a message and Reload on `data-state="error"`.
+- **P-V10 (medium):** `/proposals` "Decided" rows wrap "24 Nov 2026, / 09:54 UTC" even at 1440 and are indented 16 px from their heading (`.drow`, `.drow__status`, `portal.css:838-910`).
+- **P-V11 (medium, VERIFY WITH CA/LEGAL which lines belong on screen):** the export invoice screen leaves out the INR equivalent (`totalInrMinor` is in the answer) and the LUT/zero-rated line the PDF prints (`screens/invoices.tsx`). Owner question Q3.
+- **P-V12 (medium):** money on the way still reads "Due" with a display-size balance: a PayPal-paid proforma (`/invoices/pp-pro`, beside "Paid by PayPal …; invoice to follow") and a held PayPal payment (`pp-held`); a client may pay twice. Owner question Q4.
+- **P-V13 (medium, docs/06 §5.4):** Home's empty states mix ~640 px cards and full-width ones (`real-home-1440-light.png`).
+- **P-V14 (medium):** = P-C7 (the intro line missing on the profile form and "I've paid").
+- **P-V15 (medium):** "I've paid": the Amount input starts ~18 px right of the others behind a detached "₹"; Amount and Date narrower than Reference and Note (`state-paid-notice-375-light.png`; `components/pay/paid-notice.tsx`).
+- **P-V16 (medium, owner question Q2):** the portal has no in-app theme choice (admin has `lib/theme.ts`, `data-theme`); six bare `prefers-color-scheme: dark` rules (`app.css:19`, `portal.css:33, 318`, …) and the footer `<picture media>` (`portal-shell.tsx:111`) would ignore one.
+- **P-V17 (medium, Tier A, ADM-PROP-07 "opens the proposal after magic-link sign-in"):** a deep link is lost at sign-in; the callback always goes to `/` (`routes/callback.tsx:33`). Same as P-C20. Fix: remember the validated same-origin path (no token) in `sessionStorage`.
+- **P-V18 (medium, polish):** mobile line cards' labels sit 2–3 px above their values; the two link notices centre their icon (others align to the first line); project files: name top-aligned, Download centred; at 375 the supplier line ends with a dangling "·"; the withdrawn notice leaves "it." alone (`text-wrap: pretty`); "Pay by card" and "Pay with PayPal" have no icons; a paid invoice shows "Balance due $0.00" at display size.
+- **P-V19 (low):** load-error screens show no request reference (sign-in and callback do): `<Reference id>` in `components/load-problem.tsx`.
+- **P-V20 (low):** the pay dialog's legend repeats its title (`copy-zi.ts:9` twice); New request's legend repeats "New request".
+- **P-V21 (low):** the invoice lines table's caption is "Description" (`screens/invoices.tsx:458`).
+- **P-V22 (low, docs/06 §5.3):** request status pills have no icon (`screens/m71/profile.tsx`).
+- **P-V23 (low, docs/06 §5.1):** profile Save stays disabled until something changes, with no reason shown.
+- **P-V24 (low):** stale copy lines (= P-C21's dead copy); `soon.projects` is still the Projects empty state (X-lines).
+
+**Not exercised (and how to cover):** (1) Razorpay INR pay dialog and return: no INR sample with `payOnline: true` → add one to `preview/sample-invoices.ts`; (2) many rows, "Show more" and a failed page 2: the sample always answers `next: null` → a `?sample=many` mode; (3) offers expired by date: sample dates are absolute (10 Nov 2026, past) and the list isn't sorted like the server's (`worker/invoices.ts:46`) → relative dates; (4) accept refused and the post-accept confirmation (covered by `e2e/accept.spec.ts`); (5) the real Turnstile widget (network blocks it); (6) hosted gateway pages (by design); (7) in-app theme (none, P-V16); (8) 200 % zoom as a 640 px viewport, not real zoom; (9) a real cookie expiry (simulated 401); (10) `notice_open_limit` and the link-page notice; (11) deed states beyond one signed deed, and an anonymised client.
+
+**Shared packages:** none needed (P-V3 uses existing brand files; `unitWord` is in `packages/pdf`, not fenced). A shared busy-button for admin too would be a `packages/ui` follow-up.
+
 ## Audit D (findings)
 
 ## Messages from the main session
 - 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
 - 2026-12-12 15:55 IST: two security-stream findings in the portal (S rows M1, L2), added as P-S1 and P-S2 under "Audit P". USAGE 33 at 2026-12-12T15:55+05:30.
+- 2026-12-12: USAGE 61 at 2026-12-12T15:52+05:30 (the window resets at 16:40 IST).
 
 ## Questions for the owner
+Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-appendix/ZX-portal-10.md) (X1–X22).
+
+- **Q1 (P-C14): opening an emailed "View & pay" link.** Today the invoice counts as "opened by the client" the moment the link is opened, with no click. Some company email systems open links by themselves to scan them. When that happens, we can no longer void the invoice (only a credit note fixes it), and our audit trail says the client opened it. The sign-in link already avoids this with one "Continue" press.
+  - A **(Recommended):** ask for one press of "Open invoice" before the invoice shows (the same as sign-in). One extra click for the client; the record stays true.
+  - B: keep it as it is (no extra click; a scanner can mark an invoice opened).
+- **Q2 (P-V16): a light/dark switch in the portal.** Admin has one; the portal follows the phone or computer setting only. The project-10 bar tests "the in-app theme over the OS theme".
+  - A **(Recommended):** add the same switch as admin (in the account menu: "System", "Light", "Dark"; new words in 07-ZX if you say yes, taken from admin's approved ones).
+  - B: no switch; the portal keeps following the device setting.
+- **Q3 (P-V11): the export invoice screen.** The PDF of an export invoice prints the amount in rupees and the LUT or zero-rated line; the portal screen shows neither.
+  - A **(Recommended):** show both on the screen too, word for word as on the PDF (no new words).
+  - B: keep the screen short; they stay on the PDF only.
+- **Q4 (P-V12): money on the way.** While an online payment is being checked, or after a proforma is paid online and its tax invoice is still to come, the invoice says "Due" with the full balance in large type.
+  - A **(Recommended):** show "Processing" and a quieter "Balance due after we confirm: {amount}" (07-ZX X13).
+  - B: keep "Due" (the line beside it already says the payment arrived).
 
 ## Builder report
 
@@ -89,6 +138,7 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 ## Proposed CLAUDE.md text
 
 ## Follow-ups (for 12)
+- **Cloud browser tools:** in this cloud session the Playwright MCP server can't start a browser (its `chrome-for-testing` build isn't installed under `/opt/pw-browsers`), and the `frontend-design` plugin fails to load. Browser agents work through Playwright scripts on the repo's 1.64.1 instead. The setup script (`scripts/cloud-setup.sh`) may need the MCP's browser build.
 - **A plain local build copies `.dev.vars` into `dist/`** (`check-spa-headers.mjs` catches it and fails the build, so it can't ship); measuring locally needs the file moved aside. Known since AU45; a build-side fix (exclude it from the Vite plugin's output) is still open.
 
 ## Handover
