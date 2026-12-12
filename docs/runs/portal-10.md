@@ -167,6 +167,9 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 
 **Missing tests:** (1) `DocumentScreen` starts clean per document, old answers never win (P-C1, P-C17); (2) the Pay dialog's error mapping (P-C2); (3) a failed "Show more" message (P-C3); (4) a 5xx says "our side" (P-C4); (5) unit words match `unitWord` (P-C6); (6) sign-out on 429/500 (P-C8); (7) 429 wording with wait time (P-C9); (8) malformed percent-escape (P-C10); (9) `pdfFailure` signed in (P-C11); (10) control characters in request details (P-C12); (11) a missing R2 object leaves `viewed_at` NULL (P-C13); (12) `Modal busy` blocks Escape (P-C15); (13) non-JSON 200 (P-C18); (14) malformed `#t=` (P-C19).
 
+### From the performance stream (F, main session's message 2026-12-12 ~23:00 IST; perf-10.md on `design/site-10`)
+- **P-F1 (low):** the portal passes NFR-3 (147,215), but on the sign-in page: `markdown-*.css` (7.4 KB gz) is render-blocking and not needed there (keep the markdown CSS off the sign-in route); `markdown-*.js` is modulepreloaded but is really the shared react-router chunk under a misleading name (name it, e.g. Rolldown `manualChunks`/advancedChunks); the font is found late (~1.4 s throttled): preload `archivo-latin`. Record the change and the bytes.
+
 ### From the code and content stream (Q, main session's message 2026-12-12 16:05 IST)
 - **P-Q1 (low):** Biome `noDescendingSpecificity` × 4: `apps/portal/src/portal.css:2800`, `screens/m71/m71.css:319, 369, 620`.
 - **P-Q2 (low):** a dead export `_setReturned` in `apps/portal/src/lib/pay.ts:178`.
