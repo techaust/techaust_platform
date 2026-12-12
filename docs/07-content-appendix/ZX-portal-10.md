@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). **X27–X44 (PDFs and client emails) APPROVED as written by the owner (2026-12-12, 16:50 IST). X45 APPROVED as written (owner, 2026-12-12, 17:45 IST). Staff lines ZX-S4–S8 APPROVED as written by the lead under the owner's delegation (2026-12-12).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). **X27–X44 (PDFs and client emails) APPROVED as written by the owner (2026-12-12, 16:50 IST). X45 APPROVED as written (owner, 2026-12-12, 17:45 IST). X46–X51 WAITING ON OWNER. Staff lines ZX-S4–S8 APPROVED as written by the lead under the owner's delegation (2026-12-12).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -89,6 +89,15 @@ From the stream D audits (run file "Audit D": D-C*, D-CC*, D-V*, D-VCOPY*). Answ
 
 ### New line after the email data contract changed (X45 approved by the owner as written, 2026-12-12, 17:45 IST)
 - **X45.** The invoice email when nothing is owed on the invoice because credit notes cover it in full and nothing was paid (X29's "(paid)" would be untrue there); used when `settled` is "1" and `paid` is "". **Approved as written:** subject "Invoice {number} from TecHaust Technologies (nothing due)"; body "Hi {first name}, here is invoice {number} for {total}, issued on {issue date}. Our credit notes cover it in full, so nothing is due on it."
+
+### The statement's ageing summary by days past the due date (owner's Q8 answer C, 2026-12-12 18:05 IST; X46–X51 asked 2026-12-12)
+The summary counts days past each invoice's due date, the same buckets as the admin ageing report (so the client sees what staff see); an invoice with no due date counts as not yet due. These replace X44's heading and columns.
+- **X46.** The heading. Now (X44): "Amount due by age". **Recommended:** "Amount due by days overdue".
+- **X47.** First column. **Recommended:** "Not yet due" (admin's word).
+- **X48.** **Recommended:** "1–30 days overdue".
+- **X49.** **Recommended:** "31–60 days overdue".
+- **X50.** **Recommended:** "61–90 days overdue".
+- **X51.** **Recommended:** "Over 90 days overdue".
 
 ## Staff lines (ZX-S4–S8, approved by the lead under the owner's delegation, 2026-12-12)
 - **ZX-S4.** The realisation reminder (`packages/email/src/reports.ts:123`). Now: "If the payment has arrived, record it when payments are available; if your bank extended the date, keep its letter." (payments exist since M6.1). **Recommended:** "If the payment has arrived, record it under Payments; if your bank extended the date, keep its letter."

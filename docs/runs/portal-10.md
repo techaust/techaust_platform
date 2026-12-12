@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q8: how the statement's ageing summary ages); builder and designer D1 merged; designer P starting
+Status: WAITING ON OWNER (07-ZX X46–X51, the ageing words); designer P running; builder D starting
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -292,6 +292,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - A **(Recommended):** by the invoice's issue date (every amount due falls in one column; matches the approved columns as they are).
   - B: by days past the due date, with amounts not yet due counted in "0–30 days".
   - C: by days past the due date, with a new "Not yet due" column (new words for the owner).
+
+**Answer (owner, 2026-12-12 18:05 IST, relayed): C.** Days past the due date, as the admin ageing report: core `ageingBucket` and `AGEING_BUCKETS` (`not_due`, `d1_30`, `d31_60`, `d61_90`, `d90_plus`; a null due date is not due), no second rule; "today" is the IST day already in the statement's view hash. New words X46–X51 in 07-ZX ("[Placeholder]" until approved).
 
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
