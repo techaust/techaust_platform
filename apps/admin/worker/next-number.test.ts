@@ -51,9 +51,10 @@ describe("the next number, read-only", () => {
       expect((await nextOf(s.cookie, inv.id)).status, role).toBe(200);
     }
     expect((await nextOf(o.cookie, "01900000-0000-7000-8000-000000000000")).status).toBe(404);
-    expect(ROUTES.find((r) => r.pattern === "/invoices/:id/next-number")).toMatchObject({
+    expect(ROUTES.find((r) => r.path === "/api/v1/invoices/:id/next-number")).toMatchObject({
       method: "GET",
-      action: "invoices.read",
+      access: "invoices.read",
+      on: "invoices",
     });
   });
 
