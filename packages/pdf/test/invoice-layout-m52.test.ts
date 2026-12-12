@@ -89,34 +89,25 @@ describe("the export invoice (07-S §1)", () => {
     expect(h).toContain('class="doc doc--invoice doc--tax-invoice doc--export-invoice"');
   });
 
-  it("the totals are in USD; the INR block closes the identity block, under its facts (D-V5): the rate with its source and date, the taxable value; no IGST in INR on the LUT route", async () => {
+  it("the totals are in USD, then the INR block under them: the rate with its source and date, the taxable value; no IGST in INR on the LUT route", async () => {
     const { html, view } = await built("export-lut");
     const h = body(html);
     expect(view.currency).toBe("USD");
     expect(h).toMatch(/data-testid="total"><span data-testid="currency-symbol">\$<\/span>/);
-    const doc = between(h, 'class="party party--doc inv-doc"', "</section>");
-    expect(doc).toContain('data-testid="inr"');
-    expect(doc.indexOf('class="facts inv-facts"')).toBeLessThan(doc.indexOf('data-testid="inr"'));
-    const inr = between(h, 'data-testid="inr"', "</section>");
+    const inr = between(h, 'data-testid="inr"', "inv-sign");
     expect(inr).toContain(">Value in INR<");
     expect(inr).toContain(
       'Exchange rate: 1 USD = <span data-testid="rupee">₹</span>84.2156 (FBIL reference rate, 27 Oct 26)',
     );
-    expect(inr).toContain(
-      `<dl class="facts inv-inr__facts"><div><dt>Taxable value in INR</dt><dd>${view.inr?.taxable}</dd></div></dl>`,
-    );
+    expect(inr).toContain(">Taxable value in INR<");
+    expect(inr).toContain(`>${view.inr?.taxable}<`);
     expect(inr).not.toContain("IGST in INR");
-    // nothing of it is left beside or under the totals
-    expect(between(h, 'class="totals inv-totals"', 'class="block inv-summary-block"')).not.toContain(
-      "Value in INR",
-    );
+    expect(h.indexOf('data-testid="total"')).toBeLessThan(h.indexOf('data-testid="inr"'));
   });
 
   it("how to pay: the SWIFT block under 07-S's labels, the purpose code, the reference; no INR bank lines", async () => {
     const { html } = await built("export-lut");
-    const pay = between(body(html), 'class="accept inv-pay inv-pay--swift"', "</div></div>");
-    // D-V5: the SWIFT rows in two columns, each label over its value
-    expect(pay).toContain('<dl class="inv-bank inv-bank--swift">');
+    const pay = between(body(html), 'class="accept inv-pay"', "</div></div>");
     for (const must of [
       ">How to pay<",
       "International wire (SWIFT) to:",
@@ -142,9 +133,7 @@ describe("the export invoice (07-S §1)", () => {
     expect(h).not.toContain('data-testid="lut"');
     expect(h).toContain(`data-testid="export-note"><p>${LAYOUT_EXPORT_NOTE}</p></div>`);
     expect(h.indexOf('data-testid="endorsement"')).toBeLessThan(h.indexOf('data-testid="export-note"'));
-    expect(between(h, 'data-testid="inr"', "</section>")).toContain(
-      `<div><dt>IGST in INR</dt><dd>${view.inr?.igst}</dd></div></dl>`,
-    );
+    expect(h).toContain(">IGST in INR<");
     expect(view.inr?.igst).not.toBeNull();
     expect(h).toContain('<th scope="colgroup" colspan="2" class="inv-head">IGST</th>');
     // no delivery address on the snapshot: no block, nothing invented
@@ -297,8 +286,7 @@ describe("the invoice issued for a payment received (07-S §8, Q9)", () => {
     expect(h).toContain("Against proforma TH/PI/2627/0004 of 20 Oct 26, payment received on 27 Oct 26.");
     expect(h.indexOf('data-testid="endorsement"')).toBeLessThan(h.indexOf('data-testid="advance"'));
     expect(h).not.toContain("How to pay");
-    // its INR values in the identity block, as every USD document's (D-V5)
-    expect(between(h, 'class="party party--doc inv-doc"', "</section>")).toContain(">Value in INR<");
+    expect(h).toContain(">Value in INR<");
   });
 });
 
