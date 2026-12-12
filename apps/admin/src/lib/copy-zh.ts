@@ -3,10 +3,11 @@
 // audit log's labels (line 49) don't load the payment screens' words.
 
 /** Lines 23 onwards of 07-ZH: false until the lead (staff-only lines, owner's delegation) approves them. */
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07ZH_NEW = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZH line from 23 as the screen shows it: marked until approved. */
-export const ZH = (line: string): string => (APPROVED_07ZH_NEW ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZH = copyGate(APPROVED_07ZH_NEW);
 
 /** Line 26: the audit log's words for the eight new actions (lib/audit.ts reads them; the record type "Payments" is line 1). */
 export const PAY_AUDIT = {
@@ -18,4 +19,12 @@ export const PAY_AUDIT = {
   "payment.tds_certificate": ZH("recorded a TDS certificate"),
   "payment.credit_apply": ZH("used a client's credit on an invoice"),
   "payment.credit_release": ZH("moved an invoice's excess to the client's credit"),
+} as const;
+
+/** 07-ZH: a payment's state in words (payments.ts `STATUS_LABELS`, the audit log). */
+export const PAYMENT_STATUS_LABELS = {
+  pending_verification: ZH("Waiting for the owner's check"),
+  confirmed: ZH("Confirmed"),
+  rejected: ZH("Rejected"),
+  withdrawn: ZH("Withdrawn"),
 } as const;

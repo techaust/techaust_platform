@@ -4,10 +4,9 @@
 import type { Currency } from "../../api.ts";
 import { Markdown } from "../../components/markdown.tsx";
 import { ScrollCue, useScrollCue } from "../../components/scroll-cue.tsx";
-import { milliToQty, TRIGGER_LABELS, UNIT_LABELS } from "../../lib/catalogue.ts";
+import { TRIGGER_LABELS, UNIT_LABELS } from "../../lib/catalogue-labels.ts";
 import {
   DOC_COPY,
-  DOC_PENDING,
   dayText,
   discountRowLabel,
   inWords,
@@ -20,6 +19,7 @@ import {
 } from "../../lib/documents.ts";
 import type { LineFigures, Supply, Totals, ViewLine, ViewStep } from "../../lib/documents-api.ts";
 import { taxHeadEstimate } from "../../lib/invoices.ts";
+import { milliToQty } from "../../lib/qty.ts";
 import { bpToPercent } from "../../lib/settings-form.ts";
 
 /** The totals block: what the document comes to, and why. */
@@ -254,5 +254,3 @@ export function SectionBody({ bodyMd, cover }: { bodyMd: string | null; cover?: 
     );
   return <Markdown source={bodyMd} className="doc-md" />;
 }
-
-export const untitledOr = (t: string | null) => t ?? DOC_PENDING.untitled;

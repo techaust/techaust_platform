@@ -1,6 +1,10 @@
 // Display helpers. Times are stored as UTC ms and shown in IST (CLAUDE.md conventions). A date-only moment (a lead's next action, stored as the last
 // millisecond of its IST day) prints as the day alone, never "23:59 IST" (FX-3, A3 10: core `formatIstMoment`).
 import { daysBetween, formatIstMoment, isIstDayEnd, istDate } from "@techaust/core/dates";
+import { type Currency, formatMoney, money } from "@techaust/core/money";
+
+/** An amount in its currency's words (₹1,23,456.00, $1,234.00): integer minor units through core, never floats. admin-10 C24: the one name for it. */
+export const moneyText = (minor: number, currency: Currency): string => formatMoney(money(minor, currency));
 
 export const when = (utcMs: number | null | undefined) => (utcMs ? formatIstMoment(utcMs) : "Never");
 
@@ -51,6 +55,21 @@ export const STATUS_LABELS = {
 
 /** The invite token travels in the URL fragment (#t=…), which is never sent to servers or kept in logs. */
 export const inviteTokenFromHash = (hash: string) => new URLSearchParams(hash.replace(/^#/, "")).get("t");
+
+/**
+ * admin-10 L17: why an invite link didn't open, in the invite page's words. No answer: the connection's line (`networkText`). The server's own refusal of a
+ * used, expired or replaced link (`invite_invalid`): its words. Anything else (a link cut short or mistyped, refused by its shape as 400 `invalid`, whose
+ * "Check the form" fits a page with no form): 07-ZW S14.
+ */
+export function inviteStartFailure(
+  e: { code?: string | undefined; message?: string | undefined } | null,
+  networkText: string,
+  incomplete: string,
+): string {
+  if (e?.code === "network") return networkText;
+  if (e?.code === "invite_invalid" && e.message) return e.message;
+  return incomplete;
+}
 
 /** Base32 secret in groups of four, for typing into an authenticator app. */
 export const groupSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;

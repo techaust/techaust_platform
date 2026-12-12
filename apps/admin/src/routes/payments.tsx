@@ -14,10 +14,13 @@ import { Modal, useRefusalFocus } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { Alert, FileText, Info, Plus, Search, Wallet } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
+import { LazyPart, lazyNamed } from "../components/lazy.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import { CARD_ZM } from "../lib/copy-zm.ts";
 import { ADVICE_KIND_LABELS, ZN, ZN_UI } from "../lib/copy-zn.ts";
@@ -29,15 +32,16 @@ import { INV_COPY, typeLabel } from "../lib/invoices.ts";
 import { invoicesApi } from "../lib/invoices-api.ts";
 import { noticesApi } from "../lib/m71-api.ts";
 import { confirmDocsOf, OPEN_DOCS_CAP } from "../lib/open-docs.ts";
+import { paymentHref } from "../lib/payment-href.ts";
 import {
   type AllocRow,
-  amountText,
   blockingRefusals,
   earlierMonthLine,
   earlierMonthOf,
   keptOnPaymentLine,
   leftoverLine,
   MODE_LABELS,
+  moneyText,
   PAY_COPY,
   PAY_ERRORS,
   PAY_UI,
@@ -54,9 +58,6 @@ import {
 import { bpToPercent } from "../lib/settings-form.ts";
 import { withCode } from "../lib/step-up.ts";
 import { useUser } from "../session.tsx";
-import { CreditHeldTab } from "./payments/credit-held-tab.tsx";
-import { NoticesTab } from "./payments/notices-tab.tsx";
-import { CertificateDialog, paymentHref } from "./payments/panel.tsx";
 import {
   AllocationTable,
   day,
@@ -66,12 +67,17 @@ import {
   useDialogState,
 } from "./payments/parts.tsx";
 import { ProofForm } from "./payments/proof-form.tsx";
-import { ReceiptSendDialog } from "./payments/receipt-send.tsx";
-import { RecordPaymentDialog } from "./payments/record-dialog.tsx";
-import { RefundDialog } from "./payments/refund-dialog.tsx";
 import { PaymentReceiptAndRefunds } from "./payments/refund-parts.tsx";
-import { RefundsTab } from "./payments/refunds-tab.tsx";
-import { ReviewList } from "./payments/review-tab.tsx";
+
+// admin-10 b3 (NFR-3): the tabs other than the list, and the dialogs, load when they are first opened.
+const CreditHeldTab = lazyNamed(() => import("./payments/credit-held-tab.tsx"), "CreditHeldTab");
+const NoticesTab = lazyNamed(() => import("./payments/notices-tab.tsx"), "NoticesTab");
+const ReceiptSendDialog = lazyNamed(() => import("./payments/receipt-send.tsx"), "ReceiptSendDialog");
+const RecordPaymentDialog = lazyNamed(() => import("./payments/record-dialog.tsx"), "RecordPaymentDialog");
+const RefundDialog = lazyNamed(() => import("./payments/refund-dialog.tsx"), "RefundDialog");
+const RefundsTab = lazyNamed(() => import("./payments/refunds-tab.tsx"), "RefundsTab");
+const ReviewList = lazyNamed(() => import("./payments/review-tab.tsx"), "ReviewList");
+const CertificateDialog = lazyNamed(() => import("./payments/panel.tsx"), "CertificateDialog");
 
 export function Component() {
   const user = useUser();
@@ -178,7 +184,12 @@ function Payments({ role }: { role: Role }) {
       <ReviewList
         role={role}
         entry={(id, close, changed) => (
-          <EntryDialog id={id} role={role} onClose={close} onChanged={changed} />
+          <EntryDialog
+            id={id}
+            role={role}
+            onClose={close}
+            onChanged={(t, note) => changed(note ? `${t} ${note}` : t)}
+          />
         )}
         onChanged={() => {
           reviewing.reload(true);
@@ -251,21 +262,23 @@ function Payments({ role }: { role: Role }) {
           })
         }
       >
-        {list}
+        <LazyPart>{list}</LazyPart>
       </Tabs>
       {recording && (
-        <RecordPaymentDialog
-          open
-          kind={recording}
-          role={role}
-          client={null}
-          onClose={() => setRecording(null)}
-          onDone={() => {
-            setRecording(null);
-            waiting.reload(true);
-            setRefresh((n) => n + 1);
-          }}
-        />
+        <LazyPart fallback={null}>
+          <RecordPaymentDialog
+            open
+            kind={recording}
+            role={role}
+            client={null}
+            onClose={() => setRecording(null)}
+            onDone={() => {
+              setRecording(null);
+              waiting.reload(true);
+              setRefresh((n) => n + 1);
+            }}
+          />
+        </LazyPart>
       )}
     </>
   );
@@ -323,11 +336,6 @@ function PaymentList(props: {
     ...(props.proof ? { proof: "awaited" as const } : {}),
   };
   const list = useLoad(() => paymentsApi.list(q), JSON.stringify(q));
-  const [more, setMore] = useState<PaymentView[]>([]);
-  // Re-check finding 6: whether a further page was read is its own fact (an empty page leaves `more` empty), so "Show more" never asks for the same page again.
-  const [paged, setPaged] = useState(false);
-  const [after, setAfter] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpenState] = useDialogState<{ id: string; act?: "confirm" | "reject" }>("main");
   const setOpen = setOpenState;
   // a bell's or the approvals queue's link opens that entry once the list is drawn
@@ -343,29 +351,24 @@ function PaymentList(props: {
   useEffect(() => {
     if (props.refresh === firstRefresh.current) return;
     firstRefresh.current = props.refresh;
-    setMore([]);
-    setPaged(false);
-    setAfter(null);
     reload(true);
   }, [props.refresh, reload]);
   const entryHref = (id: string) => `${paymentHref(id)}${props.linkSearch ? `?${props.linkSearch}` : ""}`;
-  const rows = [...(list.data?.payments ?? []), ...more];
-  const next = paged ? after : (list.data?.next ?? null);
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await paymentsApi.list({ ...q, after: next });
-      setMore((m) => [...m, ...r.payments.filter((x) => !m.some((y) => y.id === x.id))]);
-      setPaged(true);
-      // an empty page ends the list, whatever `next` it names
-      setAfter(r.payments.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", payErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  // admin-10 C16–C18: the shared pager; a new filter or a refresh starts the list again. Re-check finding 6 kept: an empty page ends the list, whatever
+  // `next` it names, so "Show more" never asks for the same page again.
+  const [ra41Note, setRa41Note] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${JSON.stringify(q)}|${props.refresh}|${tick}`,
+    first: list.data ? { items: list.data.payments, next: list.data.next } : undefined,
+    load: (c) =>
+      paymentsApi
+        .list({ ...q, after: c })
+        .then((r) => ({ items: r.payments, next: r.payments.length > 0 ? r.next : null })),
+    idOf: (p: PaymentView) => p.id,
+    errorText: payErrorText,
+  });
+  const rows = pager.rows;
   const filtered =
     props.status !== null ||
     props.proof ||
@@ -425,7 +428,7 @@ function PaymentList(props: {
       key: "amount",
       header: PAY_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amountMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amountMinor, r.currency)}</span>,
     },
     ...(props.tab === "check"
       ? [
@@ -501,6 +504,8 @@ function PaymentList(props: {
           result=""
         />
       )}
+      {/* 07-ZW S18 (L10): a confirm's RA-41 line stays on screen here, not in a long toast */}
+      {ra41Note && <Notice tone="info">{ra41Note}</Notice>}
       {list.state === "failed" ? (
         <LoadFailed error={list.error} onRetry={() => list.reload()} />
       ) : (
@@ -531,17 +536,7 @@ function PaymentList(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : PAY_UI.showMore}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={PAY_UI.showMore} buttonClass="notes__more" />
       {open && (
         <EntryDialog
           id={open.id}
@@ -551,13 +546,12 @@ function PaymentList(props: {
             setOpen(null);
             props.onLinkedDone();
           }}
-          onChanged={(text) => {
+          onChanged={(text, note) => {
             setOpen(null);
             props.onLinkedDone();
             toast("success", text);
-            setMore([]);
-            setPaged(false);
-            setAfter(null);
+            setRa41Note(note ?? null);
+            setTick((n) => n + 1);
             list.reload(true);
             props.onChanged();
           }}
@@ -609,7 +603,8 @@ function EntryDialog(props: {
   act?: "confirm" | "reject" | undefined;
   role: Role;
   onClose: () => void;
-  onChanged: (toast: string) => void;
+  /** `note`: the RA-41 line of a confirm (07-ZW S18), for the screen to keep beside the payment. */
+  onChanged: (toast: string, note?: string) => void;
 }) {
   const entry = useLoad(() => paymentsApi.get(props.id), props.id);
   const [step, setStep] = useState<Step>(props.act ?? "view");
@@ -630,45 +625,51 @@ function EntryDialog(props: {
   if (step === "refund" && entry.state === "ready") {
     const p = entry.data.payment;
     return (
-      <RefundDialog
-        mode="refund"
-        // Code re-check of M6.5, finding 2 (L6): the payment view carries no GST status; money that came in dollars or by SWIFT is a client outside India's
-        // (USD documents are only theirs, M6.3), so "Paid by" starts on SWIFT and the RB-43 tick shows (the safe side)
-        clientOverseas={p.currency !== "INR" || p.mode === "swift"}
-        payments={[
-          {
-            id: p.id,
-            receivedOn: p.receivedOn,
-            currency: p.currency,
-            freeMinor: refundFree,
-            provider: p.provider,
-            status: p.status,
-            amountMinor: p.amountMinor,
-          },
-        ]}
-        onClose={() => setStep("view")}
-        onDone={props.onChanged}
-      />
+      <LazyPart fallback={null}>
+        <RefundDialog
+          mode="refund"
+          // Code re-check of M6.5, finding 2 (L6): the payment view carries no GST status; money that came in dollars or by SWIFT is a client outside India's
+          // (USD documents are only theirs, M6.3), so "Paid by" starts on SWIFT and the RB-43 tick shows (the safe side)
+          clientOverseas={p.currency !== "INR" || p.mode === "swift"}
+          payments={[
+            {
+              id: p.id,
+              receivedOn: p.receivedOn,
+              currency: p.currency,
+              freeMinor: refundFree,
+              provider: p.provider,
+              status: p.status,
+              amountMinor: p.amountMinor,
+            },
+          ]}
+          onClose={() => setStep("view")}
+          onDone={props.onChanged}
+        />
+      </LazyPart>
     );
   }
   // M7.2 (G7): "Send receipt again" opens its picker in place of the entry (the certificate dialog's pattern); Cancel comes back to the entry.
   if (receiptSend && entry.state === "ready")
     return (
-      <ReceiptSendDialog
-        receiptId={receiptSend.id}
-        number={receiptSend.number}
-        clientId={entry.data.payment.clientId}
-        onClose={() => setReceiptSend(null)}
-        onDone={props.onChanged}
-      />
+      <LazyPart fallback={null}>
+        <ReceiptSendDialog
+          receiptId={receiptSend.id}
+          number={receiptSend.number}
+          clientId={entry.data.payment.clientId}
+          onClose={() => setReceiptSend(null)}
+          onDone={props.onChanged}
+        />
+      </LazyPart>
     );
   if (step === "certificate")
     return (
-      <CertificateDialog
-        paymentId={props.id}
-        onClose={() => setStep("view")}
-        onDone={() => props.onChanged(PAY_UI.certificateSaved)}
-      />
+      <LazyPart fallback={null}>
+        <CertificateDialog
+          paymentId={props.id}
+          onClose={() => setStep("view")}
+          onDone={() => props.onChanged(PAY_UI.certificateSaved)}
+        />
+      </LazyPart>
     );
   return (
     <Modal
@@ -809,7 +810,7 @@ function EntryView(props: {
     <>
       <div className="dialog__body pay-entry">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, cur)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, cur)}</span>
           <PaymentPill status={p.status} />
         </div>
         <dl className="inv-facts pay-entry__facts">
@@ -856,18 +857,18 @@ function EntryView(props: {
                 (online ? (
                   <div>
                     <dt>{PAY_COPY.charges}</dt>
-                    <dd className="tnum">{GW.feeAbsorbed(amountText(p.chargesMinor, cur))}</dd>
+                    <dd className="tnum">{GW.feeAbsorbed(moneyText(p.chargesMinor, cur))}</dd>
                   </div>
                 ) : (
                   <div>
                     <dt>{PAY_COPY.charges}</dt>
-                    <dd className="tnum">{amountText(p.chargesMinor, cur)}</dd>
+                    <dd className="tnum">{moneyText(p.chargesMinor, cur)}</dd>
                   </div>
                 ))}
               {p.inrReceivedMinor !== null && (
                 <div>
                   <dt>{PAY_UI.inrReceived}</dt>
-                  <dd className="tnum">{amountText(p.inrReceivedMinor, "INR")}</dd>
+                  <dd className="tnum">{moneyText(p.inrReceivedMinor, "INR")}</dd>
                 </div>
               )}
             </>
@@ -1088,7 +1089,7 @@ function PutOn(props: {
                 {r.number ?? (r.type ? typeLabel(r.type as never) : "…")}
               </Link>
               <span className="pay-lines__meta">{r.kind === "release" ? PAY_UI.movedToCredit : ""}</span>
-              <span className="tnum">{amountText(r.amountMinor, props.currency)}</span>
+              <span className="tnum">{moneyText(r.amountMinor, props.currency)}</span>
             </li>
           ))}
         </ul>
@@ -1109,7 +1110,12 @@ function PutOn(props: {
  * lists didn't return is read by id: a row prefilled with the amount asked, or a refused row with its reason that blocks Confirm until the Owner clears it. A
  * failed read is the failed-load state with "Try again", and Confirm stays disabled.
  */
-function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: (t: string) => void }) {
+function ConfirmStep(props: {
+  payment: PaymentView;
+  onBack: () => void;
+  /** admin-10 L10 (07-ZW S18): the short toast, and the RA-41 line apart (the list keeps it on screen beside the payment). */
+  onDone: (t: string, note?: string) => void;
+}) {
   const p = props.payment;
   const cur = p.currency;
   const load = useLoad(() => confirmDocsOf(p), `${p.id}:${p.recordedAt}`);
@@ -1175,10 +1181,11 @@ function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: 
       );
       const w = r.warnings[0];
       // second review, M1: the RA-41 line (S34) when the confirmed credit may be an advance
+      // 07-ZW S18: the toast stays short ("Payment confirmed.", with line 10's month warning when it applies); the RA-41 line goes to the list's notice
+      const note = ra41ConfirmLine(r.ra41);
       props.onDone(
-        [PAY_UI.confirmed, w ? earlierMonthLine(w.month) : "", ra41ConfirmLine(r.ra41)]
-          .filter(Boolean)
-          .join(" "),
+        [PAY_UI.confirmed, w ? earlierMonthLine(w.month) : ""].filter(Boolean).join(" "),
+        note || undefined,
       );
     } catch (e) {
       if (code.refused(e)) return;
@@ -1221,7 +1228,7 @@ function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: 
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, cur)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, cur)}</span>
           <span className="pay-lines__meta">
             {p.clientName} · {day(p.receivedOn)} · <span className="docno">{p.reference}</span>
           </span>
@@ -1339,7 +1346,7 @@ function ReasonStep(props: {
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, p.currency)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, p.currency)}</span>
           <span className="pay-lines__meta">
             {p.clientName} · {day(p.receivedOn)}
           </span>

@@ -873,7 +873,7 @@ export type DashboardTiles = {
   /** The offers out and still acceptable, before tax, by currency (M4.3, ADM-DASH-01). */
   pipelineValue?: { asOf: string; byCurrency: { currency: Currency; count: number; taxableMinor: number }[] };
   /** M5.5b (LD80): the finance tiles (Owner, Accountant). Before M5.5b the API sent `{available: false}`. */
-  finance?: FinanceTile | { available: false; arrivesWith?: unknown };
+  finance?: FinanceTile;
   /** FX-3 (A3 10): Planned projects count too. */
   projects?: { planned: number; active: number; onHold: number };
   milestones?: {
@@ -1009,23 +1009,19 @@ export type FinanceTile = {
       }
     | { available: false; reason: string };
   /** M6.1 (07-ZH line 16 "Collected this month"): confirmed payments this IST month and this FY, by currency. */
-  collected:
-    | {
-        available: true;
-        month: { currency: Currency; collectedMinor: number; count: number }[];
-        fy: { currency: Currency; collectedMinor: number; count: number }[];
-        /** M7.3 (C5 (b)) */
-        previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
-        change?: { currency: Currency; collectedMinor: number }[];
-      }
-    | { available: false; arrivesWith: string };
+  collected: {
+    available: true;
+    month: { currency: Currency; collectedMinor: number; count: number }[];
+    fy: { currency: Currency; collectedMinor: number; count: number }[];
+    /** M7.3 (C5 (b)) */
+    previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
+    change?: { currency: Currency; collectedMinor: number }[];
+  };
   /** M6.1 (07-ZH line 16 "Payments to check"): the Owner's count; another role gets `owner_only`. */
   paymentsToVerify:
     | { available: true; count: number }
     | { available: false; arrivesWith?: string; reason?: string };
 };
-export const isFinanceTile = (t: DashboardTiles["finance"]): t is FinanceTile =>
-  t !== undefined && "invoiced" in t;
 
 /** One line of a statement (M5.5b): core `StatementEntry`. */
 export type StatementEntryView = {
@@ -1168,12 +1164,12 @@ export function noteUnauthenticated(status: number, code: string) {
 }
 
 /**
- * admin-10 C3: whether a sign-out request ended the session in this browser. Yes when the server answered ok, 401 (no session left) or 429 (the
- * sign-out limiter still clears the cookie, M6–M7 audit); no when the request never arrived (network) or the server failed (5xx) or refused it (403):
- * the session and its cookie are still good, so the screen must not say it ended.
+ * admin-10 C3 (early check item 1): whether a sign-out request ended the session in this browser. Yes when the server answered ok or 401 (no session left).
+ * Anything else keeps the session and its cookie: the request never arrived (network), the server failed (5xx) or refused it (403), or Cloudflare's zone rule
+ * answered 429 at the edge (`/auth/logout` is a public row with no limiter of ours, so a 429 never came from the Worker and revoked nothing). The screen must
+ * not say it ended.
  */
-export const signOutEnded = (e: unknown) =>
-  e instanceof RequestError && (e.status === 401 || e.status === 429);
+export const signOutEnded = (e: unknown) => e instanceof RequestError && e.status === 401;
 
 /** A new session never carries a step-up (the server sets none at sign-in): an earlier session's expiry is dropped (admin-10 C9). */
 const freshSession = <T>(r: T): T => {
@@ -1191,6 +1187,12 @@ export async function ensureStepUp(): Promise<boolean> {
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** `raw`: a binary body sent as it is (`application/octet-stream`; the signature image), instead of JSON. */
 type Options = { method?: Method; body?: unknown; raw?: Blob; signedIn?: boolean };
+
+/**
+ * admin-10 C10: only a request that got no answer at all is "offline". A loader's own exception (a TypeError from an answer of an unexpected shape) or any
+ * server answer is "This didn't load", never "Check your connection".
+ */
+export const isOffline = (e: unknown): boolean => e instanceof RequestError && e.code === "network";
 
 /** No answer at all (the fetch itself failed): the only case that reads as offline. */
 export const NETWORK = "Couldn't reach the server. Check your connection and try again.";
@@ -1271,6 +1273,17 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
     break;
   }
   if (res.ok) return data;
+  const error = requestErrorOf(res.status, data);
+  if (signedIn) noteUnauthenticated(res.status, error.code);
+  throw error;
+}
+
+/**
+ * The error an answer that isn't 2xx carries, with every detail the screens read (admin-10 C23: one parser for `send` and the XHR uploads, so an upload's
+ * refusal keeps `fields` and `extra.details`: `retryAfterS`, `reason`, …). The server answered, so it is never "offline".
+ */
+export function requestErrorOf(status: number, raw: unknown): RequestError {
+  const data = (typeof raw === "object" && raw !== null ? raw : {}) as ApiErrorBody;
   // The server answered, so this is never "offline" (final sweep A15): `answerError`.
   const e = answerError(data);
   // The worker's `error.details` (`err(..., details)`): `advance_lut_missing` sends `{ fy }`, `debit_tax_only_invalid` `{ reason }`. The last day of
@@ -1286,7 +1299,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ? { stated, dueDays: details.dueDays }
       : undefined;
   const error = new RequestError(
-    res.status,
+    status,
     e.code,
     e.message,
     data.request_id ?? null,
@@ -1320,8 +1333,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ...(Array.isArray(data.reasons) ? { reasons: strings(data.reasons) } : {}),
     },
   );
-  if (signedIn) noteUnauthenticated(res.status, e.code);
-  throw error;
+  return error;
 }
 
 /** M6.1: the payment routes' `error.details` keys the screens read (string or number values only; nothing else is copied). */
@@ -1449,6 +1461,15 @@ export const api = {
     }).then(freshSession),
 
   // The signed-in member's own account
+  /** S-M2: the member's own stored salt and Argon2id parameters (the current password is hashed with them). 409 `password_not_set` during a reset. */
+  passwordParams: () =>
+    request<{ salt: string; params: ArgonParams; newParams: ArgonParams }>("/auth/password"),
+  /**
+   * S-M2: change one's own password (client hashes only; `lib/password-change.ts` makes the body). Needs a step-up (the shared dialog asks for the code).
+   * Codes: `current_password_wrong` (400, never 401), `same_password` (400), `locked` (429, `details.retryAfterS`), `password_not_set` (409),
+   * `stale_version` (409).
+   */
+  changePassword: (body: PasswordChangeBody) => request<{ ok: true }>("/auth/password", { body }),
   me: () =>
     request<Me>("/auth/me").then((r) => {
       noteStepUp(r.stepUpUntil);
@@ -1756,10 +1777,10 @@ export function uploadFile(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4)
-      const e = answerError(data);
+      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4); admin-10 C23: with its details
+      const e = requestErrorOf(xhr.status, data);
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -1882,6 +1903,14 @@ export const catalogueApi = {
     request<{ ok: true; id: string; version: number }>("/templates", { body }),
   snapshots: () => request<{ snapshots: SnapshotRow[] }>("/catalogue/snapshots"),
   publish: () => request<PublishResult>("/catalogue/publish", { body: {} }),
+};
+
+/** S-M2: the body of POST /auth/password (every value a client hash or a salt; never a password). */
+export type PasswordChangeBody = {
+  currentHash: string;
+  newHashCurrentSalt: string;
+  newSalt: string;
+  newHash: string;
 };
 
 /** A message to show for any failure: the server's own words, or a plain network message. */
@@ -2571,9 +2600,9 @@ export function uploadPaymentDoc(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -2651,9 +2680,9 @@ export function uploadSignedDeed(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
       noteUnauthenticated(xhr.status, e.code);
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));

@@ -20,22 +20,14 @@ import {
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { FormField } from "../../components/form.tsx";
-import {
-  Alert,
-  Calendar,
-  CreditCard,
-  FileText,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Wallet,
-} from "../../components/icons.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
+import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { extensionLetterFailed, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
+import { extensionLetterFailed, PANEL_STALE_LINE, PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import {
   GW_UI,
@@ -48,13 +40,14 @@ import {
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import {
-  amountText,
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
   isStaleVersion,
   MODE_LABELS,
+  moneyText,
   moveExcessLine,
   PAY_COPY,
   PAY_ERRORS,
@@ -81,11 +74,13 @@ import {
   useDocReview,
 } from "./gateway-parts.tsx";
 import { day, EarlierMonthWarning, FilePick, PaymentPill, useCodeSlot, useDialogState } from "./parts.tsx";
-import { ProofDialog } from "./proof-form.tsx";
-import { RecordPaymentDialog } from "./record-dialog.tsx";
 import { ReductionDialog, Reductions } from "./reductions.tsx";
-import { RefundDialog } from "./refund-dialog.tsx";
 import { PaCbNotice, Ra41Notice, ReceiptCell, RefundRows } from "./refund-parts.tsx";
+
+// admin-10 b3 (NFR-3): the panel's big dialogs load when they are first opened
+const ProofDialog = lazyNamed(() => import("./proof-form.tsx"), "ProofDialog");
+const RecordPaymentDialog = lazyNamed(() => import("./record-dialog.tsx"), "RecordPaymentDialog");
+const RefundDialog = lazyNamed(() => import("./refund-dialog.tsx"), "RefundDialog");
 
 type Panel = InvoicePaymentsPanel & PanelM65;
 type Dialog =
@@ -106,7 +101,7 @@ const PAYABLE: readonly string[] = PAYABLE_TYPES;
 /** 07-V §5's title (approved), kept here so the panel doesn't load the reports' words. */
 const REALISATION_TITLE = "Export realisation";
 
-export const paymentHref = (id: string) => `/payments/${encodeURIComponent(id)}`;
+export { paymentHref };
 
 /** The panel, for an issued tax invoice, export invoice or debit note (and a proforma's waiting entries). Reloads the invoice after every change. */
 export function PaymentsPanel(props: {
@@ -144,23 +139,15 @@ export function PaymentsPanel(props: {
         </div>
       </section>
     );
+  // admin-10 D17: a 404 (the invoice has no panel for this role or type) draws nothing, never an empty "Payments" heading; any other failure is the shared
+  // failed state (it says "offline" only when the request got no answer).
   if (panel.state === "failed")
-    return (
+    return panel.error instanceof RequestError && panel.error.status === 404 ? null : (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h">
         <h2 id="pay-h" className="lead-panel__title">
           {PAY_COPY.heading}
         </h2>
-        {panel.error instanceof RequestError && panel.error.status === 404 ? null : (
-          <>
-            <p className="panel-empty" role="alert">
-              <RefreshCw size={20} />
-              <span>This didn't load. Try again in a moment.</span>
-            </p>
-            <button type="button" className="btn btn--text panel-link" onClick={() => panel.reload()}>
-              Try again
-            </button>
-          </>
-        )}
+        <LoadFailed error={panel.error} onRetry={() => panel.reload()} headingLevel={3} />
       </section>
     );
   const p = panel.data;
@@ -280,30 +267,30 @@ function LedgerPanel(props: {
       <dl className="pay-figures">
         <div className="pay-figures__row">
           <dt>{INV_COPY.colTotal}</dt>
-          <dd>{amountText(p.totalMinor, cur)}</dd>
+          <dd>{moneyText(p.totalMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row">
           <dt>{PAY_COPY.paid}</dt>
-          <dd>{amountText(p.paidMinor, cur)}</dd>
+          <dd>{moneyText(p.paidMinor, cur)}</dd>
         </div>
         {(p.tdsMinor > 0 || cur === "INR") && (
           <div className="pay-figures__row">
             <dt>{PAY_COPY.tds}</dt>
-            <dd>{amountText(p.tdsMinor, cur)}</dd>
+            <dd>{moneyText(p.tdsMinor, cur)}</dd>
           </div>
         )}
         <div className="pay-figures__row">
           <dt>{PAY_COPY.credited}</dt>
-          <dd>{amountText(p.creditedMinor, cur)}</dd>
+          <dd>{moneyText(p.creditedMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row pay-figures__total">
           <dt>{PAY_COPY.balance}</dt>
-          <dd>{amountText(p.balanceMinor, cur)}</dd>
+          <dd>{moneyText(p.balanceMinor, cur)}</dd>
         </div>
         {p.excessMinor > 0 && (
           <div className="pay-figures__row pay-figures__excess">
             <dt>{PAY_COPY.excess}</dt>
-            <dd>{amountText(p.excessMinor, cur)}</dd>
+            <dd>{moneyText(p.excessMinor, cur)}</dd>
           </div>
         )}
       </dl>
@@ -317,7 +304,7 @@ function LedgerPanel(props: {
           {credit > 0 && (
             <p className="pay-credit__held">
               <Wallet size={16} />
-              <span>{creditHeldLine(amountText(credit, cur))}</span>
+              <span>{creditHeldLine(moneyText(credit, cur))}</span>
             </p>
           )}
           <div className="pay-credit__actions">
@@ -389,21 +376,23 @@ function LedgerPanel(props: {
         />
       )}
       {dialog === "refund" && (
-        <RefundDialog
-          mode="refund"
-          payments={refundable}
-          document={{
-            id: v.id,
-            number: v.number,
-            type: v.type,
-            updatedAt: p.updatedAt,
-            excessMinor: p.excessMinor,
-          }}
-          clientOverseas={v.client.gstStatus === "overseas"}
-          onCreditNote={props.onCreditNote}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <RefundDialog
+            mode="refund"
+            payments={refundable}
+            document={{
+              id: v.id,
+              number: v.number,
+              type: v.type,
+              updatedAt: p.updatedAt,
+              excessMinor: p.excessMinor,
+            }}
+            clientOverseas={v.client.gstStatus === "overseas"}
+            onCreditNote={props.onCreditNote}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog === "reduce" && (
         <ReductionDialog
@@ -418,18 +407,20 @@ function LedgerPanel(props: {
       )}
 
       {(dialog === "record" || dialog === "tds") && (
-        <RecordPaymentDialog
-          open
-          kind={dialog === "tds" ? "tds" : "payment"}
-          role={role}
-          client={client}
-          from={from}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setDialog(null);
-            props.onChanged();
-          }}
-        />
+        <LazyPart fallback={null}>
+          <RecordPaymentDialog
+            open
+            kind={dialog === "tds" ? "tds" : "payment"}
+            role={role}
+            client={client}
+            from={from}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setDialog(null);
+              props.onChanged();
+            }}
+          />
+        </LazyPart>
       )}
       {dialog === "credit" && (
         <CreditDialog
@@ -467,15 +458,17 @@ function LedgerPanel(props: {
         />
       )}
       {dialog && typeof dialog === "object" && "proof" in dialog && (
-        <ProofDialog
-          payment={{
-            id: dialog.proof,
-            currency: p.currency,
-            provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
-          }}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <ProofDialog
+            payment={{
+              id: dialog.proof,
+              currency: p.currency,
+              provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
+            }}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog && typeof dialog === "object" && "certificate" in dialog && (
         <CertificateDialog
@@ -606,9 +599,9 @@ function Entries(props: {
                 )}
               </td>
               <td className="num tnum" data-label={PAY_UI.colAmount}>
-                {amountText(r.heldMinor, r.currency)}
+                {moneyText(r.heldMinor, r.currency)}
                 {r.heldMinor !== r.amountMinor && (
-                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${amountText(r.amountMinor, r.currency)}`}</span>
+                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${moneyText(r.amountMinor, r.currency)}`}</span>
                 )}
               </td>
               <td data-label={PAY_UI.colStatus}>
@@ -678,12 +671,12 @@ function Waiting({ rows, role }: { rows: Panel["pending"]; role: Role }) {
                 {[w.mode ? MODE_LABELS[w.mode] : PAY_UI.kindTds, w.reference].filter(Boolean).join(" · ")}
               </span>
             </span>
-            <span className="tnum pay-waiting__amount">{amountText(w.askedMinor, w.currency)}</span>
+            <span className="tnum pay-waiting__amount">{moneyText(w.askedMinor, w.currency)}</span>
             <PaymentPill status="pending_verification" />
             {owner && (
               <Link to={paymentHref(w.paymentId)} className="btn btn--secondary pay-waiting__go">
                 {PAY_COPY.confirm}
-                <span className="visually-hidden">{` ${day(w.receivedOn)} ${amountText(w.askedMinor, w.currency)}`}</span>
+                <span className="visually-hidden">{` ${day(w.receivedOn)} ${moneyText(w.askedMinor, w.currency)}`}</span>
               </Link>
             )}
           </li>
@@ -742,6 +735,9 @@ function ProformaPayments(props: {
             const state = online ? proformaOnlineOf(online, review.items) : null;
             const isBlocked = state === "blocked";
             const unmatched = state === "unmatched";
+            // early check item 4: matched, but another item is open for it: "Paid online" with that item's reason
+            const inReview = state === "in_review";
+            const reasons = inReview ? review.items.filter((i) => i.payment_id === w.paymentId) : [];
             // M6.3 staging fixes, review M3: money above the proforma's balance can't be confirmed by issuing (the advance would refuse it), so no action
             // is offered; an online payment waits for a refund and its line stands where the action would; a Staff entry is rejected on its own page
             const over = w.waitsRefund === true;
@@ -756,7 +752,7 @@ function ProformaPayments(props: {
                     <>
                       <span className="pay-online__what">
                         <CreditCard size={16} />
-                        {refund
+                        {refund || inReview
                           ? GW_UI.paidOnline
                           : unmatched
                             ? PROFORMA_ONLINE_UNMATCHED.label
@@ -768,6 +764,12 @@ function ProformaPayments(props: {
                       {!refund && unmatched && (
                         <span className="pay-lines__meta">{PROFORMA_ONLINE_UNMATCHED.line}</span>
                       )}
+                      {!refund &&
+                        reasons.map((i) => (
+                          <span key={i.id} className="pay-lines__meta">
+                            {itemReason(i)}
+                          </span>
+                        ))}
                       {/* M6.3 (Q1 A): a card payment's tax invoice is never issued automatically: the Owner issues it with the day's rate (M6.4: PayPal's too) */}
                       {state === "to_follow" &&
                         !refund &&
@@ -782,8 +784,8 @@ function ProformaPayments(props: {
                     </span>
                   )}
                 </span>
-                <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
-                {(!online || isBlocked || unmatched || refund) && (
+                <span className="tnum pay-waiting__amount">{moneyText(w.amountMinor, w.currency)}</span>
+                {(!online || isBlocked || unmatched || inReview || refund) && (
                   <PaymentPill status="pending_verification" />
                 )}
                 {refund ? (
@@ -919,8 +921,10 @@ function AmountDialog(props: {
       await withCode(code.code, () => props.run(m.minor));
     } catch (err) {
       if (code.refused(err)) return;
-      if (isStaleVersion(err)) props.onStale();
-      setFailure(payErrorText(err));
+      if (isStaleVersion(err)) {
+        props.onStale();
+        setFailure(PANEL_STALE_LINE); // 07-ZW S9: the panel has read itself again
+      } else setFailure(payErrorText(err));
       refusal.show();
     } finally {
       setBusy(false);
@@ -991,7 +995,7 @@ function CreditDialog(props: {
   return (
     <AmountDialog
       title={PAY_COPY.useCredit}
-      lede={creditHeldLine(amountText(props.credit, p.currency))}
+      lede={creditHeldLine(moneyText(props.credit, p.currency))}
       extra={<EarlierMonthWarning month={month} />}
       label={PAY_UI.amountToUse}
       initialMinor={most}
@@ -1020,7 +1024,7 @@ function ExcessDialog(props: { panel: Panel; onClose: () => void; onStale: () =>
   return (
     <AmountDialog
       title={PAY_UI.moveExcess}
-      lede={moveExcessLine(amountText(p.releasableMinor, p.currency))}
+      lede={moveExcessLine(moneyText(p.releasableMinor, p.currency))}
       label={PAY_UI.amountToMove}
       initialMinor={p.releasableMinor}
       maxMinor={p.releasableMinor}

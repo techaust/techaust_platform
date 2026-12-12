@@ -11,15 +11,19 @@ import { Modal } from "../../components/dialog.tsx";
 import { KeepDates } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Alert } from "../../components/icons.tsx";
+import { useLoad } from "../../components/states.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
 import { WITHDRAW_COPY } from "../../lib/copy-zf.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
+import { dayText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/format.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import {
   blockerLine,
   blockerTarget,
   INV_COPY,
   INV_ERRORS,
+  ISSUE_SUMMARY,
   invErrorText,
   invMapped,
   issueBody,
@@ -32,10 +36,8 @@ import {
   voidTitle,
   withdrawErrorText,
 } from "../../lib/invoices.ts";
-import type { InvoiceBlocker, InvoiceView } from "../../lib/invoices-api.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
+import { type InvoiceBlocker, type InvoiceView, invoicesApi } from "../../lib/invoices-api.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 
 /** What still stops an issue, one line each, with a link to where it is fixed (07-R §2 "Blockers"). */
 export function BlockerList(props: {
@@ -166,6 +168,12 @@ export function IssueDialog(props: {
   const blocked = v.blockers.length > 0 || !v.typeIssuable;
   const preview = usePreview(v);
   const p = preview ? seriesPreview(preview) : null;
+  // admin-10 S13: the number this issue would take, read when the dialog opens; a failed read is the fallback line (never a guessed number)
+  const next = useLoad(
+    () => (props.open && !blocked ? invoicesApi.nextNumber(v.id) : Promise.resolve(null)),
+    `${v.id}:${props.open}:${blocked}`,
+  );
+  const nextNumber = next.state === "ready" ? (next.data?.number ?? null) : null;
   const inrStep = v.needsInrConfirm === true && !blocked;
 
   function close() {
@@ -223,6 +231,25 @@ export function IssueDialog(props: {
   return (
     <Modal open={props.open} title={issueLabelFor(v.type)} onClose={close} busy={busy}>
       <div className="dialog__body inv-issue">
+        {/* S13 (docs/06 §5.3 ConfirmDialog): the client, the total and the due date, as the invoice shows them */}
+        <dl className="inv-facts">
+          <div>
+            <dt>{ISSUE_SUMMARY.client}</dt>
+            <dd>{v.client.name}</dd>
+          </div>
+          {v.totals && (
+            <div>
+              <dt>{ISSUE_SUMMARY.total}</dt>
+              <dd className="tnum">{moneyText(v.totals.totalMinor, v.currency)}</dd>
+            </div>
+          )}
+          {v.dueDatePreview && (
+            <div>
+              <dt>{ISSUE_SUMMARY.due}</dt>
+              <dd>{dayText(v.dueDatePreview) ?? v.dueDatePreview}</dd>
+            </div>
+          )}
+        </dl>
         {preview && p ? (
           <>
             <SeriesSlot preview={preview} />
@@ -231,7 +258,7 @@ export function IssueDialog(props: {
               {v.type === "proforma" ? (
                 INVT_COPY.proformaIssueStatement
               ) : (
-                <KeepDates text={issueBody(p.text, p.example, props.issueDate)} />
+                <KeepDates text={issueBody(nextNumber, props.issueDate)} />
               )}
             </p>
           </>

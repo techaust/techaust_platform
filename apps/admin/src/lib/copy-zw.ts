@@ -20,6 +20,86 @@ const sentence = (s: string) => {
   return /[.!?]$/.test(t) ? t : `${t}.`;
 };
 
-/** S6 (D8): the FEMA extension saved, but the bank's letter didn't upload. */
+/** S6 (D8; corrected 2026-12-12 17:25 IST to the approved 07-ZH word "recorded"): the FEMA extension recorded, but the bank's letter didn't upload. */
 export const extensionLetterFailed = (reason: string) =>
-  `Extension saved, but the bank's letter didn't upload: ${sentence(reason)} Attach it again from the extension.`;
+  `Extension recorded, but the bank's letter didn't upload: ${sentence(reason)} Attach it again from the extension.`;
+
+/**
+ * S10 (S-L1, early check item 3): a refund recorded as made in the gateway whose id isn't that gateway's shape (400 `provider_refund_id_invalid`). The gateway
+ * named as the admin names it everywhere; PayPal's ids have no prefix.
+ */
+export function refundIdInvalidLine(provider: string): string {
+  if (provider === "paypal")
+    return "That isn't a PayPal refund id. Copy it from the refund in PayPal's dashboard.";
+  const [name, prefix] = provider === "stripe" ? ["Stripe", "re_"] : ["Razorpay", "rfnd_"];
+  return `That isn't a ${name} refund id. Copy it from the refund in ${name}'s dashboard (it starts with ${prefix}).`;
+}
+
+/** S11 (D10): the Record payment client search's result count (a polite status line under the box). */
+export const clientsFoundLine = (n: number): string =>
+  n === 0 ? "No client matches." : n === 1 ? "1 client found" : `${n} clients found`;
+
+/** S9 (D4): a stale save in the Payments panel's dialogs, which read the panel again before this line shows (other screens keep the shared stale line). */
+export const PANEL_STALE_LINE =
+  "Someone else saved this at the same moment. The latest figures are shown now, so check them and try again.";
+
+/** S7 (D20): what Your account › Notifications' unsaved-changes warning says would be lost. */
+export const PREFS_UNSAVED_WHAT = "your notification settings";
+
+/** S14 (live C4, L17): an invite link cut short or mistyped (the server refused its shape; there is no form to check). */
+export const INVITE_LINK_INCOMPLETE =
+  "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.";
+
+/** S15 (live C5, L4): sign-in with an empty field. */
+export const SIGN_IN_EMPTY = {
+  email: "Enter your email address.",
+  password: "Enter your password.",
+} as const;
+
+export type SignInMissing = { email?: string | undefined; password?: string | undefined };
+
+/** L4: the sign-in form's empty fields, in 07-ZW S15's words (the email by its trimmed text; a password of spaces is a password). */
+export function signInMissing(email: string, password: string): SignInMissing {
+  return {
+    ...(email.trim() ? {} : { email: SIGN_IN_EMPTY.email }),
+    ...(password ? {} : { password: SIGN_IN_EMPTY.password }),
+  };
+}
+
+/**
+ * S17 (live C7, L16): an Approvals tab with nothing waiting says what it is empty of ("No discounts waiting for your approval."); a tab name already plural
+ * is used as it is ("No payments …"). `shared`: the one line every tab used, kept when every tab is empty.
+ */
+export function approvalsEmptyLine(tabName: string, everyTabEmpty: boolean, shared: string): string {
+  if (everyTabEmpty) return shared;
+  const lower = tabName.toLowerCase();
+  return `No ${lower.endsWith("s") ? lower : `${lower}s`} waiting for your approval.`;
+}
+
+/** L16: the tab the Approvals page opens on: the first, in the tabs' order, with something waiting; the first tab when none has (or the counts aren't read). */
+export function firstWaitingTab<K extends string>(
+  order: readonly K[],
+  waiting: Partial<Record<K, number>>,
+): K | null {
+  return order.find((k) => (waiting[k] ?? 0) > 0) ?? null;
+}
+
+// ---- S19–S28 (S-M2: Your account › Password), approved 2026-12-12 17:25 IST ----------------------------------------------------------------------------
+
+export const PASSWORD_COPY = {
+  heading: "Password",
+  intro:
+    "Changing your password signs you out on every other device. You'll confirm it with a code from your authenticator.",
+  current: "Current password",
+  next: "New password",
+  confirm: "Type the new password again",
+  button: "Change password",
+  busy: "Changing your password…",
+  mismatch: "The two new passwords don't match.",
+  same: "Choose a password you haven't used here before.",
+  wrongCurrent: "That isn't your current password.",
+  locked: (wait: string) =>
+    `Too many wrong passwords. Your account is locked for ${wait}; try again after that.`,
+  changed: "Password changed. You're still signed in here; every other device has been signed out.",
+  notSet: "Your password can't be changed until the owner finishes resetting your account.",
+} as const;

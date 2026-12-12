@@ -10,7 +10,7 @@ import { Search } from "../../components/icons.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
-import { CATEGORY_LABELS } from "../../lib/catalogue.ts";
+import { CATEGORY_LABELS } from "../../lib/catalogue-labels.ts";
 import {
   chooseDefaultLines,
   DOC_COPY,

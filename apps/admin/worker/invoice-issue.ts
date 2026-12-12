@@ -23,8 +23,9 @@ import {
   issueFyOf,
   ledgerStatusOf,
 } from "@techaust/core/invoices";
-import { maxNumber, sqlPrintfPattern } from "@techaust/core/numbering";
+import { formatDocumentNumber, maxNumber, sqlPrintfPattern } from "@techaust/core/numbering";
 import { decide } from "@techaust/core/permissions";
+import { resolveSetting } from "@techaust/core/settings";
 import { deedDraftStatements } from "@techaust/db/deeds";
 import { headerExtrasJson, invoiceSealOf, type TermsRef } from "@techaust/db/documents";
 import { invoiceIssueStatements } from "@techaust/db/issue";
@@ -621,7 +622,55 @@ async function expireApproval(c: Ctx, approvalId: string, documentId: string) {
 
 // ---- the routes ------------------------------------------------------------------------------------------------------------------------------------
 
+/**
+ * admin-10 S13 (L12): the number the next issue of this draft would take, read-only for the Issue dialog's summary: the draft's series and today's IST FY,
+ * the counter's next value (a series not used this FY starts at 1, as the issue batch does). Null whenever it can't be read with certainty (not a draft, a
+ * type that isn't numbered, settings that don't format, a counter past the format's last number): the dialog then says the next number without it. Nothing
+ * is reserved; another issue first takes it (the dialog says so).
+ */
+export function nextNumberOf(
+  doc: { type: string; status: string; frozen_at: number | null } | undefined,
+  numberingJson: string | null | undefined,
+  counters: readonly { series: string; next_no: number }[],
+  now: number,
+): string | null {
+  if (doc?.status !== "draft" || doc.frozen_at !== null || !isInvoiceIssuableType(doc.type)) return null;
+  try {
+    const numbering = resolveSetting("numbering", numberingJson ? JSON.parse(numberingJson) : undefined);
+    const series = INVOICE_SERIES_OF[doc.type as InvoiceFlowType];
+    const format = numbering[series];
+    const n = counters.find((c) => c.series === series)?.next_no ?? 1;
+    if (!Number.isSafeInteger(n) || n < 1 || n > maxNumber(format)) return null;
+    return formatDocumentNumber(format, fyOf(now), n);
+  } catch {
+    return null;
+  }
+}
+
 export const invoiceIssue = new Hono<AppEnv>()
+  // admin-10 S13: the next number, read-only (one batch: the draft, the numbering setting, this FY's counters)
+  .get("/:id/next-number", param(idParam), async (c) => {
+    const { id } = c.req.valid("param");
+    const now = Date.now();
+    const db = c.env.DB;
+    const [docR, setR, cntR] = await db.batch([
+      db.prepare("SELECT type, status, frozen_at FROM documents WHERE id = ?1").bind(id),
+      db.prepare("SELECT value FROM settings WHERE key = 'numbering'"),
+      db.prepare("SELECT series, next_no FROM doc_counters WHERE fy = ?1").bind(issueFyOf(now)),
+    ]);
+    const doc = docR?.results[0] as { type: string; status: string; frozen_at: number | null } | undefined;
+    if (!doc) return err(c, NOT_FOUND, 404);
+    const numbering = (setR?.results[0] as { value: string } | undefined)?.value ?? null;
+    return c.json({
+      number: nextNumberOf(
+        doc,
+        numbering,
+        (cntR?.results ?? []) as { series: string; next_no: number }[],
+        now,
+      ),
+    });
+  })
+
   // The Owner issues (the guard has already asked for a fresh code); a Staff member's issue is a request (403 `approval_required`).
   .post("/:id/issue", param(idParam), body(issueBody), async (c) => {
     const { id } = c.req.valid("param");

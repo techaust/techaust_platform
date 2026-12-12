@@ -13,21 +13,14 @@ import { FormField } from "../../components/form.tsx";
 import { Wallet } from "../../components/icons.tsx";
 import { KeysetFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
-import {
-  answerGuard,
-  keysetFootLine,
-  readPastEmptyPages,
-  showsEmpty,
-  stalledAt,
-} from "../../lib/keyset-pages.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { readPastEmptyPages } from "../../lib/keyset-pages.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import { type CreditHeldRow, periodsFrom, refundsApi } from "../../lib/refunds-api.ts";
 import { day } from "./parts.tsx";
 
 export function CreditHeldTab(_props: { role: Role }) {
-  const toast = useToast();
   const [period, setPeriod] = useState<string | undefined>(undefined);
   // M6–M7 audit AU32: a page of the bounded scan can hold no row and still name a next one: read on by itself (with the line), never stop there.
   const [checking, setChecking] = useState(false);
@@ -46,28 +39,19 @@ export function CreditHeldTab(_props: { role: Role }) {
       setChecking(false);
     }
   }, period ?? "");
-  const [more, setMore] = useState<CreditHeldRow[]>([]);
-  const [next, setNext] = useState<string | null | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  // AU50: the last "Show more" stopped at the page limit with nothing found (null: no "Show more" yet, the first read decides)
-  const [moreStalled, setMoreStalled] = useState<boolean | null>(null);
-  // admin-10 C6 (RA-41: one period's figures): another period starts the list again, and a "Show more" still running for the old one is dropped, so rows
-  // of the previous period are never added to the one now chosen.
-  const [guard] = useState(answerGuard);
-  const [seen, setSeen] = useState(period);
-  if (seen !== period) {
-    setSeen(period);
-    guard.reset();
-    setMore([]);
-    setNext(undefined);
-    setMoreStalled(null);
-    setLoading(false);
-    setChecking(false);
-  }
-  const rows = [...(list.data?.items ?? []), ...more];
-  const cursor = next === undefined ? (list.data?.next ?? null) : next;
+  // admin-10 C6, C16–C18 (RA-41: one period's figures): the shared pager. Another period starts the list again and a "Show more" still running for the old
+  // one is dropped, so rows of the previous period are never added to the one now chosen; one press at a time; a failure on the foot's line.
+  const pager = useShowMore({
+    key: period ?? "",
+    first: list.data,
+    load: (c) => refundsApi.creditHeld({ ...(list.data ? { period: list.data.period } : {}), cursor: c }),
+    idOf: (r: CreditHeldRow) => r.paymentId,
+    errorText: payErrorText,
+    readOn: true,
+    firstChecking: checking,
+  });
+  const rows = pager.rows;
   const shown = list.data?.period;
-  const stalled = moreStalled ?? stalledAt(list.data);
   // the picker's periods start from the latest ended one the server named first (picking an older one keeps them all)
   const [base, setBase] = useState<{ period: string; frequency: "monthly" | "quarterly" } | null>(null);
   useEffect(() => {
@@ -75,33 +59,10 @@ export function CreditHeldTab(_props: { role: Role }) {
   }, [base, list.data]);
   const options = base ? periodsFrom(base.period, base.frequency) : [];
 
-  async function showMore() {
+  function showMore() {
     // the page on screen must be the chosen period's (a period just picked shows the old one until its first page arrives)
-    if (!cursor || !shown || loading || list.state !== "ready" || (period !== undefined && shown !== period))
-      return;
-    const ticket = guard.ask();
-    setLoading(true);
-    try {
-      const r = await readPastEmptyPages(
-        (c) => refundsApi.creditHeld({ period: shown, cursor: c as string }),
-        cursor,
-        {
-          onEmpty: () => guard.fresh(ticket) && setChecking(true),
-        },
-      );
-      if (!guard.fresh(ticket)) return;
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.paymentId === x.paymentId))]);
-      // AU32: the server's `next` whatever the page held (an empty page is not the end)
-      setNext(r.next);
-      setMoreStalled(stalledAt(r));
-    } catch (e) {
-      if (guard.fresh(ticket)) toast("error", payErrorText(e));
-    } finally {
-      if (guard.fresh(ticket)) {
-        setLoading(false);
-        setChecking(false);
-      }
-    }
+    if (!shown || list.state !== "ready" || (period !== undefined && shown !== period)) return;
+    pager.showMore();
   }
 
   const columns: Column<CreditHeldRow>[] = [
@@ -142,7 +103,7 @@ export function CreditHeldTab(_props: { role: Role }) {
       key: "credit",
       header: ZO_UI.creditHeldColCredit,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.creditMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.creditMinor, r.currency)}</span>,
     },
   ];
 
@@ -153,16 +114,7 @@ export function CreditHeldTab(_props: { role: Role }) {
         <div className="rf-tab__period">
           <FormField id="ch-period" label={ZO_UI.creditHeldPeriod}>
             {(a) => (
-              <select
-                {...a}
-                value={period ?? shown}
-                onChange={(e) => {
-                  setMore([]);
-                  setNext(undefined);
-                  setMoreStalled(null);
-                  setPeriod(e.target.value);
-                }}
-              >
+              <select {...a} value={period ?? shown} onChange={(e) => setPeriod(e.target.value)}>
                 {options.map((o) => (
                   <option key={o} value={o}>
                     {periodText(o)}
@@ -175,7 +127,7 @@ export function CreditHeldTab(_props: { role: Role }) {
       )}
       {list.state === "failed" ? (
         <LoadFailed error={list.error} onRetry={() => list.reload()} />
-      ) : rows.length === 0 && stalled && list.state === "ready" ? null : (
+      ) : pager.nothingYet && list.state === "ready" ? null : (
         <div className="clients-table pay-table rf-tab__table">
           <DataTable
             caption={ZO_UI.creditHeldTab}
@@ -186,7 +138,7 @@ export function CreditHeldTab(_props: { role: Role }) {
             skeletonRows={4}
             empty={
               // AU32: only when no next page is left; otherwise the table stays with "Show more" below
-              showsEmpty(rows.length, cursor) ? (
+              pager.empty ? (
                 <EmptyState icon={<Wallet />} title={ZO_UI.creditHeldEmpty.replace(/\.$/, "")}>
                   {null}
                 </EmptyState>
@@ -197,11 +149,12 @@ export function CreditHeldTab(_props: { role: Role }) {
       )}
       {/* AU32, AU50: "Show more" with its live line; with nothing found and pages left, the line stands where the list would be */}
       <KeysetFoot
-        cursor={cursor}
-        loading={loading}
-        line={keysetFootLine(checking, stalled)}
+        cursor={pager.next}
+        loading={pager.loading}
+        line={pager.line}
         moreLabel={ZO_UI.loadMore}
-        onMore={() => void showMore()}
+        onMore={showMore}
+        failed={pager.error !== null}
       />
     </div>
   );

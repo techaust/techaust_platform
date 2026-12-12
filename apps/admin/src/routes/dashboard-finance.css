@@ -14,8 +14,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fin-tile--invoiced,
-  .fin-arrives {
+  .fin-tile--invoiced {
     grid-column: 1 / -1;
   }
 }
@@ -227,17 +226,6 @@
 
 .fin-counts > div[data-stage="danger"] dt {
   color: var(--color-danger);
-}
-
-.fin-arrives {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-}
-
-.dash__finance > .fin-arrives {
-  order: 1;
 }
 
 /* ---------- M7.3: dashboard v2 ---------- */

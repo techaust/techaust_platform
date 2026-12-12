@@ -9,6 +9,11 @@ import {
   CHECKING_OLDER_LINE,
   EMPTY_PAGE_LIMIT,
   keysetFootLine,
+  MORE_START,
+  type MoreState,
+  mergeRows,
+  moreCursor,
+  morePager,
   NO_MORE_FOUND_LINE,
   readPastEmptyPages,
   showsEmpty,
@@ -102,15 +107,13 @@ describe("AU32: both screens read past empty pages and keep the server's next", 
     ["reconciliation.tsx", reconciliationSource],
   ] as const)
     it(name, () => {
+      // the first page reads on itself; "Show more" goes through the shared pager with `readOn` (morePager keeps the server's `next`, tested below)
       expect(src).toContain("readPastEmptyPages(");
-      expect(src).toContain("showsEmpty(");
+      expect(src).toMatch(/useShowMore\(\{[\s\S]{0,400}readOn: true,/);
       // AU50: the foot's one live line (checking, or nothing found in the pages read) through the shared foot
-      expect(src).toContain("keysetFootLine(");
-      expect(src).toContain("stalledAt(");
       expect(src).toContain("<KeysetFoot");
       // the old stop: an empty page ended the list
       expect(src).not.toMatch(/items\.length > 0 \? r\.next : null/);
-      expect(src).toMatch(/setNext\(r\.next\)/);
     });
 });
 
@@ -149,15 +152,100 @@ describe('admin-10 C6: a "Show more" answer from before a reset is dropped [ADM-
     expect(list).toEqual(["B-1"]);
   });
 
-  it("both screens take a ticket, drop a stale answer, and reset the guard with the list", () => {
-    for (const [name, src] of [
-      ["credit held", creditHeldSource],
-      ["reconciliation", reconciliationSource],
-    ] as const) {
-      expect(src, name).toContain("const [guard] = useState(answerGuard);");
-      expect(src, name).toContain("const ticket = guard.ask();");
-      expect(src, name).toContain("if (!guard.fresh(ticket)) return;");
-      expect(src, name).toMatch(/setSeen\([a-z]+\);\n\s+guard\.reset\(\);/);
-    }
+  it("both screens page through the shared pager, keyed on the list (a new key resets it and drops the old answer: morePager, tested below)", () => {
+    expect(creditHeldSource).toMatch(/useShowMore\(\{\s*key: period \?\? "",/);
+    expect(reconciliationSource).toMatch(/useShowMore\(\{\s*key,/);
+  });
+});
+
+describe("admin-10 C16–C18: the one Show more pager [ADM-G-03]", () => {
+  type Row = { id: string };
+  const rows = (...ids: string[]) => ids.map((id) => ({ id }));
+  const harness = (load: (c: string) => Promise<{ items: Row[]; next: string | null }>, readOn = false) => {
+    let s: MoreState<Row> = MORE_START;
+    const sets: MoreState<Row>[] = [];
+    const p = morePager<Row>({
+      get: () => s,
+      set: (n) => {
+        s = n;
+        sets.push(n);
+      },
+      load,
+      readOn,
+    });
+    return { p, state: () => s, sets };
+  };
+
+  it("appends a page, keeps the server's next, and is busy while it reads", async () => {
+    const h = harness(async () => ({ items: rows("b", "c"), next: "n2" }));
+    const done = h.p.more("n1");
+    expect(h.state().loading).toBe(true);
+    await done;
+    expect(h.state()).toMatchObject({ more: rows("b", "c"), next: "n2", loading: false, error: null });
+  });
+
+  it("C16: a second press while one runs is ignored (no page twice)", async () => {
+    const asked: string[] = [];
+    let release: () => void = () => undefined;
+    const h = harness(
+      (c) =>
+        new Promise((r) => {
+          asked.push(c);
+          release = () => r({ items: rows("b"), next: null });
+        }),
+    );
+    const one = h.p.more("n1");
+    await h.p.more("n1");
+    release();
+    await one;
+    expect(asked).toEqual(["n1"]);
+    expect(h.state().more).toEqual(rows("b"));
+  });
+
+  it("C17: a failure is kept for the inline line, the cursor stays, and the next press tries again", async () => {
+    let fail = true;
+    const h = harness(async () => {
+      if (fail) throw new Error("offline");
+      return { items: rows("b"), next: null };
+    });
+    await h.p.more("n1");
+    expect(h.state()).toMatchObject({ loading: false, next: undefined });
+    expect((h.state().error as Error).message).toBe("offline");
+    fail = false;
+    await h.p.more("n1");
+    expect(h.state()).toMatchObject({ more: rows("b"), next: null, error: null });
+  });
+
+  it("C6: an answer for a list that started again is dropped", async () => {
+    let release: () => void = () => undefined;
+    const h = harness(
+      () =>
+        new Promise((r) => {
+          release = () => r({ items: rows("old"), next: "x" });
+        }),
+    );
+    const running = h.p.more("n1");
+    h.p.reset();
+    release();
+    await running;
+    expect(h.state()).toEqual(MORE_START);
+  });
+
+  it("a bounded list reads on past empty pages", async () => {
+    const pages: Record<string, { items: Row[]; next: string | null }> = {
+      n1: { items: [], next: "n2" },
+      n2: { items: rows("z"), next: null },
+    };
+    const h = harness(async (c) => pages[c] as { items: Row[]; next: string | null }, true);
+    await h.p.more("n1");
+    expect(h.sets.some((s) => s.checking)).toBe(true);
+    expect(h.state()).toMatchObject({ more: rows("z"), next: null, checking: false, stalled: false });
+  });
+
+  it("rows are each shown once, and the cursor is the last page's, else the first page's", () => {
+    expect(mergeRows(rows("a", "b"), rows("b", "c"), (x) => x.id)).toEqual(rows("a", "b", "c"));
+    expect(moreCursor({ next: undefined }, "f1")).toBe("f1");
+    expect(moreCursor({ next: null }, "f1")).toBeNull();
+    expect(moreCursor({ next: "m2" }, "f1")).toBe("m2");
   });
 });

@@ -10,11 +10,13 @@ import { api, type NoteView, type NoteVisibility, RequestError, type VaultScope 
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { When } from "../../components/display.tsx";
 import { FolderKanban, Pencil, Trash } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { Markdown } from "../../components/markdown.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { LoadFailed, StaleNotice, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice, SkeletonRows } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import {
   COPY,
@@ -47,33 +49,20 @@ export function NotesPanel(props: {
   const first = useLoad(() => api.notes(props.scope), key);
   // Who "you" are, for the author's own edit and delete (the owner may touch any note).
   const me = useLoad(() => (canWrite ? api.leadAssignees() : Promise.resolve(null)), "");
-  const [more, setMore] = useState<{ notes: NoteView[]; next: string | null } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [seen, setSeen] = useState(first.data);
-  if (first.data !== seen) {
-    setSeen(first.data);
-    setMore(null);
-  }
-  const notes = [...(first.data?.notes ?? []), ...(more?.notes ?? [])];
-  const next = more ? more.next : (first.data?.next ?? null);
+  // admin-10 C16–C18: the shared pager; every reload of the first page starts the list again (its key is the page itself)
+  const pager = useShowMore({
+    key: first.data,
+    first: first.data ? { items: first.data.notes, next: first.data.next } : undefined,
+    load: (c) => api.notes(props.scope, c).then((r) => ({ items: r.notes, next: r.next })),
+    idOf: (n: NoteView) => n.id,
+    errorText: projectErrorText,
+  });
+  const notes = pager.rows;
   const [deleting, setDeleting] = useState<NoteView | null>(null);
   const headingId = `notes-h-${props.scope.kind}`;
 
   const mayTouch = (n: NoteView) =>
     canWrite && (user.role === "owner" || (me.data?.me !== undefined && n.authorId === me.data.me));
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await api.notes(props.scope, next);
-      setMore((m) => ({ notes: [...(m?.notes ?? []), ...r.notes], next: r.next }));
-    } catch (e) {
-      toast("error", projectErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
 
   return (
     <section className="lead-panel notes-panel" aria-labelledby={headingId}>
@@ -112,17 +101,7 @@ export function NotesPanel(props: {
           ))}
         </ul>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more notes"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more notes" buttonClass="notes__more" />
       <ConfirmDialog
         open={deleting !== null}
         title="Delete the note"

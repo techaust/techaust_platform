@@ -10,6 +10,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { api, errorText, hashPassword, RequestError } from "../api.ts";
 import { TurnstileBox } from "../components/turnstile.tsx";
 import { Card, CodeField, Field, Notice } from "../components/ui.tsx";
+import { type SignInMissing, signInMissing } from "../lib/copy-zw.ts";
 import { codeStepRefusal, passwordSignIn } from "../lib/password-sign-in.ts";
 import { useSession } from "../session.tsx";
 
@@ -72,8 +73,20 @@ export function SignIn() {
     go("password");
   }
 
+  const [missing, setMissing] = useState<SignInMissing>({});
+  const [missingKey, setMissingKey] = useState(0);
+
   async function submitPassword(e: FormEvent) {
     e.preventDefault();
+    // admin-10 L4 (07-ZW S15): the app's own field errors for an empty field (the form is noValidate), the first one focused
+    const missing = signInMissing(email, password);
+    setMissing(missing);
+    const first = missing.email ? "email" : missing.password ? "password" : null;
+    if (first) {
+      setMissingKey((n) => n + 1);
+      document.getElementById(first)?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -159,7 +172,7 @@ export function SignIn() {
       )}
 
       {step === "password" && (
-        <form onSubmit={submitPassword}>
+        <form onSubmit={submitPassword} noValidate>
           <Field
             id="email"
             label="Email"
@@ -169,7 +182,10 @@ export function SignIn() {
             onChange={(v) => {
               signIn.forget();
               setEmail(v);
+              if (missing.email && v.trim()) setMissing((m) => ({ ...m, email: undefined }));
             }}
+            error={missing.email}
+            errorKey={missingKey}
             autoComplete="username"
             spellCheck={false}
             autoCapitalize="none"
@@ -183,7 +199,10 @@ export function SignIn() {
             onChange={(v) => {
               signIn.forget();
               setPassword(v);
+              if (missing.password && v) setMissing((m) => ({ ...m, password: undefined }));
             }}
+            error={missing.password}
+            errorKey={missingKey}
             autoComplete="current-password"
             spellCheck={false}
             autoCapitalize="none"

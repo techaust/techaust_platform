@@ -84,7 +84,10 @@ const get = (path: string, cookie?: string, extra: Record<string, string> = {}) 
 // ---- C2, L5: per-address limits on the public sign-in rows ------------------------------------------------------------------------------------------
 
 describe("C2, L5: the public sign-in rows are limited per address, before any D1 work [ASVS 2.4.1]", () => {
-  for (const [path, binding] of Object.entries(ADDRESS_LIMITED)) {
+  // S-M2's /auth/password is a signed-in row: its limit is tested with a session in password-change.test.ts (the guard reads the session first).
+  for (const [path, binding] of Object.entries(ADDRESS_LIMITED).filter(
+    ([p]) => p !== "/api/v1/auth/password",
+  )) {
     it(`${path} over the limit: 429 rate_limited, Retry-After, the API policy; no D1 call, no counter row, no access row`, async () => {
       const c = counted();
       const refusing = limiter(false);

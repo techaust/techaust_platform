@@ -10,20 +10,23 @@
 import "../reports.css";
 import type { ReactNode } from "react";
 import { Navigate, useParams } from "react-router";
+import { LazyPart, lazyNamed } from "../components/lazy.tsx";
 import { NoAccess, NotFound } from "../components/states.tsx";
 import { allowed } from "../lib/access.ts";
 import { REPORTS, REPORTS_COPY, type ReportKey } from "../lib/reports.ts";
 import { useUser } from "../session.tsx";
-import { AgeingReport } from "./reports/ageing.tsx";
-import { CareHoursReport } from "./reports/care-hours.tsx";
-import { EdfReport } from "./reports/edf.tsx";
-import { GstExports } from "./reports/gst.tsx";
-import { PaymentsRegister } from "./reports/payments.tsx";
-import { PipelineReport } from "./reports/pipeline.tsx";
-import { RealisationReport } from "./reports/realisation.tsx";
-import { RefundsRegister } from "./reports/refunds.tsx";
-import { RevenueReport } from "./reports/revenue.tsx";
-import { SalesRegister } from "./reports/sales-register.tsx";
+
+// admin-10 b3 (NFR-3): each report loads when it is opened (the payments register alone brought the Payments panel and its dialogs)
+const AgeingReport = lazyNamed(() => import("./reports/ageing.tsx"), "AgeingReport");
+const CareHoursReport = lazyNamed(() => import("./reports/care-hours.tsx"), "CareHoursReport");
+const EdfReport = lazyNamed(() => import("./reports/edf.tsx"), "EdfReport");
+const GstExports = lazyNamed(() => import("./reports/gst.tsx"), "GstExports");
+const PaymentsRegister = lazyNamed(() => import("./reports/payments.tsx"), "PaymentsRegister");
+const PipelineReport = lazyNamed(() => import("./reports/pipeline.tsx"), "PipelineReport");
+const RealisationReport = lazyNamed(() => import("./reports/realisation.tsx"), "RealisationReport");
+const RefundsRegister = lazyNamed(() => import("./reports/refunds.tsx"), "RefundsRegister");
+const RevenueReport = lazyNamed(() => import("./reports/revenue.tsx"), "RevenueReport");
+const SalesRegister = lazyNamed(() => import("./reports/sales-register.tsx"), "SalesRegister");
 
 export function Component() {
   const { report } = useParams();
@@ -48,5 +51,5 @@ export function Component() {
     payments: () => <PaymentsRegister />,
     refunds: () => <RefundsRegister />,
   };
-  return screens[entry.key]();
+  return <LazyPart>{screens[entry.key]()}</LazyPart>;
 }

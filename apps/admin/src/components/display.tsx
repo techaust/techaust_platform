@@ -5,6 +5,7 @@ import { formatIstMoment, isIstDayEnd, istDate, toIsoDate } from "@techaust/core
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { relative } from "../lib/format.ts";
+import { setPageTitle } from "../lib/page-title.ts";
 import {
   AlertTriangle,
   Archive,
@@ -50,6 +51,8 @@ export function PageHeader(props: {
 }) {
   const h1 = useRef<HTMLHeadingElement>(null);
   const { key, pathname } = useLocation();
+  // admin-10 L1: the browser's tab names the screen (its h1), here once for every signed-in screen
+  useEffect(() => setPageTitle(props.title), [props.title]);
   // Only a new path moves focus: filters and paging change the query string and keep focus where it is.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the path changes, not on every query change
   useEffect(() => {
@@ -208,4 +211,14 @@ export function KeepDates({ text }: { text: string }) {
 
 export function Skeleton({ width }: { width?: string }) {
   return <span className="skeleton" style={width ? { width } : undefined} />;
+}
+
+/** One label and value of a fact list (`<dl>`), shared by the client, project and care plan pages. */
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }

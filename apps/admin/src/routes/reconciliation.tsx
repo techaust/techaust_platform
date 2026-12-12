@@ -24,19 +24,14 @@ import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import { ZO_UI } from "../lib/copy-zo.ts";
 import { dateError } from "../lib/date-field.ts";
 import { GW_UI } from "../lib/gateway.ts";
 import { INV_COPY } from "../lib/invoices.ts";
-import {
-  answerGuard,
-  keysetFootLine,
-  readPastEmptyPages,
-  showsEmpty,
-  stalledAt,
-} from "../lib/keyset-pages.ts";
-import { amountText, PAY_COPY, payErrorText, todayIst } from "../lib/payments.ts";
+import { readPastEmptyPages } from "../lib/keyset-pages.ts";
+import { moneyText, PAY_COPY, payErrorText, todayIst } from "../lib/payments.ts";
 import {
   refundsApi,
   type SettlementItemRow,
@@ -156,68 +151,42 @@ function usePages<T extends { id: string }>(
       setChecking(false);
     }
   }, key);
-  const toast = useToast();
-  const [more, setMore] = useState<T[]>([]);
-  const [next, setNext] = useState<string | null | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  // AU50: the last "Show more" stopped at the page limit with nothing found (null: no "Show more" yet, the first read decides)
-  const [moreStalled, setMoreStalled] = useState<boolean | null>(null);
-  // Review part 2, P2-13: a new key (a tick, an undo) starts again from the first page, so no later page's row stays stale or shows twice.
-  const [seen, setSeen] = useState(key);
-  // admin-10 C6: a "Show more" still running when the list starts again is dropped (its page belongs to the old list).
-  const [guard] = useState(answerGuard);
-  if (seen !== key) {
-    setSeen(key);
-    guard.reset();
-    setMore([]);
-    setNext(undefined);
-    setMoreStalled(null);
-    setLoading(false);
-    setChecking(false);
-  }
-  const rows = [...(first.data?.items ?? []), ...more];
-  const cursor = next === undefined ? (first.data?.next ?? null) : next;
-  const stalled = moreStalled ?? stalledAt(first.data);
+  // admin-10 C16–C18: the shared pager (lib/keyset-pages.ts `morePager`): reads on past empty pages, drops an answer for a list that started again (C6),
+  // one press at a time, and a failure on the foot's line with Try again (not only a toast).
+  const pager = useShowMore({
+    key,
+    first: first.data,
+    load: (c) => load(c),
+    idOf: (x: T) => x.id,
+    errorText: payErrorText,
+    readOn: true,
+    firstChecking: checking,
+  });
   return {
     first,
-    rows,
-    cursor,
-    loading,
-    checking,
+    rows: pager.rows,
+    cursor: pager.next,
+    loading: pager.loading,
+    error: pager.error,
     /** AU32: the list's empty state only once no next page is left. */
-    empty: showsEmpty(rows.length, cursor),
-    /** AU50: the foot's line (reading on, or a read that stopped at the limit with pages left). */
-    line: keysetFootLine(checking, stalled),
+    empty: pager.empty,
+    /** AU50: the foot's line (reading on, a read that stopped at the limit with pages left, or the last press's failure). */
+    line: pager.line,
     /** AU50: nothing found yet and the reading stopped: the foot's line stands in for the list (no empty table). */
-    nothingYet: rows.length === 0 && stalled && first.state === "ready",
-    async showMore() {
-      if (!cursor || loading || first.state !== "ready") return;
-      const ticket = guard.ask();
-      setLoading(true);
-      try {
-        const r = await readPastEmptyPages(load, cursor, {
-          onEmpty: () => guard.fresh(ticket) && setChecking(true),
-        });
-        if (!guard.fresh(ticket)) return;
-        setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-        setNext(r.next);
-        setMoreStalled(stalledAt(r));
-      } catch (e) {
-        // Code re-check of M6.5, finding 7: a failed "Show more" says so; the cursor stays, so the button can be pressed again
-        if (guard.fresh(ticket)) toast("error", payErrorText(e));
-      } finally {
-        if (guard.fresh(ticket)) {
-          setLoading(false);
-          setChecking(false);
-        }
-      }
-    },
+    nothingYet: pager.nothingYet && first.state === "ready",
+    showMore: () => (first.state === "ready" ? pager.showMore() : undefined),
   };
 }
 
 /** AU32, AU50: "Show more" and the foot's live line ("Checking older payments…", or nothing found in the pages read). */
 function Foot(props: {
-  pages: { cursor: string | null; loading: boolean; line: string; showMore: () => Promise<void> };
+  pages: {
+    cursor: string | null;
+    loading: boolean;
+    line: string;
+    error: string | null;
+    showMore: () => void;
+  };
 }) {
   const p = props.pages;
   return (
@@ -226,7 +195,8 @@ function Foot(props: {
       loading={p.loading}
       line={p.line}
       moreLabel={ZO_UI.loadMore}
-      onMore={() => void p.showMore()}
+      onMore={p.showMore}
+      failed={p.error !== null}
     />
   );
 }
@@ -270,7 +240,7 @@ function Settlements({ owner }: { owner: boolean }) {
       header: ZO_UI.colNet,
       align: "end",
       cell: (r) => (
-        <span className="tnum pay-lines__nowrap rcn-net">{amountText(r.amount_minor, r.currency)}</span>
+        <span className="tnum pay-lines__nowrap rcn-net">{moneyText(r.amount_minor, r.currency)}</span>
       ),
     },
     {
@@ -279,8 +249,8 @@ function Settlements({ owner }: { owner: boolean }) {
       align: "end",
       cell: (r) => (
         <span className="tnum pay-lines__nowrap">
-          {amountText(r.fees_minor, r.currency)}
-          <span className="pay-lines__meta">{`GST ${amountText(r.tax_minor, r.currency)}`}</span>
+          {moneyText(r.fees_minor, r.currency)}
+          <span className="pay-lines__meta">{`GST ${moneyText(r.tax_minor, r.currency)}`}</span>
         </span>
       ),
     },
@@ -400,7 +370,7 @@ function SettlementDialog(props: { row: SettlementRow; onClose: () => void }) {
           </div>
           <div>
             <dt>{ZO_UI.colNet}</dt>
-            <dd className="tnum">{amountText(r.amount_minor, r.currency)}</dd>
+            <dd className="tnum">{moneyText(r.amount_minor, r.currency)}</dd>
           </div>
         </dl>
         {one.state === "loading" ? (
@@ -464,12 +434,12 @@ function ItemLines(props: { rows: readonly SettlementItemRow[]; currency: "INR" 
               {i.fee_mismatch === 1 && <span className="pay-lines__meta rcn-short">{ZO_UI.feeMismatch}</span>}
             </td>
             <td className="num tnum" data-label={ZO_UI.colAmount}>
-              {amountText(i.amount_minor, props.currency)}
+              {moneyText(i.amount_minor, props.currency)}
             </td>
             <td className="num tnum" data-label={ZO_UI.colFees}>
-              {i.fee_minor !== null ? amountText(i.fee_minor, props.currency) : "–"}
+              {i.fee_minor !== null ? moneyText(i.fee_minor, props.currency) : "–"}
               {i.tax_minor !== null && (
-                <span className="pay-lines__meta">{`GST ${amountText(i.tax_minor, props.currency)}`}</span>
+                <span className="pay-lines__meta">{`GST ${moneyText(i.tax_minor, props.currency)}`}</span>
               )}
             </td>
           </tr>
@@ -516,7 +486,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             key: "amount",
             header: ZO_UI.colAmount,
             align: "end",
-            cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, "INR")}</span>,
+            cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, "INR")}</span>,
           },
           {
             key: "fee",
@@ -524,7 +494,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             align: "end",
             cell: (r) => (
               <span className="tnum pay-lines__nowrap">
-                {r.fee_minor !== null ? amountText(r.fee_minor, "INR") : "–"}
+                {r.fee_minor !== null ? moneyText(r.fee_minor, "INR") : "–"}
               </span>
             ),
           },
@@ -552,7 +522,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             header: ZO_UI.colAmount,
             align: "end",
             cell: (r) => (
-              <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>
+              <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>
             ),
           },
         ];
@@ -595,7 +565,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
                       onClick={() => setTicking({ kind: "payment", id: r.id, label: day(r.received_on) })}
                     >
                       {ZO_UI.tickSeen}
-                      <span className="visually-hidden">{` ${day(r.received_on)} ${amountText(r.amount_minor, r.currency)}`}</span>
+                      <span className="visually-hidden">{` ${day(r.received_on)} ${moneyText(r.amount_minor, r.currency)}`}</span>
                     </button>
                   )
                 : undefined

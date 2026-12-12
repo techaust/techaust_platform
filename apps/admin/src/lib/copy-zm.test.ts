@@ -11,6 +11,7 @@ import {
 } from "../../worker/gateway/reasons.ts";
 import paymentTermsSource from "../routes/settings/payment-terms.tsx?raw";
 import { APPROVED_07ZM, APPROVED_ZM_DRAFTS, CARD_ZM, PLACEHOLDER_MARK, ZM, ZM_DRAFTS } from "./copy-zm.ts";
+import { CARD_LIMIT_ZM } from "./copy-zm-limits.ts";
 import { cardBodyText } from "./gateway.ts";
 import { cardFloorAboveMaximum } from "./settings-form.ts";
 
@@ -114,16 +115,16 @@ describe("07-ZM review changes [M6.3 review findings 2 and 4]", () => {
   });
 
   it("re-check finding 2: the maximum-under-minimum line is on the page and on the maximum field of Payment terms", () => {
-    expect(CARD_ZM.maximumBelowMinimum).toBe(`${mark}${reviewChange("S18 maximum error").at(-1)}`);
+    expect(CARD_LIMIT_ZM.maximumBelowMinimum).toBe(`${mark}${reviewChange("S18 maximum error").at(-1)}`);
     expect(paymentTermsSource).toMatch(
-      /usdMax\.minor < GATEWAY_MIN_MINOR\) e\["f-overseasOnlineMaxUsdMinor"\] = CARD_ZM\.maximumBelowMinimum;/,
+      /usdMax\.minor < GATEWAY_MIN_MINOR\)\s*e\["f-overseasOnlineMaxUsdMinor"\] = CARD_LIMIT_ZM\.maximumBelowMinimum;/,
     );
   });
 
   it("the floor-above-maximum line is on the page and on the floor field of Payment terms", () => {
-    expect(CARD_ZM.floorAboveMaximum).toBe(`${mark}${reviewChange("S18 error").at(-1)}`);
+    expect(CARD_LIMIT_ZM.floorAboveMaximum).toBe(`${mark}${reviewChange("S18 error").at(-1)}`);
     expect(paymentTermsSource).toMatch(
-      /cardFloorAboveMaximum\(usdMin\.minor, usdMax\.minor\)\)\s*e\["f-onlineMinPartialUsdMinor"\] = CARD_ZM\.floorAboveMaximum;/,
+      /cardFloorAboveMaximum\(usdMin\.minor, usdMax\.minor\)\)\s*e\["f-onlineMinPartialUsdMinor"\] = CARD_LIMIT_ZM\.floorAboveMaximum;/,
     );
   });
 

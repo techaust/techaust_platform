@@ -144,9 +144,9 @@ const view = (over: Partial<InvoiceView> = {}): InvoiceView => ({
 });
 
 describe("07-R copy", () => {
-  it("keeps the list, editor, issue and void lines word for word", () => {
+  it("keeps the list, editor, issue and void lines word for word (the intro is 07-ZW S12)", () => {
     expect(INV_COPY.intro).toBe(
-      "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed.",
+      "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed.",
     );
     expect(INV_COPY.notIssued).toBe("Not issued yet");
     expect(INV_COPY.deleteBody).toBe(
@@ -165,8 +165,12 @@ describe("07-R copy", () => {
     expect(fromMilestone("Design", "Rebuild")).toBe(
       'Created from the milestone "Design" of Rebuild. The total matches the milestone amount, GST included.',
     );
-    expect(issueBody("TH/INV/2627/…", "TH/INV/2627/0001", "27 Oct 2026")).toBe(
-      "This invoice will get the next number in the series (TH/INV/2627/…, for example TH/INV/2627/0001) and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
+    // 07-ZW S13: the number only when read with certainty, else the fallback line; never an example number
+    expect(issueBody("TH/INV/2627/0003", "27 Oct 2026")).toBe(
+      "This invoice gets the next number in its series, TH/INV/2627/0003 unless another invoice is issued first, and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
+    );
+    expect(issueBody(null, "27 Oct 2026")).toBe(
+      "This invoice gets the next number in its series and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
     );
     expect(requestRow("Asha", "Client A", "₹1.00")).toBe(
       "Asha asked to issue a draft invoice for Client A: ₹1.00.",

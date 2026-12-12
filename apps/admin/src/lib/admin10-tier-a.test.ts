@@ -15,7 +15,7 @@ import recordDialog from "../routes/payments/record-dialog.tsx?raw";
 import refundDialog from "../routes/payments/refund-dialog.tsx?raw";
 import refundParts from "../routes/payments/refund-parts.tsx?raw";
 import deedSource from "../routes/projects/deed.tsx?raw";
-import { extensionLetterFailed } from "./copy-zw.ts";
+import { clientsFoundLine, extensionLetterFailed, PANEL_STALE_LINE, refundIdInvalidLine } from "./copy-zw.ts";
 import { DEED_COPY } from "./deeds.ts";
 import type { RequestView } from "./m74-api.ts";
 import { isStaleVersion, PAY_ERRORS, payErrorText, withChosen } from "./payments.ts";
@@ -32,9 +32,14 @@ describe("D4: a 409 stale_version reads the panel again; the dialog stays open w
   });
 
   it("Use credit, Move excess and Create payment link call onStale; the client's Use credit reads its invoices and credit again", () => {
-    expect(panel).toContain("if (isStaleVersion(err)) props.onStale();");
+    for (const src of [panel, gatewayParts])
+      expect(src).toMatch(
+        /if \(isStaleVersion\(err\)\) \{\s*props\.onStale\(\);\s*setFailure\(PANEL_STALE_LINE\);/,
+      );
     expect(panel.match(/onStale=\{props\.onChanged\}/g)?.length).toBe(2);
-    expect(gatewayParts).toContain("if (isStaleVersion(err)) props.onStale();");
+    expect(PANEL_STALE_LINE).toBe(
+      "Someone else saved this at the same moment. The latest figures are shown now, so check them and try again.",
+    );
     expect(gatewayParts).toContain("onStale={props.onChanged}");
     expect(clientCredit).toMatch(
       /if \(isStaleVersion\(err\)\) \{\s*setDocsTry\(\(n\) => n \+ 1\);\s*setCreditTry\(\(n\) => n \+ 1\);/,
@@ -114,6 +119,14 @@ describe("D10: the client picker keeps the chosen client; a failed search says s
     expect(withChosen([], a)).toEqual([a]);
   });
 
+  it("07-ZW S11: the result count, and a client given to the dialog keeps its option (early check item 5)", () => {
+    expect(clientsFoundLine(0)).toBe("No client matches.");
+    expect(clientsFoundLine(1)).toBe("1 client found");
+    expect(clientsFoundLine(12)).toBe("12 clients found");
+    expect(recordDialog).toContain("clientsFoundLine(list.length)");
+    expect(recordDialog).toContain("{given && <option value={given.id}>{given.name}</option>}");
+  });
+
   it("the dialog shows the search's failure with Try again, never an empty list alone", () => {
     expect(recordDialog).toContain("setFailed(payErrorText(e));");
     expect(recordDialog).toContain("const options = withChosen(list ?? [], held);");
@@ -132,7 +145,7 @@ describe("D14: the refund picker's amounts", () => {
 
   it("each option is in its own payment's currency", () => {
     expect(refundDialog).toContain(
-      "amountText(refundAvailableMinor(x, props.document?.excessMinor), x.currency)",
+      "moneyText(refundAvailableMinor(x, props.document?.excessMinor), x.currency)",
     );
   });
 });
@@ -200,10 +213,10 @@ describe("D22: an erasure request finds its own audit row past the first page", 
 describe("D8: a bank letter that didn't upload after the extension saved is an error, in 07-ZW S6's words", () => {
   it("the reason ends with one full stop, never two", () => {
     expect(extensionLetterFailed("The file is larger than 5 MB.")).toBe(
-      "Extension saved, but the bank's letter didn't upload: The file is larger than 5 MB. Attach it again from the extension.",
+      "Extension recorded, but the bank's letter didn't upload: The file is larger than 5 MB. Attach it again from the extension.",
     );
     expect(extensionLetterFailed("The gateway didn't answer. Try again")).toBe(
-      "Extension saved, but the bank's letter didn't upload: The gateway didn't answer. Try again. Attach it again from the extension.",
+      "Extension recorded, but the bank's letter didn't upload: The gateway didn't answer. Try again. Attach it again from the extension.",
     );
     expect(extensionLetterFailed("Done?")).toContain("Done? Attach");
   });
@@ -212,5 +225,25 @@ describe("D8: a bank letter that didn't upload after the extension saved is an e
     expect(panel).toContain('else props.onDone(extensionLetterFailed(letterFailed), "error");');
     expect(panel).toContain("if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);");
     expect(panel).toContain("onDone={(t, tone) => done(t, tone)}");
+  });
+});
+
+describe("S-L1 wording (early check item 3): 07-ZW S10 on the refund id field", () => {
+  it("names the gateway and its prefix; PayPal has none", () => {
+    expect(refundIdInvalidLine("razorpay")).toBe(
+      "That isn't a Razorpay refund id. Copy it from the refund in Razorpay's dashboard (it starts with rfnd_).",
+    );
+    expect(refundIdInvalidLine("stripe")).toBe(
+      "That isn't a Stripe refund id. Copy it from the refund in Stripe's dashboard (it starts with re_).",
+    );
+    expect(refundIdInvalidLine("paypal")).toBe(
+      "That isn't a PayPal refund id. Copy it from the refund in PayPal's dashboard.",
+    );
+  });
+
+  it("the refund dialog puts it on the id field", () => {
+    expect(refundDialog).toMatch(
+      /err\.code === "provider_refund_id_invalid"\) \{\s*setErrors\(\(x\) => \(\{ \.\.\.x, gwRef: refundIdInvalidLine\(provider\) \}\)\);\s*focusBlock\("rf-gwRef"\);/,
+    );
   });
 });

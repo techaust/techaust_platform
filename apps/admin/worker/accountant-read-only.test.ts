@@ -14,6 +14,7 @@ const ACCOUNTANT_WRITES: Record<string, string> = {
   "DELETE /api/v1/auth/sessions/:id": "account.own: signs out one of their own sessions",
   "POST /api/v1/auth/sessions/revoke-all": "account.own: signs out their own other sessions",
   "POST /api/v1/auth/recovery/regenerate": "account.recoveryCodes: their own recovery codes (step-up)",
+  "POST /api/v1/auth/password": "account.own: their own password (S-M2; step-up and the current password)",
   "POST /api/v1/clients/:id/statement/pdf":
     "clients.finance.read: asks for a statement PDF (a cache row and a render job, no ledger or document change; Q59)",
   "POST /api/v1/notifications/read-all": "notifications.own: marks their own bells read",

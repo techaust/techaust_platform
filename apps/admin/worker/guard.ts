@@ -63,6 +63,9 @@ export const ROUTES: readonly RouteDef[] = [
   F("DELETE", "/auth/sessions/:id", "account.own", { audit: "auth.session_revoke" }),
   F("POST", "/auth/sessions/revoke-all", "account.own", { audit: "auth.session_revoke_all" }),
   F("POST", "/auth/recovery/regenerate", "account.recoveryCodes", { audit: "auth.recovery_regenerate" }),
+  // S-M2: the member's own password (the step-up is checked in the route and in its SQL: `account.own` has none of its own)
+  F("GET", "/auth/password", "account.own"),
+  F("POST", "/auth/password", "account.own", { audit: "auth.password_change" }),
   // Staff and invites (owner).
   F("GET", "/users", "users.read"),
   F("GET", "/users/invites", "users.read"),
@@ -255,6 +258,8 @@ export const ROUTES: readonly RouteDef[] = [
   I("PATCH", "/invoices/:id", "invoices.draft", { audit: "invoice.update", body: "document" }),
   I("DELETE", "/invoices/:id", "invoices.draft", { audit: "invoice.delete" }),
   I("POST", "/invoices/:id/issue", "invoices.issue", { audit: "invoice.issue" }),
+  // admin-10 S13: the number the next issue would take, read-only, for the Issue dialog
+  I("GET", "/invoices/:id/next-number", "invoices.read"),
   I("POST", "/invoices/:id/issue-request", "invoices.draft", { audit: "approval.request" }),
   I("POST", "/invoices/:id/void", "invoices.void", { audit: "invoice.void" }),
   // ADM-INV-10 (owner, 2026-10-30, docs/13): withdrawing a proforma the client has received (Owner, step-up; Q1).

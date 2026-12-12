@@ -11,9 +11,10 @@ import { errorText } from "../api.ts";
 import { type Column, DataTable } from "../components/data-table.tsx";
 import { EmptyState, PageHeader, StatusPill } from "../components/display.tsx";
 import { Inbox, Plus } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
-import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import { REQUESTS_CHANGED, ZR_DETAIL, ZR_REQ } from "../lib/copy-zr.ts";
 import { m74Api, REQUEST_KINDS, type RequestView } from "../lib/m74-api.ts";
@@ -40,7 +41,6 @@ export function Component() {
 
 function RequestsInbox() {
   const user = useUser();
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const asked = params.get("show");
   const show: Show = isShow(asked) ? asked : "open";
@@ -48,16 +48,21 @@ function RequestsInbox() {
   const openId = params.get("id");
   const key = `${show}|${kind}`;
   const list = useLoad(() => m74Api.requests(queryOf(show, kind)), key);
-  const [more, setMore] = useState<{ key: string; items: RequestView[]; next: string | null } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  // admin-10 C16–C18: the shared pager; a change made here starts the list again (`tick`)
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${key}|${tick}`,
+    first: list.data,
+    load: (c) => m74Api.requests(queryOf(show, kind, c)),
+    idOf: (r: RequestView) => r.id,
+    errorText,
+  });
   const [logging, setLogging] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // The clock reads today's place: refreshed with every load, never ticking on its own.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new answer is a new "now"
   useEffect(() => setNow(Date.now()), [list.data]);
-  const extra = more?.key === key ? more : null;
-  const rows = [...(list.data?.items ?? []), ...(extra?.items ?? [])];
-  const next = extra ? extra.next : (list.data?.next ?? null);
+  const rows = pager.rows;
   const canLog = allowed(user.role, "requests.log");
 
   // The request the URL names: from the rows shown; one not among them (another "Show", a closed one) is said once, never guessed at.
@@ -80,29 +85,9 @@ function RequestsInbox() {
     );
 
   function changed() {
-    setMore(null);
+    setTick((n) => n + 1);
     list.reload(true);
     window.dispatchEvent(new Event(REQUESTS_CHANGED));
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await m74Api.requests(queryOf(show, kind, next));
-      setMore((m) => {
-        const was = m?.key === key ? m.items : [];
-        return {
-          key,
-          items: [...was, ...r.items.filter((x) => !was.some((y) => y.id === x.id))],
-          next: r.next,
-        };
-      });
-    } catch (e) {
-      toast("error", errorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
   }
 
   const href = (id: string) => {
@@ -201,10 +186,7 @@ function RequestsInbox() {
                   type="radio"
                   name="dp-show"
                   checked={show === s}
-                  onChange={() => {
-                    setMore(null);
-                    setParam("show", s === "open" ? null : s);
-                  }}
+                  onChange={() => setParam("show", s === "open" ? null : s)}
                 />
                 {ZR_REQ.show[s]}
               </label>
@@ -213,14 +195,7 @@ function RequestsInbox() {
         </fieldset>
         <div className="field dp-kind">
           <label htmlFor="dp-kind">{ZR_REQ.kindLabel}</label>
-          <select
-            id="dp-kind"
-            value={kind}
-            onChange={(e) => {
-              setMore(null);
-              setParam("kind", e.target.value);
-            }}
-          >
+          <select id="dp-kind" value={kind} onChange={(e) => setParam("kind", e.target.value)}>
             <option value="">{ZR_REQ.allKinds}</option>
             {REQUEST_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -248,17 +223,7 @@ function RequestsInbox() {
           }
         />
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary dp-more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="dp-more" />
       {selected && (
         <RequestDialog
           request={selected}

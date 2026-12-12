@@ -14,13 +14,17 @@ import { reviewReason } from "../../worker/gateway/reasons.ts";
 import type { PaymentMode, PaymentStatus } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
-import { ZH } from "./copy-zh.ts";
+import { PAYMENT_STATUS_LABELS, ZH } from "./copy-zh.ts";
 import { dayText, docErrorText } from "./documents.ts";
 import { bpToPercent, moneyFrom } from "./settings-form.ts";
 
 export { APPROVED_07ZH_NEW, PAY_AUDIT, PLACEHOLDER_MARK, ZH } from "./copy-zh.ts";
 
-export const amountText = (minor: number, currency: Currency) => formatMoney(money(minor, currency));
+// admin-10 C24: one money formatter, lib/format.ts `moneyText` (this module's `moneyText` was the same thing under another name).
+import { moneyText } from "./format.ts";
+
+export { moneyText };
+
 const day = (iso: string | null | undefined) => (iso ? (dayText(iso) ?? iso) : "");
 
 // ---- 07-ZH lines 1–22 (approved) ------------------------------------------------------------------------------------------------------------------------
@@ -263,12 +267,8 @@ export const extensionNotLater = (date: string) => ZH(`The new last date must be
 export const extensionTooFar = (date: string) => ZH(`The new last date can't be after ${date}.`);
 
 /** Line 27: the status chip of an entry (docs/06 §5.5: pending verification is Warning with its own icon; never colour alone). */
-export const STATUS_LABELS: Record<PaymentStatus, string> = {
-  pending_verification: ZH("Waiting for the owner's check"),
-  confirmed: ZH("Confirmed"),
-  rejected: ZH("Rejected"),
-  withdrawn: ZH("Withdrawn"),
-};
+// admin-10 L15: the words live in copy-zh.ts, so the audit log names a payment's state without loading this module
+export const STATUS_LABELS: Record<PaymentStatus, string> = PAYMENT_STATUS_LABELS;
 export const STATUS_PILLS: Record<
   PaymentStatus,
   { tone: PillTone; icon: "clock" | "check" | "xCircle" | "undo"; outline?: boolean }
@@ -567,7 +567,7 @@ export function leftoverLine(
     docs.filter((d) => d.currency === currency).map((d) => money(d.balanceMinor, currency)),
     currency,
   );
-  const amount = amountText(leftMinor, currency);
+  const amount = moneyText(leftMinor, currency);
   return compare(money(amountMinor, currency), owed) > 0
     ? { kind: "over", text: overpaymentLine(amount, client) }
     : { kind: "kept", text: keptAsCreditLine(amount, client) };
@@ -593,7 +593,7 @@ export function keptOnPaymentLine(
   // every allocation row's amount is positive (CHECK `payment_allocations_amount`): an allocate takes from the payment, a release gives back
   const kept = add(subtract(money(p.amountMinor, p.currency), of("allocate")), of("release"));
   if (compare(kept, money(0, p.currency)) <= 0) return null;
-  return keptAsCreditLine(amountText(kept.amount, p.currency), client);
+  return keptAsCreditLine(moneyText(kept.amount, p.currency), client);
 }
 
 /**

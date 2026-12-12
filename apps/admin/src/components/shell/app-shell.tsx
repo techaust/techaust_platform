@@ -267,6 +267,10 @@ function Drawer(props: { open: boolean; onClose: () => void; children: ReactNode
         e.preventDefault();
         props.onClose();
       }}
+      // admin-10 C4: closed by the browser (a second Escape) while React still holds it open: React follows, so the next open shows it again
+      onClose={() => {
+        if (props.open && !ref.current?.open) props.onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) props.onClose();
       }}

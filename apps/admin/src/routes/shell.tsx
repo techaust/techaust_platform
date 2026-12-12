@@ -5,7 +5,7 @@ import "../shell.css";
 import "../screens.css";
 import type { Role } from "@techaust/core/permissions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Outlet, useLocation, useParams } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { type Notification as ApiNotification, api, errorText, paymentsApi, signOutEnded } from "../api.ts";
 import { useRefusalFocus } from "../components/dialog.tsx";
 import {
@@ -20,18 +20,18 @@ import {
 } from "../components/icons.tsx";
 import { AppShell } from "../components/shell/app-shell.tsx";
 import { GlobalSearch, type SearchGroup } from "../components/shell/global-search.tsx";
-import { type NavItem, navFor, navItem } from "../components/shell/nav.tsx";
+import { type NavItem, navFor } from "../components/shell/nav.tsx";
 import { AccountMenu, NotificationBell } from "../components/shell/top-menus.tsx";
-import { ComingSoon, NoAccess, NotFound } from "../components/states.tsx";
+import { NotFound } from "../components/states.tsx";
 import { ToastProvider } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
-import { allowed, canSee, sectionOf } from "../lib/access.ts";
+import { allowed, sectionOf } from "../lib/access.ts";
 import { reportBellHref } from "../lib/bell-links.ts";
 import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
 import { SIGN_OUT_FAILED, SIGNED_OUT } from "../lib/copy-zw.ts";
 import { ROLE_LABELS } from "../lib/format.ts";
-import { GW_UI, REVIEW_CHANGED } from "../lib/gateway.ts";
+import { REVIEW_CHANGED, reviewCountLabel } from "../lib/gateway-nav.ts";
 import { requestsApi } from "../lib/m71-api.ts";
 import { useSession, useUser } from "../session.tsx";
 
@@ -266,14 +266,14 @@ export function Component() {
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {
     ...(reviewCount > 0
-      ? { payments: { text: count(reviewCount), label: GW_UI.reviewCount(reviewCount) } }
+      ? { payments: { text: count(reviewCount), label: reviewCountLabel(reviewCount) } }
       : {}),
     ...(requestCount > 0
       ? { requests: { text: count(requestCount), label: ZR_NAV.count(requestCount) } }
       : {}),
   };
 
-  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401/429: `signOutEnded`). A request that never arrived or that
+  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401: `signOutEnded`; an edge 429 revoked nothing). A request that never arrived or that
   // the server failed leaves the session and its cookie good, so the person stays signed in and is told so (07-ZW S2), with Try again beside it.
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signingOut = useRef(false);
@@ -341,12 +341,7 @@ export function Component() {
   );
 }
 
-/** `/:section/*` for the sections a later milestone builds (Leads, Clients…): "coming soon", or 404 for any other name. */
+/** `/:section/*`: every section has its own routes, so any other address is a 404 (admin-10 C13: no "coming soon" left). */
 export function Section() {
-  const { section } = useParams();
-  const user = useUser();
-  const key = section ? sectionOf(`/${section}`) : null;
-  // Built sections have their own routes; an unknown address under one of them is a 404.
-  if (!key || key === "dashboard" || !navItem(key).arrives) return <NotFound />;
-  return canSee(user.role, key) ? <ComingSoon section={key} /> : <NoAccess what={navItem(key).label} />;
+  return <NotFound />;
 }

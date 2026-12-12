@@ -3,13 +3,12 @@
 // lands on it when the screen changes.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { errorText, RequestError } from "../api.ts";
+import { errorText, isOffline } from "../api.ts";
 import { notFoundLine } from "../lib/access.ts";
 import { ROLE_LABELS, sentence } from "../lib/format.ts";
 import { useUser } from "../session.tsx";
 import { type Crumb, EmptyState, PageHeader } from "./display.tsx";
 import { Compass, RefreshCw, ShieldAlert, WifiOff } from "./icons.tsx";
-import { type NavKey, navItem } from "./shell/nav.tsx";
 
 export function NotFound() {
   const user = useUser();
@@ -55,45 +54,6 @@ export function NoAccess({ what, crumbs }: { what: string; crumbs?: Crumb[] }) {
   );
 }
 
-/** A section that a later milestone builds: what arrives and in which milestone, never a date. */
-export function ComingSoon({ section }: { section: NavKey }) {
-  const item = navItem(section);
-  const user = useUser();
-  const settings = user.role === "owner" || user.role === "accountant";
-  return (
-    <>
-      <PageHeader title={item.label} />
-      {item.arrives && (
-        <EmptyState
-          icon={item.icon}
-          note={`Arrives in milestone ${item.arrives.milestone}`}
-          title={`${item.label} isn't built yet`}
-          action={
-            settings ? (
-              <Link to="/settings" className="btn btn--secondary">
-                Go to settings
-              </Link>
-            ) : (
-              <Link to="/account" className="btn btn--secondary">
-                Go to your account
-              </Link>
-            )
-          }
-        >
-          <p>{item.arrives.what}</p>
-          <p className="hint">
-            {settings
-              ? "Until then, settings, users and the audit log are ready to use."
-              : user.role === "staff" || user.role === "sales"
-                ? "Until then, Leads, your account and its sign-in settings are ready to use."
-                : "Until then, your account and its sign-in settings are ready to use."}
-          </p>
-        </EmptyState>
-      )}
-    </>
-  );
-}
-
 /** A read failed: say what happened (offline, or the server's words) and offer to try again. */
 /** The failed state's title (LoadFailed); a quiet one-line failure inside a figure says it as a sentence (admin-10 D16). */
 export const LOAD_FAILED_TITLE = "This didn't load";
@@ -107,7 +67,7 @@ export function LoadFailed({
   onRetry: () => void;
   headingLevel?: 2 | 3;
 }) {
-  const offline = error instanceof RequestError ? error.code === "network" : true;
+  const offline = isOffline(error);
   return (
     <div role="alert">
       <EmptyState

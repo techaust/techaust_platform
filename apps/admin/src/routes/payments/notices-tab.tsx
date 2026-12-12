@@ -3,26 +3,30 @@
 // notice, its document the only allocation; the batch marks it recorded) or "Dismiss" it (an optional note, no personal data: S6). A notice on a proforma is the
 // Owner's to settle by "Issue tax invoice" (S9; the proforma's own advance dialog, started from the notice, then the notice dismissed
 // with S7's note; L25); Staff record it as the whole-amount proforma ask, as any Staff entry. The Accountant reads the tab only. Words: lib/copy-zp.ts (S1).
+
+import { isCurrency } from "@techaust/core/money";
 import type { Role } from "@techaust/core/permissions";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router";
-import type { Currency, PaymentStatus } from "../../api.ts";
+import type { PaymentStatus } from "../../api.ts";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, KeepDates, StatusPill, When } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Alert, CheckCircle, Inbox } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { Tabs } from "../../components/tabs.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import { type NoticeStatus, type NoticeView, noticesApi } from "../../lib/m71-api.ts";
 import { m71ErrorText } from "../../lib/m71-errors.ts";
-import { amountText, STATUS_LABELS } from "../../lib/payments.ts";
-import { paymentHref } from "./panel.tsx";
+import { paymentHref } from "../../lib/payment-href.ts";
+import { moneyText, STATUS_LABELS } from "../../lib/payments.ts";
 import { day } from "./parts.tsx";
 import { RecordPaymentDialog } from "./record-dialog.tsx";
 
@@ -35,7 +39,7 @@ const LOOK = {
 
 /** Tells two rows apart for a screen reader: the amount and the document. */
 const rowName = (n: NoticeView) =>
-  `${amountText(n.amountMinor, n.currency)} ${n.document.numberDisplay ?? typeLabel(n.document.type as never)}`;
+  `${moneyText(n.amountMinor, n.currency)} ${n.document.numberDisplay ?? typeLabel(n.document.type as never)}`;
 
 export function NoticesTab(props: { role: Role; onChanged: () => void }) {
   const [status, setStatus] = useState<NoticeStatus>("open");
@@ -57,36 +61,52 @@ export function NoticesTab(props: { role: Role; onChanged: () => void }) {
 function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => void }) {
   const toast = useToast();
   const list = useLoad(() => noticesApi.list({ status: props.status }), props.status);
-  const [more, setMore] = useState<NoticeView[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [recording, setRecording] = useState<NoticeView | null>(null);
+  // admin-10 D9: one set of objects per notice, so the dialog's documents aren't read again on every render of the list; the currency is narrowed, never
+  // cast (a notice in another currency opens no dialog).
+  const recordingProps = useMemo(() => {
+    if (!recording || !isCurrency(recording.currency)) return null;
+    const currency = recording.currency;
+    return {
+      client: { id: recording.client.id, name: recording.client.name, currency },
+      from: {
+        id: recording.document.id,
+        number: recording.document.numberDisplay,
+        type: recording.document.type,
+        balanceMinor: 0,
+        currency,
+      },
+      notice: {
+        id: recording.id,
+        clientName: recording.client.name,
+        amountMinor: recording.amountMinor,
+        paidOn: recording.paidOn,
+        reference: recording.reference,
+      },
+    };
+  }, [recording]);
   const [dismissing, setDismissing] = useState<NoticeView | null>(null);
   const canRecord = allowed(props.role, "payments.record");
   const canDismiss = allowed(props.role, "payments.notices");
   const owner = allowed(props.role, "invoices.advance");
-  const rows = [...(list.data?.items ?? []), ...more];
-  const next = after === undefined ? (list.data?.next ?? null) : after;
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line with Try again); an empty page ends the list
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${props.status}|${tick}`,
+    first: list.data,
+    load: (c) =>
+      noticesApi
+        .list({ status: props.status, after: c })
+        .then((r) => ({ items: r.items, next: r.items.length > 0 ? r.next : null })),
+    idOf: (x: NoticeView) => x.id,
+    errorText: m71ErrorText,
+  });
+  const rows = pager.rows;
 
   function reload() {
-    setMore([]);
-    setAfter(undefined);
+    setTick((n) => n + 1);
     list.reload(true);
     props.onChanged();
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await noticesApi.list({ status: props.status, after: next });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setAfter(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", m71ErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
   }
 
   const columns: Column<NoticeView>[] = [
@@ -129,7 +149,7 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
       // the day they say they paid sits under the amount (one column, so the row keeps its width for the actions)
       cell: (n) => (
         <span className="pay-notice__money">
-          <span className="tnum pay-lines__nowrap">{amountText(n.amountMinor, n.currency)}</span>
+          <span className="tnum pay-lines__nowrap">{moneyText(n.amountMinor, n.currency)}</span>
           {/* re-check 2: "Paid on" may go above the date in a narrow column; the date itself never breaks */}
           <span className="pay-lines__meta">
             {ZP_UI.colPaidOn} <span className="when--keep">{day(n.paidOn)}</span>
@@ -242,41 +262,15 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
-      {recording && (
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
+      {recording && recordingProps && (
         <RecordPaymentDialog
           open
           kind="payment"
           role={props.role}
-          client={{
-            id: recording.client.id,
-            name: recording.client.name,
-            currency: recording.currency as Currency,
-          }}
-          from={{
-            id: recording.document.id,
-            number: recording.document.numberDisplay,
-            type: recording.document.type,
-            balanceMinor: 0,
-            currency: recording.currency as Currency,
-          }}
-          notice={{
-            id: recording.id,
-            clientName: recording.client.name,
-            amountMinor: recording.amountMinor,
-            paidOn: recording.paidOn,
-            reference: recording.reference,
-          }}
+          client={recordingProps.client}
+          from={recordingProps.from}
+          notice={recordingProps.notice}
           onClose={() => setRecording(null)}
           onDone={() => {
             setRecording(null);

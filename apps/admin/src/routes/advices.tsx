@@ -28,10 +28,12 @@ import { Modal, useRefusalFocus } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { CheckCircle, FileText, Plus } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import {
   ADVICE_LINK_MAX,
@@ -54,7 +56,7 @@ import {
   ZN_UI,
 } from "../lib/copy-zn.ts";
 import { INV_COPY } from "../lib/invoices.ts";
-import { amountText, PAY_COPY, PAY_UI } from "../lib/payments.ts";
+import { moneyText, PAY_COPY, PAY_UI } from "../lib/payments.ts";
 import { useUser } from "../session.tsx";
 import { day, FilePick } from "./payments/parts.tsx";
 
@@ -169,58 +171,36 @@ function AdviceName({ a }: { a: Pick<RemittanceAdvice, "kind" | "advice_ref"> })
   );
 }
 
-/** A keyset list's pages: the first from `useLoad`, the rest kept here; an empty page ends it. */
+/**
+ * A keyset list's pages: the first from `useLoad`, the rest through the shared pager (admin-10 C16–C18: busy, one press at a time, an answer for a list read
+ * again dropped, a failure on the foot's line with Try again); an empty page ends it. A new first page starts the list again.
+ */
 function usePages<T, R extends { next: string | null }>(
   first: R | null,
   rowsOf: (r: R) => T[],
   read: (after: string) => Promise<R>,
-  onError: (e: unknown) => void,
+  idOf: (x: T) => string,
 ) {
-  const [more, setMore] = useState<T[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  const rows = [...(first ? rowsOf(first) : []), ...more];
-  const next = after === undefined ? (first?.next ?? null) : after;
-  async function showMore() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const r = await read(next);
-      const got = rowsOf(r);
-      setMore((m) => [...m, ...got]);
-      setAfter(got.length > 0 ? r.next : null);
-    } catch (e) {
-      onError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { rows, next, busy, showMore };
-}
-
-function MoreButton(props: { next: string | null; busy: boolean; onMore: () => void }) {
-  if (!props.next) return null;
-  return (
-    <button
-      type="button"
-      className="btn btn--secondary notes__more"
-      onClick={props.onMore}
-      disabled={props.busy}
-      aria-busy={props.busy || undefined}
-    >
-      {props.busy ? "Loading…" : ZN_UI.showMore}
-    </button>
-  );
+  return useShowMore<T>({
+    key: first,
+    first: first ? { items: rowsOf(first), next: first.next } : undefined,
+    load: (c) =>
+      read(c).then((r) => {
+        const items = rowsOf(r);
+        return { items, next: items.length > 0 ? r.next : null };
+      }),
+    idOf,
+    errorText: adviceErrorText,
+  });
 }
 
 function AdviceList(props: { canAdd: boolean; onAdd: () => void }) {
-  const toast = useToast();
   const list = useLoad(() => paymentsApi.advices(), "advices");
   const pages = usePages(
     list.state === "ready" ? list.data : null,
     (r) => r.items,
     (after) => paymentsApi.advices(after),
-    (e) => toast("error", adviceErrorText(e)),
+    (a) => a.id,
   );
   const href = (id: string) => `/payments/advices?advice=${encodeURIComponent(id)}`;
   const columns: Column<RemittanceAdvice>[] = [
@@ -299,7 +279,7 @@ function AdviceList(props: { canAdd: boolean; onAdd: () => void }) {
           }
         />
       </div>
-      <MoreButton next={pages.next} busy={pages.busy} onMore={() => void pages.showMore()} />
+      <ShowMoreFoot pager={pages} label={ZN_UI.showMore} buttonClass="notes__more" />
     </>
   );
 }
@@ -314,14 +294,13 @@ function WithoutList(props: {
   provider: WithoutAdviceProvider;
   onProvider: (p: WithoutAdviceProvider) => void;
 }) {
-  const toast = useToast();
   const legend = useId();
   const list = useLoad(() => paymentsApi.withoutAdvice(props.provider), props.provider);
   const pages = usePages(
     list.state === "ready" ? list.data : null,
     (r) => r.items,
     (after) => paymentsApi.withoutAdvice(props.provider, after),
-    (e) => toast("error", adviceErrorText(e)),
+    (p) => p.id,
   );
   const columns: Column<PaymentWithoutAdvice>[] = [
     {
@@ -340,7 +319,7 @@ function WithoutList(props: {
       key: "amount",
       header: ZN_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>,
     },
   ];
   return (
@@ -388,7 +367,7 @@ function WithoutList(props: {
           />
         </div>
       )}
-      <MoreButton next={pages.next} busy={pages.busy} onMore={() => void pages.showMore()} />
+      <ShowMoreFoot pager={pages} label={ZN_UI.showMore} buttonClass="notes__more" />
     </div>
   );
 }
@@ -684,14 +663,13 @@ function AdviceView(props: {
   onClose: () => void;
 }) {
   const a = props.data.advice;
-  const toast = useToast();
   const canAttach = allowed(props.role, "payments.attachProof");
   const owner = allowed(props.role, "payments.adviceUnlink");
   const pages = usePages(
     props.data,
     (r) => r.payments,
     (after) => paymentsApi.advice(a.id, after),
-    (e) => toast("error", adviceErrorText(e)),
+    (r) => `${r.payment_id}:${r.created_at}`,
   );
   const period = periodText(a.period_from, a.period_to, day);
   const on = pages.rows.filter((r) => r.removed_at === null);
@@ -717,7 +695,7 @@ function AdviceView(props: {
           {a.inr_total_minor !== null && (
             <div>
               <dt>{ZN_UI.inrTotal}</dt>
-              <dd className="tnum">{amountText(a.inr_total_minor, "INR")}</dd>
+              <dd className="tnum">{moneyText(a.inr_total_minor, "INR")}</dd>
             </div>
           )}
           <div>
@@ -770,7 +748,7 @@ function AdviceView(props: {
                       </span>
                     )}
                   </span>
-                  <span className="tnum adv-pay__amount">{amountText(r.amount_minor, r.currency)}</span>
+                  <span className="tnum adv-pay__amount">{moneyText(r.amount_minor, r.currency)}</span>
                   {r.removed_at === null && owner ? (
                     <button
                       type="button"
@@ -778,7 +756,7 @@ function AdviceView(props: {
                       onClick={() => props.onStep({ kind: "remove", payment: r })}
                     >
                       {ZN.removeLink}
-                      <span className="visually-hidden">{` ${day(r.received_on)} ${amountText(r.amount_minor, r.currency)}`}</span>
+                      <span className="visually-hidden">{` ${day(r.received_on)} ${moneyText(r.amount_minor, r.currency)}`}</span>
                     </button>
                   ) : r.removed_at !== null ? (
                     <span className="pay-badge adv-pay__tag">{ZN_UI.removedTag}</span>
@@ -787,7 +765,7 @@ function AdviceView(props: {
               ))}
             </ul>
           )}
-          <MoreButton next={pages.next} busy={pages.busy} onMore={() => void pages.showMore()} />
+          <ShowMoreFoot pager={pages} label={ZN_UI.showMore} buttonClass="notes__more" />
         </div>
       </div>
       <div className="dialog__actions">
@@ -870,14 +848,13 @@ function FileStep(props: { id: string; onBack: () => void; onDone: () => void })
  * DataTable with a checkbox in each row's first cell, at most 50 picked at once (the route's limit). All or none: a refusal names the first reason.
  */
 function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone: (n: number) => void }) {
-  const toast = useToast();
   const provider = withoutProviderOf(props.advice.provider);
   const list = useLoad(() => paymentsApi.withoutAdvice(provider), provider);
   const pages = usePages(
     list.state === "ready" ? list.data : null,
     (r) => r.items,
     (after) => paymentsApi.withoutAdvice(provider, after),
-    (e) => toast("error", adviceErrorText(e)),
+    (p) => p.id,
   );
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -924,7 +901,7 @@ function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone:
             disabled={busy}
           />
           <span className="tnum">{day(r.received_on)}</span>
-          <span className="visually-hidden">{` ${clientText(r.client_name)} ${amountText(r.amount_minor, r.currency)}`}</span>
+          <span className="visually-hidden">{` ${clientText(r.client_name)} ${moneyText(r.amount_minor, r.currency)}`}</span>
         </label>
       ),
     },
@@ -934,7 +911,7 @@ function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone:
       key: "amount",
       header: ZN_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>,
     },
   ];
   const shown = pages.rows.map((r) => r.id);
@@ -999,7 +976,7 @@ function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone:
                 }
               />
             </div>
-            <MoreButton next={pages.next} busy={pages.busy} onMore={() => void pages.showMore()} />
+            <ShowMoreFoot pager={pages} label={ZN_UI.showMore} buttonClass="notes__more" />
           </>
         )}
         {note && (
@@ -1078,7 +1055,7 @@ function RemoveStep(props: {
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amount_minor, p.currency)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amount_minor, p.currency)}</span>
           <span className="pay-lines__meta">
             {clientText(p.client_name)} · {day(p.received_on)}
           </span>

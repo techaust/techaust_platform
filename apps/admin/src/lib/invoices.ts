@@ -9,12 +9,10 @@
 // Money: amounts are the server's minor units, formatted through core (`moneyText`); typed amounts are parsed through core. Nothing here adds,
 // multiplies or rounds money. The due date and the number are the server's; the screen never works them out.
 import { milestoneBillableRule } from "@techaust/core/invoices";
-import { SERIES, type Series } from "@techaust/core/numbering";
 import { PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
 import type { Currency } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
-import { milliToQty } from "./catalogue.ts";
 import { Y } from "./copy-y.ts";
 import { VOID_VIEWED_COPY } from "./copy-z.ts";
 import { VOID_DELIVERED_PROFORMA, WITHDRAW_COPY, WITHDRAW_ERRORS } from "./copy-zf.ts";
@@ -32,6 +30,7 @@ import {
 } from "./documents.ts";
 import type { ApprovalInfo, Discount, DiscountKind, LineFigures } from "./documents-api.ts";
 import { sentence as sentenceOf } from "./format.ts";
+import { typeLabel } from "./invoice-type-labels.ts";
 import {
   advanceLutMissing,
   fyLabel,
@@ -42,7 +41,6 @@ import {
 import type {
   InvoiceBlocker,
   InvoiceLine,
-  InvoiceListRow,
   InvoicePatch,
   InvoiceStatus,
   InvoiceType,
@@ -55,6 +53,7 @@ import {
   VOID_PAYMENT_RECORDED,
   voidGatewayPendingText,
 } from "./payments.ts";
+import { milliToQty } from "./qty.ts";
 import { bpToPercent, moneyInput } from "./settings-form.ts";
 
 export { moneyText };
@@ -102,8 +101,9 @@ export const INV_COPY = {
   // §1
   nav: "Invoices",
   title: "Invoices",
+  // 07-ZW S12 (live C1): the list holds proformas and notes too
   intro:
-    "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed.",
+    "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed.",
   filterType: "Type",
   filterStatus: "Status",
   filterClient: "Client",
@@ -187,8 +187,19 @@ export const dueNote = (date: string, days: number, netDays: number) =>
   `Due ${date}: ${days} days after the issue date (the client's terms, or Net ${netDays}).`;
 export const fromMilestone = (milestone: string, project: string) =>
   `Created from the milestone "${milestone}" of ${project}. The total matches the milestone amount, GST included.`;
-export const issueBody = (seriesPreview: string, example: string, issueDate: string) =>
-  `This invoice will get the next number in the series (${seriesPreview}, for example ${example}) and the date ${issueDate}. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.`;
+/**
+ * 07-ZW S13 (live C3, L12), with 07-R's last two sentences: the next number only when the server read it with certainty (`GET /invoices/:id/next-number`),
+ * never a guessed or example number.
+ */
+export const issueBody = (nextNumber: string | null, issueDate: string) =>
+  `${
+    nextNumber
+      ? `This invoice gets the next number in its series, ${nextNumber} unless another invoice is issued first, and the date ${issueDate}.`
+      : `This invoice gets the next number in its series and the date ${issueDate}.`
+  } Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.`;
+
+/** S13: the Issue dialog's summary labels (docs/06 §5.3 ConfirmDialog: what is issued, to whom, for how much). */
+export const ISSUE_SUMMARY = { client: "Client", total: "Total", due: "Due" } as const;
 export const issuedToast = (number: string, type?: string) =>
   type === "proforma" ? `Proforma ${number} issued.` : `Invoice ${number} issued.`;
 /** 07-S §8: a proforma's own draft lede and issue wording; every other type keeps 07-R's. */
@@ -234,13 +245,6 @@ export function milestoneBillable(m: {
 
 // ---- types and badges --------------------------------------------------------------------------------------------------------------------------
 
-const SERIES_OF_TYPE: Record<InvoiceType, Series> = {
-  tax_invoice: "invoice",
-  export_invoice: "export",
-  credit_note: "creditNote",
-  debit_note: "debitNote",
-  proforma: "proforma",
-};
 export const INVOICE_TYPES: readonly InvoiceType[] = [
   "tax_invoice",
   "export_invoice",
@@ -248,9 +252,8 @@ export const INVOICE_TYPES: readonly InvoiceType[] = [
   "credit_note",
   "debit_note",
 ];
-/** The type's name: core's series label ("Tax invoice", "Export invoice", …). */
-export const typeLabel = (t: InvoiceType | string): string =>
-  Object.hasOwn(SERIES_OF_TYPE, t) ? SERIES[SERIES_OF_TYPE[t as InvoiceType]].label : t;
+/** The type's name: core's series label ("Tax invoice", "Export invoice", …); admin-10 L15: lib/invoice-type-labels.ts, shared with the audit log. */
+export { typeLabel };
 
 /**
  * The badges: 07-R's four, M5.2's "Converted" (07-S §6: a proforma a tax invoice was issued from) and "Paid" (docs/06 §5.5: the tax invoice issued for a
@@ -695,8 +698,6 @@ export function splitSentences(text: string): [string, string] {
 
 // ---- the list --------------------------------------------------------------------------------------------------------------------------------
 
-/** A number cell: the issued number, or 07-R's "Not issued yet" for a draft. */
-export const numberCell = (r: Pick<InvoiceListRow, "number">) => r.number ?? INV_COPY.notIssued;
 export const dateCell = (iso: string | null) => dayText(iso);
 
 // ---- the draft editor's state ------------------------------------------------------------------------------------------------------------------

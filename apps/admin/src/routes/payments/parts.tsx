@@ -15,8 +15,8 @@ import { dayText } from "../../lib/documents.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import {
   type AllocRow,
-  amountText,
   earlierMonthLine,
+  moneyText,
   type OpenDoc,
   PAY_COPY,
   PAY_ERRORS,
@@ -24,7 +24,7 @@ import {
   STATUS_LABELS,
   STATUS_PILLS,
 } from "../../lib/payments.ts";
-import { isWrongCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode } from "../../lib/step-up.ts";
 import { PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
 
 /**
@@ -52,8 +52,6 @@ export function useDialogState<T>(fallbackId: string) {
   );
   return [value, set] as const;
 }
-
-export const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 export function PaymentPill({ status }: { status: PaymentStatus }) {
   const p = STATUS_PILLS[status];
@@ -283,7 +281,7 @@ export function AllocationTable(props: {
                 </span>
               </th>
               <td className="num tnum" data-label={PAY_COPY.balance}>
-                {amountText(d.balanceMinor, d.currency)}
+                {moneyText(d.balanceMinor, d.currency)}
               </td>
               <td className="num alloc__cell" data-label={PAY_UI.allocAmount}>
                 <label className="visually-hidden" htmlFor={id}>

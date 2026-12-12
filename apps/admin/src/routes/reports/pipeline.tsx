@@ -12,7 +12,7 @@ import { EmptyState } from "../../components/display.tsx";
 import { Inbox } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { moneyText, STATUS_LABELS } from "../../lib/documents.ts";
-import { LOST_REASON_LABELS, SOURCE_LABELS, STAGE_LABELS } from "../../lib/leads.ts";
+import { LOST_REASON_LABELS, SOURCE_LABELS, STAGE_LABELS } from "../../lib/lead-stages.ts";
 import { m73Api } from "../../lib/m73-api.ts";
 import { BAND_LABELS, M73_TITLES, PIPELINE_COPY as P, pipelineCsv, rateText } from "../../lib/m73-reports.ts";
 import { todayIst } from "../../lib/payments.ts";

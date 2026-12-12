@@ -11,9 +11,11 @@ import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, When } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Ban, CheckCircle, ClipboardCheck, Search } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { DOC_COPY, DOC_PENDING, DOC_TOASTS } from "../../lib/documents.ts";
 import type { ApprovalState } from "../../lib/documents-api.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
@@ -29,11 +31,9 @@ import {
 import { type IssueApprovalRow, invoicesApi } from "../../lib/invoices-api.ts";
 import { issueLabel, NOTE_COPY, noteIssuedToast, noteRequestRow } from "../../lib/notes.ts";
 import type { NoteKind } from "../../lib/notes-api.ts";
-import { isWrongCode, WRONG_CODE, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, WRONG_CODE, withCode } from "../../lib/step-up.ts";
 import { ApprovalPill } from "../documents/parts.tsx";
 import { invoiceHref, NumberMark } from "./parts.tsx";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 /** The kind of a note's request (null: an invoice's). */
 const noteKindOf = (r: IssueApprovalRow): NoteKind | null =>
@@ -49,11 +49,11 @@ export function IssueQueue(props: {
   onLinkedDone: () => void;
   /** A request was decided (the page's counts change). */
   onDecided?: () => void;
+  /** 07-ZW S17: what an owner's empty pending list says (this tab's own line, or the shared one when every tab is empty). */
+  emptyLine?: string | undefined;
 }) {
   const toast = useToast();
   const [deciding, setDeciding] = useState<IssueApprovalRow | null>(null);
-  const [after, setAfter] = useState<string | null>(null);
-  const [more, setMore] = useState<IssueApprovalRow[]>([]);
   const [result, setResult] = useState<{ approved: boolean; text: string } | null>(null);
   const key = props.state ?? "all";
   const list = useLoad(() => invoicesApi.issueApprovals({ status: props.state ?? undefined }), key);
@@ -67,20 +67,22 @@ export function IssueQueue(props: {
           : Promise.resolve(null),
     props.linked ?? "",
   );
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line); a new filter starts again from the first page
+  const pager = useShowMore({
+    key,
+    first: list.data ? { items: list.data.approvals, next: list.data.next } : undefined,
+    load: (c) =>
+      invoicesApi
+        .issueApprovals({ status: props.state ?? undefined, after: c })
+        .then((r) => ({ items: r.approvals, next: r.next })),
+    idOf: (a: IssueApprovalRow) => a.id,
+    errorText: invErrorText,
+  });
   const extra =
     linkedRow.state === "ready" && list.state === "ready"
-      ? (linkedRow.data?.approvals ?? []).filter(
-          (a) => ![...list.data.approvals, ...more].some((r) => r.id === a.id),
-        )
+      ? (linkedRow.data?.approvals ?? []).filter((a) => !pager.rows.some((r) => r.id === a.id))
       : [];
-  const rows = [...extra, ...(list.data?.approvals ?? []), ...more];
-  const next = more.length ? after : (list.data?.next ?? null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new filter starts again from the first page
-  useEffect(() => {
-    setMore([]);
-    setAfter(null);
-  }, [key]);
+  const rows = [...extra, ...pager.rows];
 
   const linkedDone = useRef<string | null>(null);
   useEffect(() => {
@@ -174,7 +176,7 @@ export function IssueQueue(props: {
                 icon={props.state && props.state !== "pending" ? <Search /> : <ClipboardCheck />}
                 title={
                   props.owner && props.state === "pending"
-                    ? DOC_COPY.approvalsEmpty.replace(/\.$/, "")
+                    ? (props.emptyLine ?? DOC_COPY.approvalsEmpty).replace(/\.$/, "")
                     : DOC_PENDING.noOpenApprovals.replace(/\.$/, "")
                 }
               >
@@ -184,19 +186,7 @@ export function IssueQueue(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={async () => {
-            const r = await invoicesApi.issueApprovals({ status: props.state ?? undefined, after: next });
-            setMore((m) => [...m, ...r.approvals]);
-            setAfter(r.next);
-          }}
-        >
-          {DOC_PENDING.showMoreRequests}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={DOC_PENDING.showMoreRequests} buttonClass="notes__more" />
       <Modal
         open={!!deciding}
         title={

@@ -2,7 +2,8 @@
 // before the recommended words until the owner approves the page; then `APPROVED_07Y` turns true and the marks go (the 07-X pattern, copy-x.ts).
 // Its own module, so a screen marks its line without loading another screen's words.
 
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07Y = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-Y line as the screen shows it: marked until the owner approves 07-Y. */
-export const Y = (line: string): string => (APPROVED_07Y ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const Y = copyGate(APPROVED_07Y);

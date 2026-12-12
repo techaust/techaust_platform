@@ -5,6 +5,7 @@ import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { digitsOnly } from "../lib/format.ts";
+import { setPageTitle } from "../lib/page-title.ts";
 import { Alert, ArrowLeft, Check, Copy, Info } from "./icons.tsx";
 
 /** The primary lockup, in its on-dark version when the page is dark (docs/06 §1). The page's theme is `data-theme` (the
@@ -46,6 +47,8 @@ export function Card(props: {
 }) {
   const own = useRef<HTMLHeadingElement>(null);
   const { focusTitle } = props;
+  // admin-10 L1: the sign-in, invite and other card screens name themselves in the browser's tab too
+  useEffect(() => setPageTitle(props.title), [props.title]);
   useEffect(() => {
     if (focusTitle) own.current?.focus();
   }, [focusTitle]);

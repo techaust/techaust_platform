@@ -32,6 +32,8 @@ export const ADDRESS_LIMITED: Readonly<Record<string, "RL_SIGNIN" | "RL_INVITE">
   "/api/v1/auth/login": "RL_SIGNIN",
   "/api/v1/auth/totp": "RL_SIGNIN",
   "/api/v1/auth/recovery": "RL_SIGNIN",
+  // S-M2: a signed-in row, limited per address on top of the session limit (a wrong current password is a guess like a sign-in's)
+  "/api/v1/auth/password": "RL_SIGNIN",
   "/api/v1/auth/invite/start": "RL_INVITE",
   "/api/v1/auth/invite/finish": "RL_INVITE",
   "/api/v1/auth/invite/totp": "RL_INVITE",

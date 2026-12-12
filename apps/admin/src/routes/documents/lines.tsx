@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Package, Pencil, Plus, Trash } from "../../componen
 import { MenuButton } from "../../components/popover.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
-import { COPY as CAT_COPY, milliToQty, UNIT_LABELS, UNITS } from "../../lib/catalogue.ts";
+import { LINE_HINTS as CAT_COPY, UNIT_LABELS, UNIT_KEYS as UNITS } from "../../lib/catalogue-labels.ts";
 import {
   DOC_COPY,
   DOC_ERRORS,
@@ -27,6 +27,7 @@ import {
   uid,
 } from "../../lib/documents.ts";
 import type { Issue, LineFigures, QuoteType, Supply } from "../../lib/documents-api.ts";
+import { milliToQty } from "../../lib/qty.ts";
 import { moneyInput } from "../../lib/settings-form.ts";
 import { MoneyIn } from "../projects/parts.tsx";
 

@@ -11,7 +11,7 @@ import { api, type CarePlanPage, type CareStatus, type CareUsage, RequestError }
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { KeepDates, PageHeader, Skeleton, When } from "../../components/display.tsx";
+import { Fact, KeepDates, PageHeader, Skeleton, When } from "../../components/display.tsx";
 import { Alert, Check, ChevronDown, Info, Pencil, Receipt } from "../../components/icons.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { LoadFailed, NotFound, StaleNotice, useLoad } from "../../components/states.tsx";
@@ -48,7 +48,6 @@ import {
 import { type CarePlanBilling, PLAN_BILLING_COPY, planAutoLines } from "../../lib/invoice-send.ts";
 import { badgeOf } from "../../lib/invoices.ts";
 import { useUser } from "../../session.tsx";
-import { Fact } from "../clients/overview.tsx";
 import { InvoiceBadge, invoiceHref, NumberMark } from "../invoices/parts.tsx";
 import { Day } from "../projects/parts.tsx";
 import { CARE_CRUMBS, CareGate, CarePill, FlagPill, HoursBar } from "./parts.tsx";

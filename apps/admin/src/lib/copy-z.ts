@@ -2,12 +2,13 @@
 // the "[Placeholder] " mark before the recommended words until the owner approves the page; then `APPROVED_07Z` turns true and the marks go
 // (the 07-X and 07-Y pattern, copy-x.ts and copy-y.ts). Its own module, so a screen marks its line without loading another screen's words.
 
+import { copyGate } from "./copy-gate.ts";
 import { VOID_DELIVERED_PROFORMA } from "./copy-zf.ts";
 
 export const APPROVED_07Z = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-Z line as the screen shows it: marked until the owner approves 07-Z. */
-export const Z = (line: string): string => (APPROVED_07Z ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const Z = copyGate(APPROVED_07Z);
 
 /** 07-Z §1 (FX-5, owner decision 2026-10-30, 08-C RA-10): why an invoice or a proforma the client opened in the portal can't be voided. */
 export const VOID_VIEWED_COPY = {

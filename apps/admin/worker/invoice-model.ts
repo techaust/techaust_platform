@@ -80,8 +80,6 @@ export const ISSUE_APPROVAL_REQUIRED = e(
   "Issuing an invoice needs the owner's approval",
 );
 export const ISSUE_DIRECTLY = e("issue_directly", "The owner issues an invoice directly");
-export const NOT_A_DRAFT = e("not_draft", "Only a draft can be changed");
-export const NOT_AN_INVOICE = e("not_an_invoice", "That is not an invoice");
 export const MILESTONE_NOT_READY = e("milestone_not_ready", "That milestone is not ready to bill");
 export const MILESTONE_HAS_INVOICE = e("milestone_has_invoice", "That milestone already has an invoice");
 export const MILESTONE_NOT_FOUND = e("milestone_not_found", "That milestone does not belong to this client");

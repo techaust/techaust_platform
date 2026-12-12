@@ -3,7 +3,15 @@
 // opens the step-up dialog when the server asks and sends the same page again, so a long read that outlives the step-up asks once more, never fails.
 import type { CalendarDate, RegisterApiRow, ReportMeta } from "@techaust/core/gst";
 import type { RefundOrigin, RefundReason } from "@techaust/core/refunds";
-import { answerError, type Currency, NETWORK, qs, RequestError, request } from "../api.ts";
+import {
+  answerError,
+  type Currency,
+  NETWORK,
+  noteUnauthenticated,
+  qs,
+  RequestError,
+  request,
+} from "../api.ts";
 
 export type ReportPage = { rows: RegisterApiRow[]; meta: ReportMeta; next: string | null };
 export type EdfPage = ReportPage & { meta: ReportMeta & { edfDue: CalendarDate } };
@@ -113,20 +121,28 @@ export async function pollStatementPdf(clientId: string, sid: string): Promise<P
   }
   // the server answered: its error, or (a 502 page, no words) the PDF's own line under code `internal`, never "offline" (final sweep review 4)
   const e = answerError(await res.json().catch(() => null), "The PDF couldn't be read.");
+  // admin-10 C22: a session that ended shows the sign-in screen, as every other read does
+  noteUnauthenticated(res.status, e.code);
   const error = new RequestError(res.status, e.code, e.message);
   if (res.status === 409) return { state: "failed", error };
   throw error;
 }
 
-/** Saves a file the browser built (a CSV, a ZIP, a PDF read by the poll): an object URL on a temporary link, then let go. */
-export function saveFile(data: Blob, name: string): void {
-  const url = URL.createObjectURL(data);
+/** Starts the browser's own save of an address it already holds (nothing is sent anywhere); admin-10 D18: one copy (the data exports had two). */
+export function clickDownload(url: string, name: string): void {
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
+  a.hidden = true;
   document.body.append(a);
   a.click();
   a.remove();
+}
+
+/** Saves a file the browser built (a CSV, a ZIP, a PDF read by the poll): an object URL on a temporary link, then let go. */
+export function saveFile(data: Blob, name: string): void {
+  const url = URL.createObjectURL(data);
+  clickDownload(url, name);
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 

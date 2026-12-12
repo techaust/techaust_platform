@@ -9,6 +9,7 @@
 import type { ProcessEventResult } from "@techaust/core/gateway-rpc";
 import { uuidv7 } from "@techaust/core/ids";
 import { awaitsAction, mayReverseRefund } from "@techaust/core/refund-gateways";
+import { OPEN_REFUND_STATUSES } from "@techaust/core/refunds";
 import { reviewBellStatement, reviewItemStatement, webhookEventMoveStatement } from "@techaust/db/gateway";
 import { REFUND_BY_PROVIDER_REF_SQL, refundItemOnceGuard } from "@techaust/db/refunds";
 import {
@@ -40,8 +41,9 @@ const OUR_PAYMENT_SQL = `SELECT p.id, p.client_id, p.status, p.amount_minor, p.c
      (SELECT cs.document_id FROM checkout_sessions cs WHERE cs.id = p.checkout_id) AS document_id
    FROM payments p INDEXED BY payments_provider_ref WHERE p.provider = ?1 AND p.provider_payment_id = ?2`;
 /** The payment's one open refund of this amount that has no gateway id yet (its create answer was lost). */
+// code stream Q3, main session P2: the open statuses are core's (OPEN_REFUND_STATUSES), never a second list
 const OPEN_UNLINKED_SQL = `SELECT r.id FROM payment_refunds r INDEXED BY payment_refunds_payment
-   WHERE r.payment_id = ?1 AND r.status IN ('requested', 'processing') AND r.provider_refund_id IS NULL AND r.amount_minor = ?2`;
+   WHERE r.payment_id = ?1 AND r.status IN (${OPEN_REFUND_STATUSES.map((s) => `'${s}'`).join(", ")}) AND r.provider_refund_id IS NULL AND r.amount_minor = ?2`;
 
 type OurPayment = {
   id: string;

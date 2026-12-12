@@ -408,9 +408,6 @@ export function rateText(bp: number): string {
   return rest === 0 ? `${whole} %` : `${whole}.${rest} %`;
 }
 
-/** The share of a part in a whole for a chart's geometry (0 to 1); never shown as money. */
-export const shareOf = (part: number, whole: number) => (whole <= 0 ? 0 : Math.max(0, part) / whole);
-
 /** The billed state of a care period in words (C17 to C19): a date, "Not billed yet", "Draft discarded", "Draft" or "Void". */
 export function billedText(b: CareBilled | null, day: (iso: string) => string): string {
   if (!b) return CARE_HOURS_COPY.notBilled;

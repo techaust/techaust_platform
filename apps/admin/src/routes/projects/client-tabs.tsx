@@ -1,14 +1,14 @@
 // The client page's Projects tab (M3.4, ADM-CLI-03): the client's projects, newest first (GET /clients/:id/projects, 25 at a
 // time), with "New project" for owner and staff, which opens the new project form with this client chosen. The Files tab is the
 // vault panel on the client (files.tsx); the client's notes sit on its Overview (notes.tsx).
-import { useState } from "react";
 import { Link } from "react-router";
 import { api, type ProjectView } from "../../api.ts";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { FolderKanban, Plus } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { COPY, moneyText, projectErrorText } from "../../lib/projects.ts";
 import { useUser } from "../../session.tsx";
@@ -16,27 +16,18 @@ import { Day, ProjectName, ProjectPill } from "./parts.tsx";
 
 export function ClientProjects({ clientId, readOnly }: { clientId: string; readOnly?: boolean }) {
   const user = useUser();
-  const toast = useToast();
   const canWrite = allowed(user.role, "projects.write") && !readOnly;
   const first = useLoad(() => api.clientProjects(clientId), clientId);
-  const [more, setMore] = useState<{ projects: ProjectView[]; next: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const rows = [...(first.data?.projects ?? []), ...(more?.projects ?? [])];
-  const next = more ? more.next : (first.data?.next ?? null);
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, the failure on its own line with Try again)
+  const pager = useShowMore({
+    key: clientId,
+    first: first.data ? { items: first.data.projects, next: first.data.next } : undefined,
+    load: (c) => api.clientProjects(clientId, c).then((r) => ({ items: r.projects, next: r.next })),
+    idOf: (r: ProjectView) => r.id,
+    errorText: projectErrorText,
+  });
+  const rows = pager.rows;
   const newLink = `/projects/new?client=${encodeURIComponent(clientId)}`;
-
-  async function showMore() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const r = await api.clientProjects(clientId, next);
-      setMore((m) => ({ projects: [...(m?.projects ?? []), ...r.projects], next: r.next }));
-    } catch (e) {
-      toast("error", projectErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const columns: Column<ProjectView>[] = [
     { key: "name", header: "Project", card: "title", width: "34%", cell: (r) => <ProjectName project={r} /> },
@@ -97,17 +88,7 @@ export function ClientProjects({ clientId, readOnly }: { clientId: string; readO
           }
         />
       </div>
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
-          {busy ? "Loading…" : "Show more projects"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more projects" buttonClass="notes__more" />
     </section>
   );
 }

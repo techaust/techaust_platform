@@ -18,7 +18,12 @@ import { normaliseReference } from "@techaust/core/invoices";
 import { refundNotify } from "@techaust/core/notifications";
 import { refundBody, refundInrBody } from "@techaust/core/payment-schemas";
 import { decide } from "@techaust/core/permissions";
-import { planRefund, refundExportWarning } from "@techaust/core/refunds";
+import {
+  OPEN_REFUND_STATUSES,
+  planRefund,
+  REFUND_STATUSES,
+  refundExportWarning,
+} from "@techaust/core/refunds";
 import {
   PAYMENT_REFUNDS_SQL,
   pendingRefundedRejectStatement,
@@ -132,7 +137,7 @@ const tooSoon = (c: Parameters<typeof err>[0], r: Parameters<typeof retryAfterSe
 /** The payment as the refund reads it (one row), with its client, what it holds net, its refunds that have not failed and whether one is open. */
 const PAYMENT_SQL = `SELECT p.id, p.client_id, p.kind, p.status, p.provider, p.currency, p.amount_minor, p.received_on, p.provider_payment_id, p.checkout_id,
      k.anonymised_at, k.gst_status, ${paymentNetSql("p.id")} AS net, ${paymentRefundedSql("p.id")} AS refunded,
-     EXISTS (SELECT 1 FROM payment_refunds o INDEXED BY payment_refunds_payment WHERE o.payment_id = p.id AND o.status IN ('requested', 'processing')) AS open_refund,
+     EXISTS (SELECT 1 FROM payment_refunds o INDEXED BY payment_refunds_payment WHERE o.payment_id = p.id AND o.status IN (${OPEN_REFUND_STATUSES.map((s) => `'${s}'`).join(", ")})) AS open_refund,
      (SELECT cs.status FROM checkout_sessions cs WHERE cs.id = p.checkout_id) AS checkout_status
    FROM payments p JOIN clients k ON k.id = p.client_id WHERE p.id = ?1`;
 /**
@@ -225,7 +230,7 @@ function refundFacts(
 const istDay = (now: number) => toIsoDate(istDate(now));
 const factsQuery = z.object({ documentId: z.optional(z.string().check(z.minLength(1), z.maxLength(64))) });
 const listQuery = z.object({
-  status: z.optional(z.enum(["requested", "processing", "succeeded", "failed"])),
+  status: z.optional(z.enum(REFUND_STATUSES)),
   /** B4: one client's refunds (the client Overview's "Refund in progress"), with or without `status`. */
   clientId: z.optional(z.string().check(z.minLength(1), z.maxLength(64))),
   cursor: z.optional(z.string().check(z.maxLength(200))),

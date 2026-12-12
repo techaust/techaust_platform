@@ -67,6 +67,9 @@ export const moneyInput = (minor: number, currency: Currency) =>
   formatMoney(money(minor, currency), { symbol: false, wholeUnits: true });
 
 /** What a person typed in a money field → minor units, or the parser's message. Negative amounts are refused. */
+/** An amount of zero or less where one above zero is needed (07-S §8; admin-10 D18: one copy). */
+export const AMOUNT_ZERO = "Enter an amount above zero.";
+
 export function moneyFrom(
   input: string,
   currency: Currency,

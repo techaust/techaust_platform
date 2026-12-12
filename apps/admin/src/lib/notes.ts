@@ -462,7 +462,7 @@ export function buildNoteFields(
   let grossMinor: number | undefined;
   let taxAmountMinor: number | undefined;
   if (isTaxOnly(kind, f.reasonCode)) {
-    // 07-T §9: the tax to add, above zero (07-S §8's "Enter an amount above zero."); no lines (the taxable value is 0, contract).
+    // 07-T §9: the tax to add, above zero (07-S §8's zero-amount line, `AMOUNT_ZERO`); no lines (the taxable value is 0, contract).
     const m = moneyFrom(f.tax, ctx.currency);
     if (f.tax.trim() === "" || (m.ok && m.minor === 0)) errors.tax = INVT_COPY.amountZero;
     else if (!m.ok) errors.tax = m.error;

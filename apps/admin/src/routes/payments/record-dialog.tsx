@@ -27,6 +27,7 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { ra41ConfirmLine } from "../../lib/copy-zo.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
+import { clientsFoundLine } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
@@ -34,13 +35,13 @@ import { recordRefusalOf } from "../../lib/m71-errors.ts";
 import { loadOpenDocs, noticeDocsOf, OPEN_DOCS_CAP } from "../../lib/open-docs.ts";
 import {
   type AllocRow,
-  amountText,
   autoFill,
   earlierMonthLine,
   earlierMonthOf,
   leftoverLine,
   MODE_LABELS,
   MODES,
+  moneyText,
   type OpenDoc,
   PAY_COPY,
   PAY_ERRORS,
@@ -491,7 +492,7 @@ function RecordBody(props: {
                   <option value="">{docs === null && docsFailed === null && client ? "Loading…" : ""}</option>
                   {tdsDocs.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${amountText(d.balanceMinor, d.currency)}`}
+                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${moneyText(d.balanceMinor, d.currency)}`}
                     </option>
                   ))}
                 </select>
@@ -811,6 +812,8 @@ function ClientPick(props: {
   }, [q, attempt]);
   const held = props.value && chosen?.id === props.value.id ? chosen : null;
   const options = withChosen(list ?? [], held);
+  // early check item 5: a client the dialog was given (not picked here) that the search didn't return still has its option, so the select never shows blank
+  const given = props.value && !options.some((c) => c.id === props.value?.id) ? props.value : null;
   return (
     <div className="pay-client">
       <FormField id="pay-client-q" label={PAY_UI.searchClients} optional error={failed}>
@@ -823,6 +826,10 @@ function ClientPick(props: {
           Try again
         </button>
       )}
+      {/* 07-ZW S11 (D10): how many clients the search found, said politely; the region stays mounted and only its text changes */}
+      <p className="hint" role="status">
+        {list !== null && failed === null ? clientsFoundLine(list.length) : ""}
+      </p>
       <FormField id="pay-client" label={PAY_UI.pickClient} error={props.error}>
         {(a) => (
           <select
@@ -835,6 +842,7 @@ function ClientPick(props: {
             }}
           >
             <option value="">{list === null ? "Loading…" : ""}</option>
+            {given && <option value={given.id}>{given.name}</option>}
             {options.map((c) => (
               <option key={c.id} value={c.id}>
                 {`${c.displayName} (${c.code})`}

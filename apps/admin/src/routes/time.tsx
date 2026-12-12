@@ -11,10 +11,12 @@ import { ConfirmDialog } from "../components/confirm-dialog.tsx";
 import { type Column, DataTable } from "../components/data-table.tsx";
 import { PageHeader, Skeleton, StatusPill } from "../components/display.tsx";
 import { ChevronLeft, ChevronRight, Clock, Lock, Pencil, Plus, Trash } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { useScrollRegion } from "../components/scroll-region.ts";
 import { LoadFailed, NoAccess, StaleNotice, useLoad } from "../components/states.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import { careErrorText, dayText, hoursText } from "../lib/care.ts";
 import { Y } from "../lib/copy-y.ts";
@@ -552,35 +554,23 @@ function Entries(props: {
   onEdit: (e: TimeEntry) => void;
   onDelete: (e: TimeEntry) => void;
 }) {
-  const toast = useToast();
   const first = useLoad(
     () => api.timeEntries({ from: props.from, to: props.to, limit: "50", ...props.filters }),
     "first",
   );
-  const [more, setMore] = useState<{ entries: TimeEntry[]; next: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const rows = [...(first.data?.entries ?? []), ...(more?.entries ?? [])];
-  const next = more ? more.next : (first.data?.next ?? null);
+  // admin-10 C16–C18: the shared pager (the list is mounted afresh for new dates or filters)
+  const pager = useShowMore({
+    key: "first",
+    first: first.data ? { items: first.data.entries, next: first.data.next } : undefined,
+    load: (c) =>
+      api
+        .timeEntries({ from: props.from, to: props.to, limit: "50", after: c, ...props.filters })
+        .then((r) => ({ items: r.entries, next: r.next })),
+    idOf: (e: TimeEntry) => e.id,
+    errorText: careErrorText,
+  });
+  const rows = pager.rows;
   const anyLocked = rows.some((e) => lockState(e, props.viewer) === "locked");
-
-  async function showMore() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const r = await api.timeEntries({
-        from: props.from,
-        to: props.to,
-        limit: "50",
-        after: next,
-        ...props.filters,
-      });
-      setMore((m) => ({ entries: [...(m?.entries ?? []), ...r.entries], next: r.next }));
-    } catch (e) {
-      toast("error", careErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const columns: Column<TimeEntry>[] = [
     {
@@ -708,17 +698,7 @@ function Entries(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
-          {busy ? "Loading…" : "Show more entries"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more entries" buttonClass="notes__more" />
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { type Dispatch, type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, fileDownloadHref, type ProjectPage, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
-import { When } from "../../components/display.tsx";
+import { Fact, When } from "../../components/display.tsx";
 import { AlertTriangle, Clock, Download, FileText, Pencil } from "../../components/icons.tsx";
 import { Markdown } from "../../components/markdown.tsx";
 import { useLoad } from "../../components/states.tsx";
@@ -38,7 +38,6 @@ import {
 } from "../../lib/projects.ts";
 import { useUser } from "../../session.tsx";
 import { ProjectBilledFacts } from "../clients/figures.tsx";
-import { Fact } from "../clients/overview.tsx";
 import { Day, MilestonePill, MoneyIn, VisibilityPill } from "./parts.tsx";
 import type { Reload, TabKey } from "./project.tsx";
 

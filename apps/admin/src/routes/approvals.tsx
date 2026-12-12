@@ -13,11 +13,14 @@ import { Modal } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { Ban, CheckCircle, ClipboardCheck, Search } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
+import { approvalsEmptyLine, firstWaitingTab } from "../lib/copy-zw.ts";
 import {
   APPROVAL_FILTERS,
   APPROVAL_LABELS,
@@ -114,13 +117,24 @@ function Approvals() {
   useEffect(() => {
     if (probeFound) switchTo("issue");
   }, [probeFound, switchTo]);
-  // Opened without a kind or a linked request: the queue that has requests waiting, when only the issue queue has some.
+  // admin-10 L16 (07-ZW S17): opened without a kind or a linked request, the page opens on the first tab, in the tabs' order, with something waiting
+  // (once the counts are read).
+  const tabOrder: QueueKind[] = payments ? ["discount", "issue", "payment"] : ["discount", "issue"];
+  const waitingBy: Partial<Record<QueueKind, number>> = {
+    ...(discountWaiting ? { discount: discountWaiting.n } : {}),
+    ...(issueWaiting ? { issue: issueWaiting.n } : {}),
+    ...(paymentWaiting ? { payment: paymentWaiting.n } : {}),
+  };
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || linked || kindP !== null || !discountWaiting || !issueWaiting) return;
+    if (opened.current || linked || kindP !== null || counts.state !== "ready") return;
     opened.current = true;
-    if (discountWaiting.n === 0 && issueWaiting.n > 0) switchTo("issue");
-  }, [linked, kindP, discountWaiting, issueWaiting, switchTo]);
+    const first = firstWaitingTab(tabOrder, waitingBy);
+    if (first && first !== "discount") switchTo(first);
+  });
+  // S17: an empty tab says what it is empty of; the shared line stays when every tab is empty
+  const everyTabEmpty = counts.state === "ready" && firstWaitingTab(tabOrder, waitingBy) === null;
+  const emptyLine = (tabName: string) => approvalsEmptyLine(tabName, everyTabEmpty, DOC_COPY.approvalsEmpty);
   const onLinkedDone = () => {
     if (linked)
       navigate(
@@ -164,7 +178,12 @@ function Approvals() {
   const queue = probing ? (
     <div aria-busy="true" />
   ) : kind === "payment" ? (
-    <PaymentApprovals key={state ?? "all"} owner={owner} state={state} />
+    <PaymentApprovals
+      key={state ?? "all"}
+      owner={owner}
+      state={state}
+      emptyLine={owner && state === "pending" ? emptyLine(PAY_COPY.heading) : undefined}
+    />
   ) : kind === "issue" ? (
     <IssueQueue
       owner={owner}
@@ -173,6 +192,7 @@ function Approvals() {
       linkedFirst={probeFound ? probe.data : undefined}
       onLinkedDone={onLinkedDone}
       onDecided={() => counts.reload(true)}
+      emptyLine={emptyLine(INV_COPY.kindIssue)}
     />
   ) : (
     <DiscountQueue
@@ -181,6 +201,7 @@ function Approvals() {
       linked={linked}
       onLinkedDone={onLinkedDone}
       onDecided={() => counts.reload(true)}
+      emptyLine={emptyLine(DOC_COPY.colDiscount)}
     />
   );
 
@@ -229,12 +250,12 @@ function DiscountQueue(props: {
   linked: string | undefined;
   onLinkedDone: () => void;
   onDecided: () => void;
+  /** S17: what an owner's empty pending list says (this tab's own line, or the shared one when every tab is empty). */
+  emptyLine: string;
 }) {
   const toast = useToast();
   const { owner, state, linked } = props;
   const [deciding, setDeciding] = useState<ApprovalRow | null>(null);
-  const [after, setAfter] = useState<string | null>(null);
-  const [more, setMore] = useState<ApprovalRow[]>([]);
   const key = `${state ?? "all"}`;
   const list = useLoad(() => documentsApi.approvals({ status: state ?? undefined }), key);
   // A bell's request older than the first page: read by its id and shown first.
@@ -242,20 +263,22 @@ function DiscountQueue(props: {
     () => (linked ? documentsApi.approvals({ id: linked }) : Promise.resolve(null)),
     linked ?? "",
   );
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line); a new filter starts again from the first page
+  const pager = useShowMore({
+    key,
+    first: list.data ? { items: list.data.approvals, next: list.data.next } : undefined,
+    load: (c) =>
+      documentsApi
+        .approvals({ status: state ?? undefined, after: c })
+        .then((r) => ({ items: r.approvals, next: r.next })),
+    idOf: (a: ApprovalRow) => a.id,
+    errorText: docErrorText,
+  });
   const extra =
     linkedRow.state === "ready" && list.state === "ready"
-      ? (linkedRow.data?.approvals ?? []).filter(
-          (a) => ![...list.data.approvals, ...more].some((r) => r.id === a.id),
-        )
+      ? (linkedRow.data?.approvals ?? []).filter((a) => !pager.rows.some((r) => r.id === a.id))
       : [];
-  const rows = [...extra, ...(list.data?.approvals ?? []), ...more];
-  const next = more.length ? after : (list.data?.next ?? null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new filter starts again from the first page
-  useEffect(() => {
-    setMore([]);
-    setAfter(null);
-  }, [key]);
+  const rows = [...extra, ...pager.rows];
 
   // After a decision (review fix 6): once the list has the answer, focus goes to the next request waiting for a decision, else to the
   // result line, so it never falls back to the page when the decided row's button leaves the list.
@@ -268,7 +291,7 @@ function DiscountQueue(props: {
   useEffect(() => {
     if (!result || result.focused || list.state !== "ready") return;
     if (list.data.approvals.some((a) => a.id === result.id && a.state === "pending")) return; // the old page, still
-    const nextRow = [...list.data.approvals, ...more].find(
+    const nextRow = pager.rows.find(
       (a) => a.id !== result.id && a.state === "pending" && a.document.status === "draft",
     );
     requestAnimationFrame(() => {
@@ -276,7 +299,7 @@ function DiscountQueue(props: {
       target?.focus();
     });
     setResult({ ...result, focused: true });
-  }, [result, list.state, list.data, more]);
+  }, [result, list.state, list.data, pager.rows]);
 
   // The bell's link: open that request (the owner decides it; anyone else sees it in the list).
   const linkedDone = useRef<string | null>(null);
@@ -388,7 +411,7 @@ function DiscountQueue(props: {
                 icon={state && state !== "pending" ? <Search /> : <ClipboardCheck />}
                 title={
                   owner && state === "pending"
-                    ? DOC_COPY.approvalsEmpty.replace(/\.$/, "")
+                    ? props.emptyLine.replace(/\.$/, "")
                     : DOC_PENDING.noOpenApprovals.replace(/\.$/, "")
                 }
               >
@@ -398,19 +421,7 @@ function DiscountQueue(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={async () => {
-            const r = await documentsApi.approvals({ status: state ?? undefined, after: next });
-            setMore((m) => [...m, ...r.approvals]);
-            setAfter(r.next);
-          }}
-        >
-          {DOC_PENDING.showMoreRequests}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={DOC_PENDING.showMoreRequests} buttonClass="notes__more" />
       <DecisionDialog
         row={deciding}
         onClose={() => {

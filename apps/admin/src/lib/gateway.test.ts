@@ -294,13 +294,14 @@ describe("admin-10 D2: one waiting online payment is listed once", () => {
 
 describe("admin-10 D3: a proforma's online payment says what follows only when it is true", () => {
   const item = (kind: string, paymentId: string | null) => ({ kind, payment_id: paymentId });
-  it("with its request and nothing open: to follow; no request, or another item open for it: waits for the Owner's check; advance_blocked: blocked", () => {
+  it("with its request and nothing open: to follow; no request: unmatched (S5); matched with another item open: in review (never S5); advance_blocked: blocked", () => {
     const asked = { paymentId: "p1", proformaPending: true };
     const mismatch = { paymentId: "p1", proformaPending: false };
     expect(proformaOnlineOf(asked, [])).toBe("to_follow");
     expect(proformaOnlineOf(asked, [item("amount_mismatch", "other")])).toBe("to_follow");
     expect(proformaOnlineOf(mismatch, [])).toBe("unmatched");
-    expect(proformaOnlineOf(asked, [item("amount_mismatch", "p1")])).toBe("unmatched");
+    expect(proformaOnlineOf(mismatch, [item("amount_mismatch", "p1")])).toBe("unmatched");
+    expect(proformaOnlineOf(asked, [item("refunded_outside", "p1")])).toBe("in_review");
     expect(proformaOnlineOf(asked, [item("advance_blocked", "p1"), item("amount_mismatch", "p1")])).toBe(
       "blocked",
     );
@@ -314,6 +315,8 @@ describe("admin-10 D3: a proforma's online payment says what follows only when i
     );
     expect(panelSource).toContain("const state = online ? proformaOnlineOf(online, review.items) : null;");
     expect(panelSource).toMatch(/\{state === "to_follow" &&\s+!refund &&/);
+    expect(panelSource).toContain("{refund || inReview\n");
+    expect(panelSource).toContain("{itemReason(i)}");
     expect(panelSource).toContain('state === "to_follow" ? "btn--secondary" : "btn--primary"');
   });
 });

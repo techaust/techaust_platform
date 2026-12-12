@@ -21,12 +21,11 @@ import { ERASE_REASON_LABELS, ERASE_REASONS } from "../../lib/clients.ts";
 import { REQUESTS_CHANGED, ZR_LEAD } from "../../lib/copy-zr.ts";
 import { sentence } from "../../lib/format.ts";
 import { type LeadExportPart, m74Api } from "../../lib/m74-api.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { clickDownload } from "../../lib/reports-api.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 import { useUser } from "../../session.tsx";
 import { DATA_TOOLS_VERIFY } from "../clients/data-tools.tsx";
 import { LogRequestDialog } from "../requests/log.tsx";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 /** Whether the lead's consent can be withdrawn (a consent record, not withdrawn already: core `withdrawalOf`; the server says `nothing_to_withdraw` otherwise).
  * Never for a lead whose details were erased or anonymised (its address is core `anonymisedEmail`'s placeholder): the server refuses it as `anonymised`
@@ -193,13 +192,7 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
       const blobUrl = URL.createObjectURL(new Blob([file], { type: "application/json" }));
       const name = `techaust-data-export-${l.ref}-${toIsoDate(istDate(now))}.json`;
       setState({ step: "done", url: blobUrl, name, rows });
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = name;
-      a.hidden = true;
-      document.body.append(a);
-      a.click();
-      a.remove();
+      clickDownload(blobUrl, name);
     } catch (e) {
       if (isWrongCode(e)) {
         setCode("");

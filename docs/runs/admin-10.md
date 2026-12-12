@@ -862,7 +862,7 @@ Builder claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-b1` (from `origin
 - **S-M1:** `X-Frame-Options: DENY` in `apps/admin/public/_headers` `/*`; `scripts/check-spa-headers.mjs` gains `APP_HEADERS` (admin `x-frame-options: DENY`; portal `{}` for portal-10 to extend; the PC can add web), checked like the shared set (only on `/*`). Tests in `worker/headers.test.ts` (`?raw` of the file, and the guard itself: admin refuses a missing or SAMEORIGIN value and a narrower path, the portal has no such rule). `apps/web/test/spa-headers.test.ts` (fenced, only run) still passes.
 
 **SPA, Tier A (step 2)**
-- **C3:** `signOutEnded` (api.ts): ok, 401 and 429 end the session; network, 5xx and 403 keep it, and the shell shows 07-ZW S2 in a `Notice` (focused) with Try again; one sign-out at a time.
+- **C3:** `signOutEnded` (api.ts): ok and 401 end the session (early check item 1: a 429 can only be the zone rule at the edge, which revokes nothing); network, 5xx, 403 and 429 keep it, and the shell shows 07-ZW S2 in a `Notice` (focused) with Try again; one sign-out at a time.
 - **C9:** `noteUnauthenticated` (api.ts) drops the step-up with the session on every 401 path (`send`, the three XHR uploads; C22 will reuse it); `totp`, `recovery` and `inviteTotp` start with no step-up; `logout` drops it when the session ended; `signedOut` clears it too.
 - **C6:** `answerGuard` (lib/keyset-pages.ts): Reconciliation and Credit at period end take a ticket per "Show more" and drop an answer whose list was reset; Credit at period end now starts its list again when the period changes (it never did) and refuses "Show more" while the page on screen is another period's. The shared pager hook is C18 (Tier B).
 - **C7, C8:** `invAutosaves` (lib/invoices.ts) stops autosave on `error` until the next edit (an edit sets `idle`); the editor uses `waitForInflight` in save, prepare and delete, clears only its own promise, and registers `saveExtra`'s PATCH.
@@ -950,6 +950,77 @@ Owner's decision 2026-12-12 16:05 IST (main session's message). Builder step **b
 **Tests (workerd):** wrong current password counted, the tenth locks and writes the lockout alert; a locked account refused before any check; no step-up → `step_up_required`, nothing written; bad salt or hash shape → 400; success: salt, hmac and params change, sign-in works with the new password and fails with the old, other sessions revoked and this one works; exactly one `auth.password_change` row, one `alert.2fa_change` with `password_changed`, one queued message; two changes at once: one wins, the other writes nothing; CSRF failure; the address limiter's 429; a non-active member. `split.test.ts` route ownership and parity. SPA pure-logic tests as above.
 
 **Budget:** the admin front is 123,612 of 150,000; the estimate is +2–4 KB; measure and report. **No migration.** Copy: 07-ZW S19 onwards (drafted by the lead; until approved, "[Placeholder]").
+
+## Builder report b1 (Tier B part) and b2 (S-M2)
+
+Builder claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-b1`. Written as items finish (the lead's request at 69 % usage); the full summary, commands and byte counts follow at the end.
+
+### Done so far (one line each, commit in brackets)
+- Early check items 1–5 [07a4dc3, af46229, 19a13e7]: sign-out ends only on 200/401; chargeback dispute ids (Stripe `dp_`, PayPal `PP-D-`) tested; S10 on the refund id field; D3 `in_review` (matched payment with another item: "Paid online" + the item's reason, never S5); a client given to Record payment keeps its option. Item 6 checked: `routes/invoices/invoice.tsx` reloads quietly (`page.reload(true)`), so the panel's dialogs stay open. S9 on the Payments panel's stale dialogs, S11 the client search count.
+- C4 [f7ed48f] dialog `close` event (`nativeCloseAction`); C2, C11 [965c638] Ctrl/Cmd+K, S1, S3, one status line; C10 [b81c05c] `isOffline`; C13, D19 [375fe82] dead lines removed (S4); C14, C15 [57ad3a1]; C16–C18 [326a60d, a51b57e, 9aafa07, 63e39c6, bf7e89a, db82d8e, 98d143a, 95f7214, b0965c6] `useShowMore`/`morePager`/`ShowMoreFoot` and the pagers moved onto it (client tabs, notes, files, time, requests, payments list, approval queues, Payments tabs, reconciliation, credit held, advices; contacts and the lead board keep their own pagers with the guard added); C19, C21, C22, C23 [981149d]; C24 [034594c] one `moneyText`; D9, D15, D17 [3114889]; D18 [16835b1] copy gate, CODE_MISSING, AMOUNT_ZERO, clickDownload (ExportRunner merge and the hand-written IST not done: see open questions); D20 [5269012] S7.
+- Live items: L1 [b71d2a1] page titles; S12 [c48369c]; live C2, C8 [d6fedb9]; S14 [ac42b47] (+ S6 now "Extension recorded"); S15 [1199442]; S16/L15 [6f9f78b]; S17/L16 [29fff8b]; S18/L10 [217a9b1]; S13/L12 [e5e719d, 0b14cc3, 761c47f] with `GET /invoices/:id/next-number` (invoices Worker, `invoices.read`, read-only).
+- Code stream Q2, Q4 [6e1a415]; Q3 and P2 [c68992c] (`OPEN_REFUND_STATUSES` built into the SQL; a test pins packages/db's lists).
+- b2 S-M2 [96d3632, daf7da3, b7d8644]: `POST /auth/password` and `GET /auth/password` on the front Worker; `lib/password-change.ts`; api calls. Deviation: the stored salt and parameters come from `GET /auth/password` (signed in, `account.own`), not `/auth/me`: `/auth/me` is a hot route whose start-up dry-run fixtures are generated by `cpu-probe --write-fixtures`, and a new read there needs that regeneration.
+- b3 (NFR-3) [b89bcd7 to 7c6046c, the `perf(admin)` commits]: done for every route, see "b3 measurements" below.
+- b3 (NFR-3) first step: the shell's closure cut from 226,112 to 136,547 B gz by `lib/gateway-nav.ts` (the nav no longer pulls the payment, documents, invoices and catalogue words and zod); entry + shell + dashboard 241,666 B gz (was 261,245); the client page's tabs lazy (`components/lazy.tsx`).
+
+### b3 measurements (NFR-3)
+Method (scratchpad script `/tmp/claude-0/s/999591512705/scratchpad/b3/combo.mjs`, the main session's method): gzip level 9 of the entry chunk plus every chunk a route's chunk statically imports, shared chunks counted once. The zxcvbn dictionaries (`dist-*`) load lazily on the password screens only and aren't counted. Build `vite build --sourcemap` of 7c6046c; the plain build (no source-map comments) of the final tip reads entry 121,471, entry + shell 136,737, client 241,427.
+
+| | Before (main session's reading, the branch before b3) | After (7c6046c) |
+|---|---|---|
+| entry | 119,818 | 121,471 (plain build) |
+| entry + shell | 225,066 | 137,237 |
+| client | 339,845 | 244,172 |
+| reports (the page; each report now loads its own chunk) | 320,008 | 149,775 (heaviest report frame) |
+| project | 313,444 | 222,396 |
+| invoice | 313,191 | 203,597 (the page) |
+| plan | 298,383 | 207,263 |
+| payments | 291,745 | 229,031 |
+| settings | 287,684 | 140,661 (+ a group: tax 228,041, the heaviest) |
+| approvals | 282,009 | 204,711 |
+| document | 270,375 | 160,492 |
+| lead | 264,208 | 218,902 |
+| dashboard | 259,990 | 223,548 |
+| time | 250,797 | 176,265 |
+
+Every route chunk is now under 250,000 B gz on top of entry and shell (the heaviest is client, 244,172). Still over, honestly: a view and the parts it loads on its first render together. The invoice read view with its ledger panel 261,466 (232,337 + the panel); a proforma's read view with its proforma parts 269,665; the invoice editor view 243,191. The next levers would be splitting `lib/documents.ts` (27 KB raw, imported by 34 modules) and the panel's gateway parts; neither is done.
+How: the shell no longer imports `lib/gateway.ts` (`lib/gateway-nav.ts`); small modules for words and rules that pulled big ones (`lead-stages`, `countries`, `lead-dates`, `qty`, `catalogue-labels`, `signature-scale`, `copy-zm-limits`, `payment-href`; `Fact` in `components/display.tsx`); `components/lazy.tsx` (`lazyNamed`, `LazyPart` with the shared loading rows) for the client tabs, project tabs, settings groups, each report, the invoice and document views, the Payments tabs and dialogs, the ledger panel and its dialogs; `routes/invoices/types-parts.tsx` split into `fx-parts.tsx` (editor) and `proforma-parts.tsx`. No feature or words changed. `lib/lazy-boundaries.test.ts` fails a static import that would undo a boundary; `lib/split-modules.test.ts` pins the split modules to their sources.
+
+### Files changed (b1 Tier B, b2, b3; `git diff --stat origin/design/admin-10...fix/admin-10-b1` for the full list)
+- Worker: `worker/auth.ts`, `worker/password-change.ts` (+ test), `worker/guard.ts`, `worker/alerts.ts`, `worker/rate-limit.ts`, `worker/invoice-issue.ts` (`nextNumberOf`), `worker/routes-invoices.ts`, `worker/refunds.ts`, `worker/gateway/refund-events.ts`, tests `next-number.test.ts`, `open-refund-statuses.test.ts`, `rbac.test.ts`, `split.test.ts`, `invoices.test.ts`, `m75-hardening` and `accountant-read-only` lists.
+- SPA libs: `api.ts`, `lib/{copy-zw,copy-gate,page-title,search-keys,audit,invoice-type-labels,password-change,emails,format,invoices,keyset-pages,gateway-nav,lead-stages,countries,lead-dates,qty,catalogue-labels,signature-scale,copy-zm-limits,payment-href}.ts` and their tests (`admin10-tier-b`, `shared-ids`, `search-keys`, `password-change`, `split-modules`, `lazy-boundaries`).
+- SPA components and routes (behaviour and loading only, no new design): `components/{lazy,dialog-focus,dialog,data-table,display,form,keyset-foot,states,ui,use-show-more}`, `components/shell/{app-shell,global-search,nav}`, the pager call sites listed above, `routes/{account-notifications,advices,approvals,audit,clients,dashboard,dashboard-finance,documents,emails,invite,payments,reconciliation,reports,requests,settings,shell,sign-in,time}`, `routes/invoices/{invoice,read,editor,types-parts,fx-parts,proforma-parts}`, `routes/projects/{project,overview}`, `routes/clients/{client,overview,figures}`, `routes/payments/*`.
+
+### Commands and results (final)
+- `bash tools/heavy.sh --log final-admin-typecheck pnpm --filter @techaust/admin typecheck`: exit 0.
+- `bash tools/heavy.sh --log final-admin-test pnpm --filter @techaust/admin test`: 212 of 213 files, 5,625 of 5,626 tests passed; the one failure was `worker/invoices.test.ts` "every invoice route is declared" (the S13 next-number row was missing from its list). Fixed in 9dc7dc5 (`test(admin): the invoice route table lists the next-number read`); `vitest run worker/invoices.test.ts` then 20 of 20. The whole suite was not re-run after that one-line test change.
+- `vitest run src` (SPA, through heavy.sh): 59 files, 911 tests passed before the last b3 step; `lib/lazy-boundaries.test.ts` 6 of 6 after it.
+- `bash tools/heavy.sh --log final-lint pnpm lint` (once): exit 0, 14 warnings and 6 infos, all in files this branch doesn't touch (`apps/web`, `apps/portal` CSS, `packages/core/src/public-text.ts`, `packages/pdf/test`).
+- `vite build` then `check-spa-headers.mjs admin` (ok) and `worker-budget.mjs` per Worker (the `.dev.vars` copies deleted from `dist/` first, as before).
+
+### Worker bytes (final tip)
+| Worker | main e4902fc6 | fix/admin-10-b1 | ceiling |
+|---|---|---|---|
+| admin front | 123,612 bytes, 30.5 ms | 126,682 bytes (+3,070: `GET`/`POST /auth/password`), 31.4 ms | 150,000 |
+| admin API | 573,964 bytes, 74.3 ms | 574,152 bytes (+188), 92.7 ms | 800,000 |
+| admin finance | 440,538 bytes, 70.7 ms | 441,236 bytes (+698: refund-ids, `OPEN_REFUND_STATUSES` in SQL), 66.6 ms | 800,000 (plan line 500,000) |
+| admin invoices | 581,356 bytes, 90.3 ms | 582,508 bytes (+1,152: `GET /invoices/:id/next-number`), 95.1 ms | 800,000 (plan line 650,000) |
+Startup is the fastest of 7 under machine load; differences on near-equal bytes are load.
+
+### Not verified
+- No browser run: the screens' look after the lazy boundaries (loading rows appear where a part's code arrives) and the S-M2 screen (designer's) are unchecked live. No e2e run.
+- The whole admin suite after the last one-line test fix (only that file re-run).
+- The `/auth/password` start-up dry run: the route isn't in the warm set, so no fixture was added; cold CPU on staging not measured.
+
+### Open questions (for the lead)
+1. The audit label for `auth.password_change` shows `[Placeholder] changed their password` (no 07-ZW line): a line is needed (suggested: "{name} changed their password").
+2. S-M2 reads the salt and parameters from `GET /auth/password`, not `/auth/me` (hot route with generated fixtures; see the b2 line). Keep, or regenerate the fixtures and move it?
+3. NFR-3 left over: a view plus the parts it loads on first render (invoice read + ledger panel 261,466; proforma read + its parts 269,665). Next lever: split `lib/documents.ts` and the panel's gateway parts (a further task?).
+4. D18: the ExportRunner merge isn't done, and the hand-written IST dates wait on Q1.
+5. Core follow-up (packages/* is off-limits here): `@techaust/core/form-labels` and `core/settings` pull classic zod into SPA chunks.
+6. Commit 810c473 cites ADM-PAY-09 where ADM-PAY-08 was meant (pushed; not rewritten).
+7. The search key label width (`.gsearch__key`) is the designer's; S34, S37 and S38 weren't needed (no convert or reconciliation words touched).
 
 ## Handover
 

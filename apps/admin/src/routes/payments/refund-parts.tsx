@@ -25,7 +25,7 @@ import { periodText, REFUND_PILLS, ZO_UI } from "../../lib/copy-zo.ts";
 import { ZQ_UI } from "../../lib/copy-zq.ts";
 import { receiptResendable } from "../../lib/emails.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import {
   type PaCbVerdict,
   type PanelReceipt,
@@ -33,7 +33,7 @@ import {
   refundOpensAt,
   refundsApi,
 } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { day } from "./parts.tsx";
 
 /** A refund row as the screens draw it (the panel's rows lack the gateway's id: such a row can't say whether it can be cancelled, so it doesn't offer it). */
@@ -95,7 +95,7 @@ export function RefundActions(props: { row: RefundRowData; onChanged: (toast: st
   const waiting = now < opensAt;
   // Cancel only for a refund the gateway never acknowledged (still `requested`, no gateway id; the panel's rows don't carry the id, so the server decides).
   const cancellable = r.status === "requested" && !r.providerRefundId;
-  const hidden = <span className="visually-hidden">{` ${amountText(r.amountMinor, r.currency)}`}</span>;
+  const hidden = <span className="visually-hidden">{` ${moneyText(r.amountMinor, r.currency)}`}</span>;
   /** A `too_soon` answer moves the opening time to the server's (L44). The step-up dialog opens by itself on 403 `step_up_required` (`request`). */
   const tooSoon = (e: unknown) => {
     if (e instanceof RequestError && e.code === "too_soon") {
@@ -195,7 +195,7 @@ export function RefundState({ row: r }: { row: RefundRowData }) {
         </span>
       )}
       {typeof r.inrRefundedMinor === "number" && r.currency !== "INR" && (
-        <span className="pay-lines__meta">{ZO_UI.inrDebited(amountText(r.inrRefundedMinor, "INR"))}</span>
+        <span className="pay-lines__meta">{ZO_UI.inrDebited(moneyText(r.inrRefundedMinor, "INR"))}</span>
       )}
       {r.status === "failed" && r.failureCode && (
         <span className="pay-lines__meta">{ZO_UI.failureCode(r.failureCode)}</span>
@@ -260,7 +260,7 @@ export function RefundRows(props: {
             <td data-label={ZO_UI.colWay}>{ZO_UI.origin(r.origin, r.provider)}</td>
             <td data-label={ZO_UI.colReason}>{ZO_UI.reason[r.reasonCode]}</td>
             <td className="num tnum" data-label={ZO_UI.colAmount}>
-              {amountText(r.amountMinor, r.currency)}
+              {moneyText(r.amountMinor, r.currency)}
             </td>
             <td data-label={ZO_UI.colStatus}>
               <RefundState row={r} />
@@ -472,7 +472,7 @@ export function PaCbNotice({
   return (
     <div className="pay-seen pay-warn rf-pacb" role="note">
       <Alert size={20} />
-      <p>{v ? ZO_UI.paCbOver(amountText(v.inrMinor, "INR")) : ZO_UI.paCbRateUnknown}</p>
+      <p>{v ? ZO_UI.paCbOver(moneyText(v.inrMinor, "INR")) : ZO_UI.paCbRateUnknown}</p>
     </div>
   );
 }
@@ -510,7 +510,7 @@ export function RefundInrButton(props: { row: RefundRowData; onChanged: (toast: 
     <>
       <button type="button" className="btn btn--secondary" onClick={() => setOpen(true)}>
         {ZO_UI.inrRecord}
-        <span className="visually-hidden">{` ${amountText(props.row.amountMinor, props.row.currency)}`}</span>
+        <span className="visually-hidden">{` ${moneyText(props.row.amountMinor, props.row.currency)}`}</span>
       </button>
       {open && (
         <RefundInrDialog
@@ -534,7 +534,7 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
   const refusal = useRefusalFocus();
   async function submit() {
     const m = moneyFrom(amount, "INR");
-    const e = !m.ok ? m.error : m.minor <= 0 ? "Enter an amount above zero." : undefined;
+    const e = !m.ok ? m.error : m.minor <= 0 ? AMOUNT_ZERO : undefined;
     setError(e);
     if (e || !m.ok) {
       document.getElementById("rf-inr")?.focus();
@@ -566,7 +566,7 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
           <dl className="inv-facts rf-facts">
             <div>
               <dt>{ZO_UI.colAmount}</dt>
-              <dd className="tnum">{amountText(props.row.amountMinor, props.row.currency)}</dd>
+              <dd className="tnum">{moneyText(props.row.amountMinor, props.row.currency)}</dd>
             </div>
             {props.row.settledOn && (
               <div>

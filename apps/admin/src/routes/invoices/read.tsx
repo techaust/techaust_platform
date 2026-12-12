@@ -14,6 +14,7 @@ import { Link } from "react-router";
 import { paymentsApi } from "../../api.ts";
 import { PageHeader } from "../../components/display.tsx";
 import { Archive, Ban, Download, FolderKanban, Lock } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -50,9 +51,7 @@ import type { InvoiceWithNotes, NoteKind } from "../../lib/notes-api.ts";
 import { PDF_COPY } from "../../lib/pdf.ts";
 import { LinesTable, TaxPreview } from "../documents/money.tsx";
 import { PdfPanel, type PdfSource, type PdfWords, useMailAfterPdf } from "../documents/pdf-panel.tsx";
-import { PaymentsPanel } from "../payments/panel.tsx";
 import { VoidDialog, WithdrawDialog } from "./dialogs.tsx";
-import { NoteDialog } from "./note-dialog.tsx";
 import {
   AgainstInvoice,
   ImsPanel,
@@ -72,13 +71,15 @@ import {
   type SendableView,
   sentToast,
 } from "./send-parts.tsx";
-import {
-  AdvanceOrigin,
-  ExportFacts,
-  ProformaPanel,
-  ProformaPayments,
-  ServiceDateSetOnce,
-} from "./types-parts.tsx";
+import { AdvanceOrigin, ExportFacts, ServiceDateSetOnce } from "./types-parts.tsx";
+
+// admin-10 b3 (NFR-3): the note dialog loads when it is first opened
+const NoteDialog = lazyNamed(() => import("./note-dialog.tsx"), "NoteDialog");
+// admin-10 b3 (NFR-3): a proforma's parts load only for a proforma
+const ProformaPanel = lazyNamed(() => import("./proforma-parts.tsx"), "ProformaPanel");
+const ProformaPayments = lazyNamed(() => import("./proforma-parts.tsx"), "ProformaPayments");
+// admin-10 b3 (NFR-3): the ledger panel loads with its own loading rows, as its data does.
+const PaymentsPanel = lazyNamed(() => import("../payments/panel.tsx"), "PaymentsPanel");
 
 /** M6.1: the documents a payment goes on (core `PAYABLE_TYPES`). */
 const PAYABLE: readonly string[] = PAYABLE_TYPES;
@@ -416,21 +417,29 @@ export function InvoiceRead({ view, reload, role }: { view: InvoiceView; reload:
         <div className="doc-page__main">
           {v.care && <CareOrigin care={v.care} canOpenPlan={allowed(role, "carePlans.read")} />}
           <AdvanceOrigin view={v} />
-          {v.frozen && v.type === "proforma" && <ProformaPanel view={v} onIssued={reload} />}
+          {v.frozen && v.type === "proforma" && (
+            <LazyPart>
+              <ProformaPanel view={v} onIssued={reload} />
+            </LazyPart>
+          )}
           {/* M6.1: a proforma's entries waiting for the Owner's check (07-ZH line 12) */}
           {v.frozen && v.type === "proforma" && v.status !== "void" && allowed(role, "payments.read") && (
-            <ProformaPayments view={v} role={role} onIssued={reload} />
+            <LazyPart>
+              <ProformaPayments view={v} role={role} onIssued={reload} />
+            </LazyPart>
           )}
           {v.frozen && <ExportFacts view={v} />}
           {/* M6.1 (07-ZH line 1): the ledger of an issued tax invoice, export invoice or debit note */}
           {v.frozen && PAYABLE.includes(v.type) && allowed(role, "payments.read") && (
-            <PaymentsPanel
-              view={v}
-              role={role}
-              onChanged={reload}
-              // Review part 2, P2-5: no credit note on a debit note (M5.3 offers none; the refund dialog says why on one)
-              onCreditNote={isNote ? undefined : () => setNoting("credit")}
-            />
+            <LazyPart>
+              <PaymentsPanel
+                view={v}
+                role={role}
+                onChanged={reload}
+                // Review part 2, P2-5: no credit note on a debit note (M5.3 offers none; the refund dialog says why on one)
+                onCreditNote={isNote ? undefined : () => setNoting("credit")}
+              />
+            </LazyPart>
           )}
           {isNote && <NoteFacts view={v} />}
           {isNote && <ImsPanel view={v} onSaved={reload} />}
@@ -518,14 +527,16 @@ export function InvoiceRead({ view, reload, role }: { view: InvoiceView; reload:
         />
       )}
       {noting && (
-        <NoteDialog
-          open
-          kind={noting}
-          parent={v}
-          draftId={noting === "credit" ? (v.notes?.drafts.credit ?? null) : (v.notes?.drafts.debit ?? null)}
-          onClose={() => setNoting(null)}
-          onDone={reload}
-        />
+        <LazyPart fallback={null}>
+          <NoteDialog
+            open
+            kind={noting}
+            parent={v}
+            draftId={noting === "credit" ? (v.notes?.drafts.credit ?? null) : (v.notes?.drafts.debit ?? null)}
+            onClose={() => setNoting(null)}
+            onDone={reload}
+          />
+        </LazyPart>
       )}
       {v.number && (
         <VoidDialog

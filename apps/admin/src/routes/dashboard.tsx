@@ -6,10 +6,10 @@
 import "./care/parts.tsx";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { api, type Dashboard as DashboardData, type DashboardTiles, isFinanceTile } from "../api.ts";
+import { api, type Dashboard as DashboardData, type DashboardTiles } from "../api.ts";
 import { Sparkline } from "../components/chart/index.ts";
 import { PageHeader, Skeleton, When } from "../components/display.tsx";
-import { BarChart, FileText, Receipt, Wallet } from "../components/icons.tsx";
+import { BarChart, FileText } from "../components/icons.tsx";
 import { LoadFailed, useLoad } from "../components/states.tsx";
 import { allowed } from "../lib/access.ts";
 import { CARE_COPY, dayText, hoursText, moneyText } from "../lib/care.ts";
@@ -23,7 +23,7 @@ import {
   showingFirst,
   TILE_TITLES,
 } from "../lib/dashboard.ts";
-import { STAGE_LABELS, STAGES } from "../lib/leads.ts";
+import { STAGE_LABELS, STAGES } from "../lib/lead-stages.ts";
 import { DASH_M73, M73_TITLES } from "../lib/m73-reports.ts";
 import { isoDayText, REPORTS_COPY } from "../lib/reports.ts";
 import { useUser } from "../session.tsx";
@@ -67,32 +67,17 @@ function Tiles({ data }: { data: DashboardData }) {
   return (
     <div className="dash">
       {kpis.length > 1 && strip}
-      {isFinanceTile(t.finance) && <FinanceTiles tile={t.finance} reports={data.reports} />}
+      {t.finance && <FinanceTiles tile={t.finance} reports={data.reports} />}
       <div className="dash__main">
         {kpis.length === 1 && strip}
         {t.careBurn && <CareTile tile={t.careBurn} />}
         {t.activity && <ActivityTile tile={t.activity} />}
       </div>
-      {(t.milestones ||
-        t.pipelineValue ||
-        reportLinks.length > 0 ||
-        (t.finance && !isFinanceTile(t.finance))) && (
+      {(t.milestones || t.pipelineValue || reportLinks.length > 0) && (
         <div className="dash__side">
           {reportLinks.length > 0 && <ReportsTile links={reportLinks} />}
           {t.milestones && <MilestonesTile tile={t.milestones} today={data.today} />}
           {t.pipelineValue && <PipelineTile tile={t.pipelineValue} />}
-          {t.finance && !isFinanceTile(t.finance) && (
-            <Tile id="finance" title={TILE_TITLES.finance} quiet>
-              <p className="panel-empty">
-                <Receipt size={20} />
-                <span>{DASH_COPY.financeArrives}</span>
-              </p>
-              <p className="panel-empty">
-                <Wallet size={20} />
-                <span>{DASH_COPY.paymentsArrive}</span>
-              </p>
-            </Tile>
-          )}
         </div>
       )}
       {/* M7.5 G: the account's Free-plan usage, last (Owner and Accountant; the API refuses the others). It loads on its own after the page. */}
