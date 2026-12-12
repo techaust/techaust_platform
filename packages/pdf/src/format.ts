@@ -1,5 +1,5 @@
 // Small formatters for the view. Pure text work: quantities and rates are written by slicing digit strings, not by dividing.
-import { parseIsoDate, toIst } from "@techaust/core/dates";
+import { parseIsoDate } from "@techaust/core/dates";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -9,9 +9,6 @@ type Ymd = { year: number; month: number; day: number };
 /** "06 Oct 26". */
 export const shortDate = ({ year, month, day }: Ymd): string =>
   `${pad2(day)} ${MONTHS[month - 1]} ${String(year).slice(-2)}`;
-
-/** The IST date of a UTC instant, as "06 Oct 26". */
-export const shortIstDate = (utcMs: number): string => shortDate(toIst(utcMs));
 
 /** "2026-10-06" as "06 Oct 26"; anything else is returned as it came. */
 export function shortIsoDate(iso: string): string {

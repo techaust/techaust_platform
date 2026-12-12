@@ -14,6 +14,12 @@ import { canonicalJson, sha256Hex } from "../src/hash.ts";
 import type { Envelope } from "../src/types.ts";
 import { buildFixture, FIXTURE_NAMES } from "./fixtures/index.ts";
 
+/** The element a test fixture is known to hold (no non-null assertion: a missing one fails loudly). */
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("the fixture lacks this element");
+  return v;
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: a test mutates arbitrary parts of parsed JSON
 type Loose = any;
 const clone = <T>(v: T): T => structuredClone(v);
@@ -136,13 +142,13 @@ describe("verifyEnvelope detects tampering", () => {
 
   it("the content (a line, a section, a schedule step)", async () => {
     const a = clone((await buildFixture("short-intra-inr")).envelope);
-    a.snapshot.lines[0]!.description = "Changed";
+    must(a.snapshot.lines[0]).description = "Changed";
     expect(await verify(a)).toEqual({ ok: false, code: "content_hash" });
     const b = clone((await buildFixture("short-intra-inr")).envelope);
-    b.snapshot.sections[0]!.bodyMd = "Changed";
+    must(b.snapshot.sections[0]).bodyMd = "Changed";
     expect(await verify(b)).toEqual({ ok: false, code: "content_hash" });
     const c = clone((await buildFixture("short-intra-inr")).envelope);
-    c.snapshot.schedule[0]!.pctBp = 1;
+    must(c.snapshot.schedule[0]).pctBp = 1;
     expect(await verify(c)).toEqual({ ok: false, code: "content_hash" });
   });
 

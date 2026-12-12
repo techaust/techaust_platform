@@ -8,6 +8,12 @@ import { DOCUMENT_CSP, renderDocumentHtml } from "../src/render.ts";
 import { toPdfView } from "../src/view.ts";
 import { buildFixture, FIXTURE_NAMES } from "./fixtures/index.ts";
 
+/** The element a test fixture is known to hold (no non-null assertion: a missing one fails loudly). */
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("the fixture lacks this element");
+  return v;
+}
+
 const htmlOf = async (name: (typeof FIXTURE_NAMES)[number]) => {
   const { envelope } = await buildFixture(name);
   const view = toPdfView(envelope);
@@ -48,8 +54,8 @@ describe("renderDocumentHtml", () => {
     const evil = `<script>alert("x")</script> & "q"`;
     envelope.snapshot.header.recipient.displayName = evil;
     envelope.snapshot.header.document.title = evil;
-    envelope.snapshot.lines[0]!.description = evil;
-    envelope.snapshot.sections[0]!.bodyMd = evil;
+    must(envelope.snapshot.lines[0]).description = evil;
+    must(envelope.snapshot.sections[0]).bodyMd = evil;
     const html = renderDocumentHtml(toPdfView(envelope));
     expect(html).not.toContain("<script");
     expect(html).toContain("&lt;script&gt;");
