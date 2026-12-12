@@ -7,7 +7,7 @@
 // the "Card payments" slip in place of the Payment link, Stripe's rows with their INR facts, and each one's proof slot ("Proof awaited", "Attach proof").
 import { PAYABLE_TYPES } from "@techaust/core/ledger";
 import type { Role } from "@techaust/core/permissions";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   type GatewayPaymentRow,
@@ -53,6 +53,7 @@ import {
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
+  isStaleVersion,
   MODE_LABELS,
   moveExcessLine,
   PAY_COPY,
@@ -120,7 +121,16 @@ export function PaymentsPanel(props: {
   onCreditNote?: (() => void) | undefined;
 }) {
   const v = props.view;
-  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), `${v.id}:${v.updatedAt}`);
+  // admin-10 D4: a change to the invoice reads the panel again quietly, so an open dialog stays open and gets the new version (keyed on the invoice's id; a
+  // new `updatedAt` reloads in place instead of unmounting the panel through its loading state).
+  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), v.id);
+  const seenVersion = useRef(v.updatedAt);
+  const reloadPanel = panel.reload;
+  useEffect(() => {
+    if (seenVersion.current === v.updatedAt) return;
+    seenVersion.current = v.updatedAt;
+    reloadPanel(true);
+  }, [v.updatedAt, reloadPanel]);
   if (panel.state === "loading")
     return (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h" aria-busy="true">
@@ -428,11 +438,17 @@ function LedgerPanel(props: {
           panel={p}
           credit={credit}
           onClose={() => setDialog(null)}
+          onStale={props.onChanged}
           onDone={(warning) => done(warning ? `${PAY_UI.creditUsed} ${warning}` : PAY_UI.creditUsed)}
         />
       )}
       {dialog === "excess" && (
-        <ExcessDialog panel={p} onClose={() => setDialog(null)} onDone={() => done(PAY_UI.excessMoved)} />
+        <ExcessDialog
+          panel={p}
+          onClose={() => setDialog(null)}
+          onStale={props.onChanged}
+          onDone={() => done(PAY_UI.excessMoved)}
+        />
       )}
       {dialog === "extend" && p.realisation && (
         <ExtendDialog
@@ -871,6 +887,8 @@ function AmountDialog(props: {
   exceedsText: string;
   confirmLabel: string;
   onClose: () => void;
+  /** admin-10 D4: a 409 `stale_version`: the panel reads itself again (the dialog stays open with the line, its next press carries the new version). */
+  onStale: () => void;
   run: (amountMinor: number) => Promise<void>;
   extra?: ReactNode;
 }) {
@@ -901,6 +919,7 @@ function AmountDialog(props: {
       await withCode(code.code, () => props.run(m.minor));
     } catch (err) {
       if (code.refused(err)) return;
+      if (isStaleVersion(err)) props.onStale();
       setFailure(payErrorText(err));
       refusal.show();
     } finally {
@@ -960,6 +979,7 @@ function CreditDialog(props: {
   panel: Panel;
   credit: number;
   onClose: () => void;
+  onStale: () => void;
   onDone: (warning: string | null) => void;
 }) {
   const p = props.panel;
@@ -980,6 +1000,7 @@ function CreditDialog(props: {
       exceedsText={props.credit < p.balanceMinor ? PAY_ERRORS.exceeds_credit : PAY_UI.allocMore}
       confirmLabel={PAY_COPY.useCredit}
       onClose={props.onClose}
+      onStale={props.onStale}
       run={async (amountMinor) => {
         const r = await paymentsApi.applyCredit(props.clientId, {
           documentId: p.documentId,
@@ -994,7 +1015,7 @@ function CreditDialog(props: {
 }
 
 /** "Move excess to credit" (line 11; Owner, fresh code): what was paid above what the invoice owes goes to the client's credit. */
-function ExcessDialog(props: { panel: Panel; onClose: () => void; onDone: () => void }) {
+function ExcessDialog(props: { panel: Panel; onClose: () => void; onStale: () => void; onDone: () => void }) {
   const p = props.panel;
   return (
     <AmountDialog
@@ -1007,6 +1028,7 @@ function ExcessDialog(props: { panel: Panel; onClose: () => void; onDone: () => 
       exceedsText={PAY_ERRORS.exceeds_excess}
       confirmLabel={PAY_UI.moveExcess}
       onClose={props.onClose}
+      onStale={props.onStale}
       run={async (amountMinor) => {
         await paymentsApi.releaseExcess(p.documentId, { amountMinor, expectedUpdatedAt: p.updatedAt });
         props.onDone();

@@ -58,7 +58,7 @@ import {
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
-import { amountText, PAY_UI, plainAmount } from "../../lib/payments.ts";
+import { amountText, isStaleVersion, PAY_UI, plainAmount } from "../../lib/payments.ts";
 import { moneyFrom } from "../../lib/settings-form.ts";
 import { day, PaymentPill } from "./parts.tsx";
 
@@ -374,6 +374,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
           panel={p}
           role={role}
           onClose={() => setDialog(null)}
+          onStale={props.onChanged}
           onDone={(reused) => {
             setDialog(null);
             toast("success", reused ? GW_UI.linkReused : GW_UI.linkMade);
@@ -636,6 +637,8 @@ function LinkDialog(props: {
   panel: Panel;
   role: Role;
   onClose: () => void;
+  /** admin-10 D4: a 409 `stale_version` reads the panel again; the dialog stays open with the line. */
+  onStale: () => void;
   onDone: (reused: boolean) => void;
 }) {
   const { view: v, panel: p } = props;
@@ -668,6 +671,7 @@ function LinkDialog(props: {
         document.getElementById("pay-link-amount")?.focus();
         return;
       }
+      if (isStaleVersion(err)) props.onStale();
       setFailure(gwErrorText(err));
       refusal.show();
     } finally {

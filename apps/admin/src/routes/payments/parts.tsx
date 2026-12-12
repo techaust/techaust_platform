@@ -19,11 +19,13 @@ import {
   earlierMonthLine,
   type OpenDoc,
   PAY_COPY,
+  PAY_ERRORS,
   PAY_UI,
   STATUS_LABELS,
   STATUS_PILLS,
 } from "../../lib/payments.ts";
 import { isWrongCode } from "../../lib/step-up.ts";
+import { PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
 
 /**
  * Which dialog is open, for a screen that mounts its dialogs only while open: focus goes back to the control that opened one when it closes (WCAG 2.4.3;
@@ -131,13 +133,16 @@ export function FilePick(props: {
   hint?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  // admin-10 D7: a file the server would refuse (over 5 MB, not a PDF, JPEG or PNG) is refused here when picked, with the server's own words, so it is never
+  // hashed or sent. The caller's error (a required file missing, a server refusal) comes first.
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <FormField
       id={props.id}
       label={props.label}
       optional={props.optional}
       hint={props.hint ?? PAY_UI.proofFileHint}
-      error={props.error}
+      error={props.error || picked}
     >
       {(a) => (
         <div className="file-pick">
@@ -148,8 +153,11 @@ export function FilePick(props: {
             className="file-pick__input"
             accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
             onChange={(e) => {
-              props.onFile(e.target.files?.[0] ?? null);
+              const f = e.target.files?.[0] ?? null;
               e.target.value = "";
+              const problem = f ? uploadProblem(f, PROOF_UPLOAD) : null;
+              setPicked(problem ? PAY_ERRORS[problem] : null);
+              props.onFile(problem ? null : f);
             }}
           />
           {props.file ? (
@@ -159,6 +167,7 @@ export function FilePick(props: {
                 type="button"
                 className="icon-btn"
                 onClick={() => {
+                  setPicked(null);
                   props.onFile(null);
                   input.current?.focus();
                 }}

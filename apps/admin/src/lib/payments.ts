@@ -456,6 +456,22 @@ const APPROVED_CODES = new Set([
 
 const sentenceOf = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
+/**
+ * admin-10 D10: the client picker's options keep the chosen client, so a new search never blanks the select while the dialog still holds that client (and
+ * lists its invoices): the chosen one first when the search didn't return it, else the search's own order.
+ */
+export function withChosen<T extends { id: string }>(list: readonly T[], chosen: T | null): T[] {
+  if (!chosen || list.some((x) => x.id === chosen.id)) return [...list];
+  return [chosen, ...list];
+}
+
+/**
+ * admin-10 D4: someone saved the document (or the client's credit) at the same moment, so the dialog's `expectedUpdatedAt` is old. The dialog stays open with the
+ * stale line, and its screen reads the data again (`onStale`), so the next press carries the new version instead of the same 409 until a browser reload.
+ */
+export const isStaleVersion = (e: unknown): boolean =>
+  e instanceof RequestError && e.code === "stale_version";
+
 export function payErrorText(e: unknown): string {
   if (e instanceof RequestError) {
     if (APPROVED_CODES.has(e.code)) return sentenceOf(e.message);

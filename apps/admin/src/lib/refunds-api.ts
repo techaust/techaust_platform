@@ -87,6 +87,16 @@ export function periodsFrom(p: string, frequency: "monthly" | "quarterly", n = 8
 export const defaultRefundMode = (currency: Currency, clientOverseas: boolean): "swift" | "neft" =>
   currency === "USD" && clientOverseas ? "swift" : "neft";
 
+/**
+ * admin-10 D14: what a payment can give back, as the refund dialog's payment picker says it: its credit (`freeMinor`), or, from an invoice, the larger of that
+ * and what it holds on the invoice up to the invoice's excess (the "this invoice's excess" source). Shown in the payment's own currency.
+ */
+export const refundAvailableMinor = (
+  p: { freeMinor: number; holdingMinor?: number | undefined },
+  excessMinor: number | undefined,
+): number =>
+  excessMinor === undefined ? p.freeMinor : Math.max(p.freeMinor, Math.min(excessMinor, p.holdingMinor ?? 0));
+
 export const refundOpensAt = (r: Pick<RefundView, "requestedAt" | "lastAttemptAt">): number =>
   Math.max(r.requestedAt, r.lastAttemptAt ?? r.requestedAt) + REFUND_SWEEP_IDLE_MS;
 

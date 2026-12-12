@@ -50,6 +50,7 @@ import {
   readAllocations,
   showingFirstLine,
   todayIst,
+  withChosen,
 } from "../../lib/payments.ts";
 import { moneyFrom, percentToBp } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
@@ -784,38 +785,57 @@ function ClientPick(props: {
 }) {
   const [q, setQ] = useState("");
   const [list, setList] = useState<ClientView[] | null>(null);
+  // admin-10 D10: a failed search is its own state (the reason and Try again), never an empty list that reads as "no matches"
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // the client picked here, as the search showed it: kept among the options whatever a later search returns
+  const [chosen, setChosen] = useState<ClientView | null>(null);
   useEffect(() => {
     let live = true;
+    void attempt;
+    setFailed(null);
     const t = window.setTimeout(() => {
       api
         .clients({ limit: "50", ...(q.trim() ? { q: q.trim() } : {}) })
         .then((r) => live && setList(r.clients))
-        .catch(() => live && setList([]));
+        .catch((e: unknown) => {
+          if (!live) return;
+          setList([]);
+          setFailed(payErrorText(e));
+        });
     }, 250);
     return () => {
       live = false;
       window.clearTimeout(t);
     };
-  }, [q]);
+  }, [q, attempt]);
+  const held = props.value && chosen?.id === props.value.id ? chosen : null;
+  const options = withChosen(list ?? [], held);
   return (
     <div className="pay-client">
-      <FormField id="pay-client-q" label={PAY_UI.searchClients} optional>
+      <FormField id="pay-client-q" label={PAY_UI.searchClients} optional error={failed}>
         {(a) => (
           <input {...a} type="search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
         )}
       </FormField>
+      {failed && (
+        <button type="button" className="btn btn--text" onClick={() => setAttempt((n) => n + 1)}>
+          Try again
+        </button>
+      )}
       <FormField id="pay-client" label={PAY_UI.pickClient} error={props.error}>
         {(a) => (
           <select
             {...a}
             value={props.value?.id ?? ""}
             onChange={(e) => {
-              const c = list?.find((x) => x.id === e.target.value);
+              const c = options.find((x) => x.id === e.target.value) ?? null;
+              setChosen(c);
               props.onPick(c ? { id: c.id, name: c.displayName, currency: c.currency } : null);
             }}
           >
             <option value="">{list === null ? "Loading…" : ""}</option>
-            {(list ?? []).map((c) => (
+            {options.map((c) => (
               <option key={c.id} value={c.id}>
                 {`${c.displayName} (${c.code})`}
               </option>

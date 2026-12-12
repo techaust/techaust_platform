@@ -15,6 +15,7 @@ import {
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
+  isStaleVersion,
   type OpenDoc,
   PAY_ERRORS,
   PAY_UI,
@@ -30,10 +31,15 @@ type Doc = OpenDoc & { updatedAt: number };
 
 export function ClientCreditDialog(props: {
   clientId: string;
+  /** The currency of the client's credit as the Overview showed it: the held line's currency when the credit read finds none left (admin-10 D5). */
+  currency?: Currency | undefined;
   onClose: () => void;
   onDone: (toast: string) => void;
 }) {
+  // admin-10 D5: the credit read has its own state: loading (null), read, or failed with Try again; the form can't be sent until it is read.
   const [credit, setCredit] = useState<ClientCredit | null>(null);
+  const [creditFailed, setCreditFailed] = useState<unknown>(null);
+  const [creditTry, setCreditTry] = useState(0);
   const [docs, setDocs] = useState<Doc[] | null>(null);
   // Re-check findings 5 and 7: every open document (the shared paged loader, up to its cap), in due-date order, so no "Show more" is needed.
   const [capped, setCapped] = useState(false);
@@ -49,14 +55,17 @@ export function ClientCreditDialog(props: {
   const refusal = useRefusalFocus();
   useEffect(() => {
     let live = true;
+    void creditTry;
+    setCredit(null);
+    setCreditFailed(null);
     paymentsApi
       .clientCredit(props.clientId)
       .then((c) => live && setCredit(c))
-      .catch((e) => live && setFailure(payErrorText(e)));
+      .catch((e: unknown) => live && setCreditFailed(e ?? new Error("failed")));
     return () => {
       live = false;
     };
-  }, [props.clientId]);
+  }, [props.clientId, creditTry]);
   useEffect(() => {
     let live = true;
     void docsTry;
@@ -74,7 +83,9 @@ export function ClientCreditDialog(props: {
     };
   }, [props.clientId, docsTry]);
   const held = credit?.credits[0];
-  const currency: Currency = held?.currency ?? "INR";
+  const currency: Currency = held?.currency ?? props.currency ?? "INR";
+  // what the client holds once read (0 when the read found none: the credit was used meanwhile); null until read
+  const heldMinor = credit === null ? null : (held?.creditMinor ?? 0);
   const picked = docs?.find((d) => d.id === doc) ?? null;
   // first in, first out: the oldest source is always drawn first, so its month decides line 10's warning
   const month = picked ? earlierMonthOf(credit?.sources[0]?.receivedOn, [picked.issueDate]) : null;
@@ -91,14 +102,14 @@ export function ClientCreditDialog(props: {
     if (!picked) e.doc = PAY_UI.creditInvoiceMissing;
     if (!m.ok) e.amount = m.error;
     else if (m.minor <= 0) e.amount = INVT_COPY.amountZero;
-    else if (held && m.minor > held.creditMinor) e.amount = PAY_ERRORS.exceeds_credit;
+    else if (heldMinor !== null && m.minor > heldMinor) e.amount = PAY_ERRORS.exceeds_credit;
     else if (picked && m.minor > picked.balanceMinor) e.amount = PAY_UI.allocMore;
     setErrors(e);
     if (e.doc || e.amount || !m.ok || !picked) {
       document.getElementById(e.doc ? "pay-credit-doc" : "pay-credit-amount")?.focus();
       return;
     }
-    if (!code.ready()) return;
+    if (heldMinor === null || !code.ready()) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -113,6 +124,11 @@ export function ClientCreditDialog(props: {
       props.onDone(w ? `${PAY_UI.creditUsed} ${earlierMonthLine(w.month)}` : PAY_UI.creditUsed);
     } catch (err) {
       if (code.refused(err)) return;
+      // admin-10 D4: the invoice (or the credit) changed meanwhile: read both again, so the next press carries the new version; the line stays
+      if (isStaleVersion(err)) {
+        setDocsTry((n) => n + 1);
+        setCreditTry((n) => n + 1);
+      }
       setFailure(payErrorText(err));
       refusal.show();
     } finally {
@@ -130,8 +146,10 @@ export function ClientCreditDialog(props: {
         }}
       >
         <div className="dialog__body pay-form">
-          {held ? (
-            <p className="pay-credit__held">{creditHeldLine(amountText(held.creditMinor, held.currency))}</p>
+          {creditFailed !== null ? (
+            <LoadFailed error={creditFailed} onRetry={() => setCreditTry((n) => n + 1)} headingLevel={3} />
+          ) : heldMinor !== null ? (
+            <p className="pay-credit__held">{creditHeldLine(amountText(heldMinor, currency))}</p>
           ) : (
             <span className="skeleton" style={{ width: "40%" }} />
           )}
@@ -195,8 +213,13 @@ export function ClientCreditDialog(props: {
           <button
             type="submit"
             className="btn btn--primary"
-            disabled={busy || docs === null}
-            aria-busy={busy || (docs === null && docsFailed === null) || undefined}
+            disabled={busy || docs === null || heldMinor === null}
+            aria-busy={
+              busy ||
+              (docs === null && docsFailed === null) ||
+              (heldMinor === null && creditFailed === null) ||
+              undefined
+            }
           >
             {busy ? "Working…" : PAY_UI.useCreditShort}
           </button>
