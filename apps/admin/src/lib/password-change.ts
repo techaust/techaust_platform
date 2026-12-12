@@ -42,11 +42,11 @@ export async function passwordChangeBody(
   deps: { hash: (password: string, salt: string, params: Params) => Promise<string>; salt: () => string },
 ): Promise<PasswordChangeBody> {
   const newSalt = deps.salt();
-  const [currentHash, newHashCurrentSalt, newHash] = await Promise.all([
-    deps.hash(f.current, stored.salt, stored.params),
-    deps.hash(f.next, stored.salt, stored.params),
-    deps.hash(f.next, newSalt, stored.newParams),
-  ]);
+  // admin-10 early check item 8: one Argon2id run (and one Web Worker, about 19 MiB) at a time, never three at once, so a low-memory phone isn't asked
+  // for three Workers together. A hashing failure is a plain Error and reads as the sign-in screen's own (`passwordRefusal`: the network line).
+  const currentHash = await deps.hash(f.current, stored.salt, stored.params);
+  const newHashCurrentSalt = await deps.hash(f.next, stored.salt, stored.params);
+  const newHash = await deps.hash(f.next, newSalt, stored.newParams);
   return { currentHash, newHashCurrentSalt, newSalt, newHash };
 }
 
@@ -72,6 +72,7 @@ export const lockWait = (retryAfterS: number | undefined): string => {
  * step-up was cancelled: the form stays as it was). A wrong current password is 400 and never ends the session (no 401 path here).
  */
 export function passwordRefusal(e: unknown): { field: PasswordField | null; text: string } | null {
+  // A hashing failure (not a RequestError) shows what the sign-in screen shows for one (`errorText`: the network line; it has no line of its own).
   if (!(e instanceof RequestError)) return { field: null, text: NETWORK };
   switch (e.code) {
     case "step_up_cancelled":
