@@ -13,6 +13,31 @@ function firstPaint(): Plugin {
   return {
     name: "portal-first-paint",
     apply: "build",
+    // React, ReactDOM and React Router (with their two helpers) form the chunk index.html modulepreloads, named for what it holds; left
+    // to itself Rolldown named that shared chunk after one of its app modules ("markdown"). Set here for the client environment only (the
+    // Worker stays one bundle), so the environments block keeps its plain `client: { build: { assetsInlineLimit: 0 } }` (FX-2's test).
+    configEnvironment(name) {
+      if (name !== "client") return;
+      return {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "react",
+                    test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|@remix-run[\\/]route-pattern|cookie-es)[\\/]/,
+                  },
+                  // The portal's own first-visit modules that the lazy screens use too (api.ts, the shared components, the copy): one chunk
+                  // the entry loads, named for that.
+                  { name: "portal-common", tags: ["$initial"], minShareCount: 2 },
+                ],
+              },
+            },
+          },
+        },
+      };
+    },
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
@@ -62,28 +87,7 @@ export default defineConfig(async ({ command }) => ({
   environments: {
     // Fonts and images stay files, never data: URIs (FX-2, audit A1 finding 1): the CSP's font-src is 'self' (public/_headers), so
     // Vite's default inlining of the small rupee-glyph fonts (< 4 KB) would be blocked and ₹ would fall back to a system font.
-    // P-F1: React, ReactDOM and React Router (with their two helpers) form the chunk index.html modulepreloads, named for what it holds;
-    // left to itself Rolldown named that shared chunk after one of its app modules ("markdown").
-    client: {
-      build: {
-        assetsInlineLimit: 0,
-        rolldownOptions: {
-          output: {
-            codeSplitting: {
-              groups: [
-                {
-                  name: "react",
-                  test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|@remix-run[\\/]route-pattern|cookie-es)[\\/]/,
-                },
-                // The portal's own first-visit modules that the lazy screens use too (api.ts, the shared components, the copy): one chunk the
-                // entry loads, named for that.
-                { name: "portal-common", tags: ["$initial"], minShareCount: 2 },
-              ],
-            },
-          },
-        },
-      },
-    },
+    client: { build: { assetsInlineLimit: 0 } },
     techaust_platform_portal: { build: { minify: true } },
   },
 }));
