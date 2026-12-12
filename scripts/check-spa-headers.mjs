@@ -201,6 +201,27 @@ export function checkRobotsFile(app, file) {
   return checkRobots(app, readFileSync(file, "utf8"));
 }
 
+/**
+ * The built page's own scripts (admin-10 F3, NFR-3): every same-origin `<script src>` of `dist/client/index.html` must be a Vite-hashed file under
+ * `/assets/`, which `_headers` serves immutable for a year. A render-blocking script under any other name (the admin's theme script was `/theme-boot.js`,
+ * copied from public/) is revalidated on every visit before the first paint. Scripts of another host (none today) are not ours to name.
+ */
+export function checkEntryScripts(app, html) {
+  return [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)/gi)]
+    .map((m) => m[1] ?? "")
+    .filter((src) => !/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(src) && !src.startsWith("/assets/"))
+    .map(
+      (src) =>
+        `${app} index.html: <script src="${src}"> is not a hashed /assets/ file, so every visit revalidates it before the first paint (emit it through the Vite build)`,
+    );
+}
+
+/** checkEntryScripts over a built app's `dist/client/index.html` (none to check before a build). */
+export function checkBuiltEntryScripts(app, base = root) {
+  const file = join(base, "apps", app, "dist", "client", "index.html");
+  return existsSync(file) ? checkEntryScripts(app, readFileSync(file, "utf8")) : [];
+}
+
 /** checkInlinedFonts over `dist/client/assets/*.css` of a built app. */
 export function checkBuiltAssets(app, base = root) {
   const client = join(base, "apps", app, "dist", "client");
@@ -228,6 +249,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ...checkSpaHeadersFile(app, file),
     ...checkRobotsFile(app, arg === "--source" ? sourceRobotsFile(app) : builtRobotsFile(app)),
     ...(arg === "--source" ? [] : checkBuiltAssets(app)),
+    ...(arg === "--source" ? [] : checkBuiltEntryScripts(app)),
     // M7.1 L17: no local secrets file in a built app's output.
     ...(arg === "--source" ? [] : devVarsProblems(app, join(root, "apps", app, "dist"))),
   ]);

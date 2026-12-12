@@ -1108,3 +1108,39 @@ Scope: early-check items 3, 4, 5 (a)–(f) and 7 (worker side only; nothing unde
 
 ### Open questions
 None.
+
+## Builder report b4w
+
+Builder claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-b4w` from `origin/design/admin-10` (1b421356). Progress lines first (lead's request); the full report follows at the end.
+
+- **F5 done (cf4a1f79):** a warm request's new ids come from a per-request counter (`apps/admin/worker/context.ts` `newId`/`warmId`; a real request still draws UUIDv7), used by `mutate`'s audit row, the access row and `invoice-advance.ts` (invoice, lines, receipt). `PATCH /invoices/:id` (200) and `POST /invoices/:id/advance-invoice` (201) now run in the invoices Worker's start-up dry run with no refused operation; `scripts/cpu-probe.mjs` marks both warm (PATCH sends the draft's first line only: the invoices answer book keeps one row per answer); only `warm-fixtures/invoices.ts` regenerated (the other five admin fixtures and the portal's churned ids only and were restored). `warm-routes.test.ts` pins the new statuses and counts (6 invoices calls) and a `newId` test; 5 warm test files 42/42 pass.
+- **F5 measured (local probe, interleaved A/B, old vs new invoices bundle, median of 7 per round, 3 rounds):** PATCH first call 6.5 / 6.8 / 6.5 → 5.6 / 4.9 / 4.9 ms; advance-invoice 7.4 / 6.9 / 6.4 → 6.3 / 6.0 / 5.9 ms (later calls unchanged, 2.0–3.1). Both are now level with the routes already dry-run on this machine (issue 6.1, GET invoice 4.6 ms first call), so the dry run has done what it can: the rest of the first-call cost is shared by every warmed route and is not route compile (still above the 2.5 ms local target; staging cold reading stays the gate).
+- **Bytes and start-up (`scripts/worker-budget.mjs`, fastest of 7):** invoices 582,503 → 593,704 bytes (+11,201, the fixture; plan line 650,000), start-up 82.7 / 81.0 → 86.8 / 90.4 / 105.2 / 90.4 ms (noisy machine; limit 200); front 126,682 → 126,900; API 574,104 → 574,322; finance 441,237 → 441,398 (start-ups unchanged within noise: 66–78 and 65–78 ms).
+- **F3 done (200fda49):** `theme-boot.js` moved beside `index.html` (out of `public/`); the Vite build treats a classic script's `src` as an asset (`html.additionalAssetSources`, module scripts untouched), so the built page loads `/assets/theme-boot-<hash>.js` (byte-identical to the source), which `public/_headers` already serves `public, max-age=31536000, immutable`. Chosen over inlining: no CSP hash to keep in step with every edit, `index.html` unchanged, and it stays a classic blocking `<script>` in `<head>`, so the in-app theme still lands before the first paint. Vite's "can't be bundled without type=module" warning for exactly that tag is filtered in `vite.config.ts`. `scripts/check-spa-headers.mjs` (after every admin and portal build) now refuses a built page whose own script is not a hashed `/assets/` file (`checkEntryScripts`); admin and portal builds pass it. Dev (offset 200, stopped) still serves `/theme-boot.js` from the root file (200, text/javascript). `headers.test.ts` 11/11 pass (new test: the source is not in `public/`, the Vite rule, `/assets/*` immutable, `checkEntryScripts` cases).
+
+### Final report (b4w)
+
+**Skills:** `cloudflare:workers-profiling`, `cloudflare:workers-best-practices` and `cloudflare:web-perf` are not available in this session (the Skill tool answers "Unknown skill"); no other listed skill fits builder work on Worker CPU or headers (`frontend-design` and `dataviz` are screen skills). Context7 failed to connect (proxy), so the Vite 8.3.3 option `html.additionalAssetSources` and its `script` handling were read from the installed `vite/dist/node` types and source instead.
+
+**Files:** `apps/admin/worker/context.ts` (`warmId`, `newId`, `Vars.warmIdCount`; `mutate`'s audit id and a warm access row's id), `apps/admin/worker/invoice-advance.ts` (invoice, line and receipt ids through `newId`), `apps/admin/worker/warm-routes.ts` (comment; `warmIds` uses `warmId`), `apps/admin/worker/warm-routes.test.ts`, `apps/admin/worker/warm-fixtures/invoices.ts` (regenerated), `scripts/cpu-probe.mjs` (both cases warm; PATCH's `warmBody`), `apps/admin/public/theme-boot.js` → `apps/admin/theme-boot.js`, `apps/admin/vite.config.ts`, `apps/admin/worker/headers.test.ts`, `scripts/check-spa-headers.mjs`, this run file. Nothing in `packages/*`, `apps/web`, `apps/portal`, `apps/jobs`, `.github`, migrations, `scripts/worker-budget.mjs` or `scripts/spa-budget-allow.json`; no SPA screen file and no `index.html` change.
+
+**Commits:** cf4a1f79 (F5), ea1e7dbd (progress), 200fda49 (F3), e34016e9 (progress), and this report.
+
+**Commands and results** (all through `tools/heavy.sh`; logs in `.logs/b4w-*.log`):
+- admin build before / after / final: exit 0 each; check-spa-headers ok; SPA first visit unchanged (entry 122,078, heaviest client 242,179 gz).
+- jobs build: exit 0 (892,380 bytes, start-up 64.1 ms). Portal `vite build` (needed by the probe's seed only): exit 0.
+- `node scripts/cpu-probe.mjs --write-fixtures`: exit 0; PATCH captured 200 (24 statements), advance 201 (40 statements). Only `apps/admin/worker/warm-fixtures/invoices.ts` kept; `api`, `front`, `finance`, `finance-rpc`, `invoices-rpc` and the portal fixture changed only by new random ids and times and were restored (still pass their tests).
+- the probe before, after, after with `--runs 9`, and the interleaved A/B (3 rounds × old/new invoices bundle, `--runs 7`): exit 0 (figures above).
+- the invoices bundle loaded under the probe's global-scope rules (scratch script): start-up results `[6, 1]` (6 HTTP calls below 400, the advance RPC issued).
+- `vitest run` warm-routes, warm-fixtures, warm-rpc, warm-advance, warm-split: 42/42; headers.test.ts: 11/11.
+- `pnpm --filter @techaust/admin typecheck`: exit 0.
+- `pnpm --filter @techaust/admin test` (whole suite, `split.test.ts` and `warm-routes.test.ts` included): 213 files, 5,634 tests, all pass.
+- `pnpm lint` (once, final): exit 0; 14 warnings and 1 info, all in files this change didn't touch (portal CSS, `apps/web/src/lib/catalogue.ts`, `packages/pdf/test/*`).
+- `node scripts/check-spa-headers.mjs admin|portal|--source`: ok. No `.dev.vars` was in `apps/admin/dist` here (none to delete).
+
+**Not verified:**
+- Staging cold readings (the real gate). The local first call of both routes fell by about 0.8–1.6 ms, but it is still 4.9–6.3 ms, level with the routes already dry-run (issue 6.1, GET invoice 4.6 on this machine). The runbook's ×2.3–3.4 still projects above 10 ms cold for the advance route. The rest is a first-call cost that every warmed route shares, so more dry-run calls won't remove it. It needs a profile (`cpu-probe.mjs --profile`) or the staging reading; that's a lead decision.
+- This machine reads higher than the runbook's 2026-11-03 table (issue 6.1 vs 4.5 ms), so compare only the A/B figures. Start-up readings are noisy (invoices 86.8–105.2 ms after, 81.0–82.7 before; limit 200).
+- F3 in a real browser: I didn't check the no-flash on first paint (no browser agent ran). Dev serving `/theme-boot.js` was checked with curl at offset 200, and that server is stopped. Cloudflare's actual `Cache-Control` on the hashed file wasn't checked (no deploy); the `_headers` rule `/assets/*` already exists and is tested.
+
+**Open questions:** none for the owner. For the lead: whether to profile the shared first-call remainder (F5 follow-up) before the staging reading.

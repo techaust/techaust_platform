@@ -1,6 +1,6 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { createLogger, defineConfig } from "vite";
 import { freeInspectorPort, portOffset, shiftLocalUrl } from "../../scripts/dev-ports.mjs";
 import { siteKeyForApp } from "../../scripts/turnstile-site-key.mjs";
 import { portalOriginForApp } from "../../scripts/website-origin.mjs";
@@ -16,7 +16,17 @@ import { portalOriginForApp } from "../../scripts/website-origin.mjs";
 // together never race for one; if it is taken, undefined lets the plugin pick a free one as before. Not used by `vite build`.
 // __PORTAL_ORIGIN__ (T6, 07-ZE line 5): the portal of this environment (vars.PORTAL_ORIGIN, scripts/website-origin.mjs), for the staff reply to
 // an acceptance by email; a non-zero TECHAUST_PORT_OFFSET moves the local portal origin with the other dev ports.
+// admin-10 F3: Vite warns that a classic `<script src>` "can't be bundled without type=module" before it hands the src to the asset sources below; for
+// the theme script that is the intent (it must stay a classic, blocking script), so exactly that one warning is dropped and every other passes.
+const logger = createLogger();
+const warn = logger.warn.bind(logger);
+logger.warn = (msg, options) => {
+  if (msg.startsWith('<script src="/theme-boot.js"> in "/index.html" can\'t be bundled')) return;
+  warn(msg, options);
+};
+
 export default defineConfig(async ({ command }) => ({
+  customLogger: logger,
   define: {
     __TURNSTILE_SITE_KEY__: JSON.stringify(siteKeyForApp(new URL("./", import.meta.url))),
     __PORTAL_ORIGIN__: JSON.stringify(
@@ -38,6 +48,15 @@ export default defineConfig(async ({ command }) => ({
       inspectorPort: command === "serve" ? await freeInspectorPort("admin", portOffset()) : undefined,
     }),
   ],
+  // admin-10 F3 (NFR-3): the blocking theme script (index.html `<script src="/theme-boot.js">`, the source file beside index.html, not in public/) is
+  // emitted by the build as a content-hashed asset, `/assets/theme-boot-<hash>.js`, which public/_headers serves immutable for a year: a repeat visit no
+  // longer revalidates it before the first paint. It stays a classic, blocking same-origin script (the CSP has no 'unsafe-inline'), so the in-app theme
+  // still applies before anything is painted. Vite treats a classic script's src as an asset only when told to; module scripts keep Vite's own handling.
+  html: {
+    additionalAssetSources: {
+      script: { srcAttributes: ["src"], filter: ({ attributes }) => attributes.type !== "module" },
+    },
+  },
   environments: {
     // Fonts and images stay files, never data: URIs (FX-2): the CSP's font-src is 'self' (public/_headers), so Vite's default
     // inlining of the small rupee-glyph fonts (< 4 KB) was blocked and ₹ fell back to a system font.
