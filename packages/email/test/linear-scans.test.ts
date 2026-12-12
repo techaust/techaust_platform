@@ -15,6 +15,7 @@ import {
   textOfHtml,
   withTestNotice,
 } from "../src/templates.ts";
+import { stripTagsReference } from "./html-text.ts";
 
 const OPTS = { assetBase: "https://assets.example.test/brand/" };
 const WHO = { name: "Sample Owner", role: "owner" };
@@ -52,8 +53,7 @@ const oldKeepTogether = (html: string) => {
 };
 const oldPreheader = (inner: string) => {
   const first = /<p class="tx"[^>]*>([\s\S]*?)<\/p>/.exec(inner) ?? /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(inner);
-  return (first?.[1] ?? "")
-    .replace(/<[^>]+>/g, "")
+  return stripTagsReference(first?.[1] ?? "")
     .replace(/\s+/g, " ")
     .trim();
 };
@@ -149,7 +149,7 @@ describe("portal-10 CodeQL: ordinary input reads as the earlier regexes read it"
       // the tag strip reads the same, except that a "<" no tag closes is escaped (it never reaches the HTML as a "<")
       const stripped = textOfHtml(s);
       expect(stripped, s).not.toContain("<");
-      expect(stripped.replaceAll("&lt;", "<"), s).toBe(s.replace(/<[^>]+>/g, ""));
+      expect(stripped.replaceAll("&lt;", "<"), s).toBe(stripTagsReference(s));
     }
   });
 

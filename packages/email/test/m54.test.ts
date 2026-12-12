@@ -5,6 +5,7 @@ import { EMAIL_TEMPLATES } from "@techaust/core/email-templates";
 import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
 import { describe, expect, it } from "vitest";
 import { NO_REPLY_REPLY_TO, reminderStage, renderEmail, SENDERS } from "../src/index.ts";
+import { htmlWords } from "./html-text.ts";
 
 const opts = { assetBase: "https://assets.example.test/brand/" };
 /** No line carries a placeholder mark any more (07-U approved by the lead on 2026-10-28): kept as the empty prefix the expectations below were written with. */
@@ -29,21 +30,7 @@ const doc = {
 };
 
 /** The words of the HTML body, tags and entities out, spaces collapsed (to compare with the text twin). */
-const words = (html: string) =>
-  html
-    .replace(/<style[\s\S]*?<\/style>/g, "")
-    .replace(/<title>[\s\S]*?<\/title>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?strong[^>]*>/g, "")
-    .replace(/<wbr>/g, "")
-    .replace(/<div data-preheader[^>]*>[\s\S]*?<\/div>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const words = (html: string) => htmlWords(html);
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
 describe("07-U is approved: no placeholder mark and no switch", () => {

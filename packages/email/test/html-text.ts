@@ -46,3 +46,65 @@ export function cutFirst(html: string, open: string, close: string): string {
   const end = html.indexOf(close, gt + 1);
   return end === -1 ? html : html.slice(0, start) + html.slice(end + close.length);
 }
+
+/** `html` with every element that opens with `open` and runs to the next `close` removed (each with what it holds). */
+export function cutAll(html: string, open: string, close: string): string {
+  let h = html;
+  for (let next = cutFirst(h, open, close); next !== h; next = cutFirst(h, open, close)) h = next;
+  return h;
+}
+
+/** `html` with every tag whose name starts with one of `prefixes` (e.g. "<strong", "</strong") removed, its content kept, in one scan. */
+export function dropTags(html: string, prefixes: readonly string[]): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const lt = html.indexOf("<", at);
+    if (lt === -1) return out + html.slice(at);
+    if (prefixes.some((p) => html.startsWith(p, lt))) {
+      const gt = html.indexOf(">", lt + 1);
+      if (gt === -1) return out + html.slice(at);
+      out += html.slice(at, lt);
+      at = gt + 1;
+    } else {
+      out += html.slice(at, lt + 1);
+      at = lt + 1;
+    }
+  }
+}
+
+/** The words of an email's HTML body to compare with its text twin: head blocks and the preheader out, bold kept inline, tags as spaces, entities
+ * decoded once, spaces collapsed. */
+export const htmlWords = (html: string): string =>
+  decodeEntities(
+    stripMarkup(
+      dropTags(
+        cutAll(
+          cutAll(cutAll(html, "<style", "</style>"), "<title", "</title>"),
+          "<div data-preheader",
+          "</div>",
+        ),
+        ["<strong", "</strong"],
+      ),
+    ),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** A tag strip written as a plain scan, with the same matches as the regex `/<[^>]+>/g` (a "<" whose next ">" is at least one character on), for
+ * comparing the package's scanners against. */
+export function stripTagsReference(s: string): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const lt = s.indexOf("<", at);
+    if (lt === -1) return out + s.slice(at);
+    const gt = s.indexOf(">", lt + 1);
+    out += s.slice(at, lt);
+    if (gt > lt + 1) at = gt + 1;
+    else {
+      out += "<";
+      at = lt + 1;
+    }
+  }
+}
