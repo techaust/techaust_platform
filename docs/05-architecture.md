@@ -92,28 +92,28 @@
 
 ## 2. Stack and pinned versions
 
-All versions are pinned exactly (no `^`). Renovate opens update PRs after a **7-day release-age delay** (the app installed 2026-12-12; never automerged; [13](13-decisions.md)). Details and sources: [05-A §1](05-research-appendix/A-stack-verification.md).
+All versions are pinned exactly (no `^`); this table is read from the `package.json` files (checked 2026-12-12, code-10 finding 2). Renovate opens update PRs after a **7-day release-age delay** (the app installed 2026-12-12; never automerged; [13](13-decisions.md)). Details and sources: [05-A §1](05-research-appendix/A-stack-verification.md).
 
 | Layer | Choice | Pin |
 |---|---|---|
 | Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.9.1 · 6.0.3 · 4.156.2 · 1.67.0 |
 | Public site | Astro (static output, **no adapter**), build-time images (Sharp) | astro 7.4.7 |
-| APIs | Hono (+ `@hono/standard-validator`) on all four Workers | 4.13.16 (+ 0.4.0) |
-| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) · TanStack Query · react-hook-form + resolvers · Radix UI primitives | 19.3.0 · 8.5.4 · 8.3.3 · 5.104.1 · 7.89.0 + 5.9.1 · latest-pinned |
-| Validation | Zod (shared schemas; `zod/mini` in the SPAs where it helps bundle size) | 4.6.5 |
-| Database | Cloudflare D1 + Drizzle ORM / drizzle-kit / drizzle-zod (**not** 1.0 RC) | 0.45.3 / 0.31.11 / 0.8.3 |
+| APIs | Hono on every Worker (web's `/api`, the four admin Workers, portal, jobs); `@hono/standard-validator` in admin and portal | 4.13.16 (+ 0.4.0) |
+| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) + `@vitejs/plugin-react` · zxcvbn-ts (password strength, admin) · uqr (the TOTP QR code, admin). Data loading, forms and dialogs are our own (route loaders, native `<dialog>`); no TanStack Query, form library or Radix | 19.3.0 · 8.5.4 · 8.3.3 + 6.1.1 · 4.2.0 · 0.1.3 |
+| Validation | Zod (shared schemas in `packages/core`); the admin and portal Workers import `zod/mini` only (the budget guard refuses classic zod there); jobs uses classic zod | 4.6.6 |
+| Database | Cloudflare D1 + Drizzle ORM / drizzle-kit (**not** 1.0 RC); no drizzle-zod (the schemas are hand-written zod in core) | 0.45.3 / 0.31.11 |
 | Auth | In-house `packages/auth`: `@oslojs/otp`, `@oslojs/crypto`, `@oslojs/encoding`, Web Crypto; browser Argon2id via **hash-wasm** | 1.1.0 / 1.0.1 / 1.1.0; hash-wasm 4.12.0 |
 | Files | Cloudflare R2 (private buckets) | — |
-| PDF | Browser Run **Quick Action `pdf`** via the `BROWSER` binding; fallback `@cantoo/pdf-lib` + `@pdf-lib/fontkit` (receipts only) | 2.11.1 + 1.1.1 |
+| PDF | Browser Run **Quick Action `pdf`** via the `BROWSER` binding, for every document (receipts too); no fallback renderer. `@cantoo/pdf-lib` is a dev tool only (the PDF visual tests in `packages/pdf`, the print PDFs in `packages/ui`) | — (pdf-lib 2.11.1, dev) |
 | Email | Amazon SES v2 (ap-south-1) via **aws4fetch** | 1.0.20 |
-| Payments | Razorpay (fetch), Stripe (`stripe` SDK or fetch), PayPal Orders v2 (fetch) | stripe 23.0.0 (API `2026-09-30.endive`) |
-| Errors | `@sentry/cloudflare`, `@sentry/react` (errors only, PII scrubbed) | 11.4.0 |
-| Tests | Vitest + **`@cloudflare/vitest-plugin`** (`cloudflareTest()`; tests run inside workerd; **Vitest 5 not supported yet**) · fast-check (property tests) + `@vitest/coverage-v8` (core ≥ 90 % gate) · Playwright + `@axe-core/playwright` · Lighthouse CI | 4.1.11 + 1.5.0 · 4.10.2 + 4.1.11 · 1.63.0 + 4.13.0 |
+| Payments | Razorpay, Stripe and PayPal Orders v2, all through `fetch` (no gateway SDK) | Stripe API version pinned in code: `2026-09-30.endive` (`STRIPE_API_VERSION`) |
+| Errors | **Planned, not installed:** Sentry (`@sentry/cloudflare`, `@sentry/react`, errors only, PII scrubbed). For now (owner, 2026-12-12, security-10 M4): a free uptime monitor and Workers Logs alerts on errors | — |
+| Tests | Vitest + **`@cloudflare/vitest-plugin`** (`cloudflareTest()`; tests run inside workerd; **Vitest 5 not supported yet**) · fast-check (property tests) + `@vitest/coverage-v8` (core ≥ 90 % gate) · Playwright + `@axe-core/playwright` · Lighthouse CI (`@lhci/cli`) | 4.1.11 + 1.5.0 · 4.10.2 + 4.1.11 · 1.64.1 + 4.14.1 · 0.16.1 |
 | Worker types | Generated per app by **`wrangler types`** → `worker-configuration.d.ts` (git-ignored; runs inside `pnpm typecheck`) | wrangler 4.156.2 |
 | Lint / format | Biome (+ `astro check` for `.astro`) | 2.5.15 |
-| CI | GitHub Actions; actions pinned by commit SHA (`wrangler-action@v4.1.3`, `configure-aws-credentials@v6.3.2` …) | — |
-| Backups | `age` CLI | 1.3.2 |
-| Design system build (dev-only, `packages/ui`) | Tailwind v4 (theme compile test) · fonts from Fontsource (Archivo, IBM Plex Mono) · subsetting/outlines: subset-font + harfbuzzjs + fontverter, metrics: fontkitten · rasters: sharp · print PDFs: `@cantoo/pdf-lib` · print CMYK: LittleCMS via Pillow (one-off Windows script) | 4.3.3 · 5.3.0 / 5.3.0 · 2.9.0 + 1.6.2 + 2.0.0, 1.0.3 · 0.35.5 · 2.11.1 |
+| CI | GitHub Actions; actions pinned by commit SHA (`configure-aws-credentials@v6.3.2` …); deploys run `scripts/deploy-worker.mjs` with the `tools/deploy` wrangler, not `wrangler-action` | — |
+| Backups | OpenSSL on the CI runner (`scripts/backup-encrypt.sh`: AES-256-CBC under a fresh key, the key wrapped with the owner's RSA public key, RSA-OAEP SHA-256); no `age` | runner's OpenSSL |
+| Design system build (dev-only, `packages/ui`) | Tailwind v4 (theme compile test) · fonts from Fontsource (Archivo, IBM Plex Mono; Noto Sans Bengali and Devanagari for names in PDFs) · subsetting/outlines: subset-font + harfbuzzjs + fontverter, metrics: fontkitten · rasters: sharp · print PDFs: `@cantoo/pdf-lib` · print CMYK: LittleCMS via Pillow (one-off Windows script) | 4.3.3 · 5.3.0 / 5.3.0 / 5.3.0 / 5.3.0 · 2.9.0 + 1.6.2 + 2.0.0, 1.0.3 · 0.35.5 · 2.11.1 |
 
 ---
 
@@ -192,7 +192,7 @@ techaust_platform/
 
 **Package manager:** pnpm 12.9.1 (pinned via `packageManager`; plain `pnpm` auto-switches). `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440` (a package must be ≥ 1 day old; if a pin is too new, choose the previous release rather than bypassing the rule) and `allowBuilds` (only `esbuild` and `workerd` may run install scripts).
 
-**Local development:** `pnpm dev` runs all four Workers (`@cloudflare/vite-plugin` for the SPAs; `wrangler dev` for web/jobs) with local D1/R2/Queues (Miniflare), Turnstile **test keys**, gateway **test keys** in `.dev.vars` (git-ignored; `.dev.vars.example` committed per app from M1.4) and a **mocked Browser Run** (the Quick Action is remote-only). A `pnpm dev:pdf-remote` script (planned, M4.4) will use real Browser Run against staging when needed.
+**Local development:** `pnpm dev` runs every app (web, admin with its four Workers, portal, jobs) (`@cloudflare/vite-plugin` for the SPAs; `wrangler dev` for web/jobs) with local D1/R2/Queues (Miniflare), Turnstile **test keys**, gateway **test keys** in `.dev.vars` (git-ignored; `.dev.vars.example` committed per app from M1.4) and a **mocked Browser Run** (the Quick Action is remote-only). A `pnpm dev:pdf-remote` script (planned, M4.4) will use real Browser Run against staging when needed.
 
 ---
 
@@ -614,7 +614,7 @@ Budget: about 3 operations per message, with 10k ops/day (≈ 3.3k messages). Ex
 | `ci.yml` | Every PR + push to `main` | **Today:** full-history checkout → gitleaks 8.30.1 (git history) → `pnpm install --frozen-lockfile` → dependency audit (`scripts/dependency-audit.mjs`: high or critical fails unless allow-listed with a reason and an expiry; 2026-10-30) → Biome → typecheck (`wrangler types` + tsc / `astro check`) → public-Worker binding guard → tests (Vitest + workerd, D1 migrations applied) → migrations match the Drizzle schema (drift check) → build all apps (web and jobs also dry-run their Workers; the web build runs the dist checks: content lint, no price literals or GSTIN, CSP hashes, meta descriptions, legal version lines, security.txt, RSS, and the internal link and fragment checker). **Added in later milestones:** SEO/schema test, bundle-size budget → Playwright E2E against `wrangler dev` builds + axe → Lighthouse CI (web templates) → PDF visual regression |
 | `deploy-staging.yml` | `workflow_run` after CI succeeds, **only for push events on this repository's `main`** (never fork PRs) | **Today** (full audit A1 5 and A6 8, 2026-10-30): skips cleanly if the secrets are missing → install and write the seed SQL (no token) → migrate staging D1 (`wrangler d1 migrations apply`) → seed (insert-only) → fetch the published catalogue snapshot → `build:staging` for admin, portal and web (**no token**: only the wrangler steps get `CLOUDFLARE_API_TOKEN`) → deploy one Worker per step: admin API, admin front, portal, jobs, website (each SPA/web deploy script first refuses a non-staging build) → a health check through Access after each app with the `staging-deploy-check` token, which is checked before the first deploy ([runbooks/environments.md](runbooks/environments.md)). **Added later:** smoke tests (login page, form submit with the Turnstile test key) |
 | `deploy-prod.yml` | **`workflow_dispatch` only**. Inputs: `tag` and `confirm` (must equal `deploy techaust.com <tag>`) | Guards: actor = `techaust`, repo variable **`PRODUCTION_ENABLED == 'true'`** (unset until Phase 7), typed confirmation; then `scripts/check-prod-readiness.mjs` on the tag (M2.3: fails while owner inputs, the launch date or the aliases are missing, or a placeholder or `noindex` remains). **Today the deploy job is a placeholder.** Phase 7 adds: and the ref is a tag on `main` that passed staging → build → D1 export (pre-deploy backup) → migrations `--remote` on prod → deploy 4 Workers `--env production` using **`CF_API_TOKEN_PROD`** (scoped to prod Workers/D1/R2 only) → smoke tests → summary. **Rollback:** `wrangler rollback` per Worker (documented in [08 §6](08-security-compliance.md)) |
-| `backup.yml` | Nightly 21:30 UTC (03:00 IST) + manual (**schedule commented out until Phase 7**) | `wrangler d1 export techaust-prod --remote` → `age -r <owner public key>` → AWS OIDC role (`s3:PutObject` on the backup prefix only) → upload to S3 Mumbai (versioning + Object Lock) → verify the object exists and the size is > 0 → Sentry cron check-in. First of month: a second export limited to the finance tables (`wrangler d1 export --table …`), kept 10 years |
+| `backup.yml` | Nightly, tried at 21:10, 23:10 and 01:10 UTC (a `gate` job skips a try once that night has a verified copy) + manual | `wrangler d1 export` of production → sealed in the OpenSSL envelope (`scripts/backup-encrypt.sh`, the owner's RSA public key `BACKUP_PUBLIC_KEY_PEM`) → AWS OIDC role → upload to S3 `daily/` → "Check the uploaded object". Monthly: the 10-year finance copy (`scripts/backup-monthly.mjs` over `BACKUP_SCOPE`, contacts' personal data removed) to `monthly/`. S3 Object Lock is not on yet (security-10 L8, the owner's decision). No Sentry check-in (Sentry is planned, §13) |
 | `restore-drill.yml` | Manual (quarterly), planned: Phase 7 | Download the latest backup → *(the owner decrypts locally; CI never holds the private key)* → documented steps in [08 §6](08-security-compliance.md) |
 
 **Tokens:** `CF_API_TOKEN_STAGING` (**exists**: account-level Workers Scripts/D1/Queues edit + Account Settings read, no zone/DNS permissions) and `CLOUDFLARE_ACCOUNT_ID` (exists); `CF_API_TOKEN_PROD` (Phase 7; used solely by `deploy-prod.yml`); `CF_API_TOKEN_BACKUP` (Phase 7; D1 read/export only). Cloudflare can't scope a token to particular Workers, so the staging token could technically touch any Worker; the naming rule and approvals protect `techaust-web`. These are repo secrets, and **write access is limited to the Owner**; other collaborators work through PRs from forks or with Triage access ([05-A §14](05-research-appendix/A-stack-verification.md)).
@@ -630,8 +630,8 @@ Budget: about 3 operations per message, with 10k ops/day (≈ 3.3k messages). Ex
 ## 13. Observability
 - **Logs:** structured JSON (`request_id`, realm, route, status, `cpu_ms`, `rows_read`, `rows_written`), with no bodies on auth/payment routes and no personal data. No sampling is configured: staging keeps 100 % (the CPU benchmarks read every request), and production's sampling is set in Phase 7 if the volume needs it. Query strings are redacted (`redact_query_string`) and so are sensitive header values (`cookie`, `cf-access-jwt-assertion`). Workers Logs keep 7 days (0.5 GB/day cap from 2026-12-01).
 - **Security log:** `access_log` in D1 (13 months).
-- **Errors:** Sentry (errors only, `sendDefaultPii: false`, a `beforeSend` scrubber). One free seat (Owner); alerts are emailed.
-- **Uptime:** Sentry's free uptime monitor on `techaust.com`, plus one more free monitor (UptimeRobot or Better Stack; check the terms in Phase 7) on `admin.`/`portal.`/`hooks.` `/healthz` (no D1 query).
+- **Errors (planned, not installed):** Sentry (errors only, `sendDefaultPii: false`, a `beforeSend` scrubber), one free seat (Owner). The owner's answer of 2026-12-12 (security-10 M4) comes first: Workers Logs alerts on errors.
+- **Uptime (planned):** a free uptime monitor on the four hosts' health paths (`techaust.com/api/health`, `admin.`/`portal.` `/api/v1/health`, `hooks.` `/healthz`; no D1 query), the owner's sign-up (security-10 M4).
 - **Budgets:** a daily job records Workers requests, D1 rows read/written and Browser Run ms in `stats_daily`. A dashboard tile shows usage against the free limits, with email alerts at 50 % and 80 %.
 
 ---
