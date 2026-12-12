@@ -49,3 +49,19 @@ export const PREFS_UNSAVED_WHAT = "your notification settings";
 /** S14 (live C4, L17): an invite link cut short or mistyped (the server refused its shape; there is no form to check). */
 export const INVITE_LINK_INCOMPLETE =
   "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.";
+
+/** S15 (live C5, L4): sign-in with an empty field. */
+export const SIGN_IN_EMPTY = {
+  email: "Enter your email address.",
+  password: "Enter your password.",
+} as const;
+
+export type SignInMissing = { email?: string | undefined; password?: string | undefined };
+
+/** L4: the sign-in form's empty fields, in 07-ZW S15's words (the email by its trimmed text; a password of spaces is a password). */
+export function signInMissing(email: string, password: string): SignInMissing {
+  return {
+    ...(email.trim() ? {} : { email: SIGN_IN_EMPTY.email }),
+    ...(password ? {} : { password: SIGN_IN_EMPTY.password }),
+  };
+}

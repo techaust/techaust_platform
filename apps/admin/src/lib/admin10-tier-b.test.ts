@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
-import { INVITE_LINK_INCOMPLETE, PREFS_UNSAVED_WHAT } from "./copy-zw.ts";
+import { INVITE_LINK_INCOMPLETE, PREFS_UNSAVED_WHAT, signInMissing } from "./copy-zw.ts";
 import { inviteStartFailure, moneyText } from "./format.ts";
 import { APP_TITLE, pageTitle } from "./page-title.ts";
 
@@ -146,6 +146,25 @@ describe("L17 (07-ZW S14): an invite link that won't open says why in the invite
     expect(inviteStartFailure(null, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe(INVITE_LINK_INCOMPLETE);
     expect(INVITE_LINK_INCOMPLETE).toBe(
       "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.",
+    );
+  });
+});
+
+describe("L4 (07-ZW S15): sign-in's empty fields", () => {
+  it("the app's own words for each empty field; nothing for filled ones", () => {
+    expect(signInMissing("", "")).toEqual({
+      email: "Enter your email address.",
+      password: "Enter your password.",
+    });
+    expect(signInMissing("  ", "x")).toEqual({ email: "Enter your email address." });
+    expect(signInMissing("a@example.test", " ")).toEqual({});
+  });
+
+  it("the password form is noValidate and checks before anything is sent", () => {
+    const src = sources["../routes/sign-in.tsx"] as string;
+    expect(src).toContain("<form onSubmit={submitPassword} noValidate>");
+    expect(src.indexOf("const missing = signInMissing(email, password);")).toBeLessThan(
+      src.indexOf("await signIn.attempt("),
     );
   });
 });
