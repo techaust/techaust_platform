@@ -110,7 +110,7 @@ Not verified: local Lighthouse Performance, real Windows High Contrast, NVDA, IN
 
 ## Fixes (designer, 2026-12-12)
 
-Branch `fix/pc-10-web` (from `origin/design/footer-compact-build`, `origin/main` merged in at d1a18eba). Commits d69fb0b6, 974bc9bc, 9b08c0db, HEAD_PLACEHOLDER. Skills: `frontend-design:frontend-design` (direction held to docs/06: no new type, colour or motif; the fixes are typographic and structural: balanced headings, pretty wrapping, stacked legal tables, a paper print layer), `cloudflare:web-perf` (measured CLS with the fonts held back 1.5 s on slow 4G before changing anything; led to the rupee preload and to the bold-fallback finding below). The Playwright MCP didn't connect (timeout); every check ran from scratch scripts on the repo's `@playwright/test` and `@axe-core/playwright` against the built `dist` served with its `_headers`, so no dev server was started.
+Branch `fix/pc-10-web` (from `origin/design/footer-compact-build`, `origin/main` merged in at d1a18eba). Commits d69fb0b6, 974bc9bc, 9b08c0db, d6d1b12b (and this report's commit). Skills: `frontend-design:frontend-design` (direction held to docs/06: no new type, colour or motif; the fixes are typographic and structural: balanced headings, pretty wrapping, stacked legal tables, a paper print layer), `cloudflare:web-perf` (measured CLS with the fonts held back 1.5 s on slow 4G before changing anything; led to the rupee preload and to the bold-fallback finding below). The Playwright MCP didn't connect (timeout); every check ran from scratch scripts on the repo's `@playwright/test` and `@axe-core/playwright` against the built `dist` served with its `_headers`, so no dev server was started.
 
 ### Footer and Contact (footer-compact)
 
