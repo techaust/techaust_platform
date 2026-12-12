@@ -1062,6 +1062,9 @@ For the lead (approved copy): S24 "Choose a password you haven't used here befor
 ### Lead's triage (2026-12-12)
 Items 1, 3, 4, 5, 7, 8, 9 go to builder step **b4** (after designer d1, on its result; item 1 and 9 are shared-component changes the designer is told about so it doesn't build on the bare `Suspense`). Item 2: a merge-order condition for the main session (below, "Follow-ups"). Item 6: option A (residual risk in the docs/08 §3.6 S-M2 deviation row, PC follow-up). S24: a wording fix, "Choose a password that's different from your current one." (07-ZW S24 revision, in the last batch), since only the current password is compared.
 
+### origin/main taken in (2026-12-12, after #231 at b1389bd3)
+Merged cleanly; `pnpm install --frozen-lockfile` (the lockfile changed). On the merge: admin typecheck exit 0; the admin build's NFR-3 gate (`scripts/worker-budget.mjs admin`): entry 122,078 + layout shell 15,298; **landing dashboard 222,497; heaviest route client 242,179 gzipped (limit 250,000)**; next payments 227,152, dashboard 222,497, project 220,936, lead 218,078. The gate then refused admin's allow-list entry as stale, so `scripts/spa-budget-allow.json` is `[]` (the entry is removed, as the main session asked). Worker bytes: front 126,682, API 574,104, finance 441,237, invoices 582,503 (all within ceilings). Locally the plain build still copies each Worker's `.dev.vars` into `dist/` and `check-spa-headers` refuses it, so the budget scripts were run by hand after deleting those copies.
+
 ## Handover
 
 2026-12-12 15:20 IST: run file created; audit agents starting.
