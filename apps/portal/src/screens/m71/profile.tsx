@@ -372,7 +372,7 @@ function RequestForm(props: { onCancel: () => void; onSent: (r: RequestItem) => 
       props.onSent(r.request);
     } catch (err) {
       setBusy(false);
-      setFailure(requestRefusal(err));
+      setFailure(requestRefusal(err, { kind: kind as string, details: text || null }));
       requestAnimationFrame(() => failureRef.current?.focus());
     }
   }

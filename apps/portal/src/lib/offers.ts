@@ -99,13 +99,24 @@ type Loc = { pathname: string; search: string; hash: string };
 type Hist = { replaceState: (data: unknown, unused: string, url?: string) => void };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** Reads `#t=` on the link's path and strips the fragment; a token of the wrong shape is no token. */
+/**
+ * Reads `#t=` on the link's path and strips the fragment. P-C19: a `t` of the wrong shape is no token AND forgets the tab's earlier one, so a broken new link
+ * never opens an old offer; no `t` at all (a reload): the tab's kept token.
+ */
 export function takeOfferToken(loc: Loc, hist: Hist, store: Store | null): string | null {
   if (loc.pathname !== OFFER_LINK_PATH) return null;
   const { hash, pathname, search } = loc;
   if (hash) hist.replaceState(null, "", pathname + search);
   const t = new URLSearchParams(hash.replace(/^#/, "")).get("t");
-  if (t && TOKEN.test(t)) {
+  if (t !== null && !TOKEN.test(t)) {
+    try {
+      store?.removeItem(KEY);
+    } catch {
+      // Storage refused: nothing kept.
+    }
+    return null;
+  }
+  if (t !== null) {
     try {
       store?.setItem(KEY, t);
     } catch {

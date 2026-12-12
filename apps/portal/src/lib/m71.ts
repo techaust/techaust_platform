@@ -8,6 +8,7 @@ import { COPY, waitText } from "../copy.ts";
 import { PENDING } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
 import { GAP, ZP } from "../copy-zp.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 
 export type Cur = "INR" | "USD";
 export const curOf = (c: string): Cur => (c === "USD" ? "USD" : "INR");
@@ -121,12 +122,20 @@ export function noticeRefusal(e: unknown, currency: string, o: { link?: boolean 
 
 // ---- Profile and requests ---------------------------------------------------------------------------------------------------------------------------------
 
-/** A request refused, by its code (C24; G5 for the details). */
-export function requestRefusal(e: unknown): string {
+/**
+ * A request refused, by its code (C24; G5 for the details). P-C12: a 400 names its refused fields (the server's `jsonFields`): `details` refused while the
+ * details sent were blank for a kind that needs them is the missing line; `details` refused otherwise is a character the server can't accept (07-ZX X26);
+ * any other 400 is our side.
+ */
+export function requestRefusal(e: unknown, sent: { kind: string; details: string | null }): string {
   if (!(e instanceof RequestError) || e.code === "network") return COPY.network;
   if (e.code === "request_open") return ZP.requestOpen;
   if (e.code === "too_many_requests") return ZP.tooManyRequests;
-  if (e.code === "bad_request") return GAP.detailsMissing;
+  if (e.code === "bad_request") {
+    if (!refusedFields(e).includes("details")) return COPY.server;
+    const blank = (sent.details ?? "").trim() === "";
+    return blank && DETAILS_REQUIRED.has(sent.kind) ? GAP.detailsMissing : ZX_COPY.detailsInvalid;
+  }
   return COPY.server;
 }
 

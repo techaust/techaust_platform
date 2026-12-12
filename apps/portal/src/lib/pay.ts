@@ -6,9 +6,13 @@ import { isGatewayLinkUrl, type LinkHostGateway } from "@techaust/core/gateway-r
 import { compare, formatMoney, money, parseMoney } from "@techaust/core/money";
 import { RequestError } from "../api.ts";
 import type { PayPhase } from "../components/pay/pay-status.tsx";
+import { COPY, waitText } from "../copy.ts";
+import { PENDING } from "../copy-documents.ts";
+import { INV } from "../copy-invoices.ts";
 import { PAY_ZI } from "../copy-zi.ts";
 import { PAY_ZM } from "../copy-zm.ts";
 import { PAY_ZN } from "../copy-zn.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 
 /**
  * The gateways the portal's screens send a client to (M6.3: Stripe for USD documents, Razorpay for INR; M6.4: PayPal beside Stripe on a USD document, in the
@@ -465,4 +469,42 @@ export function showsBankTransfer(
   online: { paymentPending?: boolean; pendingPayPal?: boolean } | null | undefined,
 ): boolean {
   return online?.paymentPending !== true && online?.pendingPayPal !== true;
+}
+
+// ---- P-C2: the Pay dialog's refusal words ----------------------------------------------------------------------------------------------------------------
+
+/**
+ * The codes whose message the server words in 07-ZI's, 07-ZM's or 07-ZN's approved lines (`payAnswer` in worker/pay.ts names each; a source scan in
+ * pay-failure.test.ts keeps the two lists equal, `not_found` aside). Only these messages are shown as they come; any other answer is mapped here.
+ */
+export const PAY_WORDED_CODES: ReadonlySet<string> = new Set([
+  "amount_below_minimum",
+  "amount_above_balance",
+  "amount_above_maximum",
+  "amount_not_whole_rupee",
+  "payment_processing",
+  "link_in_progress",
+  "not_payable_online",
+  "client_gone",
+  "too_many_links",
+  "gateway_unavailable",
+  "live_not_allowed",
+  "gateway_error",
+]);
+
+/**
+ * What the Pay dialog says when making the payment link failed: the network; the server's own approved words for a code it words; on an emailed link a 404
+ * is the link that ended (signed in: the unavailable line) and a 429 the link's wait line (signed in: 07-ZX X25); anything else (a CSRF refusal, a generic
+ * 400 or 500) the gateway's unavailable line. Never the server's generic texts ("Not found", "Request refused", "Something went wrong").
+ */
+export function payFailureText(e: unknown, o: { provider: PayGateway; link: boolean }): string {
+  const unavailable = o.provider === "paypal" ? PAY_ZN.unavailable : PAY_ZI.unavailable;
+  if (!(e instanceof RequestError) || e.code === "network") return COPY.network;
+  if (PAY_WORDED_CODES.has(e.code) && e.message.trim() !== "") return e.message;
+  if (e.status === 404) return o.link ? INV.linkEnded : unavailable;
+  if (e.status === 429) {
+    const wait = waitText(e.retryAfterS);
+    return o.link ? PENDING.linkRateLimited(wait) : ZX_COPY.rateLimitedSignedIn(wait);
+  }
+  return unavailable;
 }

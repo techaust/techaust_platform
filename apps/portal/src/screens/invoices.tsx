@@ -47,6 +47,8 @@ const LOOK = {
   void: { tone: "muted", Icon: XCircle },
   // ADM-INV-10: taken back, kept on record; muted as Void, told from it by its icon and its word.
   withdrawn: { tone: "muted", Icon: Archive },
+  // Q4 A (07-ZX X13): money on the way. A holding look until the designer sets its tone (portal-10, stage 2).
+  processing: { tone: "info", Icon: Clock },
 } as const;
 
 /** 07-U §3's status, icon and words (never colour alone); a credit note has none. */

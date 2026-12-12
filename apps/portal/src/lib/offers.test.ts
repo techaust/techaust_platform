@@ -49,6 +49,24 @@ describe("the offer link's token [POR-06]", () => {
   });
 });
 
+describe("P-C19: a malformed new link never opens the tab's earlier offer [POR-06]", () => {
+  it("a #t= of the wrong shape forgets the kept token; no #t= keeps it; a new valid one replaces it", () => {
+    const replaceState = vi.fn();
+    for (const hash of ["#t=short", "#t=", `#t=${TOKEN}x`]) {
+      const s = store({ "ta.offer-link": TOKEN });
+      expect(takeOfferToken({ pathname: "/o", search: "", hash }, { replaceState }, s), hash).toBeNull();
+      expect(s.m.has("ta.offer-link"), hash).toBe(false);
+    }
+    const s = store({ "ta.offer-link": TOKEN });
+    expect(takeOfferToken({ pathname: "/o", search: "", hash: "#x=1" }, { replaceState }, s)).toBe(TOKEN);
+    const next = "N".repeat(43);
+    expect(takeOfferToken({ pathname: "/o", search: "", hash: `#t=${next}` }, { replaceState }, s)).toBe(
+      next,
+    );
+    expect(s.m.get("ta.offer-link")).toBe(next);
+  });
+});
+
 describe("lists", () => {
   const item = (id: string, status: OfferItem["status"]): OfferItem => ({
     id,
