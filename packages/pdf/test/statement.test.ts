@@ -88,8 +88,10 @@ describe("statementView", () => {
     expect(v.email).toBe("billing@example.test");
     expect(v.footerBrand).toBe("TecHaust Technologies · techaust.com · billing@example.test");
     expect(v.logo).toBe("logo-primary-color.svg");
+    // portal-10 R-D5 (D-C13): the trade name heads the block, the legal name labelled as the invoices label it
+    expect(v.company.name).toBe("TecHaust Technologies");
     expect(v.company.lines).toEqual([
-      "TecHaust Technologies (Sample)",
+      "Proprietor: TecHaust Technologies (Sample)",
       "1 Sample Road, Balurghat, West Bengal",
       "GSTIN 19AAAAA0000A1Z5",
       "State West Bengal (19)",

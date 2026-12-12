@@ -113,7 +113,8 @@ export function statementView(input: StatementViewInput): StatementView {
   const from = shortIsoDate(input.from);
   const to = shortIsoDate(input.to);
   const companyLines = [
-    co.legalName && co.legalName !== co.tradeName ? co.legalName : "",
+    // portal-10 R-D5 (D-C13): the legal name labelled as the invoices label it (`invoice-view.ts`), under the trade name
+    co.legalName && co.legalName !== co.tradeName ? `Proprietor: ${co.legalName}` : "",
     co.address ?? "",
     co.gstin ? `GSTIN ${co.gstin}` : "",
     `State ${placeOfSupplyLabel(co.stateCode, "intra")}`,
