@@ -11,6 +11,12 @@ const P = "";
 const TOKEN = `I${"a".repeat(42)}`;
 const WITHDRAWN = `W${"a".repeat(42)}`;
 
+/** The emailed link, then its one press (Q1 A, owner 2026-12-12: nothing is asked of the server before "Open document", 07-ZX X23). */
+async function openLink(page: Page, token: string) {
+  await page.goto(`/i?sample=on#t=${token}`);
+  await page.getByRole("button", { name: "Open document" }).click();
+}
+
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -22,7 +28,7 @@ async function axe(page: Page) {
 test("the link's page: Bank transfer, I've paid with the token in the body, and one sign-in notice", async ({
   page,
 }) => {
-  await page.goto(`/i?sample=on#t=${TOKEN}`);
+  await openLink(page, TOKEN);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // the token left the address at once (lib/invoices.ts)
   expect(page.url()).not.toContain(TOKEN);
@@ -91,7 +97,7 @@ test("the link's page: Bank transfer, I've paid with the token in the body, and 
 });
 
 test("a withdrawn payment request from its link: nothing payable", async ({ page }) => {
-  await page.goto(`/i?sample=on#t=${WITHDRAWN}`);
+  await openLink(page, WITHDRAWN);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: `${P}Bank transfer` })).toHaveCount(0);
   await expect(page.getByRole("button", { name: `${P}I've paid` })).toHaveCount(0);
@@ -104,7 +110,7 @@ for (const scheme of ["light", "dark"] as const)
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/i?sample=on#t=${TOKEN}`);
+      await openLink(page, TOKEN);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(
