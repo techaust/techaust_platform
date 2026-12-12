@@ -103,3 +103,36 @@ export const PASSWORD_COPY = {
   changed: "Password changed. You're still signed in here; every other device has been signed out.",
   notSet: "Your password can't be changed until the owner finishes resetting your account.",
 } as const;
+
+// ---- S30–S41 (second live pass), approved 2026-12-12 17:25 IST; the designer's lines ------------------------------------------------------------------
+
+/** S30 (M4): the Payments panel's refund of one of this invoice's payments (not the credit), in the payments heading row. */
+export const REFUND_A_PAYMENT = "Refund a payment";
+
+/** S31 (M8): a "Needs review" item's gateway ids, so the money can be traced before it is marked resolved. */
+export const REVIEW_IDS = {
+  paymentId: "Payment ID",
+  linkId: "Link ID",
+  find: (gateway: string) => `Find it in ${gateway}'s dashboard by these IDs before you mark it resolved.`,
+} as const;
+
+/** S32 (M10): the accepted offer's side panel heading (the document has its own "Acceptance" section). */
+export const ACCEPTANCE_RECORD = "Acceptance record";
+
+/** S35 (Q6): lifting a legal hold has its own hint. */
+export const HOLD_LIFT_HINT =
+  "Why the hold can end, for example the case is closed. Kept in the hold's history.";
+
+/** S36 (Q7): a document's number in a preview before it is sent. */
+export const NUMBERED_WHEN_SENT = "(numbered when sent)";
+
+/** S39 (Q11): the label before a converted proforma's statutory line in the admin view (the line itself is unchanged). */
+export const PRINTED_ON_PROFORMA = "Printed on the proforma:";
+
+/** S40 (M13): Data tools under a legal hold, before anything is pressed. */
+export const heldDataTools = (what: "lead" | "contact") =>
+  `This ${what} is under a legal hold, so it can't be erased or anonymised until the hold is lifted.`;
+
+/** S41 (M7): the refund dialog's review line before its final button. */
+export const refundReviewLine = (amount: string, way: string) =>
+  `You're refunding ${amount} by ${way}. Check the amount before you go on.`;

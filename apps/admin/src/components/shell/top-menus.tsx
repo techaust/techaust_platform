@@ -9,6 +9,7 @@ import { ROLE_LABELS, relative } from "../../lib/format.ts";
 import { setTheme, THEME_LABELS, THEME_PREFS, useTheme } from "../../lib/theme.ts";
 import { Bell, ChevronDown, LogOut, Monitor, Moon, Sun, User as UserIcon } from "../icons.tsx";
 import { usePopover } from "../popover.tsx";
+import { LiveRegion } from "../ui.tsx";
 
 export type Notification = {
   id: string;
@@ -73,11 +74,7 @@ export function NotificationBell(props: {
             </button>
           )}
         </div>
-        {props.error && (
-          <p className="notes__empty" role="status">
-            {props.error}
-          </p>
-        )}
+        <LiveRegion>{props.error && <p className="notes__empty">{props.error}</p>}</LiveRegion>
         {props.items.length === 0 && !props.error ? (
           <p className="notes__empty">Nothing new. New leads and other alerts will show here.</p>
         ) : (

@@ -230,6 +230,7 @@ function LeadView({
   const setNote = (text: string) => draft({ type: "note", text });
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
   const notePosting = useRef(false);
   const [lost, setLost] = useState(false);
   const [replying, setReplying] = useState(false);
@@ -387,12 +388,16 @@ function LeadView({
       setLost(true);
       return;
     }
+    setStageError(null);
     try {
       await api.setLeadStage(lead.id, to);
       toast("success", `Moved to ${STAGE_LABELS[to]}.`);
       reload();
     } catch (err) {
-      toast("error", `The stage wasn't changed. ${errorText(err)}`);
+      // admin-10 C17: the reason stays beside the stage (the toast is its echo)
+      const said = `The stage wasn't changed. ${errorText(err)}`;
+      setStageError(said);
+      toast("error", said);
     }
   }
 
@@ -477,6 +482,7 @@ function LeadView({
               </div>
               {canWrite && <MoveMenu lead={lead} onMove={moveStage} />}
             </div>
+            {stageError && <Notice tone="error">{stageError}</Notice>}
             {canWrite ? (
               <form className="lead-follow" onSubmit={saveFollow} noValidate>
                 {error?.where === "follow" && <Notice tone="error">{error.text}</Notice>}

@@ -14,9 +14,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { Alert, CheckCircle, X } from "./icons.tsx";
+import { Alert, CheckCircle, Info, X } from "./icons.tsx";
 
-type Tone = "success" | "error";
+type Tone = "success" | "error" | "info";
 type Item = { id: number; tone: Tone; text: ReactNode };
 type Push = (tone: Tone, text: ReactNode) => void;
 
@@ -78,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toasts" ref={stack} data-edge={edge === "top" ? "top" : undefined}>
         <div role="status" className="toasts__region">
           {items
-            .filter((t) => t.tone === "success")
+            .filter((t) => t.tone !== "error")
             .map((t) => (
               <ToastItem key={t.id} item={t} onDone={remove} />
             ))}
@@ -117,7 +117,9 @@ function ToastItem({ item, onDone }: { item: Item; onDone: (id: number) => void 
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <span className="toast__icon">{item.tone === "success" ? <CheckCircle /> : <Alert />}</span>
+      <span className="toast__icon">
+        {item.tone === "success" ? <CheckCircle /> : item.tone === "info" ? <Info /> : <Alert />}
+      </span>
       <div className="toast__text">{item.text}</div>
       <button
         type="button"

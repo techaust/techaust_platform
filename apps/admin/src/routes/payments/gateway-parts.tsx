@@ -495,6 +495,7 @@ export function PayPalPayments(props: {
   const toast = useToast();
   const headId = useId();
   const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const checkouts = (p.gateway?.links ?? []).filter(isPayPal);
   // The server lists them newest first; an open one (being made, live, held by PayPal) is the one that matters.
@@ -511,12 +512,17 @@ export function PayPalPayments(props: {
 
   async function check() {
     setChecking(true);
+    setCheckFailed(null);
     try {
       const r = await paymentsApi.refreshLink(id);
-      toast(r.result === "retry" ? "error" : "success", ZN_UI.checked[r.result] ?? ZN_UI.checkedOther);
+      const said = ZN_UI.checked[r.result] ?? ZN_UI.checkedOther;
+      // admin-10 C17: a check that has to be tried again says so on the card too (the toast is its echo)
+      if (r.result === "retry") setCheckFailed(said);
+      toast(r.result === "retry" ? "error" : "success", said);
       props.onChanged();
     } catch (e) {
       // 409 `payment_processing` (a capture in flight) and 502 come with the server's own words (S11)
+      setCheckFailed(gwErrorText(e));
       toast("error", gwErrorText(e));
     } finally {
       setChecking(false);
@@ -567,6 +573,7 @@ export function PayPalPayments(props: {
           )}
         </div>
       )}
+      {checkFailed && <Notice tone="error">{checkFailed}</Notice>}
       {earlier.length > 0 && (
         <details className="pay-link__earlier">
           <summary>

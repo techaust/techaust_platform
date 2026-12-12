@@ -25,7 +25,7 @@ import { Modal } from "../../components/dialog.tsx";
 import { VerifyNote } from "../../components/form.tsx";
 import { Download } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
+import { CodeField, FieldError, LiveRegion, Notice, useFieldError } from "../../components/ui.tsx";
 import {
   ERASE_REASON_LABELS,
   ERASE_REASONS,
@@ -166,19 +166,21 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
             errorKey={codeErrorKey}
           />
         )}
-        {p && (
-          <div className="export-progress">
-            <progress
-              className="export-progress__bar"
-              max={p.total}
-              value={p.index - 1}
-              aria-labelledby="export-progress-text"
-            />
-            <p className="export-progress__text" id="export-progress-text" role="status">
-              {`Part ${p.index} of ${p.total}: ${EXPORT_PART_LABELS[p.part as ExportPart] ?? p.part}. ${p.rows === 1 ? "1 record" : `${p.rows} records`} so far.`}
-            </p>
-          </div>
-        )}
+        <LiveRegion>
+          {p && (
+            <div className="export-progress">
+              <progress
+                className="export-progress__bar"
+                max={p.total}
+                value={p.index - 1}
+                aria-labelledby="export-progress-text"
+              />
+              <p className="export-progress__text" id="export-progress-text">
+                {`Part ${p.index} of ${p.total}: ${EXPORT_PART_LABELS[p.part as ExportPart] ?? p.part}. ${p.rows === 1 ? "1 record" : `${p.rows} records`} so far.`}
+              </p>
+            </div>
+          )}
+        </LiveRegion>
         {state.step === "cancelled" && <Notice tone="info">Export cancelled. Nothing was downloaded.</Notice>}
         {state.step === "failed" && (
           <Notice tone="error">{`The export stopped. ${sentence(state.error)}`}</Notice>

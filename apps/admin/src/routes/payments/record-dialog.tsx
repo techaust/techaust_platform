@@ -24,7 +24,7 @@ import { CurrencyMark, describedWith, FormField } from "../../components/form.ts
 import { Alert, Info } from "../../components/icons.tsx";
 import { LoadFailed } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { Notice } from "../../components/ui.tsx";
+import { LiveRegion, Notice } from "../../components/ui.tsx";
 import { ra41ConfirmLine } from "../../lib/copy-zo.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { clientsFoundLine } from "../../lib/copy-zw.ts";
@@ -646,12 +646,14 @@ function RecordBody(props: {
                     {capped && <p className="hint">{showingFirstLine(OPEN_DOCS_CAP)}</p>}
                   </>
                 )}
-                {leftover && (
-                  <p className="pay-line" role="status" data-kind={leftover.kind}>
-                    <Info size={16} />
-                    <span>{leftover.text}</span>
-                  </p>
-                )}
+                <LiveRegion>
+                  {leftover && (
+                    <p className="pay-line" data-kind={leftover.kind}>
+                      <Info size={16} />
+                      <span>{leftover.text}</span>
+                    </p>
+                  )}
+                </LiveRegion>
               </fieldset>
             )}
             <EarlierMonthWarning month={month} />

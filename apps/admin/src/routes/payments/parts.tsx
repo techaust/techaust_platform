@@ -10,7 +10,7 @@ import { stepUpActive } from "../../api.ts";
 import { StatusPill } from "../../components/display.tsx";
 import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Upload, X } from "../../components/icons.tsx";
-import { CodeField, FieldError } from "../../components/ui.tsx";
+import { CodeField, FieldError, LiveRegion } from "../../components/ui.tsx";
 import { dayText } from "../../lib/documents.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import {
@@ -67,12 +67,16 @@ export function PaymentPill({ status }: { status: PaymentStatus }) {
  * and icon, never colour alone), said politely when it appears. Never a block; the server answers the same warning after the write.
  */
 export function EarlierMonthWarning({ month }: { month: string | null }) {
-  if (!month) return null;
+  // admin-10 D26: the region is there before the month is, so the warning is announced when it appears
   return (
-    <div className="pay-seen pay-warn" role="status">
-      <Alert size={20} />
-      <p>{earlierMonthLine(month)}</p>
-    </div>
+    <LiveRegion>
+      {month && (
+        <div className="pay-seen pay-warn">
+          <Alert size={20} />
+          <p>{earlierMonthLine(month)}</p>
+        </div>
+      )}
+    </LiveRegion>
   );
 }
 

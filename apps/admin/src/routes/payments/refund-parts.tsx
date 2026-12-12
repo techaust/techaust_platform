@@ -290,6 +290,8 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   const [asked, setAsked] = useState(false);
   // M6–M7 audit AU16 (B2 7): busy from the press, before the request, so a second press sends nothing.
   const [busy, setBusy] = useState(false);
+  // admin-10 C17: a refused "Make the PDF again" says why beside the receipt (the toast is its echo)
+  const [failed, setFailed] = useState<string | null>(null);
   const r = props.receipt;
   if (props.status && props.status !== "confirmed")
     return <span className="pay-lines__meta pay-lines__nowrap">{"–"}</span>;
@@ -325,11 +327,13 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           onClick={async () => {
             if (busy) return;
             setBusy(true);
+            setFailed(null);
             try {
               await refundsApi.receiptRemake(id);
               setAsked(true);
               toast("success", ZO_UI.receiptRemakeAsked);
             } catch (e) {
+              setFailed(payErrorText(e));
               toast("error", payErrorText(e));
             } finally {
               setBusy(false);
@@ -340,6 +344,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           <span className="visually-hidden">{` ${r.number}`}</span>
         </button>
       )}
+      {failed && <span className="pay-retry-failed">{failed}</span>}
     </span>
   );
 }

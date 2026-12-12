@@ -1202,6 +1202,10 @@ body:has(.savebar) .toasts[data-edge="top"] {
   --tone: var(--color-success);
 }
 
+.toast--info {
+  --tone: var(--color-info);
+}
+
 .toast--error {
   --tone: var(--color-danger);
 }

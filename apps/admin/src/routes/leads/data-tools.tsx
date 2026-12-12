@@ -15,7 +15,14 @@ import { VerifyNote } from "../../components/form.tsx";
 import { Download, MoreHorizontal } from "../../components/icons.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, CopyButton, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
+import {
+  CodeField,
+  CopyButton,
+  FieldError,
+  LiveRegion,
+  Notice,
+  useFieldError,
+} from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ERASE_REASON_LABELS, ERASE_REASONS } from "../../lib/clients.ts";
 import { REQUESTS_CHANGED, ZR_LEAD } from "../../lib/copy-zr.ts";
@@ -229,19 +236,21 @@ function LeadExportDialog(props: { lead: LeadDetail; onClose: () => void }) {
             errorKey={codeErrorKey}
           />
         )}
-        {state.step === "running" && (
-          <div className="export-progress">
-            <progress
-              className="export-progress__bar"
-              max={state.total}
-              value={state.index - 1}
-              aria-labelledby={`${id}-progress`}
-            />
-            <p className="export-progress__text" id={`${id}-progress`} role="status">
-              {`Part ${state.index} of ${state.total}: ${ZR_LEAD.exportParts[state.part] ?? state.part}. ${state.rows === 1 ? "1 record" : `${state.rows} records`} so far.`}
-            </p>
-          </div>
-        )}
+        <LiveRegion>
+          {state.step === "running" && (
+            <div className="export-progress">
+              <progress
+                className="export-progress__bar"
+                max={state.total}
+                value={state.index - 1}
+                aria-labelledby={`${id}-progress`}
+              />
+              <p className="export-progress__text" id={`${id}-progress`}>
+                {`Part ${state.index} of ${state.total}: ${ZR_LEAD.exportParts[state.part] ?? state.part}. ${state.rows === 1 ? "1 record" : `${state.rows} records`} so far.`}
+              </p>
+            </div>
+          )}
+        </LiveRegion>
         {state.step === "cancelled" && <Notice tone="info">Export cancelled. Nothing was downloaded.</Notice>}
         {state.step === "failed" && (
           <Notice tone="error">{`The export stopped. ${sentence(state.error)}`}</Notice>

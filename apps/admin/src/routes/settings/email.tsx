@@ -69,14 +69,19 @@ export function EmailSettings() {
   const user = useUser();
   const toast = useToast();
   const [sending, setSending] = useState<EmailTemplate | null>(null);
+  // admin-10 C17: a failed test says why in its own row (the toast is its echo)
+  const [testFailed, setTestFailed] = useState<{ t: EmailTemplate; text: string } | null>(null);
 
   async function test(t: EmailTemplate) {
     setSending(t);
+    setTestFailed(null);
     try {
       await api.testEmail(t);
       toast("success", `A test “${TEMPLATE_NAMES[t]}” email is on its way to ${user.email}.`);
     } catch (e) {
-      toast("error", `The test wasn't sent. ${sentence(errorText(e))}`);
+      const text = `The test wasn't sent. ${sentence(errorText(e))}`;
+      setTestFailed({ t, text });
+      toast("error", text);
     } finally {
       setSending(null);
     }
@@ -174,6 +179,7 @@ export function EmailSettings() {
                       <span className="visually-hidden"> ({TEMPLATE_NAMES[t]})</span>
                     </button>
                   </div>
+                  {testFailed?.t === t && <RowError id={`${rid}-test-error`} error={testFailed.text} />}
                 </SettingRow>
               );
             })}

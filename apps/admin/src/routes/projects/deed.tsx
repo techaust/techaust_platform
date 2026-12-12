@@ -931,8 +931,11 @@ function FinalActions(props: {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
+  // admin-10 C17: a refused "Make the PDF again" says why under the button (the toast is its echo)
+  const [failed, setFailed] = useState<string | null>(null);
   async function renderAgain() {
     setBusy(true);
+    setFailed(null);
     try {
       await deedsApi.renderPdf(deed.id);
       setAsked(true);
@@ -942,7 +945,10 @@ function FinalActions(props: {
       if (e instanceof RequestError && e.code === "pdf_done") {
         toast("success", C.pdf.done);
         props.reload();
-      } else toast("error", errorText(e));
+      } else {
+        setFailed(errorText(e));
+        toast("error", errorText(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -978,6 +984,7 @@ function FinalActions(props: {
                 {C.pdf.again}
               </button>
             )}
+            {failed && <Notice tone="error">{failed}</Notice>}
           </>
         )}
       </section>

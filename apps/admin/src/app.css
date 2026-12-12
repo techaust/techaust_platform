@@ -1362,3 +1362,8 @@ input[readonly] {
   flex: 1 1 16rem;
   margin: 0;
 }
+
+/* admin-10 C12, D26: a live region waiting for its words (components/ui.tsx LiveRegion) takes no room and no gap. */
+.live-region:empty {
+  position: absolute;
+}

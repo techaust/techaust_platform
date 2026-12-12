@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { type Currency, ensureStepUp } from "../../api.ts";
 import { Skeleton } from "../../components/display.tsx";
 import { ChevronRight, Download } from "../../components/icons.tsx";
-import { Notice } from "../../components/ui.tsx";
+import { LiveRegion, Notice } from "../../components/ui.tsx";
 import { moneyText } from "../../lib/documents.ts";
 import { PIPELINE_COPY, REVENUE_COPY } from "../../lib/m73-reports.ts";
 import { FINANCE_COPY, reportErrorText } from "../../lib/reports.ts";
@@ -192,11 +192,11 @@ export function ExportButton<R>(props: {
         <Download size={20} />
         {REVENUE_COPY.exportCsv}
       </button>
-      {phase.kind === "reading" && !props.local && (
-        <p className="m73-export__line" role="status">
-          {props.progress(phase.n)}
-        </p>
-      )}
+      <LiveRegion>
+        {phase.kind === "reading" && !props.local && (
+          <p className="m73-export__line">{props.progress(phase.n)}</p>
+        )}
+      </LiveRegion>
       {phase.kind === "failed" && <Notice tone="error">{phase.text}</Notice>}
     </div>
   );

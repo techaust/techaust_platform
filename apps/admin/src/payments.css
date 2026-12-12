@@ -1157,6 +1157,41 @@
   font-weight: 600;
 }
 
+/* 07-ZW S31 (admin-10 M8): the item's gateway ids, label over value, the value in mono and whole (an id is never broken by a hyphen) */
+.pay-ids {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pay-ids__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.pay-ids dt {
+  color: var(--color-text-muted);
+}
+
+.pay-ids dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pay-ids__find {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* admin-10 C17: a "Try again" that failed says why on its row, in danger (with the word, never colour alone) */
+.pay-retry-failed {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
 /* the Owner's two actions at the row's end, side by side when there is room, stacked when not */
 .pay-review__acts {
   display: flex;
