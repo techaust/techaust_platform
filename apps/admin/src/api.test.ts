@@ -3,6 +3,7 @@ import {
   answerError,
   api,
   documentPdfHref,
+  isOffline,
   noteStepUp,
   noteUnauthenticated,
   onStepUpRequired,
@@ -478,5 +479,14 @@ describe("admin-10 C3 and C9: sign-out says signed out only when it ended; a ste
     expect(stepUpActive()).toBe(false);
     expect(ended).toHaveBeenCalledTimes(1);
     off();
+  });
+});
+
+describe("admin-10 C10: only a request with no answer is offline", () => {
+  it("network is offline; a server answer or a loader's own exception is not", () => {
+    expect(isOffline(new RequestError(0, "network", "x"))).toBe(true);
+    expect(isOffline(new RequestError(500, "internal", "x"))).toBe(false);
+    expect(isOffline(new TypeError("Cannot read properties of undefined"))).toBe(false);
+    expect(isOffline(null)).toBe(false);
   });
 });

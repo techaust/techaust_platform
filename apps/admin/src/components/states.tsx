@@ -3,7 +3,7 @@
 // lands on it when the screen changes.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { errorText, RequestError } from "../api.ts";
+import { errorText, isOffline } from "../api.ts";
 import { notFoundLine } from "../lib/access.ts";
 import { ROLE_LABELS, sentence } from "../lib/format.ts";
 import { useUser } from "../session.tsx";
@@ -107,7 +107,7 @@ export function LoadFailed({
   onRetry: () => void;
   headingLevel?: 2 | 3;
 }) {
-  const offline = error instanceof RequestError ? error.code === "network" : true;
+  const offline = isOffline(error);
   return (
     <div role="alert">
       <EmptyState

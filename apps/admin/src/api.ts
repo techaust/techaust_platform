@@ -1192,6 +1192,12 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** `raw`: a binary body sent as it is (`application/octet-stream`; the signature image), instead of JSON. */
 type Options = { method?: Method; body?: unknown; raw?: Blob; signedIn?: boolean };
 
+/**
+ * admin-10 C10: only a request that got no answer at all is "offline". A loader's own exception (a TypeError from an answer of an unexpected shape) or any
+ * server answer is "This didn't load", never "Check your connection".
+ */
+export const isOffline = (e: unknown): boolean => e instanceof RequestError && e.code === "network";
+
 /** No answer at all (the fetch itself failed): the only case that reads as offline. */
 export const NETWORK = "Couldn't reach the server. Check your connection and try again.";
 /** The words of the Worker's own unhandled error (`worker/app.ts` onError), for an error answer that carries none. */
