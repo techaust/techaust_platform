@@ -10,7 +10,7 @@ import { offerLinkApi } from "../api.ts";
 import { LogIn } from "../components/icons.tsx";
 import { PageTitle, TokenShell } from "../components/shell/portal-shell.tsx";
 import { WithMailLink } from "../components/ui.tsx";
-import { N, OFFER_LINK } from "../copy-documents.ts";
+import { N } from "../copy-documents.ts";
 import { ZX_COPY } from "../copy-zx.ts";
 import { capturedOfferToken } from "../lib/offers.ts";
 import { OfferScreen, type OfferSource } from "./offer.tsx";
@@ -73,7 +73,7 @@ function OfferLinkEnded() {
         </PageTitle>
       </header>
       <p>
-        <WithMailLink text={OFFER_LINK.ended} />
+        <WithMailLink text={ZX_COPY.offerLinkEndedBody} />
       </p>
       <Link to="/" className="btn btn--secondary">
         <LogIn size={20} />

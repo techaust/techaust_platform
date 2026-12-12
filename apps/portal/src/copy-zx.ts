@@ -41,6 +41,13 @@ export const ZX_COPY = {
   },
   /** X14: the heading of an emailed invoice or proposal link that has ended. */
   linkEndedTitle: ZX("This link no longer works"),
+  /** X52: the text under that heading, without the heading's sentence again (the full line stays where it shows on its own). */
+  linkEndedBody: ZX(
+    "Sign in to your client portal to see your invoices, or ask us for a new link at contact@techaust.com.",
+  ),
+  offerLinkEndedBody: ZX(
+    "Sign in to your client portal to see your proposals and estimates, or ask us for a new link at contact@techaust.com.",
+  ),
   /** X15: a proposal opened from an email link that can no longer be accepted (accepted, or replaced by a newer version). */
   offerLinkDecided: ZX("You opened this from an email link. Sign in to see everything we've sent you."),
   /** X16: a sign-in link that is incomplete or wrong. */

@@ -2,15 +2,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OFFER_LINK } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { WithMailLink } from "./ui.tsx";
 
 const html = (text: string) => renderToStaticMarkup(createElement(WithMailLink, { text }));
 const words = (markup: string) => markup.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'");
 
 describe("WithMailLink [07-ZX X20]", () => {
-  for (const line of [INV.linkEnded, OFFER_LINK.ended]) {
+  for (const line of [INV.linkEnded, ZX_COPY.linkEndedBody, ZX_COPY.offerLinkEndedBody]) {
     it(`links the address, the sentence's full stop outside it: ${line.slice(0, 40)}…`, () => {
       const m = html(line);
       expect(m).toContain('<a href="mailto:contact@techaust.com">contact@techaust.com</a>.');

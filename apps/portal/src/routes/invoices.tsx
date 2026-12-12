@@ -382,7 +382,7 @@ function LinkEnded() {
         </PageTitle>
       </header>
       <p>
-        <WithMailLink text={INV.linkEnded} />
+        <WithMailLink text={ZX_COPY.linkEndedBody} />
       </p>
       <Link to="/" className="btn btn--secondary">
         <LogIn size={20} />

@@ -81,6 +81,8 @@ describe("07-ZX portal keys [POR-06, ADM-PROP-07]", () => {
     at(10, ZX_COPY.saveHint);
     for (const t of Object.values(ZX_COPY.returnTitle)) at(11, t);
     at(14, ZX_COPY.linkEndedTitle);
+    at(52, ZX_COPY.linkEndedBody);
+    at(52, ZX_COPY.offerLinkEndedBody);
     at(15, ZX_COPY.offerLinkDecided);
     at(16, ZX_COPY.badSignInTitle);
     at(16, ZX_COPY.badSignInBody);
@@ -107,6 +109,8 @@ describe("07-ZX portal keys [POR-06, ADM-PROP-07]", () => {
       ZX_COPY.saveHint,
       ...Object.values(ZX_COPY.returnTitle),
       ZX_COPY.linkEndedTitle,
+      ZX_COPY.linkEndedBody,
+      ZX_COPY.offerLinkEndedBody,
       ZX_COPY.offerLinkDecided,
       ZX_COPY.badSignInTitle,
       ZX_COPY.badSignInBody,
