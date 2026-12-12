@@ -52,3 +52,68 @@ Copied by the lead from the reviewer's reply; evidence (Lighthouse JSON, lab vit
 - **2, 3, 8, 10:** sent to admin-10 (stream A). **11:** sent to portal-10.
 - **4, 7:** PC builder, branch `fix/perf-10`. **5:** PC designer after the builder (packages/ui fonts, needs a browser). **14:** its own dated task after this run (a runtime change across every Worker), a follow-up in 12.
 - **6, 13:** the lead's doc fixes with the record at the day's end. **9, 12:** kept, notes only.
+
+## Builder (2026-12-12)
+
+Branch `fix/perf-10-builder` from `origin/fix/perf-10` (de926d3d). Opus 5.5, high. Skills: `cloudflare:workers-best-practices` (Worker config review: minify inherited by both environments, no hand-written types, `wrangler types` untouched), `cloudflare:wrangler` (top-level `minify` inheritance, `deploy --dry-run --outdir --metafile`). Context7: Vitest 4.1 `afterAll` arguments (file context, then suite).
+
+### Finding 4: the EXPLAIN sweep (`packages/testing/src/budget.ts`)
+
+- **Aliases:** plan names are resolved through each statement (`planNames`): every `FROM`/`JOIN`/`INTO`/`UPDATE … [AS] alias` and comma join of a real table, the bare table name as its own alias; CTE names (`WITH [RECURSIVE] n [(cols)] AS [[NOT] MATERIALIZED] (`) and plan `CO-ROUTINE`/`MATERIALIZE` names are never tables, even when named like one. One alias used for two tables stands for both. The pre-3.36 form `SCAN leads AS l` still reads.
+- **Unconstrained index scans:** `SCAN x USING [COVERING] INDEX i` (no constraint) is a full scan, under the same allow-list, reported as "index scan with no constraint, every row". An allow entry may name the plan's `index` (a partial index's own subset). `USE TEMP B-TREE` is not reported.
+- **Summary:** `sweepSummary` prints planned, skipped and problems in the failure message; the file suite's meta carries `taExplain {checked, skipped, problems}`. Long statements print head and tail (`shortSql`), so the WHERE/ORDER/LIMIT shows.
+- **Tests:** `apps/jobs/test/budget.test.ts`: the old `SCAN leads AS l` case moved to the modern `SCAN d` form; unit cases for aliased scans (FROM, JOIN, UPDATE, DELETE, comma join, quoted, one alias for two tables), CTE and subquery names (not flagged), covering-index scans; on the real schema an aliased bare scan, an unconstrained covering-index count, a materialised CTE (not flagged), the skipped count, and an index-scoped allow entry.
+
+**Scans that surfaced** (admin only; portal 0, jobs only care_plans, retention_switches and `payments rp` again, db does not run the sweep). Allow-listed:
+
+| Table (plan name) | Where | Decision |
+|---|---|---|
+| staff_users | `apps/admin/worker/users.ts:120`, `search.ts:65` | small table (2 to 5 staff) |
+| staff_invites i | `users.ts:145` | small table (open invites) |
+| terms_blocks t | `settings.ts:578` | small table |
+| templates t | `catalogue.ts:634` | small table (append-only versions, tens) |
+| retention_switches (s) | `data-protection.ts:176,178`, jobs purge | small table (a row per Owner flip) |
+| realisation_advices a | `packages/db/src/advices.ts:153` | small table (a few a month) |
+| care_plans (p, cp) | `care.ts:220`, `time-logs.ts:404,408`, `packages/db/src/reports-delivery.ts:164`, jobs stats | small table (tens) |
+| payments p, rp via `payments_pending` | `packages/db/src/ledger.ts:631`, `payments.ts:383`, `payment-ledger.ts:431` | partial index: pending payments only |
+| payments p, rp via `payments_proof_awaited` | `payments.ts:376`, `packages/db/src/realisation.ts:70` (correlated per export) | partial index: card/PayPal payments without proof only (RA-38, kept near empty) |
+| payments p via `payments_confirmed` | `payments.ts:388` | first page, no other filter |
+| payments p via `payments_received` | `payments.ts:394` | first page, no filter |
+| audit_log a | `audit.ts:86` | first page, no filter |
+| email_log | `emails.ts:127` | first page, no filter |
+| leads l | `leads.ts:271` | first page, no filter |
+| clients c | `clients.ts:526` | first page, no filter |
+| projects p | `projects.ts:260`; picker `time-logs.ts:402` (LIMIT 20) | first page, no filter; picker stops after 20 |
+| documents d via `documents_export_issued` | `packages/db/src/reports.ts:135` (REALISATION_PAGE_SQL, show all, first page) | first page, no filter |
+
+**Pending the lead's decision** (allow-listed with "perf-10: index pending, lead's decision"; no migration made). Each reads a growing table whole, by design as written; an index alone would not narrow most of them:
+
+1. `apps/admin/worker/leads.ts:461` (GET /leads/board): `SELECT stage, count(*) AS n FROM leads GROUP BY stage`, every lead through the covering `leads_stage`. A count of every row; options: a per-stage counter, or counting only open stages.
+2. `packages/db/src/reports.ts:1103` REVENUE_CLIENTS_SQL (`report-revenue.ts:166`, C2 revenue by client): `SCAN clients AS c` (no index), every client per page, then the sorter (documented as reading every client).
+3. `packages/db/src/reports.ts:1155` AGEING_PAGE_SQL (`report-revenue.ts:205`, C9 ageing): `SCAN clients AS c USING INDEX`, a walk of clients by id until 51 have an open balance.
+4. `packages/db/src/reports.ts:596` EXPORT_STAGE_COUNTS_SQL (`dashboard.ts:180`, dashboard): every issued export invoice in `documents_export_issued`, stage worked out per row.
+5. `packages/db/src/reports.ts:615` EXPORT_NEXT_SQL (`dashboard.ts:181`, dashboard): the same read, sorted by a computed due date, LIMIT 5.
+6. `packages/db/src/reports.ts:135` REALISATION_PAGE_SQL show "open", first page (`apps/admin/worker/reports.ts:182`): walks `documents_export_issued` filtering `notRealisedSql` until 51 match.
+
+Items 4 to 6 are bounded by the number of export invoices (a subset of documents), and 2 to 6 are pinned by `reports-stress.test.ts` rows-read targets; 1 and 4 to 5 are on the dashboard's or the board's every load.
+
+### Finding 7: the website Worker's budget
+
+- `apps/web/wrangler.jsonc`: top-level `"minify": true` (inherited by staging and production; deploys upload the dry-run bundle with `--no-bundle`, as jobs).
+- `scripts/check-worker-config.mjs`: `webBuildProblems` (minify true at the top level, never switched off in an environment), sharing `buildKeyProblems` with `jobsBuildProblems`; wired into the main check; tests in `apps/web/test/worker-config.test.ts`.
+- `scripts/worker-budget.mjs` `web`: file `apps/web/.wrangler/dry-run/worker.js`, **ceiling 220,000** (about 1.5 times the measured size), startup 200 ms, forbidden PDF code and the GST core; forbidden inputs from the dry run's metafile (pdf-lib, puppeteer, core gst, `packages/db`, `packages/pdf`). The web `build` now runs `wrangler deploy --dry-run --outdir .wrangler/dry-run --metafile && node ../../scripts/worker-budget.mjs web`. Types in `worker-budget.d.mts`; tests in `packages/core/test/worker-budget.test.ts`.
+- **Measured (local, 2026-12-12):** minified **145,905 bytes** (was about 306,000 unminified, per the audit), **startup 27.9 ms** fastest of 7, no forbidden modules or inputs.
+
+### Checks (each through `tools/heavy.sh`)
+- `pnpm --filter @techaust/jobs exec vitest run test/budget.test.ts`: 11 passed.
+- `pnpm --filter @techaust/admin test`: before the allow-list, 46 files failed only on the sweep (5,484 tests passed); with it, 201 of 202 files passed, 5,483 of 5,484 tests; the one failure was a 5 s timeout in `reports-care-hours.test.ts` ("Network connection lost" under load), which passed alone (5 of 5).
+- `pnpm --filter @techaust/portal test`: 46 files, 966 tests passed (no scan surfaced).
+- `pnpm --filter @techaust/jobs test`: 53 of 54 files passed, 827 of 828 tests; the one failure was a 5 s timeout in `stats.test.ts` under load, which passed alone (25 of 25).
+- `pnpm --filter @techaust/db test`: 65 files, 1,139 tests passed (db does not run the sweep).
+- `pnpm --filter @techaust/core test`: 137 files, 2,765 tests passed, lines 98.46 %.
+- `pnpm --filter @techaust/web build`: ok, "web bundle ok: 145905 bytes … startup 27.9 ms"; `pnpm --filter @techaust/web test`: 53 files, 1,274 passed, 3 skipped.
+- `pnpm check`: ok. `pnpm lint` (final): exit 0, 14 warnings and 3 infos, all in files this run did not touch.
+
+**Not verified:** the staging and production deploys of the minified website Worker (not run, hosted); the `taExplain` suite meta reaching a JSON report (Vitest writes test meta there; file meta was not checked). The admin and jobs full suites were not re-run whole after the two load timeouts.
+
+**Open for the lead:** the six pending reads above (index, counter or bounded-window design, and the analyst's check for any migration). Option to consider: teach the sweep that an unconstrained scan of a partial index reads only its subset (today each partial index is named in the allow-list).

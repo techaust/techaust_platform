@@ -937,6 +937,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   }
   if (failed) process.exit(1);
   console.log(
-    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the front's, the portal's and the website's rate limits in every scope)",
+    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the website minified; the front's, the portal's and the website's rate limits in every scope)",
   );
 }
