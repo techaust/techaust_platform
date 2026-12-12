@@ -1157,6 +1157,30 @@ export function noteStepUp(until: number | null) {
   stepUpUntil = until;
 }
 
+/**
+ * A signed-in read or write answered 401 `unauthenticated`: the session has ended, so its step-up goes with it (admin-10 C9) and the session provider
+ * shows the sign-in screen. Every path that reads an answer calls this (`send`, the XHR uploads; C22 the fetch-based PDF reads).
+ */
+export function noteUnauthenticated(status: number, code: string) {
+  if (status !== 401 || code !== "unauthenticated") return;
+  stepUpUntil = null;
+  unauthenticatedHandler?.();
+}
+
+/**
+ * admin-10 C3: whether a sign-out request ended the session in this browser. Yes when the server answered ok, 401 (no session left) or 429 (the
+ * sign-out limiter still clears the cookie, M6–M7 audit); no when the request never arrived (network) or the server failed (5xx) or refused it (403):
+ * the session and its cookie are still good, so the screen must not say it ended.
+ */
+export const signOutEnded = (e: unknown) =>
+  e instanceof RequestError && (e.status === 401 || e.status === 429);
+
+/** A new session never carries a step-up (the server sets none at sign-in): an earlier session's expiry is dropped (admin-10 C9). */
+const freshSession = <T>(r: T): T => {
+  stepUpUntil = null;
+  return r;
+};
+
 /** Ask for the code now unless a step-up is already active. Resolves false if the person cancels. */
 export async function ensureStepUp(): Promise<boolean> {
   if (stepUpActive()) return true;
@@ -1296,7 +1320,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ...(Array.isArray(data.reasons) ? { reasons: strings(data.reasons) } : {}),
     },
   );
-  if (signedIn && res.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
+  if (signedIn) noteUnauthenticated(res.status, e.code);
   throw error;
 }
 
@@ -1397,10 +1421,15 @@ export const api = {
       body: turnstile ? { email, clientHash, turnstile } : { email, clientHash },
     }),
   totp: (challenge: string, code: string) =>
-    request<{ user: User }>("/auth/totp", { ...pub, body: { challenge, code } }),
+    request<{ user: User }>("/auth/totp", { ...pub, body: { challenge, code } }).then(freshSession),
   recovery: (challenge: string, code: string) =>
-    request<{ user: User }>("/auth/recovery", { ...pub, body: { challenge, code } }),
-  logout: () => request<{ ok: true }>("/auth/logout", { ...pub, body: {} }),
+    request<{ user: User }>("/auth/recovery", { ...pub, body: { challenge, code } }).then(freshSession),
+  /** Signed out → the step-up goes too; a sign-out that didn't end the session (`signOutEnded` false) keeps it (admin-10 C3, C9). */
+  logout: () =>
+    request<{ ok: true }>("/auth/logout", { ...pub, body: {} }).then(freshSession, (e: unknown) => {
+      if (signOutEnded(e)) stepUpUntil = null;
+      throw e;
+    }),
 
   // Invite acceptance (public)
   inviteStart: (token: string) =>
@@ -1417,7 +1446,7 @@ export const api = {
     request<{ user: User; recoveryCodes: string[] }>("/auth/invite/totp", {
       ...pub,
       body: { challenge, code },
-    }),
+    }).then(freshSession),
 
   // The signed-in member's own account
   me: () =>
@@ -1729,7 +1758,7 @@ export function uploadFile(
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
       // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4)
       const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
+      noteUnauthenticated(xhr.status, e.code);
       reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
@@ -2543,7 +2572,7 @@ export function uploadPaymentDoc(
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
       const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
+      noteUnauthenticated(xhr.status, e.code);
       reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
@@ -2623,7 +2652,7 @@ export function uploadSignedDeed(
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
       const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
+      noteUnauthenticated(xhr.status, e.code);
       reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));

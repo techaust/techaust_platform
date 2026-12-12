@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { api, onUnauthenticated, type User } from "./api.ts";
+import { api, noteStepUp, onUnauthenticated, type User } from "./api.ts";
 
 type SessionState = {
   /** undefined while the first /me is in flight; null when signed out. */
@@ -35,6 +35,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signedOut = useCallback((note?: string) => {
+    // admin-10 C9: a session that ended takes its step-up with it (the next sign-in in this tab asks for a code again).
+    noteStepUp(null);
     setEndedNote(note ?? null);
     setUser(null);
   }, []);

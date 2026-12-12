@@ -6,7 +6,8 @@ import "../screens.css";
 import type { Role } from "@techaust/core/permissions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router";
-import { type Notification as ApiNotification, api, errorText, paymentsApi } from "../api.ts";
+import { type Notification as ApiNotification, api, errorText, paymentsApi, signOutEnded } from "../api.ts";
+import { useRefusalFocus } from "../components/dialog.tsx";
 import {
   Building,
   FileText,
@@ -23,10 +24,12 @@ import { type NavItem, navFor, navItem } from "../components/shell/nav.tsx";
 import { AccountMenu, NotificationBell } from "../components/shell/top-menus.tsx";
 import { ComingSoon, NoAccess, NotFound } from "../components/states.tsx";
 import { ToastProvider } from "../components/toast.tsx";
+import { Notice } from "../components/ui.tsx";
 import { allowed, canSee, sectionOf } from "../lib/access.ts";
 import { reportBellHref } from "../lib/bell-links.ts";
 import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
+import { SIGN_OUT_FAILED, SIGNED_OUT } from "../lib/copy-zw.ts";
 import { ROLE_LABELS } from "../lib/format.ts";
 import { GW_UI, REVIEW_CHANGED } from "../lib/gateway.ts";
 import { requestsApi } from "../lib/m71-api.ts";
@@ -270,10 +273,22 @@ export function Component() {
       : {}),
   };
 
+  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401/429: `signOutEnded`). A request that never arrived or that
+  // the server failed leaves the session and its cookie good, so the person stays signed in and is told so (07-ZW S2), with Try again beside it.
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const signingOut = useRef(false);
+  const signOutRefusal = useRefusalFocus();
   function signOut() {
+    if (signingOut.current) return;
+    signingOut.current = true;
     api.logout().then(
-      () => signedOut("You've signed out."),
-      () => signedOut("You've signed out."),
+      () => signedOut(SIGNED_OUT),
+      (e: unknown) => {
+        signingOut.current = false;
+        if (signOutEnded(e)) return signedOut(SIGNED_OUT);
+        setSignOutFailed(true);
+        signOutRefusal.show();
+      },
     );
   }
 
@@ -312,6 +327,14 @@ export function Component() {
         }
         account={<AccountMenu user={user} accountHref="/account" onSignOut={signOut} />}
       >
+        {signOutFailed ? (
+          <Notice tone="error" ref={signOutRefusal.ref}>
+            <p>{SIGN_OUT_FAILED}</p>
+            <button type="button" className="btn btn--secondary" onClick={signOut}>
+              Try again
+            </button>
+          </Notice>
+        ) : null}
         <Outlet />
       </AppShell>
     </ToastProvider>
