@@ -12,10 +12,12 @@ import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, KeepDates, StatusPill, When } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Alert, CheckCircle, Inbox } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { Tabs } from "../../components/tabs.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { typeLabel } from "../../lib/invoices.ts";
@@ -57,36 +59,29 @@ export function NoticesTab(props: { role: Role; onChanged: () => void }) {
 function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => void }) {
   const toast = useToast();
   const list = useLoad(() => noticesApi.list({ status: props.status }), props.status);
-  const [more, setMore] = useState<NoticeView[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [recording, setRecording] = useState<NoticeView | null>(null);
   const [dismissing, setDismissing] = useState<NoticeView | null>(null);
   const canRecord = allowed(props.role, "payments.record");
   const canDismiss = allowed(props.role, "payments.notices");
   const owner = allowed(props.role, "invoices.advance");
-  const rows = [...(list.data?.items ?? []), ...more];
-  const next = after === undefined ? (list.data?.next ?? null) : after;
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line with Try again); an empty page ends the list
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${props.status}|${tick}`,
+    first: list.data,
+    load: (c) =>
+      noticesApi
+        .list({ status: props.status, after: c })
+        .then((r) => ({ items: r.items, next: r.items.length > 0 ? r.next : null })),
+    idOf: (x: NoticeView) => x.id,
+    errorText: m71ErrorText,
+  });
+  const rows = pager.rows;
 
   function reload() {
-    setMore([]);
-    setAfter(undefined);
+    setTick((n) => n + 1);
     list.reload(true);
     props.onChanged();
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await noticesApi.list({ status: props.status, after: next });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setAfter(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", m71ErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
   }
 
   const columns: Column<NoticeView>[] = [
@@ -242,17 +237,7 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
       {recording && (
         <RecordPaymentDialog
           open

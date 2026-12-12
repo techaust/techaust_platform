@@ -11,9 +11,11 @@ import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, When } from "../../components/display.tsx";
 import { FormField } from "../../components/form.tsx";
 import { CheckCircle } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { DISPUTE_KINDS, RECORD_KINDS, ZO_UI } from "../../lib/copy-zo.ts";
 import {
@@ -49,37 +51,30 @@ export function ReviewList(props: {
   const owner = allowed(props.role, "payments.review");
   const toast = useToast();
   const list = useLoad(() => paymentsApi.review({ status: "open" }), "open");
-  const [more, setMore] = useState<ReviewItem[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [resolving, setResolving] = useState<ReviewItem | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
   // M6.5 (L7, L40): "Record this refund" / "Record lost dispute" (the Owner; the refund route holds every ledger rule)
   const [recording, setRecording] = useState<ReviewItem | null>(null);
   const canRecord = allowed(props.role, "refunds.issue");
-  const rows = [...(list.data?.items ?? []), ...more];
-  const next = after === undefined ? (list.data?.next ?? null) : after;
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line with Try again); an empty page ends the list
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `open|${tick}`,
+    first: list.data,
+    load: (c) =>
+      paymentsApi
+        .review({ status: "open", after: c })
+        .then((r) => ({ items: r.items, next: r.items.length > 0 ? r.next : null })),
+    idOf: (x: ReviewItem) => x.id,
+    errorText: gwErrorText,
+  });
+  const rows = pager.rows;
 
   function reload() {
-    setMore([]);
-    setAfter(undefined);
+    setTick((n) => n + 1);
     list.reload(true);
     props.onChanged();
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await paymentsApi.review({ status: "open", after: next });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setAfter(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", gwErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
   }
 
   async function retry(it: ReviewItem) {
@@ -218,17 +213,7 @@ export function ReviewList(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
       {open &&
         props.entry(
           open,
