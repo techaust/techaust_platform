@@ -635,6 +635,40 @@ Builder, 2026-12-12, branch `fix/portal-10-bd` (from `origin/design/portal-10` 1
 
 **Open questions:** none blocking. Follow-up 5 is the lead's call.
 
+### Builder report P-F1 (sign-in first paint; builder in the cloud session, 2026-12-12, branch `fix/portal-10-perf` from `origin/design/portal-10`)
+
+**Skills:** none could load: `cloudflare:web-perf` and `cloudflare:workers-best-practices` answer "Unknown skill" in this cloud session (no plugins load there). The method came from perf-10.md (on `design/site-10`) and the installed Vite 8.3.3 / Rolldown 1.2.12 sources and types (Context7 unreachable: proxy refused). `frontend-design`: not applicable (no screen changed; two CSS rules moved file).
+
+**What the finding really was.** The render-blocking `markdown-*.css` was not Markdown CSS: it was **all of `portal.css`** (the shell, documents, invoices, pay), put in a shared chunk that Rolldown named after one of its modules (`components/document/markdown.tsx`). That shared chunk (`markdown-*.js`) held React, ReactDOM, React Router and the app modules that both the entry and the lazy M7.1 screens use. The Markdown code was never lazy: `document-paper.tsx` (statically reached from the entry through `routes/portal.tsx` → `offer.tsx`, and `routes/invoices.tsx`) imports it, so it stays a first-visit module (about 11.7 KB of source with core's parser, which `document-paper` also needs for `coverLines`). Making it lazy would put a Suspense inside `DocumentPaper` (a screen change) for about 2 KB gz; not done.
+
+**What changed (only `apps/portal`):**
+1. **Screens' styles off the sign-in page.** New `src/portal-styles.ts` imports `portal.css` then `m71.css` (the order dev has always used); nothing else imports them (removed from `components/shell/portal-shell.tsx`, `screens/m71/shared.tsx`, `screens/m71/profile.tsx`). `src/components/portal-styles.tsx`: `loadPortalStyles()` (one `import()`, Vite's preload helper resolves only after the `<link>` has loaded: read in `vite/dist/node/chunks/node.js`) and `<WithPortalStyles>` (Suspense with the loading card, `use()` until loaded). Gated: `SignedIn` in `routes/portal.tsx` (shell and every section) and, in `main.tsx`, the `/o`, `/i` and `/pay/return` routes; `main.tsx` starts the load at boot on those paths and on `/auth/callback` (which opens the signed-in portal next). Sign-in, `MeFailed`, `Unreachable`, the loading card, `Failed` and `NotFound` use only `app.css`. The three `portal.css` rules the sign-in page draws (`.notice--warning`, `.notice--action` (+ `> div`), `.signin-notice`) moved word for word to `app.css` after `.notice--info` (scan of every `portal.css`/`m71.css` selector against the sign-in page's classes: no other rule applies there). `preview/routes.tsx` (dev only) imports the stylesheet directly.
+2. **Honest chunk names.** `vite.config.ts`, client `build.rolldownOptions.output.codeSplitting.groups` (Rolldown 1.2.12's current API; `advancedChunks` is deprecated there): `react` (react, react-dom, scheduler, react-router, `@remix-run/route-pattern`, `cookie-es`) and `portal-common` (`tags: ["$initial"]`, `minShareCount: 2`: the portal's first-visit modules that the lazy screens use too). Vite's tiny preload helper lands in `react` (Rolldown's placement).
+3. **Font preload.** The `portal-first-paint` plugin (`vite.config.ts`, `generateBundle` order post) adds `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/archivo-latin-<hash>.woff2">` before `</head>` (CSP `font-src 'self'`: same origin).
+4. **The pin (a check run by the build, plus unit tests).** The same plugin checks the built `index.html` with `src/build/first-paint.ts` and fails the build on any problem: one stylesheet only, the entry's, with neither `.pshell` nor `.m71-lede` in it (a static import of either file is caught even when merged into the entry CSS); every modulepreload named in `FIRST_PAINT_CHUNKS` (`rolldown-runtime`, `react`, `portal-common`); exactly one font preload, the archivo-latin woff2, with type and crossorigin. It runs on `build`, `build:staging` and `build:production`. `src/build/first-paint.test.ts` (8 tests, workerd pool) feeds it the built heads from before (5 problems) and after (none) and each failure. A test over `dist` could not run in the existing setup (the pool is workerd, no file system), hence the build check.
+
+**Measured (portal build, `vite build`, gzip as Vite prints it; NFR-3 from `scripts/worker-budget.mjs`):**
+
+| | before (`design/portal-10`) | after |
+|---|---|---|
+| index.html modulepreloads | `rolldown-runtime` 0.36, `markdown` 173.30 kB / 56.90 gz | `rolldown-runtime` 0.36, `react` 316.03 / 99.59 gz, `portal-common` 68.18 / 22.76 gz |
+| entry `index-*.js` | 301.95 / 91.31 gz | 91.39 / 26.08 gz |
+| render-blocking CSS on sign-in | `markdown-*.css` 46.95 / 8.02 gz + `index-*.css` 17.99 / 4.41 gz (and `shared-*.css`, m71, 10.68 / 2.22 gz, loaded with Home's lazy chunk before the first render at `/`) | `index-*.css` 18.17 / 4.45 gz only |
+| screens' stylesheet | (above) | `portal-styles-*.css` 57.45 / 9.43 gz, by `import()` on signed-in and link pages only |
+| font preload | none | `archivo-latin-Dfr_PBrf.woff2` (35.02 kB) |
+| NFR-3 (limit 250,000) | entry 147,585; landing home 150,883; heaviest profile 151,972 | entry 147,811; landing home 151,146; heaviest profile 152,221 (+226 B: the loader) |
+| portal Worker | 168,830 bytes, start-up 29.7 ms | 168,830 bytes, start-up 32.2 ms (noise) |
+
+(perf-10's 147,215 was measured on an earlier tip; this branch measured 147,585 before the change.)
+
+**Trade-offs to know.** (a) A signed-in visit with an empty cache fetches the 9.4 KB gz stylesheet after `/me` answers (one round trip more than before; the file is immutable-cached after that, and the emailed-link pages and the callback start it at boot). (b) The built cascade order is now `app.css` < `portal.css` < `m71.css`, which is the dev server's order (every visual review ran on dev); the old build had `portal.css` before `app.css`. No same-selector conflict found between the moved rules and the others.
+
+**Commands:** `bash tools/heavy.sh --log portal10-build-before pnpm --filter @techaust/portal build` exit 0 (baseline); `… portal10-build-after …` exit 1 the first time (the new check caught the remaining `markdown` chunk), then 0; `… portal10-build-final …` exit 0; `… portal10-typecheck pnpm --filter @techaust/portal typecheck` exit 0; `… portal10-test pnpm --filter @techaust/portal test` 59 files, 1,074 tests passed; `pnpm --filter @techaust/portal exec vitest run src/build/first-paint.test.ts` 8 passed; `pnpm exec biome check <changed files>` clean after `--write` (formatting, and profile.tsx's import order once the CSS import left); `node scripts/css-collisions.mjs` ok; `bash tools/heavy.sh --log portal10-lint pnpm lint` exit 0 (3 infos outside the portal, not mine).
+
+**Not verified:** no browser (the session's browser slot was held): the sign-in, signed-in, `/o`, `/i` and `/pay/return` pages were not looked at after the change, nor the loading card's extra moment while the stylesheet arrives, nor a throttled first-paint trace. A designer or reviewer pass on dev and on a built preview (`vite preview` or `wrangler dev` of `dist`) is advised. No e2e run.
+
+**Open questions:** none for the owner. For the lead: whether a later task should make the Markdown renderer lazy (screen change in `DocumentPaper`, about 2 KB gz).
+
 ## Designer report
 
 ### Designer report D1
