@@ -55,13 +55,13 @@ export function measure(font: FontLike): Metrics {
 
 const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-/** Metric-matched fallback face so the swap from system font to web font barely moves text (CLS). */
+/** Metric-matched fallback face so the swap from system font to web font barely moves text (CLS). A measured `sizeAdjust` replaces the computed scale. */
 export function fallbackFace(
-  fb: Pick<MetricFallback, "family" | "local" | "aliases" | "weight">,
+  fb: Pick<MetricFallback, "family" | "local" | "aliases" | "weight" | "sizeAdjust">,
   web: Metrics,
   sys: Metrics,
 ): string {
-  const sizeAdjust = web.avgWidth / web.unitsPerEm / (sys.avgWidth / sys.unitsPerEm);
+  const sizeAdjust = fb.sizeAdjust ?? web.avgWidth / web.unitsPerEm / (sys.avgWidth / sys.unitsPerEm);
   const src = [fb.local, ...(fb.aliases ?? [])].map((name) => `local("${name}")`).join(", ");
   return [
     "@font-face {",

@@ -74,6 +74,21 @@ describe("fonts.css", () => {
     expect(scale(bold)).not.toBe(scale(faces.find((f) => f !== bold) ?? ""));
   });
 
+  it("the bold face's scale is the browser-measured 103.45 %; its ascent and descent are still computed from Archivo's metrics over it (lead, 2026-12-12)", () => {
+    const bold =
+      [...css.matchAll(/@font-face \{[^}]*font-family: "Archivo Fallback";[^}]*\}/g)]
+        .map((m) => m[0])
+        .find((f) => f.includes("font-weight: 600 700;")) ?? "";
+    expect(bold).toContain("size-adjust: 103.45%;");
+    expect(bold).toContain("ascent-override: 84.87%;");
+    expect(bold).toContain("descent-override: 20.30%;");
+    expect(bold).toContain("line-gap-override: 0.00%;");
+    // every other fallback keeps its computed scale
+    expect(FACES.flatMap((f) => f.fallbacks ?? []).filter((fb) => fb.sizeAdjust !== undefined)).toHaveLength(
+      1,
+    );
+  });
+
   it("Archivo spans the text and expanded heading widths in one file", () => {
     expect(css).toMatch(/"Archivo";[^}]*font-weight: 400 600;[^}]*font-stretch: 100% 116%;/);
   });
