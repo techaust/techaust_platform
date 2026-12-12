@@ -5,6 +5,7 @@ import "./app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
+import { installFocusRescue } from "./components/focus-rescue.ts";
 import { StepUpDialog } from "./components/step-up-dialog.tsx";
 import { Card } from "./components/ui.tsx";
 import { applyStoredTheme } from "./lib/theme.ts";
@@ -13,6 +14,8 @@ import { SessionProvider, useSession } from "./session.tsx";
 
 // The theme chosen on this device (system, light or dark), before the first paint.
 applyStoredTheme();
+// admin-10 L3, L11, C25, D11: the focus never falls to <body> when a busy button or a removed control lets go of it.
+installFocusRescue();
 
 // Sign-in is in the main chunk (every visit needs it). The shell (with shell.css) and every screen inside it load with
 // import() once someone is signed in, so the first load stays small (NFR-3: initial JS ≤ 250 KB gzip).

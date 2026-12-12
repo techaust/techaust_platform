@@ -1181,3 +1181,22 @@
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
 }
+
+/* admin-10 C5: forced colours drop the hours bar's fills; the track keeps a system-colour frame and the fill a solid system colour, so the share
+   still reads as a shape (the words beside it carry the figures). */
+@media (forced-colors: active) {
+  .hours__track,
+  .hours__fill {
+    forced-color-adjust: none;
+  }
+
+  .hours__track {
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+
+  .hours__fill,
+  .hours__track[data-tone] .hours__fill {
+    background: CanvasText;
+  }
+}

@@ -3,6 +3,7 @@
 // activation because a tab's panel may load from the API. The selected tab is the caller's (the client page keeps it in
 // the URL, `?tab=`). On narrow screens the row scrolls sideways inside its own box; the focused tab is kept in view.
 import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { ScrollCue, useScrollCue } from "./scroll-cue.tsx";
 
 /** A tab; `badge` is a short count after the label (e.g. the requests waiting), its `label` read out by screen readers in place of the digits. */
 export type TabItem<K extends string> = {
@@ -20,7 +21,8 @@ export function Tabs<K extends string>(props: {
 }) {
   const base = useId();
   const refs = useRef(new Map<K, HTMLButtonElement>());
-  const scroller = useRef<HTMLDivElement>(null);
+  // admin-10 L7: a row wider than its box shades the edge that hides more tabs (the tables' scroll cue), so no tab is cut without a sign
+  const [scroller, more] = useScrollCue<HTMLDivElement>();
   const tabId = (k: K) => `${base}-tab-${k}`;
   const panelId = `${base}-panel`;
 
@@ -62,6 +64,7 @@ export function Tabs<K extends string>(props: {
 
   return (
     <div className="tabs">
+      <ScrollCue more={more}>
       <div className="tabs__scroll" ref={scroller}>
         <div className="tabs__list" role="tablist" aria-label={props.label}>
           {props.tabs.map((t, i) => {
@@ -98,6 +101,7 @@ export function Tabs<K extends string>(props: {
           })}
         </div>
       </div>
+      </ScrollCue>
       {/* The panel is a Tab stop of its own (APG), so a panel that starts with text is reachable straight from its tab. */}
       <div
         className="tabs__panel"

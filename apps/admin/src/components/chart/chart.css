@@ -597,6 +597,12 @@
     background-color: CanvasText;
   }
 
+  /* admin-10 C5: side by side, every other part is an outline, so the parts of one bar never merge into one shape */
+  .chart-seg__part:nth-child(even) {
+    background-color: Canvas;
+    box-shadow: inset 0 0 0 2px CanvasText;
+  }
+
   .chart-mark {
     fill: CanvasText;
   }

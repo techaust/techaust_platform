@@ -380,6 +380,14 @@ export const CONVERTED_TO_INVOICE = "Converted to an invoice draft.";
 export const convertedToCare = (client: string, tier: string | null) =>
   tier ? `Converted to a care plan for ${client} (${tier}).` : `Converted to a care plan for ${client}.`;
 export const OPEN_IT = "Open it";
+/** 07-ZW S33, S34 (admin-10 M11, M12): what a conversion made, named by its type (a proforma in the advance mode `proforma`), one wording for every role. */
+export const isProformaType = (type: string | null | undefined) => type === "proforma";
+export const convertedDraftLine = (type: string | null | undefined) =>
+  isProformaType(type) ? "Converted to a proforma draft." : CONVERTED_TO_INVOICE;
+export const convertDoneTitle = (type: string | null | undefined) =>
+  isProformaType(type) ? "Proforma draft created." : "Invoice draft created.";
+export const openDraftLabel = (type: string | null | undefined) =>
+  isProformaType(type) ? "Open the proforma draft" : "Open the invoice draft";
 export const sectionTitleName = (section: string) => `Title of ${section}`;
 /** `section_empty`, around its list of sections (each one a link to the section). */
 export const SECTION_EMPTY_AROUND = ["Write these sections or hide them before sending: ", "."] as const;

@@ -123,12 +123,60 @@ body:has(.shell) {
   height: auto;
 }
 
-.rail__nav {
+/* admin-10 L5: the list and "Collapse menu" scroll together under the brand, so on a short window (1280 × 900, the Owner's 19 items) nothing sits
+   over the last item; the toggle stays at the rail's foot whenever everything fits. A shade on the edge that hides more items says there is more. */
+.rail__scroll {
+  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--space-2) var(--space-3);
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--color-ink-600) transparent;
+}
+
+.rail__nav {
+  flex: 1 0 auto;
+  padding: var(--space-2) var(--space-3);
+}
+
+.rail__scroll::before,
+.rail__scroll::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  display: block;
+  flex: none;
+  height: var(--space-8);
+  margin-block: calc(-1 * var(--space-8)) 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.rail__scroll::before {
+  top: 0;
+  margin-block: 0 calc(-1 * var(--space-8));
+  background: linear-gradient(to bottom, var(--rail-bg), transparent);
+}
+
+.rail__scroll::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--rail-bg), transparent);
+}
+
+.rail__scroll[data-more-up]::before,
+.rail__scroll[data-more-down]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail__scroll::before,
+  .rail__scroll::after {
+    transition: none;
+  }
 }
 
 .rail__group {
@@ -221,6 +269,25 @@ body:has(.shell) {
 
 .rail__link[aria-current="page"] .icon {
   color: var(--color-verdigris-300);
+}
+
+/* admin-10 L9, C5: forced colours (Windows High Contrast) drop the current item's block and edge, and the rail's ground with them. The current
+   item takes the system's highlight pair, and the on-dark wordmark keeps its own ink ground so it never fades into a light Canvas. */
+@media (forced-colors: active) {
+  .rail__link[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .rail__link[aria-current="page"] .icon {
+    color: HighlightText;
+  }
+
+  .rail__brand {
+    forced-color-adjust: none;
+    background: var(--color-ink-900);
+  }
 }
 
 .rail__foot {
@@ -467,6 +534,8 @@ body:has(.shell) {
   padding-inline: var(--space-10);
   background: var(--color-bg);
   border-color: var(--color-border-control);
+  /* admin-10 L26: a narrow bar ends the placeholder with an ellipsis, never mid-word */
+  text-overflow: ellipsis;
 }
 
 .gsearch__field input::placeholder {
@@ -1100,6 +1169,13 @@ body:has(.shell) {
   gap: var(--space-2);
   width: min(26rem, calc(100vw - 2rem));
   pointer-events: none;
+}
+
+/* admin-10 L10, M9: the stack moves to the top edge, under the top bar, while the focused control is under its bottom place (components/toast.tsx). */
+.toasts[data-edge="top"],
+body:has(.savebar) .toasts[data-edge="top"] {
+  top: calc(var(--topbar-h) + var(--space-2));
+  bottom: auto;
 }
 
 .toasts__region {

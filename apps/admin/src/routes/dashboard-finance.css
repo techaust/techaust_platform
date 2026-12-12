@@ -191,6 +191,10 @@
 .fin-list__main {
   min-width: 0;
   overflow-wrap: anywhere;
+  /* admin-10 D24: a 44 px target, as the care tile's list links */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 .fin-list__amount {

@@ -487,6 +487,13 @@ body:has(.savebar) .toasts {
   box-shadow: inset 0 -2px 0 var(--color-text-accent);
 }
 
+/* admin-10 C5: forced colours drop the inset rule; the open tab keeps a real border in the system's highlight colour. */
+@media (forced-colors: active) {
+  .tabs__tab[aria-selected="true"] {
+    border-bottom: 3px solid Highlight;
+  }
+}
+
 /* Every tab shows the ring when the arrow keys reach it, selected or not (AU15); inside the box, as the row clips overflow. */
 .tabs__tab:focus-visible {
   outline: 2px solid var(--color-focus);

@@ -441,3 +441,10 @@
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
+
+/* admin-10 L6: the refund's date opens its payment: a 44 px target, as every row link */
+a.rf-date {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}

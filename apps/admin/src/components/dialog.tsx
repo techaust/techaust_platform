@@ -35,6 +35,32 @@ function finish(d: HTMLDialogElement | null, opener: Element | null) {
   const at = d ? shownDialogs.lastIndexOf(d) : -1;
   if (at >= 0) shownDialogs.splice(at, 1);
   endDialog(d, opener as HTMLElement | null, dialogFocusFallback(d));
+  keepFocusInView();
+}
+
+/**
+ * admin-10 M9 (WCAG 2.4.11, 2.4.7): the control that took the focus back is often in a panel that grows once the dialog's action reloads it
+ * (a send adds the new email above "Email again"), which pushes it out of view after the browser scrolled to it. For a moment after a dialog ends,
+ * while the page's size changes, the focused control is kept in view; any key, click or wheel of the person's own ends it at once.
+ */
+function keepFocusInView() {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || el === document.body || typeof ResizeObserver === "undefined") return;
+  const keep = () => {
+    if (document.activeElement !== el) return stop();
+    const r = el.getBoundingClientRect();
+    const top = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+    if (r.bottom > innerHeight || r.top < top) el.scrollIntoView({ block: "nearest" });
+  };
+  const sizes = new ResizeObserver(keep);
+  const timer = setTimeout(() => stop(), 2_000);
+  const stop = () => {
+    clearTimeout(timer);
+    sizes.disconnect();
+    for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) removeEventListener(ev, stop, true);
+  };
+  for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) addEventListener(ev, stop, { capture: true, passive: true });
+  sizes.observe(document.body);
 }
 
 export function Modal(props: {

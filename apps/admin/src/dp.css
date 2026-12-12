@@ -93,6 +93,10 @@
 
 .dp-row-open {
   font-weight: 600;
+  /* admin-10 L6: the row's link is a 44 px target */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 .dp-cell {

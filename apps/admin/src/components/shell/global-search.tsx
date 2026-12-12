@@ -94,6 +94,24 @@ export function GlobalSearch(props: {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // admin-10 L2 (WCAG 2.4.11, 2.4.7): unfolded on a phone, the search covers the top bar's menu button, mark, bell and account; they leave the tab
+  // order and the accessibility tree (inert) while it does, so the focus never lands on a control drawn under it. Wider, the field never covers them.
+  useEffect(() => {
+    const bar = wrap.current?.closest(".topbar");
+    if (!unfolded || !bar) return;
+    const narrow = matchMedia("(max-width: 47.99rem)");
+    const covered = Array.from(bar.children).filter((c) => !c.contains(wrap.current));
+    const apply = () => {
+      for (const c of covered) (c as HTMLElement).inert = narrow.matches;
+    };
+    apply();
+    narrow.addEventListener("change", apply);
+    return () => {
+      narrow.removeEventListener("change", apply);
+      for (const c of covered) (c as HTMLElement).inert = false;
+    };
+  }, [unfolded]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
