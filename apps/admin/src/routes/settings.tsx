@@ -79,8 +79,6 @@ const ABOUT: Record<SettingsGroupKey, { label: string; icon: ReactNode; desc: st
   flags: { label: "Feature flags", icon: <Flag />, desc: "Switches for the website and the admin." },
 };
 
-export const groupLabel = (g: SettingsGroupKey) => ABOUT[g].label;
-
 export function SettingsIndex() {
   const user = useUser();
   return allowed(user.role, "settings.read") ? <Overview /> : <NoAccess what="Settings" />;

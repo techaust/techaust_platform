@@ -288,7 +288,6 @@ export const rejectedBy = (person: string, note: string) => `Rejected by ${perso
 export const decisionTitle = (title: string, version: number) => `Approve ${title} v${version}?`;
 export const decisionLine = (bp: number, total: string) =>
   `${bpToPercent(bp)} % off catalogue prices, ${total} total`;
-export const bellRequest = (title: string, version: number) => `Approval needed: ${title} v${version}`;
 export const bellDecided = (approved: boolean, title: string, version: number) =>
   `${approved ? "Approved" : "Rejected"}: ${title} v${version}`;
 export const sendLine = (total: string, client: string) => `${total} to ${client}`;
@@ -499,10 +498,6 @@ export const ADDABLE_KINDS = [
 
 export const titleOf = (t: string | null | undefined) =>
   t && t.trim() !== "" ? t.trim() : DOC_PENDING.untitled;
-
-/** A document's name in a list or a dialog: its number (once sent) and version. */
-export const docName = (d: { number: string | null; version: number; title: string | null }) =>
-  d.number ? `${d.number} v${d.version}` : `${titleOf(d.title)} v${d.version}`;
 
 /** "05 Nov 2026" from a stored IST day. */
 export function dayText(iso: string | null | undefined): string | null {

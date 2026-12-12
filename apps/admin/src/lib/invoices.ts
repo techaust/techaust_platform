@@ -42,7 +42,6 @@ import {
 import type {
   InvoiceBlocker,
   InvoiceLine,
-  InvoiceListRow,
   InvoicePatch,
   InvoiceStatus,
   InvoiceType,
@@ -699,8 +698,6 @@ export function splitSentences(text: string): [string, string] {
 
 // ---- the list --------------------------------------------------------------------------------------------------------------------------------
 
-/** A number cell: the issued number, or 07-R's "Not issued yet" for a draft. */
-export const numberCell = (r: Pick<InvoiceListRow, "number">) => r.number ?? INV_COPY.notIssued;
 export const dateCell = (iso: string | null) => dayText(iso);
 
 // ---- the draft editor's state ------------------------------------------------------------------------------------------------------------------

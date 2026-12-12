@@ -63,9 +63,6 @@ export const SERVICE_OPTIONS: readonly { value: string; label: string }[] = [
   { value: "not-sure", label: "Not sure yet" },
 ];
 
-export const serviceLabel = (code: string | null) =>
-  code ? (SERVICE_OPTIONS.find((o) => o.value === code)?.label ?? code) : null;
-
 /** Every assigned ISO country, India first, then by English name (ICU data, as the API checks them). */
 let countries: { value: string; label: string }[] | undefined;
 export function countryOptions(): { value: string; label: string }[] {

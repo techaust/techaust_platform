@@ -28,7 +28,6 @@ import {
 import type { ApprovalState, ListRow, QuoteStatus, QuoteType } from "../../lib/documents-api.ts";
 import { useUser } from "../../session.tsx";
 
-export const LIST_CRUMB = { label: DOC_COPY.listHeading, to: "/proposals" };
 export const crumbsFor = (type: QuoteType) => [
   {
     label: type === "estimate" ? "Estimates" : "Proposals",

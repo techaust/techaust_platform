@@ -7,7 +7,6 @@ import { ScrollCue, useScrollCue } from "../../components/scroll-cue.tsx";
 import { milliToQty, TRIGGER_LABELS, UNIT_LABELS } from "../../lib/catalogue.ts";
 import {
   DOC_COPY,
-  DOC_PENDING,
   dayText,
   discountRowLabel,
   inWords,
@@ -254,5 +253,3 @@ export function SectionBody({ bodyMd, cover }: { bodyMd: string | null; cover?: 
     );
   return <Markdown source={bodyMd} className="doc-md" />;
 }
-
-export const untitledOr = (t: string | null) => t ?? DOC_PENDING.untitled;
