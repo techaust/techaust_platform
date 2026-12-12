@@ -2,7 +2,7 @@
 // sign in, so a change of it is a request), the organisation's people with portal access (names and titles only; Settled by the lead on the safest reading,
 // 2026-11-05 (08-C RB-45): name and title serve the purpose, never an email, phone or id), and the contact's own requests with a "New request" dialog (the
 // five kinds, one channel per DPDP s.11 to s.13 right; Researched 2026-10-29, 08-C RB-36; RB-13 for the reply within a month). A stale save says so (C17)
-// and offers to reload. Words: copy-zp.ts C16 to C24 (marked until approved), G2 to G5.
+// and offers to reload. Words: copy-zp.ts C16 to C24 and G2 to G5 (07-ZP, approved), 07-ZX X5 to X10 and X26.
 import { NEW_KIND_LABELS, PORTAL_REQUEST_COPY } from "@techaust/core/copy-zr";
 import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -358,7 +358,7 @@ function RequestRow({ r }: { r: RequestItem }) {
         {s.outcome && <span className="m71-req__outcome">{s.outcome}</span>}
         {/* the day it was sent, while it is open (a closed one says its closing day instead) */}
         {s.open && <span className="m71-req__when">{istDayText(r.createdAt)}</span>}
-        {/* M7.4 (E, C1): the day we reply by, in IST, while it is open (07-ZR C1, the owner's line; "[Placeholder]" until approved) */}
+        {/* M7.4 (E, C1): the day we reply by, in IST, while it is open (07-ZR C1, the owner's line) */}
         {s.open && typeof r.replyBy === "number" && (
           <span className="m71-req__reply">{PORTAL_REQUEST_COPY.replyBy(istDayText(r.replyBy))}</span>
         )}

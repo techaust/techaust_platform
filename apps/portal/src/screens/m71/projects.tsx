@@ -1,7 +1,7 @@
 // Projects (M7.1; POR-08, ADM-PRJ-03/-04 portal side; run file G.3, L6, L7): the organisation's projects in every status, newest first, 50 a page; and one
 // project's page: its status and dates, the milestones in order (amounts and the invoice link only for a contact who can see finance: the API leaves the keys
 // out otherwise, RB-31), the notes shared with the client (through `parseNoteMarkdown`, author "TecHaust") and the shared files with Download. Another
-// organisation's project, or an id with nothing at it, is the plain "Page not found" (POR-03). Words: copy-zp.ts C4, C6 to C10 (marked until approved).
+// organisation's project, or an id with nothing at it, is the plain "Page not found" (POR-03). Words: copy-zp.ts C4, C6 to C10 (approved), 07-ZX X3 and X4.
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import {

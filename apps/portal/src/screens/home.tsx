@@ -1,5 +1,5 @@
 // The proposals-and-estimates list (POR-05) and the pieces Home shares with it (M7.1's Home is screens/m71/home.tsx): a card per document awaiting a
-// decision: what it is, its title, number and version, total and validity, and one "View" action. Words: the brief, copy.ts and 07-N §1 (PENDING the owner's approval). T6 (07-ZE line 1):
+// decision: what it is, its title, number and version, total and validity, and one "View" action. Words: the brief, copy.ts and 07-N §1 (approved). T6 (07-ZE line 1):
 // a validity date says "(IST)" (`validityDateIst`); a decision's date and time are in the client's own clock with its zone's name (lib/local-time.ts).
 import { validityDateIst } from "@techaust/core/offers";
 import type { ReactNode } from "react";

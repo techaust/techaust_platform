@@ -66,7 +66,7 @@ export const WORDS = {
   },
 } as const;
 
-/** 07-N, word for word (PENDING the owner's approval). `{…}` parts are filled here. */
+/** 07-N, word for word (approved). `{…}` parts are filled here. */
 export const N = {
   // §1 Portal home and lists.
   account: "Your account",

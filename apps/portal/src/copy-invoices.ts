@@ -65,8 +65,7 @@ export const INV = {
     "This link no longer works. Sign in to your client portal to see your invoices, or ask us for a new link at contact@techaust.com.",
   pdfNotReady: "The PDF is still being prepared. Try again in a minute.",
   /**
-   * The emailed link's offer to sign in: 07-U has no line for it (the M4.5 one speaks of accepting). Review L7: a proposed line instead of the bare
-   * mark, marked until the owner approves its words (run file).
+   * The emailed link's offer to sign in: 07-U has no line for it (the M4.5 one speaks of accepting). Review L7's line, approved with 07-U.
    */
   signInHint: "Sign in to your client portal to see all your invoices and payment requests in one place.",
   // Approved portal words.

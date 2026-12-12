@@ -1,6 +1,6 @@
 // The client's invoices (M5.4; POR-06, Q49, LD62): the list, one document's page (the same for the emailed link and the signed-in contact), and the
 // home tile. Every figure is the server's, from the document's frozen row (amounts formatted through core); the full document is the PDF. Nothing here
-// pays or marks anything paid (M6, M7.1). Words: copy-invoices.ts (07-U §3, marked until approved; the PDF's own words for the lines and totals).
+// pays or marks anything paid (M6, M7.1). Words: copy-invoices.ts (07-U §3, approved; the PDF's own words for the lines, totals and export facts), 07-ZX X13 and X22.
 import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
 import { EXPORT_PDF_COPY, unitWord } from "@techaust/pdf/copy";
 import type { ReactNode } from "react";

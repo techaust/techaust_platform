@@ -1,6 +1,6 @@
 // Decline with a reason (ADM-PROP-10): step 1 picks a reason (four plus "Other", which then needs a few words), step 2 confirms. The
 // reason is required; the note is optional unless "Other" is picked. Focus moves to the step's title on each step, and back to the
-// Decline button if the dialog is cancelled. The codes are core's `DECLINE_REASONS`; the words are 07-N §3 (PENDING the owner's approval).
+// Decline button if the dialog is cancelled. The codes are core's `DECLINE_REASONS`; the words are 07-N §3 (approved).
 import { DECLINE_NOTE_MAX } from "@techaust/core/offers";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { N, WORDS } from "../../copy-documents.ts";

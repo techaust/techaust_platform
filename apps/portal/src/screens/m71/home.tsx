@@ -2,7 +2,7 @@
 // the money (invoices to pay with a Pay link to each one's page, and the recent receipts with their PDFs; only for a contact who can see finance: the API
 // sends null otherwise and the blocks aren't drawn), the projects, and the notes and files shared with the client. Loading is the quiet skeleton; a failed
 // read keeps the page's title and offers to reload; every block has its own empty line. Nothing here is a view of a document (RA-10). Words: copy-zp.ts
-// (C2 to C5, marked until approved), 07-N, 07-U, 07-ZI line 1.
+// (C2 to C5, approved), 07-N, 07-U, 07-ZX X1 to X4 and X13.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { type HomeData, type HomeReceipt, invoicesApi, portalApi, RequestError } from "../../api.ts";

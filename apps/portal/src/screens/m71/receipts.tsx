@@ -1,7 +1,7 @@
 // Receipts (M7.1; POR-07, L20; run file G.4): the organisation's receipts (M6.5: one for every confirmed payment, never a void one) and its issued credit
 // notes, newest first, 50 a page, as a table from md up and a labelled card per row on phones: Number, Date, Amount, For, Download PDF. A receipt's PDF is
 // M6.5's route, a credit note's the invoice family's; a credit note's invoice links to its page when the client may open it. Finance contacts only (the API
-// answers the plain 404 otherwise; Researched 2026-10-28, 08-C RB-31). Words: copy-zp.ts C1, C11 (marked until approved), G1; 07-ZO's "Receipt".
+// answers the plain 404 otherwise; Researched 2026-10-28, 08-C RB-31). Words: copy-zp.ts C1, C11, G1 (approved); 07-ZO's "Receipt".
 import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
 import { type ReactNode, useEffect } from "react";
 import { Link } from "react-router";

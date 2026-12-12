@@ -1,5 +1,5 @@
 // The pieces the M7.1 screens share (POR-04, POR-07, POR-08): a download button with its own message, the shared files as a table (a card each on
-// phones), a shared note, and a project's status pill. Every word is copy-zp.ts (07-ZP, owner-approved; G11's size words still marked) or an approved line.
+// phones), a shared note, and a project's status pill. Every word is copy-zp.ts (07-ZP, owner-approved, G11 included) or another approved line.
 import "./m71.css";
 import { type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router";
@@ -113,7 +113,7 @@ export function FilesTable(props: {
           key: "size",
           label: ZP.fileSize,
           num: true,
-          // G11 (review L4): the size words have no approved client line yet, so they carry the mark until the owner words them
+          // G11 (review L4; 07-ZP, approved): the size in words
           cell: (f) => <span className="nowrap">{GAP.fileSize(sizeText(f.size))}</span>,
         },
         {
