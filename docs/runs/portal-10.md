@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (07-ZX X46–X51, the ageing words); designer P running; builder D starting
+Status: WAITING ON OWNER (07-ZX X46–X51, the ageing words); designer P running; builder D briefed, held until the 21:40 IST reset (usage 69 %)
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -315,6 +315,8 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - Q3 A: the export invoice screen shows the INR amount and the LUT or zero-rated line, word for word as on the PDF.
 - Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
 - 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
+- 2026-12-12: USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST): no new agent unless needed to finish one already running; builder D held until the reset; designer P carries on, pushing after each item.
+- 2026-12-12 18:05 IST: Q8 answered (C).
 - 2026-12-12 17:45 IST: X45 approved as written (owner), for `settled` "1" with `paid` "".
 - 2026-12-12: USAGE 44 at 2026-12-12T17:21+05:30 (resets 21:40 IST); usage climbing fast: a new agent starts only once a running one has finished (no third at once).
 - 2026-12-12 16:50 IST: Q7 A, X27–X44 and ZX-S4–S8 approved (see Questions).
