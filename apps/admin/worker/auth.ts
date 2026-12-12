@@ -56,6 +56,7 @@ import {
   sealTotpSecret,
   sessionCookie,
   signChallenge,
+  stepUpActive,
   TURNSTILE_AFTER,
   tokenHash,
   totpKeysOf,
@@ -77,12 +78,17 @@ import {
   type ApiError,
   type AppEnv,
   accessEntry,
+  actor,
   BAD_REQUEST,
   type Ctx,
   err,
   logBatch,
+  mutate,
   requestInfo,
+  STEP_UP_REQUIRED,
 } from "./context.ts";
+import { STALE_VERSION } from "./http.ts";
+import { passwordChangeRequest } from "./password-change.ts";
 import { addressLimit } from "./rate-limit.ts";
 
 type UserRow = {
@@ -231,6 +237,8 @@ async function attempt(c: Ctx, key: string, reads: D1PreparedStatement[], gate?:
     ipLocked: !!ip?.locked_until && ip.locked_until > t,
     /** The account counter's lock was in force before this request (only with a `gate`). */
     accountLocked: !!before?.locked_until && before.locked_until > t,
+    /** S-M2: when that lock ends (only with a `gate`), for the answer's `retryAfterS`. */
+    lockedUntil: before?.locked_until ?? null,
     reserved: results[first - 1]?.results[0] as Counted | undefined,
     reads: results.slice(first).map((r) => r.results[0]),
   };
@@ -456,6 +464,35 @@ export function insertRecoveryCodes(db: D1Database, userId: string, hashes: stri
     .bind(...hashes.flatMap((h) => [uuidv7(), userId, h]), ...guard.params);
 }
 
+// ---- S-M2: a member changes their own password (Your account › Password) ---------------------------------------------------------------------------
+
+/** The member's stored salt and parameters (the browser hashes the current password, and the new one for the same-password check, with them). */
+export const PASSWORD_PARAMS_READ = "SELECT status, pw_salt, pw_params FROM staff_users WHERE id = ?1";
+/** What the change reads, in the attempt's batch: the member's state and stored password. */
+export const PASSWORD_CHANGE_READ =
+  "SELECT status, pw_salt, pw_hmac, pw_params FROM staff_users WHERE id = ?1";
+/**
+ * The change itself: only an active member, only while the stored password is still the one checked (a raced second change writes nothing: 409
+ * `stale_version`), and only while this session holds a step-up (every condition in SQL, as well as in the route).
+ */
+export const PASSWORD_CHANGE_SQL = `UPDATE staff_users SET pw_salt = ?2, pw_hmac = ?3, pw_params = ?4, updated_at = ?5
+   WHERE id = ?1 AND status = 'active' AND pw_hmac = ?6
+     AND EXISTS (SELECT 1 FROM staff_sessions WHERE id = ?7 AND user_id = ?1 AND revoked_at IS NULL AND step_up_until > ?5)`;
+
+/** 07-ZW S25, S24, S28 by code (the SPA words them; these are the server's own short lines). */
+export const CURRENT_PASSWORD_WRONG: ApiError = {
+  code: "current_password_wrong",
+  message: "That isn't your current password.",
+};
+export const SAME_PASSWORD: ApiError = {
+  code: "same_password",
+  message: "Choose a password you haven't used here before.",
+};
+export const PASSWORD_NOT_SET: ApiError = {
+  code: "password_not_set",
+  message: "Your password can't be changed until the owner finishes resetting your account.",
+};
+
 export const auth = new Hono<AppEnv>()
   // M7.5 (C2, L5): the per-address Rate Limiting of /salt, /login, /totp, /recovery and the three /invite routes, before the body is read, Turnstile or any
   // D1 statement (rate-limit.ts; this router is the front's only).
@@ -471,6 +508,96 @@ export const auth = new Hono<AppEnv>()
       salt: real ? user.pw_salt : await fakeSalt(c.env.SALT_PEPPER, email),
       params: real && user.pw_params ? JSON.parse(user.pw_params) : DEFAULT_PARAMS,
     });
+  })
+
+  // S-M2: the member's stored salt and parameters, signed in only (never the public /salt).
+  .get("/password", async (c) => {
+    const u = actor(c);
+    const row = await c.env.DB.prepare(PASSWORD_PARAMS_READ)
+      .bind(u.id)
+      .first<{ status: string; pw_salt: string | null; pw_params: string | null }>();
+    if (row?.status !== "active" || !row.pw_salt) return err(c, PASSWORD_NOT_SET, 409);
+    return c.json({ salt: row.pw_salt, params: row.pw_params ? JSON.parse(row.pw_params) : DEFAULT_PARAMS });
+  })
+
+  /**
+   * S-M2: change one's own password. The order: CSRF, the address limit (`RL_SIGNIN`, this router's middleware), the session (the guard), the body's shape,
+   * the step-up; then the sign-in's own account counter under the member's `acct:` key (a wrong current password counts towards the same lock as a wrong
+   * sign-in password; a lock answers as sign-in's, with `retryAfterS`), the current password, the same-password check (the new password under the stored
+   * salt), and ONE batch: the new password, the audit row, the 2FA-change alert, every other session of the member ended and the counter cleared. This
+   * session stays, with its step-up. A wrong current password is 400, never 401 (the SPA would sign the member out).
+   */
+  .post("/password", json(passwordChangeRequest), async (c) => {
+    const f = c.req.valid("json");
+    const u = actor(c);
+    const db = c.env.DB;
+    if (!stepUpActive(u.stepUpUntil, now())) return err(c, STEP_UP_REQUIRED, 403);
+    const key = await accountKey(c.env.SALT_PEPPER, u.email);
+    // `verified: true`: the counter's lock is read before the reservation (for `retryAfterS`); Turnstile never applies here (signed in, step-up).
+    const a = await attempt(c, key, [db.prepare(PASSWORD_CHANGE_READ).bind(u.id)], { verified: true });
+    if (a.ipLocked) return locked(c, a);
+    if (!a.reserved) {
+      await logBatch(c, 429, ipFail(c, a));
+      const retryAfterS = a.lockedUntil ? Math.max(1, Math.ceil((a.lockedUntil - a.t) / 1000)) : undefined;
+      return err(c, LOCKED, 429, retryAfterS ? { retryAfterS } : undefined);
+    }
+    const row = a.reads[0] as
+      | { status: string; pw_salt: string | null; pw_hmac: string | null; pw_params: string | null }
+      | undefined;
+    if (row?.status !== "active" || !row.pw_salt || !row.pw_hmac) {
+      await logBatch(c, 409, [releaseStmt(db, key, a.reserved, a.t)]);
+      return err(c, PASSWORD_NOT_SET, 409);
+    }
+    if (!(await verifyPassword(c.env.PASSWORD_PEPPER, row.pw_salt, f.currentHash, row.pw_hmac))) {
+      // Counted (the reservation stands); the tenth starts the lock and its alert, as at sign-in.
+      const alerts = a.reserved.failures >= LOCK_AFTER ? [lockoutAlert(c, u.id, u.role)] : [];
+      await logBatch(c, 400, [...ipFail(c, a), ...alerts.map((x) => x.stmt)]);
+      queueAlerts(
+        c,
+        alerts.map((x) => x.id),
+      );
+      return err(c, CURRENT_PASSWORD_WRONG, 400);
+    }
+    // The current password was right: this was no failed guess, so the reservation is given back whatever follows.
+    if (await verifyPassword(c.env.PASSWORD_PEPPER, row.pw_salt, f.newHashCurrentSalt, row.pw_hmac)) {
+      await logBatch(c, 400, [releaseStmt(db, key, a.reserved, a.t)]);
+      return err(c, SAME_PASSWORD, 400);
+    }
+    const t = Math.max(now(), a.t);
+    const hmac = await passwordHmac(c.env.PASSWORD_PEPPER, f.newSalt, f.newHash);
+    let alertId: string | undefined;
+    const done = await mutate(c, {
+      main: db
+        .prepare(PASSWORD_CHANGE_SQL)
+        .bind(u.id, f.newSalt, hmac, JSON.stringify(DEFAULT_PARAMS), t, row.pw_hmac, u.sessionId),
+      action: "auth.password_change",
+      entityType: "staff_user",
+      entityId: u.id,
+      side: (g, auditId) => {
+        const alert = alertStmt(
+          c,
+          "alert.2fa_change",
+          { userId: u.id, role: u.role, change: "password_changed" },
+          { auditId },
+        );
+        alertId = alert.id;
+        return [
+          alert.stmt,
+          db
+            .prepare(
+              `UPDATE staff_sessions SET revoked_at = ?1 WHERE user_id = ?2 AND id <> ?3 AND revoked_at IS NULL AND ${g.sql(4)}`,
+            )
+            .bind(t, u.id, u.sessionId, ...g.params),
+          db.prepare(`DELETE FROM auth_attempts WHERE key = ?1 AND ${g.sql(2)}`).bind(key, ...g.params),
+        ];
+      },
+    });
+    if (!done) {
+      await logBatch(c, 409, [releaseStmt(db, key, a.reserved, a.t)]);
+      return err(c, STALE_VERSION, 409);
+    }
+    if (alertId) queueAlerts(c, [alertId]);
+    return c.json({ ok: true });
   })
 
   // 2. Client hash → a short-lived challenge for the code step (no session yet). One batch: the address's lock,

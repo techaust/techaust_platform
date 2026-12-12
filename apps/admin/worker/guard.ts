@@ -63,6 +63,9 @@ export const ROUTES: readonly RouteDef[] = [
   F("DELETE", "/auth/sessions/:id", "account.own", { audit: "auth.session_revoke" }),
   F("POST", "/auth/sessions/revoke-all", "account.own", { audit: "auth.session_revoke_all" }),
   F("POST", "/auth/recovery/regenerate", "account.recoveryCodes", { audit: "auth.recovery_regenerate" }),
+  // S-M2: the member's own password (the step-up is checked in the route and in its SQL: `account.own` has none of its own)
+  F("GET", "/auth/password", "account.own"),
+  F("POST", "/auth/password", "account.own", { audit: "auth.password_change" }),
   // Staff and invites (owner).
   F("GET", "/users", "users.read"),
   F("GET", "/users/invites", "users.read"),

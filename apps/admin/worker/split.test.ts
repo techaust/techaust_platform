@@ -193,7 +193,7 @@ describe("every ROUTES row has one owner", () => {
     [...new Set(app.routes.filter((r) => r.method !== "ALL").map(key))].sort();
 
   it("the table has front, API, invoices and finance rows, and no row is two of them", () => {
-    expect(FRONT_ROWS.length).toBe(24);
+    expect(FRONT_ROWS.length).toBe(26); // S-M2: GET and POST /auth/password
     // M6.1 (added on purpose): 15 payment rows (payments, a client's credit, an invoice's panel, credit release, FEMA extensions, the payments register);
     // main's proforma withdraw (ADM-INV-10) joins them as an invoice route.
     // M6.2: seven gateway rows (payment links, Needs review, the gateways' status).
@@ -211,7 +211,7 @@ describe("every ROUTES row has one owner", () => {
     // an offer's, a certificate's and a deed's six on the API.
     expect(INVOICES_ROWS.length).toBe(48); // admin-10 S13: GET /invoices/:id/next-number
     expect(FINANCE_ROWS.length).toBe(49);
-    expect(API_ROWS.length).toBe(ROUTES.length - 24 - 48 - 49);
+    expect(API_ROWS.length).toBe(ROUTES.length - 26 - 48 - 49);
     expect(new Set([...FRONT_ROWS, ...API_ROWS, ...INVOICES_ROWS, ...FINANCE_ROWS].map(key)).size).toBe(
       ROUTES.length,
     );
