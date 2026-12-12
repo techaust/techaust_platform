@@ -144,9 +144,9 @@ const view = (over: Partial<InvoiceView> = {}): InvoiceView => ({
 });
 
 describe("07-R copy", () => {
-  it("keeps the list, editor, issue and void lines word for word", () => {
+  it("keeps the list, editor, issue and void lines word for word (the intro is 07-ZW S12)", () => {
     expect(INV_COPY.intro).toBe(
-      "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed.",
+      "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed.",
     );
     expect(INV_COPY.notIssued).toBe("Not issued yet");
     expect(INV_COPY.deleteBody).toBe(

@@ -102,8 +102,9 @@ export const INV_COPY = {
   // §1
   nav: "Invoices",
   title: "Invoices",
+  // 07-ZW S12 (live C1): the list holds proformas and notes too
   intro:
-    "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed.",
+    "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed.",
   filterType: "Type",
   filterStatus: "Status",
   filterClient: "Client",
