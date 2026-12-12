@@ -38,7 +38,8 @@ import { ZR_PARTS } from "../../lib/copy-zr.ts";
 import { sentence } from "../../lib/format.ts";
 import { m74Api } from "../../lib/m74-api.ts";
 import { lastContactLine } from "../../lib/projects.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { clickDownload } from "../../lib/reports-api.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 
 /** 07-J (approved), word for word. */
 export const EXPORT_EXPLAINER =
@@ -50,8 +51,6 @@ export const anonymiseConfirmation = (name: string) =>
 
 /** Owner-approved 2026-10-25: shown in both dialogs. */
 export const DATA_TOOLS_VERIFY = "Check your obligations before you export or erase someone's data.";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 type Progress = { part: ExportPart | "summary"; index: number; total: number; rows: number };
 type ExportState =
@@ -129,7 +128,7 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
       const blobUrl = URL.createObjectURL(new Blob([file], { type: "application/json" }));
       const name = exportFileName(c.id, toIsoDate(istDate(now)));
       setState({ step: "done", url: blobUrl, name, rows });
-      download(blobUrl, name);
+      clickDownload(blobUrl, name);
     } catch (e) {
       if (isWrongCode(e)) {
         setCode("");
@@ -223,17 +222,6 @@ export function ExportDialog(props: { contact: ContactView | null; onClose: () =
       </div>
     </Modal>
   );
-}
-
-/** Starts the download of a ready file (the browser's own save, nothing is sent anywhere). */
-function download(url: string, name: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.hidden = true;
-  document.body.append(a);
-  a.click();
-  a.remove();
 }
 
 export function EraseDialog(props: {

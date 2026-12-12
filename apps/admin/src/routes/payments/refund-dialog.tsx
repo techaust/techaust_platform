@@ -26,7 +26,7 @@ import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { MODE_LABELS, moneyText, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
 import { defaultRefundMode, type RefundIn, refundAvailableMinor, refundsApi } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
 import { day, useCodeSlot } from "./parts.tsx";
 
@@ -281,7 +281,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
     const e: Record<string, string> = {};
     const m = moneyFrom(amount, cur);
     if (!m.ok) e.amount = m.error;
-    else if (m.minor <= 0) e.amount = "Enter an amount above zero.";
+    else if (m.minor <= 0) e.amount = AMOUNT_ZERO;
     else if (!chargeback && m.minor > most && source !== "pending")
       e.amount = ZO_UI.amountMost(moneyText(most, cur));
     if (outside) {

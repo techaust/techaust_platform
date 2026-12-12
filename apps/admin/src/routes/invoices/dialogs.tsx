@@ -33,9 +33,7 @@ import {
   withdrawErrorText,
 } from "../../lib/invoices.ts";
 import type { InvoiceBlocker, InvoiceView } from "../../lib/invoices-api.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 
 /** What still stops an issue, one line each, with a link to where it is fixed (07-R §2 "Blockers"). */
 export function BlockerList(props: {

@@ -33,7 +33,7 @@ import {
   refundOpensAt,
   refundsApi,
 } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { day } from "./parts.tsx";
 
 /** A refund row as the screens draw it (the panel's rows lack the gateway's id: such a row can't say whether it can be cancelled, so it doesn't offer it). */
@@ -534,7 +534,7 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
   const refusal = useRefusalFocus();
   async function submit() {
     const m = moneyFrom(amount, "INR");
-    const e = !m.ok ? m.error : m.minor <= 0 ? "Enter an amount above zero." : undefined;
+    const e = !m.ok ? m.error : m.minor <= 0 ? AMOUNT_ZERO : undefined;
     setError(e);
     if (e || !m.ok) {
       document.getElementById("rf-inr")?.focus();

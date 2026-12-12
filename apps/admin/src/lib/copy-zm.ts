@@ -4,11 +4,12 @@
 // Worker's (apps/admin/worker/gateway/reasons.ts and messages.ts); S19 is the builder's draft for the lead. Pure, so the words are tested without a browser.
 
 import { CARD_FLOOR_ABOVE_MAXIMUM, CARD_MAXIMUM_BELOW_MINIMUM } from "@techaust/core/settings";
+import { copyGate } from "./copy-gate.ts";
 
 export const APPROVED_07ZM = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZM staff line as the screen shows it: marked until the lead approves the placed page. */
-export const ZM = (line: string): string => (APPROVED_07ZM ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZM = copyGate(APPROVED_07ZM);
 
 export const CARD_ZM = {
   /** S13: the "Card payments" card on a USD document's Payments panel (no staff-made link, L7). */
@@ -54,7 +55,7 @@ export const CARD_ZM = {
  * designer report.
  */
 export const APPROVED_ZM_DRAFTS = true;
-const DRAFT = (line: string): string => (APPROVED_ZM_DRAFTS ? line : `${PLACEHOLDER_MARK} ${line}`);
+const DRAFT = copyGate(APPROVED_ZM_DRAFTS);
 export const ZM_DRAFTS = {
   /** Settings › Gateways, the Stripe key's kind (L3: only a restricted test key is used while payments are not live). */
   keyRestrictedTest: DRAFT("Restricted test key"),

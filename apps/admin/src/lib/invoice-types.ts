@@ -18,7 +18,7 @@ import { fyLabelOfToken } from "@techaust/core/pdf-jobs";
 import type { Currency } from "../api.ts";
 import { PROFORMA_LOCKED_END } from "./copy-zf.ts";
 import { dayText } from "./documents.ts";
-import { moneyFrom } from "./settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "./settings-form.ts";
 
 // ---- 07-S word for word --------------------------------------------------------------------------------------------------------------------------
 
@@ -89,7 +89,7 @@ export const INVT_COPY = {
   fxNoteLabel: "Describe the source",
   fxNoteMissing: "Describe where the rate comes from.",
   referenceMissing: "Enter the payment reference.",
-  amountZero: "Enter an amount above zero.",
+  amountZero: AMOUNT_ZERO,
   serviceDateMissing: "Enter the date the service was completed.",
   dateReceivedMissing: "Enter the date the payment was received.",
   proformaIssueStatement:

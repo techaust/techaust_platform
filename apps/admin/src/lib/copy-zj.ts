@@ -4,10 +4,11 @@
 // audit log's labels (line 33) don't load the deed screen's words.
 
 /** 07-ZJ: APPROVED by the lead under the owner's delegation, 2026-11-01. */
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07ZJ: boolean = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZJ line as the screen shows it: marked until approved. */
-export const ZJ = (line: string): string => (APPROVED_07ZJ ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZJ = copyGate(APPROVED_07ZJ);
 
 /** Line 33: the audit log's words for the deed actions, its group and its record type. */
 export const DEED_AUDIT = {

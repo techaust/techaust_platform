@@ -52,10 +52,8 @@ import {
   notesApi,
 } from "../../lib/notes-api.ts";
 import { moneyInput } from "../../lib/settings-form.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 import { NoteBlockerList, NoteTotals } from "./notes-parts.tsx";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 export function NoteDialog(props: {
   open: boolean;

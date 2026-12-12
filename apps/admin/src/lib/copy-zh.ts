@@ -3,10 +3,11 @@
 // audit log's labels (line 49) don't load the payment screens' words.
 
 /** Lines 23 onwards of 07-ZH: false until the lead (staff-only lines, owner's delegation) approves them. */
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07ZH_NEW = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZH line from 23 as the screen shows it: marked until approved. */
-export const ZH = (line: string): string => (APPROVED_07ZH_NEW ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZH = copyGate(APPROVED_07ZH_NEW);
 
 /** Line 26: the audit log's words for the eight new actions (lib/audit.ts reads them; the record type "Payments" is line 1). */
 export const PAY_AUDIT = {

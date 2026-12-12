@@ -128,15 +128,21 @@ export async function pollStatementPdf(clientId: string, sid: string): Promise<P
   throw error;
 }
 
-/** Saves a file the browser built (a CSV, a ZIP, a PDF read by the poll): an object URL on a temporary link, then let go. */
-export function saveFile(data: Blob, name: string): void {
-  const url = URL.createObjectURL(data);
+/** Starts the browser's own save of an address it already holds (nothing is sent anywhere); admin-10 D18: one copy (the data exports had two). */
+export function clickDownload(url: string, name: string): void {
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
+  a.hidden = true;
   document.body.append(a);
   a.click();
   a.remove();
+}
+
+/** Saves a file the browser built (a CSV, a ZIP, a PDF read by the poll): an object URL on a temporary link, then let go. */
+export function saveFile(data: Blob, name: string): void {
+  const url = URL.createObjectURL(data);
+  clickDownload(url, name);
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 

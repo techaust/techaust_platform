@@ -24,7 +24,7 @@ import {
   STATUS_LABELS,
   STATUS_PILLS,
 } from "../../lib/payments.ts";
-import { isWrongCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode } from "../../lib/step-up.ts";
 import { PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
 
 /**
@@ -52,8 +52,6 @@ export function useDialogState<T>(fallbackId: string) {
   );
   return [value, set] as const;
 }
-
-export const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 export function PaymentPill({ status }: { status: PaymentStatus }) {
   const p = STATUS_PILLS[status];

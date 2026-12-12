@@ -19,6 +19,7 @@ import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { Y } from "./copy-y.ts";
 import { moneyText } from "./format.ts";
+import { AMOUNT_ZERO } from "./settings-form.ts";
 
 /** An INR amount in words for a line (core formats it; nothing here adds up). */
 const inr = (minor: number): string => moneyText(minor, "INR");
@@ -871,7 +872,7 @@ export const TAX_FIELDS_COPY = {
   // Researched 2026-10-28, FEMA 23(R)/2026-RB Reg. 5(1) (08-C RB-01).
   inrMonthsHint:
     "Months within which payment must arrive for an export invoiced or settled in Indian Rupees. Default 12. A foreign-currency invoice has 9 months; ask your bank before treating one as settled in rupees.",
-  b2clError: "Enter an amount above zero.",
+  b2clError: AMOUNT_ZERO,
   inrMonthsError: "Enter a whole number of months from 1 to 120.",
 } as const;
 

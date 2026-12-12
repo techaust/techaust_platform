@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
+import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
 import { moneyText } from "./format.ts";
 
 const sources = import.meta.glob(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts"], {
@@ -40,6 +41,49 @@ describe("C24: one money formatter", () => {
     for (const [path, text] of Object.entries(sources)) {
       expect(text, path).not.toMatch(/\bamountText\b/);
       expect(text, path).not.toMatch(/export const amount = /);
+    }
+  });
+});
+
+describe("D9, D15, D17: payment screens", () => {
+  it("D9: the notice's Record payment props are memoised and its currency narrowed, never cast", () => {
+    const src = sources["../routes/payments/notices-tab.tsx"] as string;
+    expect(src).toContain("const recordingProps = useMemo(() => {");
+    expect(src).toContain("!isCurrency(recording.currency)");
+    expect(src).not.toContain("recording.currency as Currency");
+  });
+
+  it("D15: the proof dialog stays open while its file uploads", () => {
+    const src = sources["../routes/payments/proof-form.tsx"] as string;
+    expect(src).toContain("busy={busy}");
+    expect(src).toContain("onBusy={setBusy}");
+  });
+
+  it("D17: the Payments panel's failure is the shared LoadFailed, and a 404 draws nothing", () => {
+    const src = sources["../routes/payments/panel.tsx"] as string;
+    expect(src).toContain(
+      "<LoadFailed error={panel.error} onRetry={() => panel.reload()} headingLevel={3} />",
+    );
+    expect(src).not.toContain("This didn't load. Try again in a moment.");
+  });
+});
+
+describe("D18: one copy of each shared piece", () => {
+  it("the copy gate: a line behind the mark until its page is approved", () => {
+    expect(copyGate(true)("Saved.")).toBe("Saved.");
+    expect(copyGate(false)("Saved.")).toBe(`${PLACEHOLDER_MARK} Saved.`);
+    for (const [path, text] of Object.entries(sources)) {
+      if (path === "./copy-gate.ts") continue;
+      expect(text, path).not.toContain('PLACEHOLDER_MARK = "[Placeholder]"');
+      expect(text, path).not.toMatch(/\? line : `\$\{PLACEHOLDER_MARK\} \$\{line\}`/);
+    }
+  });
+
+  it("the step-up's missing-code line, the zero-amount line and the browser's download live once", () => {
+    for (const [path, text] of Object.entries(sources)) {
+      if (path !== "./step-up.ts") expect(text, path).not.toContain('CODE_MISSING = "Enter the 6-digit code');
+      if (path !== "./settings-form.ts") expect(text, path).not.toContain('"Enter an amount above zero."');
+      expect(text, path).not.toMatch(/^function download\(/m);
     }
   });
 });

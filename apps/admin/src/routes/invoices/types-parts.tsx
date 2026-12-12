@@ -53,12 +53,11 @@ import { blockerLine, INV_COPY, invErrorText, issuedToast, typeLabel, UNKNOWN } 
 import { type InvoiceBlocker, type InvoiceView, invoicesApi } from "../../lib/invoices-api.ts";
 import { noticesApi } from "../../lib/m71-api.ts";
 import { PAY_COPY, PAY_UI, payErrorText, plainAmount } from "../../lib/payments.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 import { PaymentsPanel } from "../payments/panel.tsx";
 import { BlockerList } from "./dialogs.tsx";
 import { invoiceHref } from "./parts.tsx";
 
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 const todayIso = () => issueDateOf(Date.now());
 
 /** Focus a field once its error is drawn, and bring the whole field (the error under it too) clear of the dialog's sticky actions. */

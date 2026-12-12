@@ -18,7 +18,7 @@ import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { moneyText, payErrorText, todayIst } from "../../lib/payments.ts";
 import { refundsApi } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
 import { day, useCodeSlot } from "./parts.tsx";
 
@@ -91,7 +91,7 @@ export function ReductionDialog(props: {
   async function submit() {
     const m = moneyFrom(amount, props.currency);
     const e = {
-      ...(!m.ok ? { amount: m.error } : m.minor <= 0 ? { amount: "Enter an amount above zero." } : {}),
+      ...(!m.ok ? { amount: m.error } : m.minor <= 0 ? { amount: AMOUNT_ZERO } : {}),
       ...((dateError(dates.unread.approvedOn) ?? (approvedOn ? undefined : ZO_UI.requiredText))
         ? { approvedOn: dateError(dates.unread.approvedOn) ?? ZO_UI.requiredText }
         : {}),

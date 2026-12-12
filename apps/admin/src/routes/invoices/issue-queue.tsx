@@ -31,11 +31,9 @@ import {
 import { type IssueApprovalRow, invoicesApi } from "../../lib/invoices-api.ts";
 import { issueLabel, NOTE_COPY, noteIssuedToast, noteRequestRow } from "../../lib/notes.ts";
 import type { NoteKind } from "../../lib/notes-api.ts";
-import { isWrongCode, WRONG_CODE, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, WRONG_CODE, withCode } from "../../lib/step-up.ts";
 import { ApprovalPill } from "../documents/parts.tsx";
 import { invoiceHref, NumberMark } from "./parts.tsx";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 /** The kind of a note's request (null: an invoice's). */
 const noteKindOf = (r: IssueApprovalRow): NoteKind | null =>
