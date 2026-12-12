@@ -34,7 +34,7 @@ describe("the convert words follow the type", () => {
   it("the dialog asks with the read's convertsTo; a role that can't open invoices reads the line by the made type", () => {
     expect(convertDialog).toContain("title={convertTitle(props.convertsTo, props.number, props.version)}");
     expect(estimateRead).toContain("convertsTo={v.convertsTo ?? null}");
-    expect(estimateRead).toContain("convertedDraftLine(converted.type)");
+    expect(estimateRead).toContain("convertedLine(converted.type, converted.status)");
     expect(estimateRead).not.toContain("CONVERTED_TO_INVOICE");
   });
 });

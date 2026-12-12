@@ -244,6 +244,16 @@ export const convertedToCare = (client: string, tier: string | null) =>
 export const isProformaType = (type: string | null | undefined) => type === "proforma";
 export const convertedDraftLine = (type: string | null | undefined) =>
   isProformaType(type) ? "Converted to a proforma draft." : CONVERTED_TO_INVOICE;
+/**
+ * 07-ZW S46 (approved 2026-12-13 03:45 IST): the line of a role that can't open invoices (Sales; no number is shown), once the invoice the estimate became is
+ * issued: "Converted to a proforma." / "Converted to an invoice."; before that (or an older answer with no status) S34's draft line.
+ */
+export const convertedLine = (type: string | null | undefined, status: string | null | undefined) =>
+  status === "issued"
+    ? isProformaType(type)
+      ? "Converted to a proforma."
+      : "Converted to an invoice."
+    : convertedDraftLine(type);
 export const convertDoneTitle = (type: string | null | undefined) =>
   isProformaType(type) ? "Proforma draft created." : "Invoice draft created.";
 export const openDraftLabel = (type: string | null | undefined) =>

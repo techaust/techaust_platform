@@ -223,6 +223,7 @@ describe("what a converted estimate became (review 9)", () => {
       kind: "invoice",
       id: invoice.id,
       type: "proforma",
+      status: "draft",
     });
     // another estimate and a proposal are not affected
     const other = await mkDraft(o, { type: "estimate" });

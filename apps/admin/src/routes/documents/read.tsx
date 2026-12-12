@@ -21,6 +21,7 @@ import { erasedBanner, isErased } from "../../lib/copy-zg.ts";
 import {
   careOfLines,
   convertedDraftLine,
+  convertedLine,
   convertedToCare,
   DOC_COPY,
   DOC_PENDING,
@@ -268,8 +269,8 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
                           </Link>
                         </>
                       ) : (
-                        // admin-10 M12 (07-ZW S34): a role that can't open invoices reads the same line, by the draft's type
-                        convertedDraftLine(converted.type)
+                        // admin-10 M12 (07-ZW S34): a role that can't open invoices reads the line by the made type; S46 (b5): without "draft" once issued
+                        convertedLine(converted.type, converted.status)
                       )
                     ) : (
                       <>

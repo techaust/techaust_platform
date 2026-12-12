@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { invoiceTypeFor } from "./document-convert.ts";
 import { putPaymentTerms } from "./test-catalogue.ts";
 import { insert, mkContact, mkLead } from "./test-clients.ts";
-import { call, countOf, one, rows, sessionFor } from "./test-helpers.ts";
+import { call, counting, countOf, one, rows, sessionFor } from "./test-helpers.ts";
+import { getInvoice, issueInvoice, patchInvoice, putBank, putCompany, voidInvoice } from "./test-invoices.ts";
 import {
   codeOf,
   discount,
@@ -244,7 +245,12 @@ describe("admin-10 M12: the document read names what converting makes, and what 
       expect(made.type).toBe("tax_invoice");
       for (const [role, v] of Object.entries(await readAs(a.made.id))) {
         expect(v.convertsTo, role).toBeNull();
-        expect(v.convertedTo, role).toEqual({ kind: "invoice", id: made.id, type: "tax_invoice" });
+        expect(v.convertedTo, role).toEqual({
+          kind: "invoice",
+          id: made.id,
+          type: "tax_invoice",
+          status: "draft",
+        });
       }
       // an overseas client in invoice-upfront mode: an export invoice
       const o = await owner();
@@ -287,6 +293,103 @@ describe("admin-10 M12: the document read names what converting makes, and what 
       .bind(a.made.clientId, Date.now())
       .run();
     expect((await getDoc(a.o, a.made.id)).convertsTo).toBeNull();
+  });
+});
+
+describe("admin-10 b5: convertedTo says whether the made invoice is a draft or issued, the same for every role [ADM-EST-02; 07-ZW S46]", () => {
+  const roles = ["owner", "accountant", "staff", "sales"] as const;
+  /** Issue the converted draft through the real routes: one save works it out (a converted draft has no content hash yet), then the issue. */
+  const issueMade = async (s: Awaited<ReturnType<typeof owner>>, id: string) => {
+    // the recipient's billing address, which issuing needs (Rule 46) and the quote's test client lacks
+    await env.DB.prepare(
+      "UPDATE clients SET billing_address = ?2 WHERE id = (SELECT client_id FROM documents WHERE id = ?1)",
+    )
+      .bind(
+        id,
+        JSON.stringify({
+          line1: "5 Market Street",
+          city: "Kolkata",
+          state: "West Bengal",
+          stateCode: "19",
+          postalCode: "700001",
+          country: "IN",
+        }),
+      )
+      .run();
+    const inv = await getInvoice(s, id);
+    const saved = await patchInvoice(s, id, { expectedUpdatedAt: inv.updatedAt });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    return issueInvoice(s, id);
+  };
+
+  it("draft until the made invoice is issued, then issued; a proforma too", async () => {
+    await resetTax();
+    try {
+      await putCompany();
+      await putBank();
+      for (const mode of ["invoice_upfront", "proforma"] as const) {
+        await setAdvance(mode);
+        const a = await acceptedEstimate();
+        const made = await json(await convert(a.o.cookie, a.made.id));
+        const type = mode === "proforma" ? "proforma" : "tax_invoice";
+        expect(made.type).toBe(type);
+        for (const r of roles)
+          expect((await getDoc(await sessionFor(r), a.made.id)).convertedTo, `${mode} ${r}`).toEqual({
+            kind: "invoice",
+            id: made.id,
+            type,
+            status: "draft",
+          });
+        const issued = await issueMade(a.o, made.id);
+        expect(issued.status, await issued.clone().text()).toBe(200);
+        for (const r of roles)
+          expect((await getDoc(await sessionFor(r), a.made.id)).convertedTo, `${mode} ${r}`).toEqual({
+            kind: "invoice",
+            id: made.id,
+            type,
+            status: "issued",
+          });
+      }
+    } finally {
+      await resetTax();
+    }
+  });
+
+  it("any status past draft reads issued, never the invoice's own status (a voided one too); the read makes no more D1 calls", async () => {
+    await resetTax();
+    try {
+      await putCompany();
+      await putBank();
+      await setAdvance("invoice_upfront");
+      const a = await acceptedEstimate();
+      const before = await counting(`/documents/${a.made.id}`, { cookie: a.o.cookie });
+      expect(before.res.status).toBe(200);
+      const made = await json(await convert(a.o.cookie, a.made.id));
+      const asDraft = await counting(`/documents/${a.made.id}`, { cookie: a.o.cookie });
+      expect((await json(asDraft.res)).convertedTo.status).toBe("draft");
+      expect((await issueMade(a.o, made.id)).status).toBe(200);
+      const asIssued = await counting(`/documents/${a.made.id}`, { cookie: a.o.cookie });
+      expect((await json(asIssued.res)).convertedTo.status).toBe("issued");
+      // the status rides in the existing probe: the same D1 calls before converting, as a draft and once issued
+      expect(asDraft.calls).toBe(before.calls);
+      expect(asIssued.calls).toBe(before.calls);
+      await voidInvoice(a.o, made.id);
+      expect(
+        (await one<{ status: string }>("SELECT status FROM documents WHERE id = ?", made.id))?.status,
+      ).toBe("void");
+      for (const r of roles) {
+        const v = await getDoc(await sessionFor(r), a.made.id);
+        expect(v.convertedTo, r).toEqual({
+          kind: "invoice",
+          id: made.id,
+          type: "tax_invoice",
+          status: "issued",
+        });
+        expect(JSON.stringify(v.convertedTo), r).not.toContain("void");
+      }
+    } finally {
+      await resetTax();
+    }
   });
 });
 

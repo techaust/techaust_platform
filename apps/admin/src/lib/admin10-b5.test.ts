@@ -3,10 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorText, HASH_FAILED, HashFailure, hashPassword, NETWORK, RequestError } from "../api.ts";
 import accountPasswordSource from "../routes/account-password.tsx?raw";
 import auditScreen from "../routes/audit.tsx?raw";
+import estimateRead from "../routes/documents/read.tsx?raw";
 import inviteSource from "../routes/invite.tsx?raw";
 import signInSource from "../routes/sign-in.tsx?raw";
+import { allowed } from "./access.ts";
 import { auditCsv, entryActionText, readSummary } from "./audit.ts";
 import { INVITE_LINK_INCOMPLETE } from "./copy-zw.ts";
+import { convertedDraftLine, convertedLine } from "./documents.ts";
 import { inviteLinkRefused, inviteStartFailure } from "./format.ts";
 import { passwordRefusal } from "./password-change.ts";
 import { passwordSignIn } from "./password-sign-in.ts";
@@ -277,5 +280,29 @@ describe("S45: a hashing failure has its own line on sign-in, the invite and You
     expect(passwordRefusal(new TypeError("x"))).toEqual({ field: null, text: NETWORK });
     expect(accountPasswordSource).toContain("hashPassword({ password, salt, params })");
     expect(accountPasswordSource).toContain("const r = passwordRefusal(e);");
+  });
+});
+
+describe('S46: a role that can\'t open invoices reads what the estimate became, without "draft" once issued', () => {
+  it("issued: 07-ZW S46 word for word; a draft or an older answer with no status: S34's draft line", () => {
+    expect(convertedLine("proforma", "issued")).toBe("Converted to a proforma.");
+    expect(convertedLine("tax_invoice", "issued")).toBe("Converted to an invoice.");
+    expect(convertedLine("export_invoice", "issued")).toBe("Converted to an invoice.");
+    expect(convertedLine("proforma", "draft")).toBe("Converted to a proforma draft.");
+    expect(convertedLine("tax_invoice", "draft")).toBe("Converted to an invoice draft.");
+    for (const type of ["proforma", "tax_invoice", null, undefined]) {
+      expect(convertedLine(type, null)).toBe(convertedDraftLine(type));
+      expect(convertedLine(type, undefined)).toBe(convertedDraftLine(type));
+    }
+  });
+
+  it("the line is Sales' (no invoices.read); Owner, Accountant and Staff keep the invoice read's line by number", () => {
+    expect(allowed("sales", "invoices.read")).toBe(false);
+    for (const r of ["owner", "accountant", "staff"] as const)
+      expect(allowed(r, "invoices.read"), r).toBe(true);
+    expect(estimateRead).toContain('const canOpenInvoice = allowed(user.role, "invoices.read");');
+    expect(estimateRead).toMatch(
+      /canOpenInvoice \? \([\s\S]*?convertedToInvoice\(invoiceRead\.number\)[\s\S]*?\) : \([\s\S]*?convertedLine\(converted\.type, converted\.status\)\s*\)/,
+    );
   });
 });
