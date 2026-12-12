@@ -225,8 +225,9 @@ export const RECEIPT_CSS = `
 .doc--receipt .rct-remaining { margin: 4mm 0 0; font-variant-numeric: tabular-nums lining-nums; }
 .doc--receipt .rct-remaining + .rct-remaining { margin-top: 1mm; }
 .doc--receipt .rct-thanks { margin: 6mm 0 0; font-weight: 500; }
-/* the last line, "and n more", the credit and the closing line: one block, so the closing line never stands alone on a page */
-.doc--receipt .rct-close { break-inside: avoid; break-before: avoid; }
+/* the last line, "and n more", the credit, the thanks and the closing line: one block, so the closing line never stands alone on a page. It carries the
+   last invoice line, so it may go over whole; a "keep with the ledger" rule here made Chromium split it instead (receipt-page-2) */
+.doc--receipt .rct-close { break-inside: avoid; }
 /* the closing line: what this page is, and is not; it ends the last page */
 .doc--receipt .rct-notice {
   margin: 6mm 0 0;
