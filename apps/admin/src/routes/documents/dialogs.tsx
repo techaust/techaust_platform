@@ -9,7 +9,7 @@ import type { Currency } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { CARE_COPY, CARE_PENDING, type DurationForm, durationMinutes, TIER_LABELS } from "../../lib/care.ts";
 import { dateError } from "../../lib/date-field.ts";
@@ -68,6 +68,7 @@ export function RequestDialog(props: {
         }}
       >
         <div className="dialog__body">
+          <FormNote />
           <FormField id="apr-reason" label={DOC_COPY.reason} optional>
             {(a) => (
               <textarea
@@ -309,6 +310,7 @@ function CareForm(props: {
       }}
     >
       <div className="dialog__body">
+        <FormNote />
         {care && (
           <p className="confirm-figure confirm-figure--sentence tnum">
             {careSummary(tierName(care.tier), props.client, moneyText(care.priceMinor, props.currency))}

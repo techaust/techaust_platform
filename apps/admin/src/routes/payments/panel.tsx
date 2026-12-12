@@ -19,7 +19,7 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField, FormNote } from "../../components/form.tsx";
 import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
 import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
@@ -1105,6 +1105,7 @@ function ExtendDialog(props: {
         }}
       >
         <div className="dialog__body pay-form">
+          <FormNote />
           <p className="approval-line" data-state="pending">
             <Alert size={16} />
             <span>{PAY_COPY.extendHint}</span>

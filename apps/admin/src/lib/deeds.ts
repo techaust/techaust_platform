@@ -194,7 +194,7 @@ export const DEED_COPY = {
     blankS1: ZJ("Fill in this field."),
     blankS2: ZJ("Fill in this field, or choose None."),
     tooLong: (max: number) => ZJ(`Use at most ${max.toLocaleString("en-IN")} characters.`),
-    allNeeded: "All fields are needed unless marked optional",
+    allNeeded: "All fields are needed unless marked optional.",
   },
   read: {
     heading: ZJ("Read the deed"),

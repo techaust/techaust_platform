@@ -57,6 +57,13 @@ export function FormField(props: {
   );
 }
 
+/** docs/06 §5.4 (owner decision 2026-10-24; admin-10 C20): the one line a form with an optional field says once, at its top, in one form. */
+export const OPTIONAL_NOTE = "All fields are needed unless marked optional.";
+
+export function FormNote() {
+  return <p className="hint form-intro">{OPTIONAL_NOTE}</p>;
+}
+
 export type SummaryError = { id: string; text: string };
 
 /** At the top of a form after a failed submit: links to each invalid field; takes focus so it is read first. */

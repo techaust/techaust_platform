@@ -12,7 +12,7 @@ import { type AuditEntry, api, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Check } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -461,6 +461,7 @@ function CloseForm(props: {
   return (
     <>
       <div className="dialog__body dp-close">
+        <FormNote />
         <p className="dp-close__what">
           <strong>{kindText(r.kind)}</strong>
           <span className="muted">{`, ${subjectOf(r).name}`}</span>

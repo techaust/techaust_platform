@@ -11,7 +11,7 @@ import { type Dispatch, type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type ClientPage, errorText, RequestError } from "../../api.ts";
 import { Fact } from "../../components/display.tsx";
-import { FormField, NumberUnit, Switch, VerifyNote } from "../../components/form.tsx";
+import { FormField, FormNote, NumberUnit, Switch, VerifyNote } from "../../components/form.tsx";
 import { Inbox, Lock, Pencil, User } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -223,6 +223,7 @@ function Details(props: Parameters<typeof Overview>[0] & { canWrite: boolean }) 
       {editing ? (
         <form onSubmit={save} noValidate className="panel-form">
           {failure && <Notice tone="error">{failure}</Notice>}
+          <FormNote />
           <fieldset
             className="radios field-set"
             id="cd-type"
@@ -448,6 +449,7 @@ function Billing(props: Parameters<typeof Overview>[0] & { canFinance: boolean; 
       {editing ? (
         <form onSubmit={save} noValidate className="panel-form">
           {failure && <Notice tone="error">{failure}</Notice>}
+          <FormNote />
           <div className="form-grid tax-grid">
             <TaxFields
               prefix="cb"

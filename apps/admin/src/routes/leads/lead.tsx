@@ -41,7 +41,7 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { EmptyState, PageHeader, Skeleton, StatusPill, When } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import {
   ArrowRight,
   Building,
@@ -486,6 +486,7 @@ function LeadView({
             {canWrite ? (
               <form className="lead-follow" onSubmit={saveFollow} noValidate>
                 {error?.where === "follow" && <Notice tone="error">{error.text}</Notice>}
+                <FormNote />
                 <FormField id="lead-owner" label="Owner">
                   {(a) => (
                     <select
@@ -598,6 +599,7 @@ function LeadView({
             {editing ? (
               <form className="lead-contact" onSubmit={saveContact} noValidate>
                 {error?.where === "contact" && <Notice tone="error">{error.text}</Notice>}
+                <FormNote />
                 <FormField id="lead-name" label="Name" error={contact.name.trim() ? null : "Enter a name."}>
                   {(a) => (
                     <input

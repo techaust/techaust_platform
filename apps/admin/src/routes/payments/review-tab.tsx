@@ -9,7 +9,7 @@ import { paymentsApi, type ReviewItem, type ReviewResolution } from "../../api.t
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, When } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { CheckCircle } from "../../components/icons.tsx";
 import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
@@ -338,6 +338,7 @@ function ResolveDialog(props: { item: ReviewItem; onClose: () => void; onDone: (
         }}
       >
         <div className="dialog__body pay-form">
+          <FormNote />
           <div className="pay-review__item">
             <p>{itemReason(it)}</p>
             <GatewayIds item={it} />

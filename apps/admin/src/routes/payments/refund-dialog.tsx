@@ -16,7 +16,7 @@ import { Link } from "react-router";
 import { type Currency, type PaymentStatus, paymentsApi, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField, FormNote } from "../../components/form.tsx";
 import { Alert, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -403,6 +403,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
       }}
     >
       <div className="dialog__body pay-form rf-form">
+        <FormNote />
         <dl className="inv-facts rf-facts">
           <div>
             <dt>{ZO_UI.paymentReceived}</dt>

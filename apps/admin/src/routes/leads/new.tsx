@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { api, errorText, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { PageHeader } from "../../components/display.tsx";
-import { ErrorSummary, FormField, type SummaryError } from "../../components/form.tsx";
+import { ErrorSummary, FormField, FormNote, type SummaryError } from "../../components/form.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
@@ -114,6 +114,7 @@ function NewLead() {
       <form className="settings-form lead-new" onSubmit={submit} noValidate>
         <ErrorSummary errors={errors} focusKey={submits} />
         {failure && <Notice tone="error">{failure}</Notice>}
+        <FormNote />
         <fieldset className="form-section">
           <legend>Contact</legend>
           <div className="form-grid">
