@@ -126,8 +126,11 @@ export function PasswordSection(props: { name: string; email: string; onChanged:
             spellCheck={false}
             autoCapitalize="none"
             value={form[k]}
-            onChange={(e) => set(k, e.target.value)}
-            onFocus={k === "next" ? preloadStrength : undefined}
+            onChange={(e) => {
+              // admin-10 F4: the new password's dictionaries load on its first keystroke, not on focus
+              if (k === "next" && e.target.value) preloadStrength();
+              set(k, e.target.value);
+            }}
             readOnly={busy}
           />
           {extra?.meter && <StrengthMeter password={form.next} strength={strength} />}

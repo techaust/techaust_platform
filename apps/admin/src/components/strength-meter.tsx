@@ -1,5 +1,5 @@
 // The new-password strength meter (the invite's, M1.5; shared with Your account › Password, S-M2): four segments and the words beside them (colour is
-// never the only signal), re-scored a moment after typing stops once the dictionaries have loaded (they load lazily, on the field's first focus).
+// never the only signal), re-scored a moment after typing stops once the dictionaries have loaded (they load lazily, on the field's first keystroke; admin-10 F4).
 import { useEffect, useState } from "react";
 import {
   MIN_LENGTH,
