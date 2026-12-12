@@ -6,7 +6,9 @@ import { EMAIL_TEMPLATES, type EmailTemplate } from "@techaust/core/email-templa
 import { describe, expect, it } from "vitest";
 import { sampleData } from "../src/fixtures.ts";
 import { renderEmail, vmlButtonWidth, WHY, whyLineFor } from "../src/index.ts";
+import { innerOf } from "../src/templates.ts";
 import { emailClientProblems } from "./client-problems.ts";
+import { cutFirst, decodeEntities, stripMarkup } from "./html-text.ts";
 
 const OPTS = { assetBase: "https://assets.example.test/brand/" };
 const WHO = { name: "Sample Owner", role: "owner" };
@@ -34,19 +36,7 @@ const CLIENT: readonly string[] = [
 
 /** The words of an email's HTML as a reader sees them: no head, hidden preheader, Outlook-only copy or tags; entities read. */
 const shownWords = (html: string): string[] =>
-  html
-    .replace(/<head>[\s\S]*?<\/head>/, "")
-    .replace(/<div data-preheader[^>]*>[\s\S]*?<\/div>/, "")
-    .replace(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<wbr>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+  decodeEntities(stripMarkup(cutFirst(cutFirst(html, "<head", "</head>"), "<div data-preheader", "</div>")))
     .toLowerCase()
     .match(/[\p{L}\p{N}]+/gu) ?? [];
 const textWords = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -134,7 +124,7 @@ describe("every email template (ADM-MAIL-01)", () => {
   it("portal-10 D-C6: the plain text says what the HTML shows, word for word, for every template and variant", () => {
     for (const c of all) {
       const r = renderEmail(c.template, c.data, OPTS);
-      const heading = textWords(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(r.html)?.[1]?.replace(/<[^>]+>/g, "") ?? "");
+      const heading = textWords(stripMarkup(innerOf(r.html, "<h1", "</h1>") ?? "", ""));
       // the HTML's words bar its heading (the subject) are all in the text; the text's words are all in the HTML (07-ZX X32: the text's "link
       // below" is the HTML's "button below")
       const html = shownWords(r.html);

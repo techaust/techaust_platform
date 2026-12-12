@@ -22,11 +22,18 @@ export function longIsoDate(iso: string): string {
   return d ? `${pad2(d.day)} ${MONTHS[d.month - 1]} ${d.year}` : iso;
 }
 
+/** A digit string without its trailing zeros, by an index walk ("2500" is "25"): linear on any input (portal-10 CodeQL: `/0+$/` backtracks on a long run of zeros). */
+export function withoutTrailingZeros(digits: string): string {
+  let end = digits.length;
+  while (end > 0 && digits.charCodeAt(end - 1) === 48) end -= 1;
+  return end === digits.length ? digits : digits.slice(0, end);
+}
+
 /** Milli-units as a decimal text: 1000 is "1", 1500 is "1.5", 250 is "0.25". */
 export function formatQty(qtyMilli: number): string {
   const s = String(Math.abs(qtyMilli)).padStart(4, "0");
   const whole = s.slice(0, -3);
-  const frac = s.slice(-3).replace(/0+$/, "");
+  const frac = withoutTrailingZeros(s.slice(-3));
   return `${qtyMilli < 0 ? "-" : ""}${whole}${frac === "" ? "" : `.${frac}`}`;
 }
 
@@ -34,7 +41,7 @@ export function formatQty(qtyMilli: number): string {
 export function formatMicros(micros: number): string {
   const s = String(micros).padStart(7, "0");
   const whole = s.slice(0, -6);
-  const frac = s.slice(-6).replace(/0+$/, "").padEnd(2, "0");
+  const frac = withoutTrailingZeros(s.slice(-6)).padEnd(2, "0");
   return `${whole}.${frac}`;
 }
 

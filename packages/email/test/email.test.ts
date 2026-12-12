@@ -84,7 +84,7 @@ describe("templates (docs/07 §8)", () => {
       expect(r.text.startsWith("Hi, thanks for getting in touch about Discovery Sprint.")).toBe(true);
       expect(r.html).toContain(">Hi, thanks for getting in touch about Discovery Sprint.</p>");
       expect(r.text).not.toContain(bad);
-      expect(r.html).not.toContain(bad.replace("&", "&amp;"));
+      expect(r.html).not.toContain(escapeHtml(bad));
     }
     // ordinary names, Indic names and names up to 40 characters are kept
     for (const ok of ["Asha", "Ánh", "অনন্যা", "O'Brien", "Mary-Jane", "J.", "A".repeat(40), "ক".repeat(40)])

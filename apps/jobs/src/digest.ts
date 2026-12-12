@@ -14,6 +14,7 @@ import { digestFiguresOf, digestStatements, digestWindowOf } from "@techaust/db/
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
 import { unsubscribeToken, unsubscribeUrl } from "./unsubscribe.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** The owners the digest goes to: active, role owner, the switch on or no row yet (the default is on). At most 20 (a handful in practice). */
 export const DIGEST_OWNERS_SQL = `SELECT u.id, u.email FROM staff_users u
@@ -50,7 +51,7 @@ export async function processDigest(env: DigestEnv, body: unknown, now = Date.no
   const data = digestDataOf(digestFiguresOf(figures), {
     label: monday ? formatDate(monday) : m.weekStart,
   });
-  const admin = env.ADMIN_URL.replace(/\/+$/, "");
+  const admin = withoutTrailingSlashes(env.ADMIN_URL);
   const secret =
     typeof env.UNSUBSCRIBE_KEY === "string" && env.UNSUBSCRIBE_KEY !== "" ? env.UNSUBSCRIBE_KEY : null;
   // Without the key the email still goes, with the footer's switch-off link but no one-click header (logged; the config guard requires the key on staging).

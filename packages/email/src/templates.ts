@@ -157,21 +157,82 @@ export function keepTogether(html: string): string {
 
 /** Non-breaking spaces inside the dates, times and "{number} v{n}" of a piece of HTML (only the text between tags: never inside a tag or an attribute). */
 function spaces(html: string): string {
-  return html.replace(
-    />([^<]+)</g,
-    (_m, t: string) =>
-      `>${t
-        .replace(DATE_RE, "$1&nbsp;$2&nbsp;$3")
-        .replace(/\b(\d{1,2}:\d{2}) (IST|UTC)\b/g, "$1&nbsp;$2")
-        .replace(/(\S) (v\d+)\b/g, "$1&nbsp;$2")}<`,
-  );
+  // One linear walk (portal-10 CodeQL): each run of text from a ">" to the next "<" (at least one character), as the earlier `/>([^<]+)</g` matched it,
+  // without its backtracking on a long run of ">" with no "<" after it.
+  let out = "";
+  let from = 0;
+  let at = 0;
+  for (;;) {
+    const gt = html.indexOf(">", at);
+    if (gt === -1) break;
+    const lt = html.indexOf("<", gt + 1);
+    if (lt === -1) break; // no "<" after this ">", so none after any later ">" either
+    if (lt === gt + 1) {
+      at = gt + 1;
+      continue;
+    }
+    out += html.slice(from, gt + 1) + spaceText(html.slice(gt + 1, lt));
+    from = lt;
+    at = lt + 1;
+  }
+  return out + html.slice(from);
+}
+
+const spaceText = (t: string): string =>
+  t
+    .replace(DATE_RE, "$1&nbsp;$2&nbsp;$3")
+    .replace(/\b(\d{1,2}:\d{2}) (IST|UTC)\b/g, "$1&nbsp;$2")
+    .replace(/(\S) (v\d+)\b/g, "$1&nbsp;$2");
+
+/**
+ * The inner HTML of the first element that opens with `open` (its attributes run to the first ">") and closes with `close`, found by `indexOf` (portal-10 CodeQL:
+ * linear on any input). The same text as `/<open[^>]*>([\s\S]*?)<close>/.exec(html)?.[1]`: a later opening can't match where the first fails, since its ">" and
+ * the close after it would come later still.
+ */
+export function innerOf(html: string, open: string, close: string): string | undefined {
+  const start = html.indexOf(open);
+  if (start === -1) return undefined;
+  const gt = html.indexOf(">", start + open.length);
+  if (gt === -1) return undefined;
+  const end = html.indexOf(close, gt + 1);
+  return end === -1 ? undefined : html.slice(gt + 1, end);
+}
+
+/**
+ * The text of a piece of our own HTML: every tag ("<" up to the next ">", at least one character between) taken out in one linear pass (portal-10 CodeQL),
+ * as `/<[^>]+>/g` did. A "<" left over (one with no ">" after it, or "<>") is escaped, so the result never carries a tag into the HTML it is put back in;
+ * our own HTML escapes every "<" of its text already, so for it the result is unchanged.
+ */
+export function textOfHtml(html: string): string {
+  let out = "";
+  let at = 0;
+  while (at < html.length) {
+    const lt = html.indexOf("<", at);
+    if (lt === -1) {
+      out += html.slice(at);
+      break;
+    }
+    out += html.slice(at, lt);
+    const gt = html.indexOf(">", lt + 1);
+    if (gt === -1) {
+      // no ">" after this "<", so none after any later "<" either: the rest is text
+      out += html.slice(lt).replaceAll("<", "&lt;");
+      break;
+    }
+    if (gt === lt + 1) {
+      out += "&lt;";
+      at = lt + 1;
+      continue;
+    }
+    at = gt + 1;
+  }
+  return out;
 }
 
 /** The inbox preview (portal-10 D-C5): the first paragraph's text (else the heading's), hidden, then padding so the client shows nothing after it. */
 export function preheaderOf(inner: string): string {
-  const first = /<p class="tx"[^>]*>([\s\S]*?)<\/p>/.exec(inner) ?? /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(inner);
-  return (first?.[1] ?? "")
-    .replace(/<[^>]+>/g, "")
+  const first = innerOf(inner, '<p class="tx"', "</p>") ?? innerOf(inner, "<h1", "</h1>");
+  return textOfHtml(first ?? "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -533,7 +594,7 @@ export function finishText(body: string, why?: string, footer: readonly string[]
   const lines = why ? [why, ...footer.filter((l) => l !== why)] : [...footer];
   const urlOwnLine = (t: string) => t.replace(/^(.*\S):[ ](https?:\/\/\S+)$/gm, "$1:\n$2");
   const foot = urlOwnLine(lines.join("\n"));
-  return `${urlOwnLine(body.replace(/\s+$/, ""))}\n\n${TEXT_SEPARATOR}\n${foot ? `${foot}\n` : ""}${FOOTER}\n`;
+  return `${urlOwnLine(body.trimEnd())}\n\n${TEXT_SEPARATOR}\n${foot ? `${foot}\n` : ""}${FOOTER}\n`;
 }
 
 /**
@@ -784,14 +845,30 @@ export function withTestNotice(r: Rendered, templateName: string): Rendered {
   const line = `This is a test of the ${templateName} email, sent from Settings to you only. It uses sample data, so the names, numbers and links below are not real.`;
   const notice = bodyP(`<strong style="font-weight:600;">${e(line)}</strong>`);
   // the inbox preview says it's a test too: the preheader takes the line
-  const withPreview = r.html.replace(
-    /(<div data-preheader[^>]*>)[\s\S]*?(&zwnj;)/,
-    (_m, open: string, pad: string) => `${open}${e(line)}${pad}`,
-  );
+  // found by `indexOf` (portal-10 CodeQL: linear on any input), as `/(<div data-preheader[^>]*>)[\s\S]*?(&zwnj;)/` and `/<body[^>]*>/` found them
+  const withPreview = replaceInner(r.html, "<div data-preheader", "&zwnj;", e(line));
   const at = withPreview.indexOf("</h1>");
   const html =
     at === -1
-      ? withPreview.replace(/<body[^>]*>/, (m) => `${m}${notice}`)
+      ? insertAfterOpen(withPreview, "<body", notice)
       : `${withPreview.slice(0, at + 5)}${notice}${withPreview.slice(at + 5)}`;
   return { subject, html, text: `${line}\n\n${r.text}` };
+}
+
+/** `html` with the text between the first `open` tag's ">" and the next `until` replaced by `text` (`until` kept); unchanged when either isn't found. */
+export function replaceInner(html: string, open: string, until: string, text: string): string {
+  const start = html.indexOf(open);
+  if (start === -1) return html;
+  const gt = html.indexOf(">", start + open.length);
+  if (gt === -1) return html;
+  const end = html.indexOf(until, gt + 1);
+  return end === -1 ? html : `${html.slice(0, gt + 1)}${text}${html.slice(end)}`;
+}
+
+/** `html` with `text` put straight after the first `open` tag (after its ">"); unchanged when there is none. */
+export function insertAfterOpen(html: string, open: string, text: string): string {
+  const start = html.indexOf(open);
+  if (start === -1) return html;
+  const gt = html.indexOf(">", start + open.length);
+  return gt === -1 ? html : `${html.slice(0, gt + 1)}${text}${html.slice(gt + 1)}`;
 }

@@ -20,6 +20,7 @@ import {
 import { firstNameOf } from "@techaust/core/offers";
 import { primeSesSigning } from "@techaust/email";
 import { logEvent } from "./log.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 export type StaffAlertResult = "queued" | "none" | "missing" | "ignored" | "invalid";
 
@@ -155,7 +156,7 @@ export async function processStaffAlert(env: Env, body: unknown): Promise<StaffA
           ...who(owner),
           member_name: member.name,
           time,
-          admin_url: `${env.ADMIN_URL.replace(/\/+$/, "")}/settings/users`,
+          admin_url: `${withoutTrailingSlashes(env.ADMIN_URL)}/settings/users`,
         },
         entity,
       );

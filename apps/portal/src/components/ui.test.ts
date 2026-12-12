@@ -7,7 +7,23 @@ import { ZX_COPY } from "../copy-zx.ts";
 import { WithMailLink } from "./ui.tsx";
 
 const html = (text: string) => renderToStaticMarkup(createElement(WithMailLink, { text }));
-const words = (markup: string) => markup.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'");
+/** The markup's text: every tag taken out in one linear pass (portal-10 CodeQL: no tag can be left half-removed; an unclosed one ends the text), then the apostrophe read. */
+const words = (markup: string) => {
+  let out = "";
+  let at = 0;
+  while (at < markup.length) {
+    const lt = markup.indexOf("<", at);
+    if (lt === -1) {
+      out += markup.slice(at);
+      break;
+    }
+    out += markup.slice(at, lt);
+    const gt = markup.indexOf(">", lt + 1);
+    if (gt === -1) break;
+    at = gt + 1;
+  }
+  return out.replaceAll("&#x27;", "'");
+};
 
 describe("WithMailLink [07-ZX X20]", () => {
   for (const line of [INV.linkEnded, ZX_COPY.linkEndedBody, ZX_COPY.offerLinkEndedBody]) {
