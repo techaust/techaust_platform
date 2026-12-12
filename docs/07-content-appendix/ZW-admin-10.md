@@ -113,6 +113,9 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Read-back under the amount: the amount as the admin writes money (for example "₹9,87,65,432.10").
   - Review line in the dialog before the final button: "You're refunding {amount} by {way}. Check the amount before you go on." The existing buttons stay.
 - Recommendation: approve S6's correction and S30–S41 as written; S19–S28 (S-M2, above) are in this batch too.
+- **S24, revision** (batch 5, drafted 2026-12-12): the server compares the new password with the current one only (older passwords aren't kept), so the approved line overstates it.
+  - Approved: "Choose a password you haven't used here before." · Proposed: "Choose a password that's different from your current one."
+  - Recommendation: approve the revision.
 - **S42** (S-M2, batch 5, drafted 2026-12-12) The audit log's line for a staff password change.
   - Proposed: "{name} changed their password"
   - Recommendation: approve.
