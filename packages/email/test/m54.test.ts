@@ -80,11 +80,12 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.html).toContain('<strong style="font-weight:600;white-space:nowrap;">₹23,600.00</strong>');
   });
 
-  it("link only: the other closing sentence (07-ZX X32: 'link' in the plain text, 'button' in the HTML)", () => {
+  it("link only: the other closing sentence (07-U; 07-ZX X32's 'link' is approved for the reminders' plain text only)", () => {
     const r = renderEmail("invoice.sent", { ...doc, attached: "" }, opts);
     expect(r.text).toContain(
-      `${M}You can view and download it with the link below or in your client portal.`,
+      `${M}You can view and download it with the button below or in your client portal.`,
     );
+    expect(r.text).not.toContain("with the link below");
     expect(r.html).toContain("You can view and download it with the button below or in your client portal.");
     expect(r.text).not.toContain("attached as a PDF");
   });

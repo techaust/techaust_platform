@@ -55,10 +55,13 @@ export function closingSentence(kind: DocumentKind, attached: boolean): string {
 /** 07-ZX X32 (approved 2026-12-12): the link-only sentence of the plain text, which has a link where the HTML has a button. */
 export const LINK_ONLY_TEXT = "You can view and download it with the link below or in your client portal.";
 
-/** The closing sentence as a paragraph: the link-only one says "link" in the plain text and "button" in the HTML (X32). */
-function closingPara(kind: DocumentKind, attached: boolean): Para {
+/** The closing sentence as a paragraph. 07-ZX X32 is approved for the reminders' plain text only ("link" where the HTML has "button"); a sent
+ * document keeps the approved 07-U words in both parts until the owner extends X32 (run file, Follow-ups). */
+function closingPara(kind: DocumentKind, attached: boolean, linkInText = false): Para {
   const html = esc(closingSentence(kind, attached));
-  return attached ? { text: closingSentence(kind, true), html } : { text: LINK_ONLY_TEXT, html };
+  return !attached && linkInText
+    ? { text: LINK_ONLY_TEXT, html }
+    : { text: closingSentence(kind, attached), html };
 }
 
 /** A formatted amount that is zero ("₹0.00", "$0.00"): read from the string as the jobs Worker formatted it, never worked out. */
@@ -282,7 +285,7 @@ export function reminderSent(d: ReminderEmailData, opts: LayoutOptions): Rendere
   // An invoice's five subjects are 07 §8's (approved); the payment-request and debit-note variants are 07-U's only, so they carry the mark.
   return securityEmail(headerValue(subject), opts, {
     // 07-U §2: the body ends with the link-only closing sentence ("…with the button below…"); then the button; then 07 §8's "already paid" line.
-    before: [...body.map((pieces) => line(pieces)), closingPara(kind, false)],
+    before: [...body.map((pieces) => line(pieces)), closingPara(kind, false, true)],
     action: { label: DOCUMENT_WORDS[kind].button, url: d.url },
     // 07 §8 (approved): no mark.
     after: [line(["If you've already paid, thank you, and please ignore this."])],
