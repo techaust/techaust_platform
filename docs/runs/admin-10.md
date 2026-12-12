@@ -823,6 +823,8 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 | 2026-12-12 | Each admin screen sets its own page title, "{screen} · TecHaust Admin" (L1, WCAG 2.4.2) | Lead | `apps/admin/src` shell |
 | 2026-12-12 | S-M2 design: a new browser-made salt with `DEFAULT_PARAMS`; `/auth/me` returns the signed-in member's `pw_salt` and `pw_params`; a wrong current password counts toward the sign-in lockout; this session is kept and the member's other sessions end; no Turnstile; the password rules stay in the browser (server sees only a client hash), recorded as a docs/08 §3.6 deviation | Lead (analyst's draft) | `apps/admin/worker/auth.ts`, `apps/admin/src/routes/account.tsx` |
 | 2026-12-12 | The admin's sign-out ends the session only on 200 (or a 401: already ended); a 429 can come only from the zone's edge rule, which revokes nothing, so the screen says sign-out didn't finish (07-ZW S2) | Lead (analyst's early check) | `apps/admin/src/api.ts` |
+| 2026-12-12 | S-M2 reads the member's salt and parameters from its own `GET /api/v1/auth/password` (signed-in, `account.own`), not from the hot `/auth/me` | Lead (builder's proposal) | `apps/admin/worker/password-change.ts` |
+| 2026-12-12 | NFR-3 for admin counts what a route loads on its first render (its lazy parts included), not only its static imports; every route and view stays under 250,000 bytes gzipped | Lead | `apps/admin/src`, [admin-10](runs/admin-10.md) |
 | 2026-12-12 | Fix order for stream A: the builder takes the code read's logic and state findings and the security stream's admin items (Tier A first, analyst early check), then the designer takes the visual and accessibility findings with the live sweep's | Lead | [admin-10](runs/admin-10.md) |
 
 ## Proposed CLAUDE.md text
@@ -836,16 +838,18 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 - **Q1 (code stream):** the hand-written IST "today" sites listed under "Audit" move to core `istIsoDay` once it is on `main`.
 - **Optional (core schema, PC):** the refund id shape check of S-L1 also in `packages/core/src/schemas/payments.ts:179` (`text(255)` today).
 - **Cloud dev tooling (M1, low; `scripts/dev-ports.mjs:134`):** in a cloud session the jobs dev server and the admin Vite plugin use different dev-registry folders, so `scripts/pay-simulate.mjs` answers `{"ok":true}` but nothing is paid unless jobs starts with `WRANGLER_REGISTRY_PATH`/`MINIFLARE_REGISTRY_PATH` at `~/.config/cloudflare/dev-registry/v5`. Shared tooling used by every stream: for the PC.
+- **Core (PC):** `core/form-labels` and `core/settings` pull classic zod into the admin SPA's chunks; a zod/mini or a split there would shrink every route that uses them.
+- **Not verified for S-M2:** a cold-CPU reading of `/auth/password` on staging (no hosted access here).
 - **Commit 810c473** on `fix/admin-10-b1` cites ADM-PAY-09 (Receipts) but is a refunds fix (ADM-PAY-08); the squash message carries the right ID.
 
 ## Worker bytes
 
 | Worker | main e4902fc6 (2026-12-12) | branch tip | ceiling |
 |---|---|---|---|
-| admin front | 123,612 bytes, startup 30.5 ms | | 150,000 |
-| admin API | 573,964 bytes, startup 74.3 ms | | 800,000 |
-| admin finance | 440,538 bytes, startup 70.7 ms | | 800,000 (plan line 500,000) |
-| admin invoices | 581,356 bytes, startup 90.3 ms | | 800,000 (plan line 650,000) |
+| admin front | 123,612 bytes, startup 30.5 ms | 126,682 (+3,070), 31.4 ms (b1–b3, 61d6367) | 150,000 |
+| admin API | 573,964 bytes, startup 74.3 ms | 574,152 (+188), 92.7 ms | 800,000 |
+| admin finance | 440,538 bytes, startup 70.7 ms | 441,236 (+698), 66.6 ms | 800,000 (plan line 500,000) |
+| admin invoices | 581,356 bytes, startup 90.3 ms | 582,508 (+1,152), 95.1 ms | 800,000 (plan line 650,000) |
 
 Measured in the cloud session: `pnpm --filter @techaust/admin build` (vite build), then `check-spa-headers` and `worker-budget.mjs` per Worker. Locally the plain build copies each Worker's `.dev.vars` into `dist/` and `check-spa-headers` refuses it (as designed); the copies were deleted from `dist/` before the budget run. The SPA's largest lazy chunks are the password-strength dictionaries (1.2 MB and 428 KB, loaded only by the password screens).
 
@@ -1021,6 +1025,18 @@ Startup is the fastest of 7 under machine load; differences on near-equal bytes 
 5. Core follow-up (packages/* is off-limits here): `@techaust/core/form-labels` and `core/settings` pull classic zod into SPA chunks.
 6. Commit 810c473 cites ADM-PAY-09 where ADM-PAY-08 was meant (pushed; not rewritten).
 7. The search key label width (`.gsearch__key`) is the designer's; S34, S37 and S38 weren't needed (no convert or reconciliation words touched).
+
+### Lead's triage of builder b1 (Tier B), b2 and b3 (2026-12-12)
+Merged `fix/admin-10-b1` (61d6367) into `design/admin-10` (e0ad3ee); the lead re-runs the admin typecheck and the full admin suite on the tip (results below when they finish). Answers to the builder's questions:
+1. The `auth.password_change` audit label: 07-ZW S42 "{name} changed their password" (drafted; goes in the last batch); "[Placeholder]" until approved.
+2. S-M2 keeps `GET /auth/password` for the salt and parameters (not `/auth/me`): `/auth/me` is a hot route with start-up fixtures, and a separate read keeps the member's salt off every page load. Lead decision.
+3. The invoice and proforma read views with the parts they load on first render (261,466 and 269,665 gzipped) are over NFR-3 in practice even though the static-import gate passes: they stay in this stream (builder step b4: split `lib/documents.ts` and the panel's gateway parts), not a separate task.
+4. D18's ExportRunner merge joins b4; the IST dates wait for Q1 (follow-up).
+5. Core pulls classic zod into SPA chunks (`core/form-labels`, `core/settings`): a follow-up for the PC.
+6. 810c473's PRD ID: the squash message carries ADM-PAY-08 (follow-up line already there).
+7. `.gsearch__key` width: designer d1.
+
+**Next, after the 21:40 IST reset (one agent at a time while usage is high):** the analyst's early check of b2 (S-M2, Tier A) and a look at b3's lazy boundaries → builder b4 (fixes from the check, the NFR-3 leftovers, D18's ExportRunner) → designer d1 → reviewer (code + visual) → fixes → re-check.
 
 ## Handover
 

@@ -113,6 +113,9 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Read-back under the amount: the amount as the admin writes money (for example "₹9,87,65,432.10").
   - Review line in the dialog before the final button: "You're refunding {amount} by {way}. Check the amount before you go on." The existing buttons stay.
 - Recommendation: approve S6's correction and S30–S41 as written; S19–S28 (S-M2, above) are in this batch too.
+- **S42** (S-M2, batch 5, drafted 2026-12-12) The audit log's line for a staff password change.
+  - Proposed: "{name} changed their password"
+  - Recommendation: approve.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
