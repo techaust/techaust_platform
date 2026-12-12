@@ -3,7 +3,6 @@
 // "[Placeholder] " mark (the copy-zl.ts pattern), and `APPROVED_07ZM` turns true when the lead approves the placed page. S16, S17 and S19 are the finance
 // Worker's (apps/admin/worker/gateway/reasons.ts and messages.ts); S19 is the builder's draft for the lead. Pure, so the words are tested without a browser.
 
-import { CARD_FLOOR_ABOVE_MAXIMUM, CARD_MAXIMUM_BELOW_MINIMUM } from "@techaust/core/settings";
 import { copyGate } from "./copy-gate.ts";
 
 export const APPROVED_07ZM = true;
@@ -40,13 +39,6 @@ export const CARD_ZM = {
   maximumHint: ZM(
     "RBI limits a payment aggregator's export payment to ₹25 lakh per transaction. We keep card payments under it too: keep this below ₹25 lakh at today's rate.",
   ),
-  /**
-   * Review finding 2 (lead under delegation, 2026-11-02; 07-ZM "Review changes"): the floor above the maximum, on the floor field. Such a pair left Pay by card
-   * on a document the finance Worker always refuses; the settings API refuses it too, with the same words (one copy, in core).
-   */
-  floorAboveMaximum: ZM(CARD_FLOOR_ABOVE_MAXIMUM),
-  /** Re-check finding 2: the maximum under the gateway minimum, on the maximum's field (the settings API refuses it too, with these words). */
-  maximumBelowMinimum: ZM(CARD_MAXIMUM_BELOW_MINIMUM),
 } as const;
 
 /**

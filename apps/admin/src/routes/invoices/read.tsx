@@ -14,6 +14,7 @@ import { Link } from "react-router";
 import { paymentsApi } from "../../api.ts";
 import { PageHeader } from "../../components/display.tsx";
 import { Archive, Ban, Download, FolderKanban, Lock } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -52,7 +53,6 @@ import { LinesTable, TaxPreview } from "../documents/money.tsx";
 import { PdfPanel, type PdfSource, type PdfWords, useMailAfterPdf } from "../documents/pdf-panel.tsx";
 import { PaymentsPanel } from "../payments/panel.tsx";
 import { VoidDialog, WithdrawDialog } from "./dialogs.tsx";
-import { NoteDialog } from "./note-dialog.tsx";
 import {
   AgainstInvoice,
   ImsPanel,
@@ -79,6 +79,9 @@ import {
   ProformaPayments,
   ServiceDateSetOnce,
 } from "./types-parts.tsx";
+
+// admin-10 b3 (NFR-3): the note dialog loads when it is first opened
+const NoteDialog = lazyNamed(() => import("./note-dialog.tsx"), "NoteDialog");
 
 /** M6.1: the documents a payment goes on (core `PAYABLE_TYPES`). */
 const PAYABLE: readonly string[] = PAYABLE_TYPES;
@@ -518,14 +521,16 @@ export function InvoiceRead({ view, reload, role }: { view: InvoiceView; reload:
         />
       )}
       {noting && (
-        <NoteDialog
-          open
-          kind={noting}
-          parent={v}
-          draftId={noting === "credit" ? (v.notes?.drafts.credit ?? null) : (v.notes?.drafts.debit ?? null)}
-          onClose={() => setNoting(null)}
-          onDone={reload}
-        />
+        <LazyPart fallback={null}>
+          <NoteDialog
+            open
+            kind={noting}
+            parent={v}
+            draftId={noting === "credit" ? (v.notes?.drafts.credit ?? null) : (v.notes?.drafts.debit ?? null)}
+            onClose={() => setNoting(null)}
+            onDone={reload}
+          />
+        </LazyPart>
       )}
       {v.number && (
         <VoidDialog

@@ -21,6 +21,7 @@ import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { FormField } from "../../components/form.tsx";
 import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
@@ -72,11 +73,13 @@ import {
   useDocReview,
 } from "./gateway-parts.tsx";
 import { day, EarlierMonthWarning, FilePick, PaymentPill, useCodeSlot, useDialogState } from "./parts.tsx";
-import { ProofDialog } from "./proof-form.tsx";
-import { RecordPaymentDialog } from "./record-dialog.tsx";
 import { ReductionDialog, Reductions } from "./reductions.tsx";
-import { RefundDialog } from "./refund-dialog.tsx";
 import { PaCbNotice, Ra41Notice, ReceiptCell, RefundRows } from "./refund-parts.tsx";
+
+// admin-10 b3 (NFR-3): the panel's big dialogs load when they are first opened
+const ProofDialog = lazyNamed(() => import("./proof-form.tsx"), "ProofDialog");
+const RecordPaymentDialog = lazyNamed(() => import("./record-dialog.tsx"), "RecordPaymentDialog");
+const RefundDialog = lazyNamed(() => import("./refund-dialog.tsx"), "RefundDialog");
 
 type Panel = InvoicePaymentsPanel & PanelM65;
 type Dialog =
@@ -372,21 +375,23 @@ function LedgerPanel(props: {
         />
       )}
       {dialog === "refund" && (
-        <RefundDialog
-          mode="refund"
-          payments={refundable}
-          document={{
-            id: v.id,
-            number: v.number,
-            type: v.type,
-            updatedAt: p.updatedAt,
-            excessMinor: p.excessMinor,
-          }}
-          clientOverseas={v.client.gstStatus === "overseas"}
-          onCreditNote={props.onCreditNote}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <RefundDialog
+            mode="refund"
+            payments={refundable}
+            document={{
+              id: v.id,
+              number: v.number,
+              type: v.type,
+              updatedAt: p.updatedAt,
+              excessMinor: p.excessMinor,
+            }}
+            clientOverseas={v.client.gstStatus === "overseas"}
+            onCreditNote={props.onCreditNote}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog === "reduce" && (
         <ReductionDialog
@@ -401,18 +406,20 @@ function LedgerPanel(props: {
       )}
 
       {(dialog === "record" || dialog === "tds") && (
-        <RecordPaymentDialog
-          open
-          kind={dialog === "tds" ? "tds" : "payment"}
-          role={role}
-          client={client}
-          from={from}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setDialog(null);
-            props.onChanged();
-          }}
-        />
+        <LazyPart fallback={null}>
+          <RecordPaymentDialog
+            open
+            kind={dialog === "tds" ? "tds" : "payment"}
+            role={role}
+            client={client}
+            from={from}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setDialog(null);
+              props.onChanged();
+            }}
+          />
+        </LazyPart>
       )}
       {dialog === "credit" && (
         <CreditDialog
@@ -450,15 +457,17 @@ function LedgerPanel(props: {
         />
       )}
       {dialog && typeof dialog === "object" && "proof" in dialog && (
-        <ProofDialog
-          payment={{
-            id: dialog.proof,
-            currency: p.currency,
-            provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
-          }}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <ProofDialog
+            payment={{
+              id: dialog.proof,
+              currency: p.currency,
+              provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
+            }}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog && typeof dialog === "object" && "certificate" in dialog && (
         <CertificateDialog

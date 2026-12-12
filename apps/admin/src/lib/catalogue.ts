@@ -36,26 +36,14 @@ import { bpToPercent, moneyFrom, moneyInput, percentToBp } from "./settings-form
 
 // ---- labels (07-L) -------------------------------------------------------------------------------------------------------------
 
+// admin-10 b3: the category, unit and trigger words live in lib/catalogue-labels.ts (the documents and invoices screens name them without loading this
+// module, its zod and the core catalogue); re-exported here.
+import { CATEGORY_LABELS, LINE_HINTS, TRIGGER_LABELS, UNIT_LABELS } from "./catalogue-labels.ts";
+
+export { CATEGORY_LABELS, TRIGGER_LABELS, UNIT_LABELS };
+
 export const CATEGORIES: readonly CatalogueCategory[] = CATALOGUE_CATEGORIES;
 export const UNITS: readonly CatalogueUnit[] = CATALOGUE_UNITS;
-
-export const CATEGORY_LABELS: Record<CatalogueCategory, string> = {
-  advise: "Advise",
-  build: "Build",
-  automate: "Automate",
-  connect: "Connect",
-  run: "Run",
-};
-
-export const UNIT_LABELS: Record<CatalogueUnit, string> = {
-  fixed: "Fixed price",
-  milestone: "Per milestone",
-  month: "Per month",
-  hour: "Per hour",
-  workflow: "Per workflow",
-  connector: "Per connector",
-  document: "Per document",
-};
 
 export const STATUS_LABELS = {
   active: "Active",
@@ -66,12 +54,6 @@ export const STATUS_LABELS = {
 
 /** When a step is paid: the words of core's `scheduleText` (the website's own sentence), as a choice. */
 export const TRIGGERS: readonly ScheduleTrigger[] = SCHEDULE_TRIGGERS;
-export const TRIGGER_LABELS: Record<ScheduleTrigger, string> = {
-  on_accept: "On acceptance",
-  milestone: "At a milestone",
-  delivery: "On delivery",
-  monthly: "Monthly in advance",
-};
 
 /** Template kinds, as 07-L names them ("proposals and estimates … plus the care plan and terms blocks"). */
 export const KIND_LABELS: Record<TemplateKind, string> = {
@@ -87,8 +69,8 @@ export const COPY = {
   listIntro:
     "Your services, their prices and what each one includes. Proposals and estimates start from these, and the website shows the ones marked for it.",
   nothingMatches: "Try fewer filters, or search for the start of a service code or name.",
-  sacHint: "The six-digit service code printed on invoices.",
-  gstHint: "Leave empty to use the rate in Settings › Tax.",
+  sacHint: LINE_HINTS.sacHint,
+  gstHint: LINE_HINTS.gstHint,
   fromHint: "The starting price shown on the website. Leave a currency empty if you don't offer it there.",
   linesHint:
     "The lines a proposal starts with when this service is chosen. Each needs a different description.",

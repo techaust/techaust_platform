@@ -6,6 +6,7 @@ import { csvCell } from "@techaust/core/csv-cell";
 import { isCurrency } from "@techaust/core/money";
 import { ROLE_LABELS } from "@techaust/core/permissions";
 import type { AuditEntry } from "../api.ts";
+import { PLACEHOLDER_MARK } from "./copy-gate.ts";
 import { Y } from "./copy-y.ts";
 import { WITHDRAW_COPY } from "./copy-zf.ts";
 import { PAY_AUDIT, PAYMENT_STATUS_LABELS } from "./copy-zh.ts";
@@ -26,6 +27,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "auth.session_revoke": "signed out a session",
   "auth.session_revoke_all": "signed out everywhere",
   "auth.recovery_regenerate": "made new recovery codes",
+  // S-M2: the audit log's words for a password change are not in 07-ZW yet (asked in the builder report), so they carry the mark until approved
+  "auth.password_change": `${PLACEHOLDER_MARK} changed their password`,
   "alert.new_device": "signed in on a new device",
   "alert.2fa_change": "changed two-step sign-in",
   "alert.lockout": "was locked out after wrong codes",
