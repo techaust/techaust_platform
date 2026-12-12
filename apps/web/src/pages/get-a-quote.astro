@@ -18,6 +18,7 @@ import FormEnd from "../components/form/FormEnd.astro";
 import SpamGuard from "../components/form/SpamGuard.astro";
 import Icon from "../components/Icon.astro";
 import PageHero from "../components/PageHero.astro";
+import { site } from "../config/site";
 import { formUi, noJsNote, quotePage as q } from "../content/forms";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { budgetBands, callWindows, countries, serviceGroups } from "../lib/forms";
@@ -61,6 +62,8 @@ const countryOptions = [
         data-form="quote"
         data-step="1"
         data-msg-generic={formUi.generic}
+        data-msg-network={formUi.network}
+        data-msg-email={site.email}
         data-msg-rate={formUi.rateLimited}
         data-msg-nojs={noJsNote}
         data-msg-step={formUi.stepOf}

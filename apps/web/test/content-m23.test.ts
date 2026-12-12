@@ -271,15 +271,11 @@ describe("RSS description and meta descriptions (07-F, owner-approved)", () => {
   it("uses the /blog description for the RSS channel", () => {
     expect(buildRss([])).toContain(`<description>${blogPage.meta.description}</description>`);
     expect(blogPage.meta.description).toBe(
-      "Practical notes on custom software, AI document automation, workflow automation and connecting business systems, from the TecHaust team.",
+      "Practical notes on custom software, AI document automation, workflow automation and connecting business systems, from TecHaust.",
     );
-  });
-
-  it("gives /blog its 07-ZA item 17 description while no post is published, within 155 characters", () => {
-    expect(blogPage.metaEmptyDescription).toBe(
-      "Notes on custom software, AI document automation, workflow automation and connecting business systems, from the TecHaust team. First posts are on the way.",
-    );
-    expect(blogPage.metaEmptyDescription.length).toBeLessThanOrEqual(155);
+    expect(blogPage.meta.description.length).toBeLessThanOrEqual(155);
+    // The empty-blog description is gone: /blog is noindex, without a description, until the first post (owner, 2026-12-12).
+    expect(blogPage).not.toHaveProperty("metaEmptyDescription");
   });
 
   it("gives every legal page a description of at most 155 characters, word for word from 07-F", () => {
@@ -303,7 +299,18 @@ describe("RSS description and meta descriptions (07-F, owner-approved)", () => {
     expect(c.checkMetaDescription("a.html", page("")).join()).toMatch(/no meta description/);
     expect(c.checkMetaDescription("a.html", page("x".repeat(156))).join()).toMatch(/156 characters/);
     expect(c.checkMetaDescription("a.html", page("x".repeat(155)))).toEqual([]);
-    expect(c.checkMetaDescription("404.html", "<head></head>")).toEqual([]);
+    // A noindex page (404, /thanks, the empty blog) has none, and fails with one (owner, 2026-12-12; W-17).
+    const noindex = '<head><meta name="robots" content="noindex, nofollow"></head>';
+    expect(c.checkMetaDescription("404.html", noindex)).toEqual([]);
+    expect(
+      c
+        .checkMetaDescription(
+          "blog.html",
+          noindex.replace("</head>", '<meta name="description" content="x"></head>'),
+        )
+        .join(),
+    ).toMatch(/noindex page carries no meta description/);
+    expect(c.checkMetaDescription("404.html", "<head></head>").join()).toMatch(/no meta description/);
   });
 
   it("reports a legal page that is missing from the build", () => {

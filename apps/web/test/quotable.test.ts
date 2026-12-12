@@ -14,6 +14,7 @@ import { isServiceOnSite } from "../src/lib/prices";
 import { quotableFile, quotableFor, writeQuotable } from "../src/lib/quotable-build";
 import { isQuotableService } from "../src/lib/service-visibility";
 import { quotableCodes } from "../src/lib/visibility";
+import { built } from "./built";
 
 const webDir = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "ta-quotable-"));
@@ -87,7 +88,7 @@ describe("the build-time file", () => {
 // Needs apps/web/dist (`pnpm --filter @techaust/web build`): the built quote page offers only quotable services, from the source the
 // build used (the published snapshot when apps/web/catalogue-snapshot.json is there, else the seed).
 const quotePage = join(webDir, "dist", "get-a-quote.html");
-describe.skipIf(!existsSync(quotePage))("the built site", () => {
+describe.skipIf(!built(quotePage))("the built site", () => {
   it("every service the built quote page offers is in the list of the build's own source", () => {
     const html = readFileSync(quotePage, "utf8");
     const offered = [...html.matchAll(/\bvalue="(S\d+)"/g)].map((m) => m[1]);

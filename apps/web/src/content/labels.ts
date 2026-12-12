@@ -5,6 +5,8 @@
 export const serviceLabels = {
   /** Breadcrumb landmark name and its first crumb (the nav label, 07 §2.1). */
   breadcrumb: "Breadcrumb",
+  /** The trail's first crumb (audit W-14): 07 §1.1 "Breadcrumbs", the word 07 §5.12 gives the home page's link. */
+  home: "Home",
   services: "Services",
   /** 07 §4 "Who it's for". */
   whoFor: "Who it’s for",

@@ -99,6 +99,16 @@ const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
     }
   }
 
+  /* On paper: plain page content under a rule (global.css gives .on-ink the paper colours and drops the buttons). */
+  @media print {
+    :global(:root:root) .band.band {
+      padding: var(--space-6) 0 0;
+      background: none;
+      clip-path: none;
+      border-block-start: 1px solid var(--color-border);
+    }
+  }
+
   @media (forced-colors: active) {
     .band {
       clip-path: none;

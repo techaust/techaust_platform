@@ -9,12 +9,14 @@ import appleTouch from "@techaust/ui/brand/apple-touch-icon.png?url";
 import favicon from "@techaust/ui/brand/favicon.svg?url";
 import ogDefault from "@techaust/ui/brand/og-default.png?url";
 import archivoLatin from "@techaust/ui/fonts/archivo-latin.woff2?url";
+import archivoRupee from "@techaust/ui/fonts/archivo-rupee.woff2?url";
 import CookieConsent from "../components/CookieConsent.astro";
 import PageGraph from "../components/PageGraph.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import { site } from "../config/site";
 import { draft } from "../content/shell";
+import { hasPublishedPosts } from "../lib/blog-live";
 import { ogPath } from "../lib/og";
 import { cleanPath } from "../lib/page-path";
 
@@ -33,8 +35,6 @@ interface Props {
   consent?: { banner: "off" | "auto" | "always"; analytics: boolean };
   /** Preview pages: open a header menu on load. */
   openMenu?: "services" | "industries";
-  /** Link the blog's RSS feed in the head (the blog index, once a post is published). */
-  rss?: boolean;
 }
 
 const {
@@ -47,8 +47,13 @@ const {
   placeholders = false,
   consent = { banner: site.ga4Id ? "auto" : "off", analytics: Boolean(site.ga4Id) },
   openMenu,
-  rss = false,
 } = Astro.props;
+// The feed is linked from every page's head once it has a post in it (code-10 finding 11; an empty feed isn't offered).
+const rss = await hasPublishedPosts();
+// The page is rendered first, so the head can preload the rupee subset where a "₹" shows (priced pages; audit W-05:
+// the sign's own font file arrived late and moved the price lines). Pages without one don't fetch it.
+const body = await Astro.slots.render("default");
+const rupee = body.includes("₹");
 const canonicalUrl = new URL(canonical, Astro.site).href;
 const cfBeacon =
   process.env.CLOUDFLARE_ENV === "production" && site.cfAnalyticsSite
@@ -68,17 +73,26 @@ const og = new URL(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
-    {description && <meta name="description" content={description} />}
+    {/* A noindex page has no description (owner, 2026-12-12; audit W-17): no search result shows it. */}
+    {description && !noindex && <meta name="description" content={description} />}
     {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonicalUrl} />}
+    {/* Link previews (code-10 finding 10): the share image is 1200 × 630 and its alt text is the page's own title. */}
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:title" content={title} />
-    {description && <meta property="og:description" content={description} />}
+    {description && !noindex && <meta property="og:description" content={description} />}
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image:alt" content={title} />
     <link rel="icon" href={favicon} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={appleTouch} />
     <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
+    {rupee && <link rel="preload" href={archivoRupee} as="font" type="font/woff2" crossorigin />}
     <meta name="color-scheme" content="light dark" />
     {rss && <link rel="alternate" type="application/rss+xml" title="TecHaust Technologies: Blog" href="/rss.xml" />}
     {/* First paint in the right theme and currency (< 1 KB; hashed in the CSP, WEB-G-12). A stored choice (ta_currency)
@@ -119,7 +133,7 @@ const og = new URL(
     <CookieConsent banner={consent.banner} analytics={consent.analytics} />
     <SiteHeader current={current} open={openMenu} />
     <main id="main" tabindex="-1">
-      <slot />
+      <Fragment set:html={body} />
     </main>
     <SiteFooter placeholders={placeholders} />
     <PageGraph />

@@ -5,7 +5,8 @@
 // is a plain form POST, which the Worker answers with the no-JavaScript notice (owner, 2026-10-23), so the page says
 // so up front and above the button. The side panel: email; the phone (a `tel:` link, same tab), WhatsApp and the
 // Cal.com link hide while their value is empty (WEB-G-18); the hours under the phone and WhatsApp show in the visitor's
-// own clock (Hours.astro); the postal address shows as a marked gap until the owner gives it (07 §9).
+// own clock (Hours.astro), and the email and the address carry the owner's lines (2026-12-12) in the same style; the
+// postal address shows as a marked gap until the owner gives it (07 §9).
 import "../styles/page.css";
 import "../styles/forms.css";
 import CopyText from "../components/CopyText.astro";
@@ -37,6 +38,8 @@ import { plainText } from "../lib/copy";
         aria-labelledby="page-title"
         data-form="contact"
         data-msg-generic={formUi.generic}
+        data-msg-network={formUi.network}
+        data-msg-email={site.email}
         data-msg-rate={formUi.rateLimited}
         data-msg-nojs={noJsNote}
       >
@@ -77,7 +80,10 @@ import { plainText } from "../lib/copy";
         <dl class="details">
           <div class="details__row">
             <dt><Icon name="mail" size={20} />{c.panel.email}</dt>
-            <dd><a href={`mailto:${site.email}`}>{site.email}</a></dd>
+            <dd>
+              <a href={`mailto:${site.email}`}>{site.email}</a>
+              <span class="details__note">{c.panel.notes.email}</span>
+            </dd>
           </div>
           {
             site.phone.display && (
@@ -122,7 +128,10 @@ import { plainText } from "../lib/copy";
           }
           <div class="details__row">
             <dt><Icon name="map-pin" size={20} />{c.panel.address}</dt>
-            <dd><CopyText text={c.panel.postal} as="span" /></dd>
+            <dd>
+              <CopyText text={c.panel.postal} as="span" />
+              <span class="details__note">{c.panel.notes.address}</span>
+            </dd>
           </div>
         </dl>
       </aside>
@@ -191,15 +200,22 @@ import { plainText } from "../lib/copy";
     min-block-size: var(--target-min);
   }
 
+  /* Pressed: a heavier underline (hover turns the link verdigris, global.css). */
+  dd :global(a:active) {
+    text-decoration-thickness: 2px;
+  }
+
   /* The number never breaks inside a group (it fits a 375 px screen on one line). */
   .details__tel {
     white-space: nowrap;
   }
 
+  /* The quiet line under an item (the hours, the owner's lines); balanced, so a last word never stands alone. */
   .details__note {
     display: block;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
+    text-wrap: balance;
   }
 </style>

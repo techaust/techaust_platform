@@ -45,6 +45,10 @@ describe("sitePages (WEB-G-11, WEB-G-17)", () => {
     expect(paths).toContain("/blog/a-post");
   });
 
+  it("lists /blog only once a post is published (noindex until then; owner, 2026-12-12)", () => {
+    expect(sitePages([]).map((p) => p.path)).not.toContain("/blog");
+  });
+
   it("never lists the 404, /thanks, a preview page, a draft or a flagged-off service", () => {
     expect(paths.some((p) => /404|thanks|preview/.test(p))).toBe(false);
     // S3 (DPDP Readiness) is flagged off: exactly the live services have a page.

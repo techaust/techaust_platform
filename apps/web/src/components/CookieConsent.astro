@@ -434,6 +434,20 @@ const titleId = `${dialogId}-title`;
     }
   });
 
+  // "Cookie settings" is a link to the cookie policy without JavaScript; here it opens a dialog, so it says it is a
+  // button that opens one, and Space presses it as Space presses a button (audit W-12).
+  if (document.getElementById("cookie-settings") instanceof HTMLDialogElement) {
+    for (const el of document.querySelectorAll<HTMLElement>("a[data-cookie-settings]")) {
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-haspopup", "dialog");
+      el.addEventListener("keydown", (event) => {
+        if (event.key !== " ") return;
+        event.preventDefault();
+        el.click();
+      });
+    }
+  }
+
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("[data-consent-dialog]")) {
     dialog.addEventListener("close", () => {
       if (dialog.returnValue !== "save") return;

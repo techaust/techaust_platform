@@ -3,6 +3,10 @@
 // tables. Every string goes through CopyText (bold, links, inline code, the postal-address gap). Each table sits in
 // its own scroll box, named for assistive technology and focusable so a keyboard can scroll it on a phone. The box is a
 // group, not a region: a region is a landmark, and it would repeat the name of the section around it (audit A2 finding 5).
+// Below 48rem a table stacks (docs/06 §5.2; audit W-07): one block per row, each cell under its column's name, so
+// nothing scrolls sideways or cuts a word on a phone. The explicit table roles keep the table, its headers and cells
+// for assistive technology when the display changes; the printed name in each cell is hidden from it (the header
+// already names the cell).
 import type { LegalBlock } from "../../content/legal-pages";
 import CopyText from "../CopyText.astro";
 
@@ -50,19 +54,24 @@ const { blocks, label } = Astro.props;
       </blockquote>
     ) : "table" in b ? (
       <div class="prose-table" role="group" tabindex="0" aria-label={label}>
-        <table class={`cols-${b.table.head.length}`}>
-          <thead>
-            <tr>
+        <table class={`stack-table cols-${b.table.head.length}`} role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               {b.table.head.map((h) => (
-                <th scope="col">{h}</th>
+                <th scope="col" role="columnheader">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {b.table.rows.map((r) => (
-              <tr>
-                {r.map((c) => (
-                  <td>
+              <tr role="row">
+                {r.map((c, i) => (
+                  <td role="cell">
+                    <span class="stack-table__label" aria-hidden="true">
+                      {b.table.head[i]}
+                    </span>
                     <CopyText text={c} as="span" />
                   </td>
                 ))}
@@ -77,18 +86,70 @@ const { blocks, label } = Astro.props;
   )
 }
 
+<script>
+  // tabindex="0" stays on a table box only while it scrolls (the stacked layout below 48rem never does).
+  import "../../scripts/scroll-box";
+</script>
+
 <style>
-  /* Tables keep readable columns and scroll inside their box on narrow screens (about 10 rem a column). */
-  .cols-3 {
-    min-inline-size: 30rem;
+  /* From 48rem: real columns (about 10 rem each), scrolling inside their box if the text column is narrower. */
+  .stack-table__label {
+    display: none;
   }
 
-  .cols-4 {
-    min-inline-size: 40rem;
+  @media (min-width: 48rem) {
+    .cols-3 {
+      min-inline-size: 30rem;
+    }
+
+    .cols-4 {
+      min-inline-size: 40rem;
+    }
+
+    .cols-5 {
+      min-inline-size: 44rem;
+    }
   }
 
-  .cols-5 {
-    min-inline-size: 44rem;
+  /* Below 48rem: stacked rows. The column names stay in the accessibility tree (visually hidden header row); each
+     cell prints its name above its value, in the table header's weight and the muted colour. A 2 px rule opens the table, a hairline
+     closes each row, as the columns do. */
+  @media (max-width: 47.99rem) {
+    .stack-table,
+    .stack-table tbody,
+    .stack-table tr,
+    .stack-table td {
+      display: block;
+    }
+
+    .stack-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .stack-table tbody {
+      border-block-start: 2px solid var(--color-text);
+    }
+
+    .stack-table tr {
+      padding-block: var(--space-3);
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    .stack-table.stack-table td {
+      padding: var(--space-1) 0;
+      border: 0;
+    }
+
+    .stack-table__label {
+      display: block;
+      font-weight: 600;
+      color: var(--color-text-muted);
+    }
   }
 
   .legal-ol > li + li {

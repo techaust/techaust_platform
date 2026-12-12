@@ -20,6 +20,7 @@ import {
   quoteForm,
   warmWebForms,
 } from "@techaust/core";
+import { readTextCapped } from "@techaust/core/body";
 import { Hono } from "hono/tiny";
 import { isQuotableService } from "./lib/service-visibility";
 
@@ -66,33 +67,6 @@ function isFilled(v: unknown): boolean {
   if (v === undefined || v === null || v === "") return false;
   if (Array.isArray(v)) return v.some(isFilled);
   return true;
-}
-
-/** Reads at most `max` bytes as text; null when the body is larger (the stream is cancelled, never buffered whole). */
-async function readCapped(req: Request, max: number): Promise<string | null> {
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > max) return null;
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
 }
 
 type Fields = Record<string, unknown>;
@@ -146,7 +120,9 @@ forms.all("/forms/:kind", async (c) => {
   if (!env.LEADS_QUEUE || !env.RL_FORMS || !env.TURNSTILE_SECRET || !env.FORMS_IP_PEPPER)
     return fail("unavailable");
 
-  const text = await readCapped(req, MAX_BODY_BYTES);
+  // The shared capped reader (code-10 finding 9): a declared or streamed size over the cap cancels the body, never
+  // buffered whole.
+  const text = await readTextCapped(req, MAX_BODY_BYTES);
   if (text === null) return fail("too_large");
 
   const origins = env.FORMS_ALLOWED_ORIGINS.split(",").map((o) => o.trim());

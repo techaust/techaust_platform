@@ -2,11 +2,13 @@
 
 _Drafted by the lead on 2026-10-22 from approved copy (07 §5.2, 07-A, 07-D); **approved by the owner on 2026-10-22, word for word.** Each is at most 155 characters (07 §1). Meta titles stay as built: the page's h1 + " | TecHaust"._
 
+_Titles (owner, 2026-12-12, audit W-17): every title ends " | TecHaust" except the home page's; no full stop before the bar. The 404 is "Page not found | TecHaust" and the thanks page "Thanks, we've got it | TecHaust". A noindex page (404, thanks, an empty blog) has no meta description. `og:image:alt` and `twitter:image:alt` are each page's own title._
+
 | Page | Description | Characters |
 |---|---|---|
 | `/industries` | Where our experience runs deepest: finance, accounting and legal teams; retail, e-commerce and logistics; and SaaS companies and startups. | 138 |
-| `/blog` and the RSS channel description | Practical notes on custom software, AI document automation, workflow automation and connecting business systems, from the TecHaust team. | 136 |
-| `/blog` while no post is published (07-ZA items 3 and 17, owner 2026-10-30; the line above comes back with the first post) | Notes on custom software, AI document automation, workflow automation and connecting business systems, from the TecHaust team. First posts are on the way. | 154 |
+| `/blog` and the RSS channel description ("from TecHaust", owner 2026-12-12, site-10 owner's answers) | Practical notes on custom software, AI document automation, workflow automation and connecting business systems, from TecHaust. | 131 |
+| ~~`/blog` while no post is published~~ (07-ZA items 3 and 17; **retired** by the owner on 2026-12-12, audit W-15: until the first post `/blog` is noindex, out of the sitemap and the footer, and a noindex page carries no description) | ~~Notes on custom software, AI document automation, workflow automation and connecting business systems, from the TecHaust team. First posts are on the way.~~ | 154 |
 | `/privacy` | What personal data TecHaust Technologies collects and why, who we share it with, how long we keep it, and how to use your rights. | 129 |
 | `/terms` | The terms for using techaust.com and our client portal: prices and tax, our content, acceptable use, liability and the law that applies. | 136 |
 | `/refund-policy` | How cancellations and refunds work for fixed-price projects, small fixed jobs, care plans and subscriptions, and how to ask for a refund. | 137 |
