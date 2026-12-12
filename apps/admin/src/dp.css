@@ -291,14 +291,21 @@
   background: var(--color-accent-decor);
 }
 
+/* admin-10 L23: a step's mark is a timeline node, round, never a square that reads as an empty checkbox (the step's action is its own button) */
 .dp-step__mark {
   display: grid;
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
   border: 2px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--color-surface-raised);
+}
+
+.dp-step:not(.dp-step--done) .dp-step__mark {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0.3125rem;
 }
 
 .dp-step--done .dp-step__mark {

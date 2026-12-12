@@ -1270,6 +1270,18 @@ body:has(.savebar) .toasts[data-edge="top"] {
   display: none;
 }
 
+/* admin-10 L21: on a phone the trail stops at the parent ("Clients ›" over the h1): the current page is the h1 just below, so it isn't printed (and
+   read) twice; a long client name no longer fills the first screen. */
+@media (max-width: 47.99rem) {
+  .crumbs li:last-child {
+    display: none;
+  }
+
+  .crumbs li:nth-last-child(2) .icon {
+    display: none;
+  }
+}
+
 /* 44 px both ways: a short first crumb ("Leads") was 38 px wide (final sweep A19). */
 .crumbs a {
   display: inline-flex;
@@ -1381,6 +1393,14 @@ body:has(.savebar) .toasts[data-edge="top"] {
 
 .spill svg {
   color: var(--tone);
+}
+
+/* admin-10 L27 (WCAG 1.4.12): on a phone a pill may wrap inside its own width, so wider text spacing never pushes it past the page */
+@media (max-width: 29.99rem) {
+  .spill {
+    max-width: 100%;
+    white-space: normal;
+  }
 }
 
 .spill--success {

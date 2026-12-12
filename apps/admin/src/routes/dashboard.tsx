@@ -4,7 +4,7 @@
 // under the figure strip (./dashboard-finance.tsx); collected figures arrive with payments and say so instead of showing a zero. Care plan hours are a calm bar per plan with the 80 % and 100 % flags; recent
 // activity is in words, never the audit summary. Phone: one column of cards, in reading order.
 import "./care/parts.tsx";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { api, type Dashboard as DashboardData, type DashboardTiles } from "../api.ts";
 import { Sparkline } from "../components/chart/index.ts";
@@ -429,13 +429,18 @@ function MyTimeTile({ tile }: { tile: NonNullable<DashboardTiles["myTime"]> }) {
 
 // ---- recent activity (every role) ------------------------------------------------------------------------------------------------
 
+/** admin-10 L25: on a phone the list shows its first rows and "Show more" (the tiles after it stay within reach); wider, every row. */
+const ACTIVITY_ON_PHONE = 5;
+
 function ActivityTile({ tile }: { tile: NonNullable<DashboardTiles["activity"]> }) {
+  const [all, setAll] = useState(false);
+  const capped = !all && tile.items.length > ACTIVITY_ON_PHONE;
   return (
     <Tile id="activity" title={TILE_TITLES.activity} className="tile--activity">
       {tile.items.length === 0 ? (
         <p className="muted">{DASH_COPY.noActivity}</p>
       ) : (
-        <ol className="activity-list">
+        <ol className="activity-list" data-capped={capped || undefined}>
           {tile.items.map((a) => {
             const about = activityRef(a);
             return (
@@ -457,6 +462,11 @@ function ActivityTile({ tile }: { tile: NonNullable<DashboardTiles["activity"]> 
             );
           })}
         </ol>
+      )}
+      {capped && (
+        <button type="button" className="btn btn--text activity-more" onClick={() => setAll(true)}>
+          Show more
+        </button>
       )}
     </Tile>
   );

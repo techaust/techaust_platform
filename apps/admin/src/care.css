@@ -86,11 +86,12 @@
 
 /* ---------- Care plans: the list ---------- */
 
+/* admin-10 L24: no fixed minimum, so at 320 px the bar and its words stay inside their cell (the bar keeps its 16rem maximum) */
 .plan-hours {
   display: grid;
   gap: var(--space-2);
   justify-items: start;
-  min-width: 10rem;
+  min-width: 0;
 }
 
 .plan-hours .hours {
@@ -1031,6 +1032,24 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* admin-10 L25: a phone shows the first five rows until "Show more"; wider screens show them all and never the button */
+.activity-more {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .activity-list[data-capped] > :nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .activity-more {
+    display: none;
+  }
 }
 
 /* Every row reads the same: what happened, then when, on its own line (never beside a short line and under a long one). */

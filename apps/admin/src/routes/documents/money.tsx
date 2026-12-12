@@ -102,6 +102,8 @@ export function LineTax(props: {
   figures: LineFigures | undefined;
   currency: Currency;
   supply: Supply | null;
+  /** admin-10 L13: the names on screen too (the editable line, where no column says which half is which). */
+  shown?: boolean | undefined;
 }) {
   const parts = lineTaxText(props.figures, props.currency, props.supply).split(" + ");
   if (parts.length < 2) return <>{parts[0]}</>;
@@ -111,7 +113,7 @@ export function LineTax(props: {
       {parts.map((part, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: CGST then SGST, a fixed pair that never reorders (equal amounts)
         <span key={i} className="read-lines__tax">
-          <span className="visually-hidden">{names[i]} </span>
+          <span className={props.shown ? "read-lines__tax-name" : "visually-hidden"}>{names[i]} </span>
           {part}
         </span>
       ))}

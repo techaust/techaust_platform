@@ -124,6 +124,22 @@
   border-inline-start: 1px solid var(--color-border);
 }
 
+/* admin-10 L26: when the facts wrap onto a second row, every fact carries its divider on its start and top edge, pulled 1 px over its neighbour, and
+   the strip clips its own edges: a row's first fact shows no stray rule on the left, and the second row is ruled off from the first. */
+@media (min-width: 48rem) {
+  .client-strip {
+    overflow: hidden;
+  }
+
+  .client-strip__fact,
+  .client-strip__fact + .client-strip__fact {
+    margin-block-start: -1px;
+    margin-inline-start: -1px;
+    border-block-start: 1px solid var(--color-border);
+    border-inline-start: 1px solid var(--color-border);
+  }
+}
+
 .client-strip dt {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
