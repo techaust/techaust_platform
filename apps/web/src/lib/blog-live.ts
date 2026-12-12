@@ -6,7 +6,10 @@ import { published } from "./blog";
 
 let cached: Promise<boolean> | undefined;
 
+/** Cached for the build only: under `astro dev` a post published (or drafted) while the server runs shows at once. */
 export function hasPublishedPosts(): Promise<boolean> {
-  cached ??= getCollection("blog").then((posts) => published(posts).length > 0);
+  const read = () => getCollection("blog").then((posts) => published(posts).length > 0);
+  if (!import.meta.env.PROD) return read();
+  cached ??= read();
   return cached;
 }

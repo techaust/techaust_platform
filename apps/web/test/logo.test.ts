@@ -27,6 +27,23 @@ describe("the inline logo's colours (Logo.astro)", () => {
     );
   });
 
+  it("the two files colour the same shapes, position by position: ink-900 is mist and verdigris-700 is verdigris-300", () => {
+    // In document order, so a swapped shape (the crossbar drawn ink in one file) fails even though each file's SET of
+    // colours is right.
+    const sequence = (svg: string) =>
+      [...svg.matchAll(/fill="(#[0-9a-f]{6})"/gi)].map((m) => m[1].toLowerCase());
+    const light = sequence(read("@techaust/ui/brand/logo-primary-color.svg"));
+    const dark = sequence(read("@techaust/ui/brand/logo-primary-dark.svg"));
+    const toDark = new Map([
+      [token("ink-900"), token("mist")],
+      [token("verdigris-700"), token("verdigris-300")],
+    ]);
+    expect(light).toContain("#14231f");
+    expect(light).toContain("#1e6b5c");
+    expect(dark).toHaveLength(light.length);
+    expect(light.map((f) => toDark.get(f))).toEqual(dark);
+  });
+
   it("maps those fills to the same tokens: the T and the shared stem ink, the crossbar and right stem verdigris", () => {
     expect(logo).toContain('{ "#14231F": "logo__ink", "#1E6B5C": "logo__accent" }');
     expect(logo).toContain("--logo-ink: var(--color-ink-900)");

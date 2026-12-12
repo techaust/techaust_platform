@@ -111,6 +111,23 @@ describe("organization and website nodes", () => {
     });
   });
 
+  it("a locality at the start of the address leaves no street line; an empty locality skips the search (site-10 finding 8)", () => {
+    const first = postalAddressNode({
+      ...SITE,
+      postalAddress: "Balurghat, Dakshin Dinajpur, West Bengal 733133",
+    });
+    expect(first).toMatchObject({
+      addressLocality: "Balurghat",
+      addressRegion: "West Bengal",
+      postalCode: "733133",
+    });
+    expect(first).not.toHaveProperty("streetAddress");
+    // No locality: nothing is cut, no empty addressLocality, and an empty part (a doubled comma) isn't taken for it.
+    const none = postalAddressNode({ ...SITE, locality: "", postalAddress: "1 Main Road, , Balurghat" });
+    expect(none).toMatchObject({ streetAddress: "1 Main Road, , Balurghat", addressCountry: "IN" });
+    expect(none).not.toHaveProperty("addressLocality");
+  });
+
   it("the WebSite points at the Organization as its publisher", () => {
     expect(websiteNode(SITE)).toMatchObject({
       "@type": "WebSite",

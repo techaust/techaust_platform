@@ -30,7 +30,8 @@ type SiteSlice = Pick<
 /**
  * The postal address as a PostalAddress: the street line is the owner's address up to its locality (no town, district,
  * region or PIN, which have fields of their own or don't belong in it: "Pirozpur", code-10 finding 6); the locality is
- * the first part of site.locality. Returns null while the address is empty (never invented).
+ * the first part of site.locality. An empty street line or locality is left out, never printed empty. Returns null while
+ * the address is empty (never invented).
  */
 export function postalAddressNode(s: Pick<SiteSlice, "postalAddress" | "locality">): LdNode | null {
   const raw = s.postalAddress.trim();
@@ -41,12 +42,14 @@ export function postalAddressNode(s: Pick<SiteSlice, "postalAddress" | "locality
   const region = pin && last.includes(pin) ? last.replace(pin, "").trim() : "";
   const locality = s.locality.split(",")[0]?.trim() ?? "";
   const lines = region ? parts.slice(0, -1) : parts;
-  const at = lines.findIndex((p) => p.toLowerCase() === locality.toLowerCase());
-  const street = (at > 0 ? lines.slice(0, at) : lines).join(", ");
+  // The street line is what comes before the locality. No locality: no search, every part is the street. The locality
+  // first: nothing comes before it (what follows is a district or the like), so no street line at all.
+  const at = locality ? lines.findIndex((p) => p.toLowerCase() === locality.toLowerCase()) : -1;
+  const street = (at >= 0 ? lines.slice(0, at) : lines).join(", ");
   return {
     "@type": "PostalAddress",
-    streetAddress: street,
-    addressLocality: locality,
+    ...(street ? { streetAddress: street } : {}),
+    ...(locality ? { addressLocality: locality } : {}),
     ...(region ? { addressRegion: region } : {}),
     ...(pin ? { postalCode: pin } : {}),
     addressCountry: "IN",

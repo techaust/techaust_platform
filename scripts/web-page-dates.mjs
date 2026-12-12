@@ -45,7 +45,7 @@ export const textHash = (html) => createHash("sha256").update(mainText(html)).di
 
 /** True when the site was built from a published catalogue snapshot (apps/web/src/lib/catalogue.ts picks the same way). */
 export function usesSnapshot(webDir, env = process.env) {
-  return existsSync(env.CATALOGUE_SNAPSHOT || join(webDir, "catalogue-snapshot.json"));
+  return existsSync(env.CATALOGUE_SNAPSHOT ?? join(webDir, "catalogue-snapshot.json"));
 }
 
 /** The current record: every dated page that is built, with its date and text hash. */

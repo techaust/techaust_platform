@@ -86,6 +86,11 @@ const { blocks, label } = Astro.props;
   )
 }
 
+<script>
+  // tabindex="0" stays on a table box only while it scrolls (the stacked layout below 48rem never does).
+  import "../../scripts/scroll-box";
+</script>
+
 <style>
   /* From 48rem: real columns (about 10 rem each), scrolling inside their box if the text column is narrower. */
   .stack-table__label {

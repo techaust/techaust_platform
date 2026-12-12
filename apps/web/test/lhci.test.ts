@@ -43,12 +43,30 @@ describe("lighthouserc.json (WEB-G-13)", () => {
     expect(JSON.stringify(rc)).not.toMatch(/desktop|temporary-public-storage|"target":"lhci"/);
   });
 
-  it("asserts performance 0.95 and accessibility, best practices and SEO 1 (the 404 has noindex, so no SEO score)", () => {
-    // Two entries only: every page but the 404 (the form pages included: no lower best-practices floor), then the 404.
+  it("asserts performance 0.95 and accessibility, best practices and SEO 1 (the 404 and /blog have noindex, so no SEO score)", () => {
+    // Two entries only: every page but the 404 and /blog (the form pages included: no lower best-practices floor), then
+    // those two. /blog is noindex with no description until its first post (audit W-15), so Lighthouse's SEO score can't
+    // be 1 there (0.54 measured, site-10 review finding 1); it keeps the performance, accessibility and best-practices
+    // floors. JSON has no comments, so the note lives here: /blog returns to the SEO group with the first post (move it
+    // out of both patterns below and this test's /blog lines).
     expect(rc.ci.assert.assertMatrix).toHaveLength(2);
     const [pages, notFound] = rc.ci.assert.assertMatrix;
-    expect(new RegExp(pages.matchingUrlPattern).test("http://localhost:8798/contact")).toBe(true);
-    expect(new RegExp(pages.matchingUrlPattern).test("http://localhost:8798/404")).toBe(false);
+    const inPages = (path: string) =>
+      new RegExp(pages.matchingUrlPattern).test(`http://localhost:8798${path}`);
+    const inNoindex = (path: string) =>
+      new RegExp(notFound.matchingUrlPattern).test(`http://localhost:8798${path}`);
+    // every collected URL is in exactly one group
+    for (const url of rc.ci.collect.url as string[]) {
+      const path = new URL(url).pathname;
+      expect(inPages(path) !== inNoindex(path), path).toBe(true);
+    }
+    expect(inPages("/contact")).toBe(true);
+    expect(inPages("/blog/some-post")).toBe(true);
+    expect(inPages("/404")).toBe(false);
+    expect(inPages("/blog")).toBe(false);
+    expect(inNoindex("/blog")).toBe(true);
+    for (const c of ["performance", "accessibility", "best-practices"])
+      expect(notFound.assertions[`categories:${c}`], c).toBeDefined();
     expect(pages.assertions["categories:performance"][1].minScore).toBe(0.95);
     for (const c of ["accessibility", "best-practices", "seo"])
       expect(pages.assertions[`categories:${c}`][1].minScore).toBe(1);
