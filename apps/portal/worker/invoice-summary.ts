@@ -275,7 +275,7 @@ const isStr = (v: unknown): v is string => typeof v === "string";
  * Q3: the sealed `header_extras.export` block of an export invoice (written by the freeze, `headerExtrasJson` in `@techaust/db/documents`), read with the
  * PDF's own shape rules (`validExport` in `@techaust/pdf/invoice-envelope`: the portal doesn't carry that package). Null on every other type and on a
  * missing or damaged block: never a throw. The LUT's year label comes from the helper the PDF uses (`fyLabelOfToken`, core `pdf-jobs`).
- * Display only: the sealed values are unchanged. VERIFY WITH CA/LEGAL which statutory lines belong on screen (the PDF carries them all).
+ * Researched 2026-10-28, Rule 46 proviso, s.2(6) IGST Act (08-C RA-18): shown exactly as sealed; display only, the PDF stays the tax invoice.
  */
 export function exportFactsOf(type: string, headerExtras: string | null): ExportFacts | null {
   if (type !== "export_invoice" || !headerExtras) return null;
