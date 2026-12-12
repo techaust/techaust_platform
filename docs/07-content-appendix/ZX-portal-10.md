@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). X25 and X26 APPROVED as written (owner, 2026-12-12, 16:35 IST). Staff lines ZX-S1–S3 APPROVED as written by the lead under the owner's delegation (2026-12-12, 16:25 IST). **X27–X44 (PDFs and client emails) and staff lines ZX-S4–S8 WAITING ON OWNER / the main session (asked 2026-12-12).** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -56,6 +56,43 @@ The owner decided on 2026-12-12 that staff can change their own password in admi
 - **ZX-S1.** The email's body, to the member. **Recommended:** "Hi {first name}, the password for your TecHaust admin account was changed on {time}, and you were signed out on your other devices."
 - **ZX-S2.** The next line. **Recommended:** "If you made this change, you don't need to do anything."
 - **ZX-S3.** The "Not you?" line for an owner in this one email. The existing owner line ("Not you? Sign in now, choose Sign out everywhere under Account, and create new recovery codes.") doesn't fit here: if someone else changed the owner's password, the owner can't sign in with it. **Recommended:** "Not you? Your old password no longer works. Follow the incident runbook at once to reset your password and two-step sign-in." A member keeps the existing "Not you? Contact the owner immediately."
+
+## PDF and client email lines for the owner (X27–X44, asked 2026-12-12, one batch)
+From the stream D audits (run file "Audit D": D-C*, D-CC*, D-V*, D-VCOPY*). Answer each with "as recommended", "keep the current words", or your own words.
+
+### Invoice and payment request emails (approved 07-R, 07-S wording today)
+- **X27.** The opening of the invoice email. Now: "Hi {first name}, please find invoice {number} for {total}, issued on {issue date} and due on {due date}." ("please find" is wording from the days of attachments; the email also carries a link). **Recommended:** "Hi {first name}, here is invoice {number} for {total}, issued on {issue date} and due on {due date}." The same "here is" for the payment request (proforma): "Hi {first name}, here is payment request {number} for {total}, valid until {date}."
+- **X28.** The same email when part of the invoice is already paid (a resend). Now it gives the total as due. **Recommended:** "Hi {first name}, here is invoice {number} for {total}, issued on {issue date}. {balance} is still due, by {due date}."
+- **X29.** The same email for an invoice that is fully paid, including the tax invoice we issue when a payment request is paid online (today it says "due" and "You can pay by bank transfer", which could lead to a second payment). **Recommended:** subject "Invoice {number} from TecHaust Technologies (paid)"; body "Hi {first name}, here is invoice {number} for {total}, issued on {issue date} for the payment we received. Nothing is due on it."
+- **X30.** How to pay, in the invoice and payment request emails. Now: "You can pay by bank transfer; the bank details are on the invoice." (wrong when bank details are switched off on the document, and silent about paying online). **Recommended:** with bank details on the document: "You can pay by bank transfer; the bank details are on the {invoice | payment request}. Your client portal shows any other ways to pay."; without them: "Your client portal shows the ways to pay."
+- **X31.** The payment request email's last sentence. Now: "A tax invoice will be issued when payment is received." (a tax invoice is also due within 30 days of delivery even if unpaid, 08-C RA-28). **Recommended:** "A tax invoice will follow once payment is received or the work is delivered."
+- **X32.** The reminder emails' plain-text version (it has a link, not a button). Now: "You can view and download it with the button below or in your client portal." **Recommended** (plain text only): "You can view and download it with the link below or in your client portal."
+
+### Other client emails
+- **X33.** The offer-accepted email. Now: "Links to the accepted proposal and the acceptance certificate are below." (there is one button). **Recommended:** "You can download the accepted {proposal | estimate} and its acceptance certificate in your client portal."
+- **X34.** The refund email's button when it opens the invoices list (the refund names only a receipt). Now: "View invoice". **Recommended:** "View invoices" (unchanged "View invoice" when it opens one invoice).
+- **X35.** Sign-offs. Today only the website-enquiry acknowledgement and the data-request email end with "— TecHaust Technologies"; no other email does (the footer already names the company, and the request email also has the DPDP controller line). **Recommended:** no sign-off on any email (drop both).
+- **X36.** A line at the foot of every email saying why it was sent (the design system's rule; only two emails have one). **Recommended:**
+  - to a client contact: "You're receiving this because you're a contact of {client name} in the TecHaust client portal."
+  - to someone who wrote to us on the website: "You're receiving this because you sent us a message on techaust.com."
+  - (staff emails: staff line ZX-S7.)
+
+### PDFs
+- **X37.** The tax invoice for a payment received (today it prints a "Due date" and a total, so it looks payable). **Recommended:** no Due date row; under the total: "Amount received {amount} on {date}" and "Balance due {₹0.00 | $0.00}".
+- **X38.** The statement when the client is in credit. Now the balance shows as "−₹20,000.00" with no words. **Recommended:** "{amount} (in credit)" (no minus sign) for a negative balance.
+- **X39.** The statement's label over the client's name and address (the supplier side has "From"; the client side has none). **Recommended:** "To".
+- **X40.** The receipt's label over our name and address (the client side has "Received from"). **Recommended:** "From" (as on the statement).
+- **X41.** The acceptance certificate prints the country as a code ("IN"). **Recommended:** the country name and code: "India (IN)".
+- **X42.** The receipt's closing line (in the design system, not built; question Q7). **Recommended:** "Thank you for your payment."
+- **X43.** The receipt's balance line (in the design system, not built; Q7). **Recommended:** "Balance remaining on {invoice number}: {amount}" (shown only when something is still due on it).
+- **X44.** The statement's ageing summary (in the design system, not built; Q7). **Recommended:** heading "Amount due by age"; columns "0–30 days", "31–60 days", "61–90 days", "Over 90 days".
+
+## Staff lines for the main session (ZX-S4–S8, under the owner's delegation; asked 2026-12-12)
+- **ZX-S4.** The realisation reminder (`packages/email/src/reports.ts:123`). Now: "If the payment has arrived, record it when payments are available; if your bank extended the date, keep its letter." (payments exist since M6.1). **Recommended:** "If the payment has arrived, record it under Payments; if your bank extended the date, keep its letter."
+- **ZX-S5.** The EDF reminder with one invoice (`reports.ts:54, 58`). Now "{count} export invoices" also for 1. **Recommended:** "EDF list for {month}: 1 export invoice" and "1 export invoice was issued in {month}." for a count of 1.
+- **ZX-S6.** The owner's lockout email (approved 07-G, `templates.ts:586`). Now "…deactivate the account under Users." **Recommended:** "…under Settings › Users."
+- **ZX-S7.** The footer line of staff emails. **Recommended:** "You're receiving this because you're a member of TecHaust admin."
+- **ZX-S8.** The stored supplier copy of a proforma (never sent; today identical to the client's copy). **Recommended:** print the existing mark "DUPLICATE FOR SUPPLIER" on it too (no new words; lead decision in the run file).
 
 ## Changes that use lines already approved (no answer needed)
 - The pay dialog's raw server texts ("Not found", "Too many requests. Please try again later.", "Request refused", "Something went wrong") are replaced by approved lines: 07-ZI line 14 / 07-ZN line 13, the link-ended line, and the rate-limit line with its wait time.
