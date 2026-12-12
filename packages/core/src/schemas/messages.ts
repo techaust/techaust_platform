@@ -100,7 +100,7 @@ export const emailAttachment = z.object({
   filename: z
     .string()
     .max(100)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._ -]*.pdf$/),
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._ -]*\.pdf$/),
 });
 export type EmailAttachment = z.infer<typeof emailAttachment>;
 

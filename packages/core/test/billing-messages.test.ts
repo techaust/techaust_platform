@@ -15,6 +15,7 @@ import {
   careIssueMessage,
   careScanMessage,
   EMAIL_TEMPLATES,
+  emailAttachment,
   emailMessage,
   INVOICE_EXPANSION_KINDS,
   invoiceSendMessage,
@@ -252,5 +253,20 @@ describe("the M5.4 email templates", () => {
         attachment: { key: "docs/tax_invoice/2026-27/12345-v1.pdf", filename: "TH-INV-2627-12345.pdf" },
       }).success,
     ).toBe(true);
+  });
+  it('an attachment\'s file name must end in a real ".pdf" (portal-10 D-C20: the dot is literal)', () => {
+    const named = (filename: string) =>
+      emailAttachment.safeParse({ key: "docs/tax_invoice/2026-27/12345-v1.pdf", filename }).success;
+    expect(named("TH-INV-2627-12345.pdf")).toBe(true);
+    expect(named("TH INV 0001.pdf")).toBe(true);
+    for (const bad of [
+      "xpdf",
+      "TH-INV-2627-12345xpdf",
+      "TH-INV-2627-12345_pdf",
+      "TH-INV.pdf.exe",
+      ".pdf",
+      "a.PDF",
+    ])
+      expect(named(bad), bad).toBe(false);
   });
 });
