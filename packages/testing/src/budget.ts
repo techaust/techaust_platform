@@ -126,7 +126,7 @@ export const SCAN_ALLOWED: { table: string; sql?: RegExp; index?: string; reason
     table: "payments",
     index: "payments_proof_awaited",
     reason:
-      "the partial index holds only card and PayPal payments still without a proof (RA-38; the advice archive keeps it near empty, realisation.ts)",
+      "the partial index holds every card or PayPal payment without a proof file, those proven only by a remittance advice included (linking an advice sets no proof_r2_key); the export reads' arm 2 (reports.ts PROOF_AWAITED_DOCUMENTS) reads about 3 rows for each and goes on only for the unproven (RA-38; perf-10 F1)",
   },
   {
     table: "payments",
@@ -180,39 +180,31 @@ export const SCAN_ALLOWED: { table: string; sql?: RegExp; index?: string; reason
     reason:
       "the realisation list's first page of every export (reports.ts REALISATION_PAGE_SQL, show all): stops at the page size",
   },
-  // Growing tables on read paths where an index can't narrow the read as written: listed for the lead (perf-10 Builder section), never silent.
+  // perf-10 (lead's decisions, 2026-12-13; run file docs/runs/perf-10.md "Analyst's plan for the six reads"): the two partial indexes of 0090, whose own WHERE
+  // keeps them to what is still open, and the two whole reads kept by decision.
+  {
+    table: "documents",
+    index: "documents_export_open",
+    reason:
+      "the partial index holds only the exports still open (something outstanding or paid short of the total): the dashboard's stage counts and next five and the realisation list's open page walk it (reports.ts openExportArms)",
+  },
+  {
+    table: "documents",
+    index: "documents_owed_client",
+    reason:
+      "the partial index holds only the open debit documents (owedRow): the ageing's first page walks it by client and stops at 51 clients (reports.ts AGEING_PAGE_SQL)",
+  },
   {
     table: "leads",
     sql: /^SELECT stage, count\(\*\) AS n FROM leads GROUP BY stage$/,
-    reason: "perf-10: index pending, lead's decision",
+    reason:
+      "the board's stage counts read every live lead once through the covering leads_stage_activity, no temp b-tree: 1,000 rows at 1,000 leads, the whole board 1,130 (leads-board-rows.test.ts); live leads are bounded by the 12-month lead.purge plus converted leads (perf-10 decision 1)",
   },
   {
     table: "clients",
     sql: /FROM \(SELECT z\.id, z\.code, z\.display_name, z\.anonymised_at, z\.inv, z\.pay, z\.ref,/,
-    reason: "perf-10: index pending, lead's decision",
-  },
-  {
-    table: "clients",
-    sql: /ORDER BY y\.id, cur\.currency$/,
-    reason: "perf-10: index pending, lead's decision",
-  },
-  {
-    table: "documents",
-    index: "documents_export_issued",
-    sql: /^SELECT st\.stage, CASE st\.stage/,
-    reason: "perf-10: index pending, lead's decision",
-  },
-  {
-    table: "documents",
-    index: "documents_export_issued",
-    sql: /ORDER BY due, d\.id LIMIT 5$/,
-    reason: "perf-10: index pending, lead's decision",
-  },
-  {
-    table: "documents",
-    index: "documents_export_issued",
-    sql: /d\.voided_at IS NULL AND \(d\.balance_minor > 0 OR d\.paid_minor \+/,
-    reason: "perf-10: index pending, lead's decision",
+    reason:
+      "C2 revenue by client is sorted by a computed total, so it reads every client: 15,200 rows measured at 2,000 clients, cap 15,500 (C2_AT_2000; M7.3 B3 triage, 2026-11-06; perf-10 decision 2)",
   },
 ];
 

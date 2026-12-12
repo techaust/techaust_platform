@@ -211,12 +211,8 @@ describe("the EXPLAIN sweep (M7.5 L18, perf-10 finding 4)", () => {
     expect(r.problems[0]).toMatch(
       /^SCAN payments(?: AS p)? \(index scan with no constraint, every row\) in: .*INDEXED BY payments_received$/,
     );
-    // Every entry says why; the ones the lead decides carry the one reason, so they are found by it.
+    // Every entry says why; perf-10's pending reads are decided (2026-12-13), so none waits on the lead any more.
     for (const a of SCAN_ALLOWED) expect(a.reason.length, a.table).toBeGreaterThan(20);
-    expect(
-      SCAN_ALLOWED.filter((a) => a.reason.startsWith("perf-10: index pending")).every(
-        (a) => a.reason === "perf-10: index pending, lead's decision",
-      ),
-    ).toBe(true);
+    expect(SCAN_ALLOWED.filter((a) => a.reason.startsWith("perf-10: index pending"))).toEqual([]);
   });
 });

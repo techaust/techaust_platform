@@ -285,3 +285,150 @@ Each is text that wraps onto a different number of lines in the fallback than in
 **Checks (each through heavy.sh):** `pnpm --filter @techaust/ui test`: 6 files, 484 passed, 2 skipped. `pnpm --filter @techaust/web build`: ok, 145,905 bytes. `pnpm --filter @techaust/web test`: 53 files, 1,274 passed, 3 skipped. `pnpm --filter @techaust/admin build`: ok (bundle checks pass). `pnpm --filter @techaust/portal build`: ok. `pnpm check`: ok. `pnpm lint` (final): exit 0, 14 warnings and 3 infos, none in the files of this run. Every server and browser the probes started was closed.
 
 **Not verified:** the admin and portal screens in a browser (the builds pass; their token uses take the text font from their parents, which wasn't checked on screen); CLS on a real Android or Apple device.
+
+## Builder: indexes, part 1 (2026-12-13)
+
+Branch `fix/perf-10-indexes` from `origin/fix/perf-10` (e142bd9e). Opus 5.5, high. Skills: `cloudflare:workers-best-practices` (D1 rows read and written are the cost here, not Worker CPU; no binding, config or handler change), `cloudflare:wrangler` (no config touched; no `wrangler types` needed). Context7 not needed (no new library API). **Stopped for the analyst's early check.**
+
+Commits: 31e1ee5b (schema and migration), 2fdb845a (SQL and db tests), 27fa8d4f (allow-list), d6bdc036 (alias fix, below).
+
+### Migration `0090_perf10_indexes.sql` (drizzle-kit generate; two CREATE INDEX only, snapshot and journal)
+
+```sql
+CREATE INDEX `documents_export_open` ON `documents` (`issue_date`,`id`) WHERE "documents"."frozen_at" is not null and "documents"."type" = 'export_invoice' and "documents"."voided_at" is null and ("documents"."balance_minor" > 0 or "documents"."paid_minor" < "documents"."total_minor");--> statement-breakpoint
+CREATE INDEX `documents_owed_client` ON `documents` (`client_id`) WHERE "documents"."type" in ('tax_invoice', 'export_invoice', 'debit_note') and "documents"."status" in ('issued', 'partially_paid', 'partially_credited') and "documents"."balance_minor" > 0 and "documents"."voided_at" is null;
+```
+`node scripts/check-migrations.mjs`: ok (91 migrations, none rebuilds a referenced table). `migrations.test.ts` lists 0090.
+
+### SQL (`packages/db/src/reports.ts`; every exported name and bind unchanged)
+- `openExportArms(arm)`: arm 1 `documents d INDEXED BY documents_export_open` with `OPEN_EXPORT`; arm 2 `(SELECT DISTINCT pa.document_id FROM payments rp INDEXED BY payments_proof_awaited JOIN payment_allocations pa INDEXED BY payment_allocations_payment … rp.status = 'confirmed' AND rp.kind = 'payment' AND pa.kind = 'allocate') pd CROSS JOIN documents d` with `d.id = pd.document_id AND <issued export, not voided> AND d.supply_type = 'export_lut' AND NOT (d.balance_minor > 0 OR d.paid_minor < d.total_minor)`; `UNION ALL`.
+- `EXPORT_STAGE_COUNTS_SQL`: `sg` = the two arms, `LIMIT -1` on the compound.
+- `EXPORT_NEXT_SQL`: derived `nx` (the two arms, `LIMIT -1`) computing the stage once; due date only for alert-stage rows (`gstDueSql("nx")`/`femaDueSql("nx")`); clients joined on the filtered rows.
+- `REALISATION_PAGE_SQL("open", after)`: each arm `SELECT * FROM (<full columns> … AND notRealisedSql(d) [keyset] ORDER BY d.issue_date, d.id LIMIT 51)`, compound `ORDER BY issue_date, id LIMIT 51`. `"all"` is byte-for-byte today's text.
+- `owedRow(alias)` (exported); `AGEING_PAGE_SQL`: `w` = `SELECT DISTINCT o.client_id FROM documents o INDEXED BY documents_owed_client WHERE owedRow(o) [AND o.client_id > ?2] ORDER BY o.client_id LIMIT 51`, then `clients` by key, `LIMIT -1) y`; the rest unchanged.
+- Test-only twins of today's text: `EXPORT_NEXT_FULL_SQL` (`/* @__PURE__ */`), `REALISATION_OPEN_FULL_SQL(after)`, `AGEING_PAGE_WALK_SQL(after)`; `EXPORT_STAGE_COUNTS_GROUPED_SQL` as before.
+
+### EXPLAIN QUERY PLAN (settings seeks and the per-row correlated seeks of the stage expression left out; they are unchanged)
+
+| Read | Before | After |
+|---|---|---|
+| 4 counts | `CO-ROUTINE sg` → `SCAN d USING INDEX documents_export_issued` | `CO-ROUTINE sg` → `COMPOUND`: `SCAN d USING INDEX documents_export_open` / `UNION ALL` / `CO-ROUTINE pd` (`SCAN rp USING INDEX payments_proof_awaited`, `SEARCH pa USING INDEX payment_allocations_payment (payment_id=?)`, `TEMP B-TREE FOR DISTINCT`), `SCAN pd`, `SEARCH d USING INDEX sqlite_autoindex_documents_1 (id=?)`; no GROUP BY; each arm seeks `realisation_extensions` no more than the grouped twin |
+| 5 next | `SCAN d USING INDEX documents_export_issued`, `SEARCH c (id=?)`, stage expression twice per row, `TEMP B-TREE FOR ORDER BY` | `CO-ROUTINE nx` (the two arms as above), `SCAN nx`, `SEARCH c USING INDEX sqlite_autoindex_clients_1 (id=?)`, `TEMP B-TREE FOR ORDER BY` |
+| 6 open | `SCAN d USING INDEX documents_export_issued` (walks every export oldest first until 51 match) | `MERGE (UNION ALL)`: LEFT `SCAN d USING INDEX documents_export_open` in index order, stops at 51; RIGHT `pd` → `SEARCH d … (id=?)`, `TEMP B-TREE FOR ORDER BY` (≤ the proof-awaited rows); the register columns' `json_each` GROUP BY per document as before |
+| 3 ageing | `CO-ROUTINE y`: `SCAN c USING INDEX sqlite_autoindex_clients_1`, `SEARCH d EXISTS USING INDEX documents_client_type_status` per client | `CO-ROUTINE y` → `CO-ROUTINE w`: `SCAN o USING INDEX documents_owed_client` (next page: `SEARCH o … (client_id>?)`), `SEARCH c USING INDEX sqlite_autoindex_clients_1 (id=?)`; outer `TEMP B-TREE FOR ORDER BY` (≤ 102 rows) instead of `LAST TERM` |
+
+### Rows read (D1 `meta.rows_read`, `packages/db/test/perf10-indexes.test.ts`, each scale case on its own fixture)
+
+Export history (50 USD clients; 1,000 settled exports half LUT, 50 open, 5 settled LUT with a proof-awaited Stripe payment; today 2026-12-13), then 1,000 more settled:
+
+| Read | Before (today's SQL, measured first) | Twin in the test | After |
+|---|---|---|---|
+| counts | 3,581 → 7,081 | grouped twin 4,145 → 8,145 | **95 → 95** |
+| next | 3,637 → 7,137 | 3,637 → 7,137 | **104 → 104** |
+| open (first page) | 2,120 → 3,771 | 2,120 → 3,771 | **573 → 573** |
+
+Ageing (2,000 INR clients: 200 with only paid invoices, 20 owing), then 2,000 more idle clients: before 15,185 → 29,185 (twin in the test 14,639 → 28,639); **after 259 → 259** (pinned ±5).
+
+Existing pins re-run, all within: `reports-v2-scale` (ageingPage ≤ 4,500, ageingFirst ≤ 6,500), admin `dashboard-finance` (≤ 130 and ≤ 9,000), `dashboard-stress`, `reports-stress`, `reports-ageing`, jobs `reports-b`, db `refund-statements`, `ledger-early-check`.
+
+### Rows written (recorded, not pinned; the same batches with and without the two indexes, measured by dropping and re-creating them in the test)
+
+| Batch | Without | With |
+|---|---|---|
+| tax invoice issue (`invoiceIssueStatements`) | 15 | 16 |
+| export invoice issue | 16 | 18 |
+| export payment confirm (verify + allocation + recompute) | 13 | 13 |
+| tax invoice payment confirm | 13 | 13 |
+
+### Differences from the plan, for the early check
+1. **Arm 2 needs `CROSS JOIN`.** As planned (`d.id IN (…)`), SQLite chose `SEARCH d USING INDEX documents_type_status_created (type=?)` and tested the list per row: every export, so the rows read grew by 1,000 per 1,000 settled. Arm 2 is now `(SELECT DISTINCT …) pd CROSS JOIN documents d` (the order is forced; `pd` is a subquery, not a table, so the sweep doesn't flag it). Same rows.
+2. **Ageing `y` needs `LIMIT -1`.** Without the old `ORDER BY … LIMIT 51` on `y`, SQLite flattened it and re-ran the `a` subquery once for every column that reads it (about 20 times per row). Added `LIMIT -1`.
+3. **The derived table of read 5 is `nx`, not `x`.** `femaDueSql` reads `realisation_extensions x`, so an outer `x` was hidden (`x.document_id = x.id`) and the bank's extension was ignored in the due date. The twin check didn't see it until I added an extension to the fixture and compared every alert-stage row (the statement without `LIMIT 5`). Fixed in d6bdc036 and pinned (`due` = the extension date).
+4. **`documents_owed_client` is not covering** (`SCAN o USING INDEX`, not `COVERING`): the walk reads each owed document's table row as well. At the brief's own scale (`reports-v2-scale`: 200 clients, **all** owing, 10 open invoices each), the ageing first page reads **1,990 after against 1,836 before (+154, +8 %)**, still well under 4,500. The plan wins when owing clients are a small part of all clients (259 against 14,639 above), and loses a little when every client owes. A skip-scan (a recursive `min(client_id) … > previous` over the same index) would read about one entry per client. I didn't try it: it changes the plan's query shape, so the analyst decides.
+5. **The ageing case of 2,000 clients with 20 owing is in `perf10-indexes.test.ts`, not `reports-v2-scale.test.ts`.** Put first in the scale file, its 4,000 clients and 2,200 invoices pushed that file's other pins over their budgets (months, category, C2 clients). The scale file is unchanged and re-measured.
+6. **Twin cases.** "Released" is a credit note for the whole total and then a release of the card payment's excess, and "refunded after settlement" is a credit note and then a partial release (the trigger `payment_allocations_bounds` allows a release only of excess, RA-40). I added a settled LUT export whose card payment has a remittance advice linked: arm 2 reads it, and it stays realised. The settled exports at scale carry `paid_minor = total` without payment rows (their payments with proof on file wouldn't be in `payments_proof_awaited`, so the rows read are the same).
+
+### Allow-list (`packages/testing/src/budget.ts`)
+Removed the six "perf-10: index pending" entries (the ageing, the three `documents_export_issued` statements, and the two kept reads' old wording). Added `{table: "documents", index: "documents_export_open"}` and `{…, index: "documents_owed_client"}` with reasons. Re-worded the leads board (decision 1; the measured figure goes in after GO with its test) and C2 (15,200 at 2,000 clients, cap 15,500). `apps/jobs/test/budget.test.ts` now asserts that no reason starts "perf-10: index pending".
+
+### Checks (each through `tools/heavy.sh`)
+- `pnpm --filter @techaust/db test`: 66 files, 1,148 tests passed (run before d6bdc036). After the fix, `perf10-indexes.test.ts` alone: 9 of 9 passed.
+- db subset (perf10, scale, one-pass, reports, reports-v2, migrations) in parallel: `dashboard-one-pass` timed out at 5 s under load; alone 6 of 6 passed.
+- admin `dashboard-finance`, `dashboard-stress`, `dashboard`, `dashboard-v2`, `dashboard-report-parity`, `reports-stress`, `reports-ageing`, `reports`, `reports-revenue`, `reports-totals`: 10 files, 78 tests passed, including the EXPLAIN sweep (no scan reported). Run before d6bdc036.
+- jobs `budget.test.ts`, `reports-b.test.ts`: 47 passed.
+- `pnpm exec biome check` on every changed file: clean.
+
+**Not yet done (after GO):** the leads-board test, the warm fixtures, the full db, admin, jobs and portal suites after d6bdc036, `pnpm check`, and the repository lint.
+
+## Builder report: indexes, part 2 (after GO, 2026-12-13)
+
+Opus 5.5, high. Skills: `cloudflare:workers-best-practices` (the cost here is D1 rows read and written per invocation, so every change is measured with `meta.rows_read`; no binding, config or handler change), `cloudflare:wrangler` (no wrangler config touched, so no `wrangler types` run; builds only, nothing deployed). Context7 not needed (no new library API). Nothing hosted touched; nothing in `packages/ui`.
+
+Commits after the early check: b08d34d0 (F1), 479e8dd2 (F2), bfc81d0e (leads board), 2490c40a (warm fixtures), and this report.
+
+### F1 (high): card or PayPal payments proven only by a remittance advice
+- **`proofMissingSql`** (`packages/db/src/realisation.ts`) now starts from the export's own allocations: `payment_allocations pma INDEXED BY payment_allocations_document CROSS JOIN payments rp`, with `pma.document_id = <a>.id AND pma.kind = 'allocate' AND rp.id = pma.payment_id`, then the same tests as before (Stripe or PayPal, no proof file, confirmed, kind `payment`, same client, `NOT paymentHasAdviceSql("rp")`, `paymentNetSql(rp, <a>) > 0`). I checked that the index (`on(document_id, payment_id)`) and the `allocate` kind exist as written. The header comment is fixed. The old text stays as the test-only twin `proofMissingWalkSql`. It is the same predicate: a payment holding money net on the export has at least one `allocate` row for it, and duplicate allocation rows only repeat the same EXISTS. `twins()` now compares the two on every export of the twin fixture, and `realisation-twin.test.ts` passes.
+- **`PROOF_AWAITED_DOCUMENTS`** (`reports.ts`) adds `AND NOT ${paymentHasAdviceSql("rp")}`, imported from `./sql-rules.ts`. Its comment says the index keeps every card or PayPal payment without a proof file, advised ones included, at about 3 rows each.
+- **Allow-list** `payments_proof_awaited` re-worded as the early check asked.
+- **New tests** (`perf10-indexes.test.ts`, helper `bulkCardPaidExports` in `perf10-helpers.ts`):
+  - Scale: 300 settled LUT exports, each paid in full by its own confirmed Stripe payment with no proof file and an active advice, plus 5 without an advice; then 300 more advised. Each read is pinned to grow by at most 4 rows per added payment, and all three texts must give the same answers.
+  - Twins: the advice link removed (`removed_at` set), so the export comes back in arm 2; and one export paid half by an advised and half by an unadvised card payment, which stays in arm 2 with a GST stage. The earlier "advised" case now sits in no arm.
+  - EXPLAIN pin of `proofMissingSql`: `SEARCH pma USING … payment_allocations_document (document_id=?)` and `SEARCH rp USING INDEX sqlite_autoindex_payments_1 (id=?)`, no `SCAN rp`. In counts, next and the open page, the only `SCAN rp` is directly under `CO-ROUTINE pd` (arm 2), never in a correlated subquery.
+
+Rows read for the F1 scale case (D1 `meta.rows_read`; "part 1" is the early-check text, "before" is the text before perf-10):
+
+| Read | Before perf-10 (300 → 600 advised) | Part 1 (300 → 600) | **After F1 (300 → 600)** | After, per added payment |
+|---|---|---|---|---|
+| counts | 412,300 → 997,380 | 98,915 → 383,665 | **730 → 1,330** | 2.0 |
+| next | 412,592 → 998,922 | 98,933 → 383,683 | **748 → 1,348** | 2.0 |
+| open (first page) | 251,756 → 683,256 | 108,648 → 402,448 | **1,128 → 1,728** | 2.0 |
+
+The export-history case is unchanged by F1: counts 90, next 98, open 438, flat from 1,000 to 2,000 settled. These run on a fresh fixture, so they are lower than part 1's 95, 104 and 573, which included the proof-awaited walk of the old `proofMissingSql`.
+
+### F2 (medium)
+`pnpm exec biome format --write` on `0090_snapshot.json` and `_journal.json`. The final newline is in, the snapshot is re-indented, and the content is unchanged.
+
+### Leads board (decision 1)
+New `apps/admin/worker/leads-board-rows.test.ts`, with no admin source change. It seeds 1,000 leads over the five stages and checks that the counts statement's plan is `SCAN leads USING COVERING INDEX leads_stage_activity` with no temp b-tree. It then calls GET /leads/board through a DB that records `meta.rows_read` per statement. Measured: the counts read **1,000** rows (pinned at exactly one a lead) and the whole board **1,130** over 6 statements (pinned at most 1,000 + 5 × 26). The figure is in the allow-list reason.
+
+### Warm fixtures
+Built admin, jobs and portal (the probe also needs the portal build), then ran `node scripts/cpu-probe.mjs --write-fixtures`. It rewrote 7 files: 6 admin and the portal's. The changes are ids and timestamps only (314 lines in, 314 out, shapes unchanged). The runbook's warm tests passed 38 of 38, and admin was rebuilt afterwards.
+
+### Checks (each through `tools/heavy.sh`, one at a time)
+- `pnpm --filter @techaust/db test`: 66 files, **1,150** tests passed.
+- `pnpm --filter @techaust/admin test`: 203 files, **5,485** tests passed. This includes the EXPLAIN sweep, `dashboard-finance` and `reports-stress`.
+- `pnpm --filter @techaust/jobs test`: 54 files, **828** tests passed. This includes `budget.test.ts`: no "perf-10: index pending" reason is left.
+- `pnpm --filter @techaust/portal test`: 46 files, **966** tests passed.
+- Builds:
+  - `pnpm --filter @techaust/admin build`: the first run failed only on adminFinance start-up, 279 ms under load. Alone, finance reads 109 ms and invoices 130 ms. The rebuild after the fixtures passed: front 28 ms, API 80 ms, finance 71 ms, invoices 90 ms; bytes 123,612 / 574,241 / 440,579 / 582,305.
+  - jobs: 892,998 bytes, 120 ms.
+  - portal: ok.
+- `pnpm check`: exit 0 (lint, typecheck in every package, the guards, migrations 91 ok, CSS collisions ok).
+- `pnpm lint`, run once as the final check: exit 0. 2,022 files checked; 14 warnings and 3 infos, all in files this branch doesn't touch (`apps/admin/worker/reports.test.ts`, portal CSS, `apps/web/src/lib/catalogue.ts`, `packages/pdf/test/*`).
+
+### Files changed in this task (against e142bd9e)
+- **Schema and migration:** `packages/db/src/schema/documents.ts`, `packages/db/migrations/0090_perf10_indexes.sql`, `meta/0090_snapshot.json`, `meta/_journal.json`.
+- **SQL:** `packages/db/src/reports.ts`, `packages/db/src/realisation.ts`.
+- **db tests:** `packages/db/test/{perf10-helpers.ts, perf10-indexes.test.ts, dashboard-one-pass.test.ts, reports.test.ts, reports-v2.test.ts, migrations.test.ts}`.
+- **Allow-list and its tests:** `packages/testing/src/budget.ts`, `apps/jobs/test/budget.test.ts`.
+- **Leads board:** `apps/admin/worker/leads-board-rows.test.ts`.
+- **Warm fixtures:** `apps/admin/worker/warm-fixtures/{front,api,finance,finance-rpc,invoices,invoices-rpc}.ts`, `apps/portal/worker/warm-fixtures/portal.ts`.
+- **Run file:** `docs/runs/perf-10.md`.
+
+### Not verified
+- No staging reading: rows read come only from local workerd D1 (`meta.rows_read`), and no staging CPU or `cpu-baseline` reading was taken.
+- `E2E_SAMPLE` admin e2e was not run.
+- `origin/fix/perf-10` has moved since e142bd9e (the designer's web and ui work). This branch has not taken it in; the lead merges.
+
+### Open questions
+None for this task. The follow-up the analyst named goes to 12, per the lead: a payments-side advice marker, if card or PayPal payments pass a few hundred, so arm 2's walk of `payments_proof_awaited` stops reading advised payments. Today it reads about 2 rows a read per advised payment.
+
+## Analyst's early check (2026-12-13)
+Opus 5.5, high; `cloudflare:workers-best-practices`. **SEND BACK**, then fixed by the builder (part 2):
+- **F1 (high):** card or PayPal payments proven only by a remittance advice stay in `payments_proof_awaited` (linking an advice never sets `proof_r2_key`), so arm 2 read every advised payment ever, and `proofMissingSql` scanned the whole index once per evaluated row (about 2·A²). Fix: `proofMissingSql` driven from the document's own allocations (`payment_allocations_document`, then `payments` by primary key) and advised payments dropped from arm 2. Measured at 300 → 600 advised payments: counts 412,300 → 997,380 before perf-10, now 730 → 1,330 (2 rows per added payment).
+- **F2 (medium):** the 0090 meta files weren't Biome-formatted.
+- The builder's four plan changes accepted: arm 2 as `(SELECT DISTINCT …) pd CROSS JOIN documents d`; `LIMIT -1` on the ageing `y`; the next-five alias `nx` (no other alias collides); ageing kept at +8 % when every client owes (1,990 against 1,836 at 200 clients all owing; 259 against 14,639 with 20 of 2,000 owing).
+- **Follow-up (for 12):** a payments-side advice marker (ADD COLUMN plus triggers on `realisation_advice_payments`) once card or PayPal payments pass a few hundred; today arm 2 reads about 2 rows per advised payment.
+
+## Lead's integration (2026-12-13)
+`fix/perf-10-designer` (finding 5: Roboto and Helvetica Neue fallback faces; button rows stack below 480 px and in the CTA band's narrow widths; the three container tokens in `em`) and `fix/perf-10-indexes` (0090 and the six reads) merged into `fix/perf-10`. Lead's own commit: `scripts/check-spa-headers.mjs` Turnstile check as exact source tokens (CodeQL alert on main's code). Kept with reason: the three text-wrap CLS cases (≤ 0.0233, under 0.1), synthetic bold on Android (a metrics package needs the owner's go-ahead; follow-up in 12), the jobs alert scan `REALISATION_SCAN_SQL` (now bounded by the new `proofMissingSql`; once a day).

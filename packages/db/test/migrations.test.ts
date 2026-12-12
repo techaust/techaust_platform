@@ -109,6 +109,7 @@ describe("migrations apply cleanly to a fresh D1", () => {
       "0087_pdf_repairs.sql",
       "0088_pdf_repair_triggers.sql",
       "0089_lut_fold.sql",
+      "0090_perf10_indexes.sql",
     ]);
   });
 
