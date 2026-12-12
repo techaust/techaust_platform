@@ -188,8 +188,19 @@ export const dueNote = (date: string, days: number, netDays: number) =>
   `Due ${date}: ${days} days after the issue date (the client's terms, or Net ${netDays}).`;
 export const fromMilestone = (milestone: string, project: string) =>
   `Created from the milestone "${milestone}" of ${project}. The total matches the milestone amount, GST included.`;
-export const issueBody = (seriesPreview: string, example: string, issueDate: string) =>
-  `This invoice will get the next number in the series (${seriesPreview}, for example ${example}) and the date ${issueDate}. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.`;
+/**
+ * 07-ZW S13 (live C3, L12), with 07-R's last two sentences: the next number only when the server read it with certainty (`GET /invoices/:id/next-number`),
+ * never a guessed or example number.
+ */
+export const issueBody = (nextNumber: string | null, issueDate: string) =>
+  `${
+    nextNumber
+      ? `This invoice gets the next number in its series, ${nextNumber} unless another invoice is issued first, and the date ${issueDate}.`
+      : `This invoice gets the next number in its series and the date ${issueDate}.`
+  } Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.`;
+
+/** S13: the Issue dialog's summary labels (docs/06 §5.3 ConfirmDialog: what is issued, to whom, for how much). */
+export const ISSUE_SUMMARY = { client: "Client", total: "Total", due: "Due" } as const;
 export const issuedToast = (number: string, type?: string) =>
   type === "proforma" ? `Proforma ${number} issued.` : `Invoice ${number} issued.`;
 /** 07-S §8: a proforma's own draft lede and issue wording; every other type keeps 07-R's. */

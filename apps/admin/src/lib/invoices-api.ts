@@ -496,6 +496,8 @@ export const invoicesApi = {
       `/clients/${enc(clientId)}/invoices${qs({ after, limit })}`,
     ),
   get: (id: string) => request<InvoiceView>(`/invoices/${enc(id)}`),
+  /** admin-10 S13: the number the next issue of this draft would take (read-only; null when it can't be read with certainty). */
+  nextNumber: (id: string) => request<{ number: string | null }>(`/invoices/${enc(id)}/next-number`),
   create: (body: NewInvoiceInput) =>
     request<{
       id: string;

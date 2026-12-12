@@ -256,3 +256,14 @@ describe("L10 (07-ZW S18): a confirm's toast is short; its RA-41 line stays in t
     expect(src).not.toMatch(/\[PAY_UI\.confirmed,[^\]]*ra41ConfirmLine/);
   });
 });
+
+describe("L12 (07-ZW S13): the Issue dialog names what is issued", () => {
+  it("the client, total and due date, and the next number only as the server read it", () => {
+    const src = sources["../routes/invoices/dialogs.tsx"] as string;
+    expect(src).toContain("invoicesApi.nextNumber(v.id)");
+    expect(src).toContain("issueBody(nextNumber, props.issueDate)");
+    for (const label of ["ISSUE_SUMMARY.client", "ISSUE_SUMMARY.total", "ISSUE_SUMMARY.due"])
+      expect(src).toContain(label);
+    expect(src).not.toContain("p.example");
+  });
+});
