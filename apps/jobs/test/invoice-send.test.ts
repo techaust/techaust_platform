@@ -7,6 +7,7 @@ import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
 import { INVOICE_LINK_DAYS } from "@techaust/core/offers";
 import { describe, expect, it } from "vitest";
 import { emailLogId } from "../src/email.ts";
+import { issuerHasBank } from "../src/invoice-mail.ts";
 import { processInvoiceSend } from "../src/invoice-send.ts";
 import { handleQueue } from "../src/queue.ts";
 import {
@@ -15,6 +16,7 @@ import {
   type DocOver,
   db,
   emailsQueued,
+  FIXTURE_BANK,
   fakes,
   logs,
   makeEnv,
@@ -127,11 +129,130 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       issue_date: "26 Oct 2026",
       due_date: "02 Nov 2026",
       attached: "",
+      paid: "",
+      settled: "",
+      bank: "1",
       parent_number: "",
       sender_name: "TecHaust",
     });
     expect(m?.data.total).toMatch(/1,180/);
     expect(m?.data.balance).toMatch(/1,180/);
+  });
+
+  it('settled is "1" only when nothing is owed, paid only when money or TDS settled it, both from the frozen ledger figures and never from the kind; bank is "1" only for the account the payer can use (portal-10 D-C1, D-C4)', async () => {
+    const owner = await staff("owner");
+    const india = await mkClient();
+    const abroad = await mkClient({ currency: "USD" });
+    const contacts = { [india]: await mkContact(india), [abroad]: await mkContact(abroad) };
+    const advance = JSON.stringify({ advance: { receivedOn: "2026-10-25" } });
+    const swift = {
+      accountName: "TecHaust Technologies",
+      accountNo: "000000000001",
+      swift: "TESTINBB",
+      bankName: "Test Bank",
+      branch: null,
+      bankAddress: null,
+      intermediary: null,
+      purposeCode: null,
+    };
+    type Want = { paid: string; settled: string; bank: string };
+    const owed: Want = { paid: "", settled: "", bank: "1" };
+    const paid: Want = { paid: "1", settled: "1", bank: "1" };
+    const cases: [string, DocOver, Want][] = [
+      ["an invoice with money owed", { type: "tax_invoice" }, owed],
+      ["an invoice paid in full", { type: "tax_invoice", balance: 0, paid: 118_000 }, paid],
+      ["an invoice part paid", { type: "tax_invoice", balance: 18_000, paid: 100_000 }, owed],
+      [
+        "an invoice settled by money and TDS",
+        { type: "tax_invoice", balance: 0, paid: 106_200, tds: 11_800 },
+        paid,
+      ],
+      ["an invoice settled by TDS alone", { type: "tax_invoice", balance: 0, tds: 118_000 }, paid],
+      [
+        "an invoice settled by credit notes alone: settled, not paid",
+        { type: "tax_invoice", balance: 0, credited: 118_000 },
+        { paid: "", settled: "1", bank: "1" },
+      ],
+      [
+        "an invoice for a payment received, paid",
+        { type: "tax_invoice", balance: 0, paid: 118_000, headerExtras: advance },
+        paid,
+      ],
+      [
+        "an invoice for a payment received, reopened by a lost dispute (money owed again)",
+        { type: "tax_invoice", balance: 118_000, headerExtras: advance },
+        owed,
+      ],
+      [
+        "an export invoice for a payment received, paid, with a SWIFT account",
+        {
+          type: "export_invoice",
+          currency: "USD",
+          balance: 0,
+          paid: 118_000,
+          headerExtras: advance,
+          issuerBank: { inr: null, swift },
+        },
+        paid,
+      ],
+      [
+        "a proforma with extras naming no advance",
+        { type: "proforma", headerExtras: JSON.stringify({ proforma: { notice: "x" } }) },
+        owed,
+      ],
+      [
+        "an invoice issued with the house rule off and no account",
+        { type: "tax_invoice", issuerBank: { inr: null } },
+        { ...owed, bank: "" },
+      ],
+      [
+        "an INR invoice sealed with only a SWIFT account (no use to an INR payer)",
+        { type: "tax_invoice", issuerBank: { inr: null, swift } },
+        { ...owed, bank: "" },
+      ],
+      [
+        "a USD invoice sealed with only an INR account (no use to a payer abroad)",
+        { type: "export_invoice", currency: "USD" },
+        { ...owed, bank: "" },
+      ],
+      [
+        "a USD invoice sealed with both accounts",
+        { type: "export_invoice", currency: "USD", issuerBank: { ...FIXTURE_BANK, swift } },
+        owed,
+      ],
+      [
+        "a USD invoice whose SWIFT block was null",
+        { type: "export_invoice", currency: "USD", issuerBank: { inr: null, swift: null } },
+        { ...owed, bank: "" },
+      ],
+      [
+        "a credit note (owed by us: never settled or paid)",
+        { type: "credit_note", balance: 0, paid: 1, issuerBank: { inr: null } },
+        { paid: "", settled: "", bank: "" },
+      ],
+    ];
+    for (const [label, over, want] of cases) {
+      fakes.email.length = 0;
+      // An export invoice is for an overseas client (trigger `documents_invoice_type_client`).
+      const clientId = over.type === "export_invoice" ? abroad : india;
+      const contact = contacts[clientId] as Awaited<ReturnType<typeof mkContact>>;
+      const doc = await mkDoc(clientId, contact, over);
+      const send = await mkSend(doc, clientId, contact, { createdBy: owner.id });
+      expect(await processInvoiceSend(makeEnv(), { kind: "invoice.send", sendId: send }, NOW), label).toBe(
+        "queued",
+      );
+      const [m] = queuedEmails();
+      expect({ paid: m?.data.paid, settled: m?.data.settled, bank: m?.data.bank }, label).toEqual(want);
+    }
+  });
+
+  it("issuerHasBank: the INR block for INR, the SWIFT block for USD, nothing for a currency we don't bill in", () => {
+    const both = JSON.stringify({ bank: { inr: { accountNo: "0" }, swift: { swift: "TESTINBB" } } });
+    expect(issuerHasBank(both, "INR")).toBe(true);
+    expect(issuerHasBank(both, "USD")).toBe(true);
+    expect(issuerHasBank(both, "EUR")).toBe(false);
+    expect(issuerHasBank(JSON.stringify({ bank: { inr: { accountNo: "0" } } }), "USD")).toBe(false);
+    expect(issuerHasBank("not json", "INR")).toBe(false);
   });
 
   it("each type has its own template; a credit note has no due date and no balance and names its invoice; a debit note too is its own", async () => {

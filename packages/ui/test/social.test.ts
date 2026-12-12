@@ -26,6 +26,8 @@ import {
 import { fitMark } from "../src/brand/wallpapers.ts";
 import { tokens } from "../src/tokens/model.ts";
 
+const STATUS_KEY = /^(success|warning|danger|info)-/;
+
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "brand", "social");
 const brand = createBrand(parseMaster(readFileSync(join(root, "brand/source/techaust-master.svg"), "utf8")));
@@ -145,7 +147,13 @@ describe("the platform table (the brief, plus Threads: owner addition 2026-10-16
 });
 
 describe("drawing rules", () => {
-  const palette = new Set(Object.values(tokens.palette).map((h) => h.toUpperCase()));
+  // Brand art uses the brand palette only: the status colours (success, warning, danger, info) live in `palette` for the
+  // print layer, but a logo, social image or wallpaper painted in one of them must still fail here.
+  const palette = new Set(
+    Object.entries(tokens.palette)
+      .filter(([key]) => !STATUS_KEY.test(key))
+      .map(([, h]) => h.toUpperCase()),
+  );
 
   it.each(plan.map((f) => [f.file, f.svg] as const))("%s: palette colours only, flat", (_, svg) => {
     for (const m of svg.matchAll(/#[0-9A-Fa-f]{6}\b/g))
