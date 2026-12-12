@@ -61,10 +61,10 @@ export function printSourceHash(packageRoot: string): string {
     .digest("hex");
 }
 
-/** Business card content (3.5 × 2 in, the common Indian size), with the company phone (owner, 2026-11-01). */
+/** Business card content (3.5 × 2 in, the common Indian size), with the company phone (owner, 2026-11-01) and the title "Founder and CEO" (owner, 2026-12-12). */
 export const CARD = {
   name: "Rupak Sarkar",
-  role: "Founder",
+  role: "Founder and CEO",
   lines: ["contact@techaust.com", "+91 98830 23931", "techaust.com", "Balurghat, West Bengal, India"],
 } as const;
 
