@@ -474,7 +474,17 @@ export type Fact = { field: string; value: string };
 // ---- admin-10 L15 (07-ZW S16): the facts in plain words ------------------------------------------------------------------------------------------------
 
 /** Money facts by their plain label, shown as money in the summary's own currency. */
-const MONEY_LABELS: Record<string, string> = { amountMinor: "Amount", totalMinor: "Total" };
+const MONEY_LABELS: Record<string, string> = {
+  amountMinor: "Amount",
+  totalMinor: "Total",
+  // R4: "refund.inr"'s figure, in the words of its own action label ("recorded the INR amount of a refund").
+  inrMinor: "INR amount",
+};
+/**
+ * R4: a figure named in rupees (`inrMinor`, `…InrMinor`, e.g. the bank's INR debit for a USD refund, `worker/refunds.ts` "refund.inr") is INR whatever
+ * the summary's own currency.
+ */
+const isInrKey = (k: string) => k === "inrMinor" || k.endsWith("InrMinor");
 /** Lists of what changed. */
 const LIST_LABELS: Record<string, string> = { parts: "Changed parts", fields: "Changed fields" };
 /** A text's fingerprint: the first 12 characters are enough to tell two apart. */
@@ -498,8 +508,9 @@ function plainFact(k: string, v: unknown, currency: unknown): Fact | null {
       return { field: fieldLabel(k.slice(0, -2)), value: "none" };
     return null;
   }
-  if (k.endsWith("Minor") && typeof v === "number" && Number.isSafeInteger(v) && isCurrency(currency))
-    return { field: MONEY_LABELS[k] ?? fieldLabel(k.slice(0, -5)), value: moneyText(v, currency) };
+  const money = isInrKey(k) ? "INR" : currency;
+  if (k.endsWith("Minor") && typeof v === "number" && Number.isSafeInteger(v) && isCurrency(money))
+    return { field: MONEY_LABELS[k] ?? fieldLabel(k.slice(0, -5)), value: moneyText(v, money) };
   if (Object.hasOwn(LIST_LABELS, k)) return { field: LIST_LABELS[k] as string, value: valueText(v) };
   if (FINGERPRINT_KEYS.has(k) && typeof v === "string")
     return { field: FINGERPRINT_LABEL, value: v.slice(0, 12) };
