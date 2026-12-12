@@ -177,4 +177,3 @@ export const NOTICES = {
   signInSee: "See our",
   privacyNotice: "Privacy notice",
 } as const;
-
