@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { InvoiceItem, InvoiceSummary } from "../api.ts";
 import { BusyButton } from "../components/busy-button.tsx";
+import { DocNumber } from "../components/doc-number.tsx";
 import { RTable } from "../components/document/rtable.tsx";
 import {
   AlertTriangle,
@@ -254,8 +255,9 @@ export function InvoicePage(props: {
           <Receipt size={20} />
           {typeLabel(d.type)}
         </p>
+        {/* P-V2: at 320 px the number breaks only after a "/" */}
         <PageTitle text={number} className="screen__title inv-doc__number">
-          {number}
+          <DocNumber text={number} />
         </PageTitle>
         {(status !== null || d.parentNumber) && (
           <div className="inv-doc__meta">

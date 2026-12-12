@@ -262,7 +262,8 @@ function RecentReceipts(props: { items: HomeReceipt[]; downloads: Downloads }) {
                     r.id,
                     () => invoicesApi.receiptPdf(r.id),
                     `${(r.numberDisplay ?? "receipt").replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`,
-                    COPY.server,
+                    // P-C11 (07-ZX X18): signed in, a PDF that can't be found
+                    ZX_COPY.pdfMissing,
                   )
                 }
               />

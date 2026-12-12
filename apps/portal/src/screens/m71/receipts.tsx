@@ -3,9 +3,10 @@
 // M6.5's route, a credit note's the invoice family's; a credit note's invoice links to its page when the client may open it. Finance contacts only (the API
 // answers the plain 404 otherwise; Researched 2026-10-28, 08-C RB-31). Words: copy-zp.ts C1, C11, G1 (approved); 07-ZO's "Receipt".
 import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
-import { type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect } from "react";
 import { Link } from "react-router";
 import { invoicesApi, portalApi, type ReceiptItem } from "../../api.ts";
+import { DocNumber } from "../../components/doc-number.tsx";
 import { RTable } from "../../components/document/rtable.tsx";
 import { FileCheck } from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
@@ -13,7 +14,8 @@ import { More } from "../../components/more.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
 import { INV } from "../../copy-invoices.ts";
-import { ZP } from "../../copy-zp.ts";
+import { GAP, ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { forText } from "../../lib/m71.ts";
 import { moneyText } from "../../lib/money.ts";
 import { dateText } from "../../lib/offers.ts";
@@ -85,7 +87,9 @@ function ReceiptsTable(props: { items: ReceiptItem[]; downloads: Downloads }) {
           lead: true,
           cell: (r) => (
             <span className="m71-receipts__num">
-              <span className="docno">{r.numberDisplay ?? "–"}</span>
+              <span className="docno">
+                <DocNumber text={r.numberDisplay ?? "–"} />
+              </span>
               <span className="m71-receipts__kind">
                 {r.kind === "receipt" ? PORTAL_RECEIPT_COPY.receiptLink : INV.types.credit_note}
               </span>
@@ -109,10 +113,12 @@ function ReceiptsTable(props: { items: ReceiptItem[]; downloads: Downloads }) {
           cell: (r) =>
             r.kind === "credit_note" && r.for.invoiceId && r.for.numbers[0] ? (
               <Link to={invoiceHref(r.for.invoiceId)} className="docno">
-                {r.for.numbers[0]}
+                <DocNumber text={r.for.numbers[0]} />
               </Link>
             ) : (
-              <span className="m71-receipts__for">{forText(r.for)}</span>
+              <span className="m71-receipts__for">
+                <ForList f={r.for} />
+              </span>
             ),
         },
         {
@@ -129,7 +135,8 @@ function ReceiptsTable(props: { items: ReceiptItem[]; downloads: Downloads }) {
                   r.id,
                   () => (r.kind === "receipt" ? invoicesApi.receiptPdf(r.id) : invoicesApi.pdf(r.id)),
                   fileOf(r),
-                  COPY.server,
+                  // P-C11 (07-ZX X18): signed in, a PDF that can't be found
+                  ZX_COPY.pdfMissing,
                 )
               }
             />
@@ -137,5 +144,21 @@ function ReceiptsTable(props: { items: ReceiptItem[]; downloads: Downloads }) {
         },
       ]}
     />
+  );
+}
+
+/** A receipt's invoices as `forText` words them, each number breaking only after a "/" (P-V2: wider text spacing on a tablet). */
+function ForList({ f }: { f: { numbers: readonly string[]; more: number } }) {
+  if (f.numbers.length === 0) return <>{forText(f)}</>;
+  return (
+    <>
+      {f.numbers.map((n, i) => (
+        <Fragment key={n}>
+          {i > 0 && ", "}
+          <DocNumber text={n} />
+        </Fragment>
+      ))}
+      {f.more > 0 && ` ${GAP.forMore(f.more)}`}
+    </>
   );
 }
