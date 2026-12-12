@@ -121,9 +121,7 @@ const og = new URL(
     <main id="main" tabindex="-1">
       <slot />
     </main>
-    {/* Dev-only footer previews (src/preview/footer-*.astro) pass their own footer in the "footer" slot; every built
-        page has none, so it always gets SiteFooter. */}
-    {Astro.slots.has("footer") ? <slot name="footer" /> : <SiteFooter placeholders={placeholders} />}
+    <SiteFooter placeholders={placeholders} />
     <PageGraph />
   </body>
 </html>

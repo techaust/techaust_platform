@@ -25,17 +25,7 @@ const devPreviewPages = {
       if (command !== "dev") return;
       // M2.1: shell, menus, components. (M2.2's home and service previews became the real / and /services/*.)
       // M2.3: the case-study and blog-post templates with labelled samples (no real entries are published yet).
-      // 2026-12-12 (run file footer-compact): three compact footer layouts for the owner to choose from.
-      for (const page of [
-        "shell",
-        "menus",
-        "components",
-        "work",
-        "blog-post",
-        "footer-a",
-        "footer-b",
-        "footer-c",
-      ]) {
+      for (const page of ["shell", "menus", "components", "work", "blog-post"]) {
         injectRoute({ pattern: `/preview/${page}`, entrypoint: `./src/preview/${page}.astro` });
       }
     },
