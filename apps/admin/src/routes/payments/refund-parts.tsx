@@ -8,6 +8,7 @@
 import "../../refunds.css";
 import { REFUND_SWEEP_IDLE_MS } from "@techaust/core/gateway-rpc";
 import type { Role } from "@techaust/core/permissions";
+import { OPEN_REFUND_STATUSES } from "@techaust/core/refunds";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { RequestError } from "../../api.ts";
@@ -82,7 +83,8 @@ function useNow(on: boolean): number {
   return now;
 }
 
-export const isOpen = (s: RefundView["status"]) => s === "requested" || s === "processing";
+/** Review 1 R10: core's one list of open statuses (worker/open-refund-statuses.test.ts). */
+export const isOpen = (s: RefundView["status"]) => (OPEN_REFUND_STATUSES as readonly string[]).includes(s);
 
 /** The Owner's two actions on an open refund, with their 15-minute wait (L44, L46). */
 export function RefundActions(props: { row: RefundRowData; onChanged: (toast: string) => void }) {

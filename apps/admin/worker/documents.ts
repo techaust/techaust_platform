@@ -31,7 +31,7 @@ import {
 } from "./context.ts";
 import { buildNewDraft, type ClientFacts, newDraftStatements } from "./document-draft.ts";
 import { offerSection, offerStatements, startPlanOf } from "./document-offer.ts";
-import { type ConvertedType, documentView } from "./document-view.ts";
+import { type ConvertedStatus, type ConvertedType, documentView } from "./document-view.ts";
 import { body, idParam, isUnique, limitOf, param, query, refusedWith, STALE_VERSION, text } from "./http.ts";
 import { invoiceTypeFor } from "./invoice-type-for.ts";
 import { type Direction, decodeCursor, keysetSql, pageOf } from "./keyset.ts";
@@ -275,9 +275,12 @@ export async function listDocuments(
 }
 
 /** The invoice draft or care plan an accepted estimate was converted into (at most one: the conversions exclude each other). */
-// admin-10 M12: the invoice's own type (a proforma in the advance mode `proforma`), so every role's line names what the estimate became.
-export const CONVERTED_TO_SQL = `SELECT 'invoice' AS kind, i.id, i.type FROM documents i WHERE i.source_document_id = ?1 AND i.source_step = 1
-  UNION ALL SELECT 'care_plan', p.id, NULL FROM care_plans p WHERE p.source_document_id = ?1 LIMIT 1`;
+// admin-10 M12: the invoice's own type (a proforma in the advance mode `proforma`), so every role's line names what the estimate became. 07-ZW S46 (b5): and
+// whether it is still a draft or has been issued, read in the same probe; only those two words, never its ledger status (a role that can't open invoices,
+// Sales, reads this too).
+export const CONVERTED_TO_SQL = `SELECT 'invoice' AS kind, i.id, i.type, CASE WHEN i.status = 'draft' THEN 'draft' ELSE 'issued' END AS status
+  FROM documents i WHERE i.source_document_id = ?1 AND i.source_step = 1
+  UNION ALL SELECT 'care_plan', p.id, NULL, NULL FROM care_plans p WHERE p.source_document_id = ?1 LIMIT 1`;
 
 // ---- reading one -------------------------------------------------------------------------------------------------------------------------
 
@@ -509,7 +512,12 @@ export const documents = new Hono<AppEnv>()
       plan: accepted ? startPlanOf(ctx) : null,
     });
     const conv = ctx.extra[4]?.results[0] as
-      | { kind: "invoice" | "care_plan"; id: string; type: ConvertedType | null }
+      | {
+          kind: "invoice" | "care_plan";
+          id: string;
+          type: ConvertedType | null;
+          status: ConvertedStatus | null;
+        }
       | undefined;
     const settings = readSettings(ctx.settingsRows);
     const d = ctx.bundle.document;
@@ -527,7 +535,12 @@ export const documents = new Hono<AppEnv>()
       settings,
       today: todayIst(),
       convertedTo: conv
-        ? { kind: conv.kind, id: conv.id, type: conv.kind === "invoice" ? conv.type : null }
+        ? {
+            kind: conv.kind,
+            id: conv.id,
+            type: conv.kind === "invoice" ? conv.type : null,
+            status: conv.kind === "invoice" ? conv.status : null,
+          }
         : null,
       catalogueItems: (ctx.extra[5]?.results ?? []) as ItemRow[],
     });

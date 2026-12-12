@@ -1,7 +1,7 @@
 // S-M2 [ADM-AUTH-05]: the browser's side of a password change: its checks in order, the three Argon2id runs that make the body (plain texts never leave
 // `hash`), the new salt's shape, and where each refusal is shown (07-ZW S19–S29). Made-up passwords.
 import { describe, expect, it, vi } from "vitest";
-import { api, NETWORK, RequestError } from "../api.ts";
+import { api, HASH_FAILED, HashFailure, NETWORK, RequestError } from "../api.ts";
 import { PASSWORD_COPY } from "./copy-zw.ts";
 import {
   firstInvalid,
@@ -79,7 +79,7 @@ describe("the body", () => {
     expect(order).toEqual(["old|S", "new|S", "new|N"]);
 
     const failing = vi.fn(async () => {
-      throw new Error("Hashing failed");
+      throw new HashFailure();
     });
     const err = await passwordChangeBody(
       { current: "old", next: "new" },
@@ -87,8 +87,12 @@ describe("the body", () => {
       { hash: failing, salt: () => "N" },
     ).catch((e: unknown) => e);
     expect(failing).toHaveBeenCalledTimes(1);
-    // shown as the sign-in screen shows a hashing failure (the network line), on no field
-    expect(passwordRefusal(err)).toEqual({ field: null, text: NETWORK });
+    // shown as the sign-in screen shows a hashing failure (07-ZW S45, b5), on no field; anything else that isn't a request keeps the network line
+    expect(passwordRefusal(err)).toEqual({ field: null, text: HASH_FAILED });
+    expect(passwordRefusal(new TypeError("Failed to fetch dynamically imported module"))).toEqual({
+      field: null,
+      text: NETWORK,
+    });
   });
 
   it("a new salt is 16 bytes, base64url, 22 characters", () => {

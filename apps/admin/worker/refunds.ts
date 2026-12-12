@@ -129,7 +129,8 @@ const REFUSALS = {
   ),
 } as const;
 
-const isOpen = (r: { status: string }) => r.status === "requested" || r.status === "processing";
+// Review 1 R10: core's one list of open statuses (open-refund-statuses.test.ts)
+const isOpen = (r: { status: string }) => (OPEN_REFUND_STATUSES as readonly string[]).includes(r.status);
 /** 409 `too_soon` with the seconds until the refund is idle (L44). */
 const tooSoon = (c: Parameters<typeof err>[0], r: Parameters<typeof retryAfterSeconds>[0], now: number) =>
   err(c, REFUSALS.too_soon, 409, { retryAfterS: retryAfterSeconds(r, now) });

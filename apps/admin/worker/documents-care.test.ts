@@ -269,7 +269,12 @@ describe("estimate -> care plan: defaults by tier and the result on the estimate
     const res = await toPlan(e.o.cookie, e.id);
     expect(res.status, await res.clone().text()).toBe(201);
     const plan = await json(res);
-    expect((await getDoc(e.o, e.id)).convertedTo).toEqual({ kind: "care_plan", id: plan.id, type: null });
+    expect((await getDoc(e.o, e.id)).convertedTo).toEqual({
+      kind: "care_plan",
+      id: plan.id,
+      type: null,
+      status: null,
+    });
     expect((await getDoc(e.o, e.id)).convertsTo).toBeNull();
   });
 });

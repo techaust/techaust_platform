@@ -133,7 +133,7 @@ describe("live C2: /proposals and /estimates name themselves as the menu does", 
 });
 
 describe("L17 (07-ZW S14): an invite link that won't open says why in the invite page's words", () => {
-  it("network: the connection's line; invite_invalid: the server's words; any other refusal: S14", () => {
+  it("network: the connection's line; invite_invalid: the server's words; the shape refusal: S14", () => {
     expect(inviteStartFailure({ code: "network", message: "x" }, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe(
       "OFFLINE",
     );
@@ -151,7 +151,8 @@ describe("L17 (07-ZW S14): an invite link that won't open says why in the invite
         INVITE_LINK_INCOMPLETE,
       ),
     ).toBe(INVITE_LINK_INCOMPLETE);
-    expect(inviteStartFailure(null, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe(INVITE_LINK_INCOMPLETE);
+    // review 1 R5: only the shape refusal gets S14; anything else keeps errorText's line (admin10-b5.test.ts)
+    expect(inviteStartFailure(null, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe("OFFLINE");
     expect(INVITE_LINK_INCOMPLETE).toBe(
       "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.",
     );
