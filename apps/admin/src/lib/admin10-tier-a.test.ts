@@ -213,10 +213,10 @@ describe("D22: an erasure request finds its own audit row past the first page", 
 describe("D8: a bank letter that didn't upload after the extension saved is an error, in 07-ZW S6's words", () => {
   it("the reason ends with one full stop, never two", () => {
     expect(extensionLetterFailed("The file is larger than 5 MB.")).toBe(
-      "Extension saved, but the bank's letter didn't upload: The file is larger than 5 MB. Attach it again from the extension.",
+      "Extension recorded, but the bank's letter didn't upload: The file is larger than 5 MB. Attach it again from the extension.",
     );
     expect(extensionLetterFailed("The gateway didn't answer. Try again")).toBe(
-      "Extension saved, but the bank's letter didn't upload: The gateway didn't answer. Try again. Attach it again from the extension.",
+      "Extension recorded, but the bank's letter didn't upload: The gateway didn't answer. Try again. Attach it again from the extension.",
     );
     expect(extensionLetterFailed("Done?")).toContain("Done? Attach");
   });

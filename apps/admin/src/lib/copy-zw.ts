@@ -20,9 +20,9 @@ const sentence = (s: string) => {
   return /[.!?]$/.test(t) ? t : `${t}.`;
 };
 
-/** S6 (D8): the FEMA extension saved, but the bank's letter didn't upload. */
+/** S6 (D8; corrected 2026-12-12 17:25 IST to the approved 07-ZH word "recorded"): the FEMA extension recorded, but the bank's letter didn't upload. */
 export const extensionLetterFailed = (reason: string) =>
-  `Extension saved, but the bank's letter didn't upload: ${sentence(reason)} Attach it again from the extension.`;
+  `Extension recorded, but the bank's letter didn't upload: ${sentence(reason)} Attach it again from the extension.`;
 
 /**
  * S10 (S-L1, early check item 3): a refund recorded as made in the gateway whose id isn't that gateway's shape (400 `provider_refund_id_invalid`). The gateway
@@ -45,3 +45,7 @@ export const PANEL_STALE_LINE =
 
 /** S7 (D20): what Your account › Notifications' unsaved-changes warning says would be lost. */
 export const PREFS_UNSAVED_WHAT = "your notification settings";
+
+/** S14 (live C4, L17): an invite link cut short or mistyped (the server refused its shape; there is no form to check). */
+export const INVITE_LINK_INCOMPLETE =
+  "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.";

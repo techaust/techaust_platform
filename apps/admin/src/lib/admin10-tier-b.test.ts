@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
-import { PREFS_UNSAVED_WHAT } from "./copy-zw.ts";
-import { moneyText } from "./format.ts";
+import { INVITE_LINK_INCOMPLETE, PREFS_UNSAVED_WHAT } from "./copy-zw.ts";
+import { inviteStartFailure, moneyText } from "./format.ts";
 import { APP_TITLE, pageTitle } from "./page-title.ts";
 
 const sources = import.meta.glob(["../**/*.ts", "../**/*.tsx", "!../**/*.test.ts"], {
@@ -121,5 +121,31 @@ describe("live C2: /proposals and /estimates name themselves as the menu does", 
     );
     expect(src).toMatch(/<PageHeader\s+title=\{heading\}/);
     expect(src).toContain("caption={heading}");
+  });
+});
+
+describe("L17 (07-ZW S14): an invite link that won't open says why in the invite page's words", () => {
+  it("network: the connection's line; invite_invalid: the server's words; any other refusal: S14", () => {
+    expect(inviteStartFailure({ code: "network", message: "x" }, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe(
+      "OFFLINE",
+    );
+    expect(
+      inviteStartFailure(
+        { code: "invite_invalid", message: "This invite link is invalid or has expired" },
+        "OFFLINE",
+        INVITE_LINK_INCOMPLETE,
+      ),
+    ).toBe("This invite link is invalid or has expired");
+    expect(
+      inviteStartFailure(
+        { code: "invalid", message: "Check the form and try again" },
+        "OFFLINE",
+        INVITE_LINK_INCOMPLETE,
+      ),
+    ).toBe(INVITE_LINK_INCOMPLETE);
+    expect(inviteStartFailure(null, "OFFLINE", INVITE_LINK_INCOMPLETE)).toBe(INVITE_LINK_INCOMPLETE);
+    expect(INVITE_LINK_INCOMPLETE).toBe(
+      "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite.",
+    );
   });
 });

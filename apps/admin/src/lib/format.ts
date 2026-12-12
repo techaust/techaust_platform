@@ -56,6 +56,21 @@ export const STATUS_LABELS = {
 /** The invite token travels in the URL fragment (#t=…), which is never sent to servers or kept in logs. */
 export const inviteTokenFromHash = (hash: string) => new URLSearchParams(hash.replace(/^#/, "")).get("t");
 
+/**
+ * admin-10 L17: why an invite link didn't open, in the invite page's words. No answer: the connection's line (`networkText`). The server's own refusal of a
+ * used, expired or replaced link (`invite_invalid`): its words. Anything else (a link cut short or mistyped, refused by its shape as 400 `invalid`, whose
+ * "Check the form" fits a page with no form): 07-ZW S14.
+ */
+export function inviteStartFailure(
+  e: { code?: string | undefined; message?: string | undefined } | null,
+  networkText: string,
+  incomplete: string,
+): string {
+  if (e?.code === "network") return networkText;
+  if (e?.code === "invite_invalid" && e.message) return e.message;
+  return incomplete;
+}
+
 /** Base32 secret in groups of four, for typing into an authenticator app. */
 export const groupSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;
 

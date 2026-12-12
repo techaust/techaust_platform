@@ -8,7 +8,8 @@ import { api, errorText, hashPassword, RequestError, type User } from "../api.ts
 import { QrCode } from "../components/qr-code.tsx";
 import { RecoveryCodes } from "../components/recovery-codes.tsx";
 import { Card, CodeField, CopyButton, Field, Notice, useFocusOnChange } from "../components/ui.tsx";
-import { groupSecret, inviteTokenFromHash, ROLE_LABELS } from "../lib/format.ts";
+import { INVITE_LINK_INCOMPLETE } from "../lib/copy-zw.ts";
+import { groupSecret, inviteStartFailure, inviteTokenFromHash, ROLE_LABELS } from "../lib/format.ts";
 import {
   evaluatePassword,
   lengthProblem,
@@ -51,7 +52,18 @@ export function Component() {
 
   useEffect(() => {
     if (!token) return;
-    api.inviteStart(token).then(setInvite, (err) => setInvalid(errorText(err)));
+    // admin-10 L17: a cut-short or mistyped link says so (07-ZW S14), never the generic "Check the form and try again"
+    api
+      .inviteStart(token)
+      .then(setInvite, (err) =>
+        setInvalid(
+          inviteStartFailure(
+            err instanceof RequestError ? err : null,
+            errorText(err),
+            INVITE_LINK_INCOMPLETE,
+          ),
+        ),
+      );
   }, [token]);
 
   // No token (e.g. a reload after setup took it out of the address bar): someone signed in goes home.
