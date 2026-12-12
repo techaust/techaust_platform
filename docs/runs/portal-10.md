@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: audit starting (stream P)
+Status: audit running (stream P: reviewer live sweep + reviewer code read)
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: (filled from `node tools/model-audit.mjs` after each agent run)
 
@@ -28,8 +28,8 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 
 | Worker | main (e4902fc) | this branch |
 |---|---|---|
-| portal | (to measure) | |
-| jobs | (to measure) | |
+| portal | 165,670 bytes, startup 28.9 ms (the build's `worker-budget.mjs` limit is 200,000; the prompt's 150,000 ceiling is already passed on main, see Follow-ups) | |
+| jobs | 892,032 bytes, startup 83.9 ms (limit 1,000,000) | |
 
 ## Audit P (findings)
 
@@ -50,5 +50,7 @@ Session: cloud session `portal-10`, branch `design/portal-10` (from origin/main 
 ## Proposed CLAUDE.md text
 
 ## Follow-ups (for 12)
+- **Portal byte ceiling:** CLAUDE.md and the run prompt say 150,000 for the portal, but `scripts/worker-budget.mjs` holds 200,000 and main's portal is 165,670 bytes (measured 2026-12-12 on e4902fc). The record should state the ceiling the script enforces (or the script should be lowered, which fails main today).
+- **A plain local build copies `.dev.vars` into `dist/`** (`check-spa-headers.mjs` catches it and fails the build, so it can't ship); measuring locally needs the file moved aside. Known since AU45; a build-side fix (exclude it from the Vite plugin's output) is still open.
 
 ## Handover
