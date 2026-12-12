@@ -638,22 +638,6 @@ html:has(.mmenu[open]) {
   white-space: nowrap;
 }
 
-.notice--warning {
-  color: var(--color-warning);
-}
-
-/* P-V18: the icon on the first line, as every other notice has it */
-.notice--action {
-  flex-wrap: wrap;
-  align-items: flex-start;
-}
-
-/* the words and their action share the column beside the icon at every width (the icon never sits on a line of its own) */
-.notice--action > div {
-  flex: 1 1 0%;
-  min-width: 0;
-}
-
 .spill {
   --tone: var(--color-text-muted);
   display: inline-flex;
@@ -2044,11 +2028,6 @@ html:has(.mmenu[open]) {
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
-}
-
-/* 07-A §9: what a sign-in records, under the button. */
-.signin-notice {
-  margin: var(--space-4) 0 0;
 }
 
 .radios {

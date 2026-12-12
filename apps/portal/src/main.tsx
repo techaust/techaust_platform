@@ -9,6 +9,7 @@ import mark from "@techaust/ui/brand/logo-symbol-ink.svg?url";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, type RouteObject, RouterProvider } from "react-router";
+import { loadPortalStyles, WithPortalStyles } from "./components/portal-styles.tsx";
 import { LoadingCard } from "./components/ui.tsx";
 import { captureInvoiceToken, INVOICE_LINK_PATH } from "./lib/invoices.ts";
 import { CALLBACK_PATH, captureLinkToken } from "./lib/link.ts";
@@ -45,6 +46,11 @@ window.addEventListener("hashchange", () => {
     location.reload();
 });
 
+// P-F1: a page opened from an email (the offer and invoice links, the sign-in link's callback, a payment's return) needs the screens' stylesheet
+// at once (the callback opens the signed-in portal next), so it starts loading now, beside the page's own requests. The sign-in page never loads it.
+if ([CALLBACK_PATH, OFFER_LINK_PATH, INVOICE_LINK_PATH, PAY_RETURN_PATH].includes(location.pathname))
+  void loadPortalStyles();
+
 // The tab icon (pixel-fitted, adapts to a dark browser) and the page's tone-on-tone mark (app.css), both from the
 // generated brand files.
 const icon = document.createElement("link");
@@ -71,10 +77,34 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 const router = createBrowserRouter([
   ...devRoutes,
   { path: CALLBACK_PATH, element: <Callback />, errorElement: <Failed /> },
-  { path: OFFER_LINK_PATH, element: <OfferLinkRoute />, errorElement: <Failed /> },
-  { path: INVOICE_LINK_PATH, element: <InvoiceLinkRoute />, errorElement: <Failed /> },
+  {
+    path: OFFER_LINK_PATH,
+    element: (
+      <WithPortalStyles>
+        <OfferLinkRoute />
+      </WithPortalStyles>
+    ),
+    errorElement: <Failed />,
+  },
+  {
+    path: INVOICE_LINK_PATH,
+    element: (
+      <WithPortalStyles>
+        <InvoiceLinkRoute />
+      </WithPortalStyles>
+    ),
+    errorElement: <Failed />,
+  },
   // M6.2: Razorpay's return page for emailed and staff links, signed out (no /me).
-  { path: PAY_RETURN_PATH, element: <PayReturnRoute />, errorElement: <Failed /> },
+  {
+    path: PAY_RETURN_PATH,
+    element: (
+      <WithPortalStyles>
+        <PayReturnRoute />
+      </WithPortalStyles>
+    ),
+    errorElement: <Failed />,
+  },
   {
     path: "/",
     HydrateFallback: LoadingCard,

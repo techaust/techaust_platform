@@ -1,6 +1,6 @@
 // The pieces the M7.1 screens share (POR-04, POR-07, POR-08): a download button with its own message, the shared files as a table (a card each on
 // phones), a shared note, and a project's status pill. Every word is copy-zp.ts (07-ZP, owner-approved, G11 included) or another approved line.
-import "./m71.css";
+// m71.css loads with the screens' stylesheet (src/portal-styles.ts, P-F1), never from here.
 import { type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router";
 import { type Download as DownloadFile, RequestError, type SharedFile, type SharedNote } from "../../api.ts";

@@ -7,6 +7,7 @@ import { api, type OfferItem, offersApi, RequestError } from "../api.ts";
 import { SignedDeedCard } from "../components/document/signed-deed.tsx";
 import { LoadProblemScreen } from "../components/load-problem.tsx";
 import { More } from "../components/more.tsx";
+import { WithPortalStyles } from "../components/portal-styles.tsx";
 import { type NavKey, PortalShell } from "../components/shell/portal-shell.tsx";
 import { Card, LoadingCard, Notice, Reference } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
@@ -103,15 +104,18 @@ function SignedIn() {
       }
     },
   };
+  // P-F1: the shell and its sections wait for the screens' stylesheet (never in index.html, so the sign-in page doesn't).
   return (
-    <PortalShell
-      current={currentOf(pathname)}
-      hrefOf={hrefOf}
-      hidden={me.canSeeFinance ? undefined : NO_FINANCE}
-      account={account}
-    >
-      <Outlet />
-    </PortalShell>
+    <WithPortalStyles>
+      <PortalShell
+        current={currentOf(pathname)}
+        hrefOf={hrefOf}
+        hidden={me.canSeeFinance ? undefined : NO_FINANCE}
+        account={account}
+      >
+        <Outlet />
+      </PortalShell>
+    </WithPortalStyles>
   );
 }
 

@@ -2,7 +2,7 @@
 // five sections under it, the content, and a quiet footer. The band is ink in both themes (as the admin's rail), so the
 // lockup is always its on-dark version. The current section is marked with aria-current, bold text and a verdigris bar
 // whose end carries the mark's 45° cut (docs/06 §4.3). Below md the sections move into a full-screen menu (docs/06 §4.2).
-import "../../portal.css";
+// Its styles (portal.css) load with the screens' stylesheet (src/portal-styles.ts, P-F1): every page that draws a shell renders inside WithPortalStyles.
 import symbolColor from "@techaust/ui/brand/logo-symbol-color.svg?url";
 import symbolDark from "@techaust/ui/brand/logo-symbol-dark.svg?url";
 import { type ReactNode, useEffect, useRef } from "react";
