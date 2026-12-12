@@ -53,6 +53,13 @@ const audits = (id: string, action: string) =>
     id,
     action,
   );
+const stepUpOf = async (sessionId: string) =>
+  (
+    await one<{ step_up_until: number | null }>(
+      "SELECT step_up_until FROM staff_sessions WHERE id = ?",
+      sessionId,
+    )
+  )?.step_up_until;
 const errorOf = async (res: Response) =>
   ((await bodyOf(res)) as { error: { code: string; details?: { retryAfterS?: number } } }).error;
 const loginStatus = async (email: string, clientHash: string) =>
@@ -103,10 +110,16 @@ describe("S-M2: a change", () => {
       .bind(key, Date.now())
       .run();
     const before = await user(s.id);
+    const stepUpBefore = await stepUpOf(s.sessionId);
+    expect(stepUpBefore).toBeGreaterThan(Date.now());
     const q = captureQueue();
     const body = bodyFor(s);
     const res = await change(s, body, q.env);
     expect(res.status, await res.clone().text()).toBe(200);
+    // the counter is cleared by the change's own batch (asserted before any sign-in below, which would write it again)
+    expect(await attemptsRow(key)).toBeNull();
+    // this session keeps its step-up exactly as it was
+    expect(await stepUpOf(s.sessionId)).toBe(stepUpBefore);
     const after = await user(s.id);
     expect(after?.pw_salt).toBe(body.newSalt);
     expect(after?.pw_hmac).not.toBe(before?.pw_hmac);
