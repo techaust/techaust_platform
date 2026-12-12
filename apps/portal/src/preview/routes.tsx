@@ -3,6 +3,8 @@
 // plain text below). main.tsx adds this route only when import.meta.env.DEV, so no preview code or sample data reaches dist (checked
 // after the build). Sample data only; nothing is saved or sent.
 import "./preview.css";
+// P-F1: the screens' stylesheet (in a build it loads with import(); this dev-only page takes it at once).
+import "../portal-styles.ts";
 import badge from "@techaust/ui/brand/logo-email-badge@2x.png?url";
 import logoDarkPng from "@techaust/ui/brand/logo-email-dark@2x.png?url";
 import { useEffect, useRef, useState } from "react";

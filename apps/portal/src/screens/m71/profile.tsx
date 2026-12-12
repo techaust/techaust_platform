@@ -7,6 +7,7 @@ import { NEW_KIND_LABELS, PORTAL_REQUEST_COPY } from "@techaust/core/copy-zr";
 import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Profile, type ProfileMe, portalApi, RequestError, type RequestItem } from "../../api.ts";
+import { BusyButton } from "../../components/busy-button.tsx";
 import { Modal } from "../../components/dialog.tsx";
 import {
   Alert,
@@ -36,8 +37,6 @@ import { problemText } from "../../lib/problem.ts";
 import { useMe } from "../../session.tsx";
 import { MoreButton, ScreenSkeleton } from "../home.tsx";
 import { EmptyLine } from "./shared.tsx";
-import "./m71.css";
-import { BusyButton } from "../../components/busy-button.tsx";
 
 // P-C21: the kinds are core's own list (`REQUEST_KINDS` of `@techaust/core/dsr`: M7.1's five, then the two 07-A §6 promises); the labels stay here
 // (07-ZP, and 07-ZR C5 and C6), and m71-kinds.test.ts proves every core kind has one.
