@@ -125,6 +125,8 @@ describe("a valid link opens exactly one document [POR-06]", () => {
         "creditNotes",
         "currency",
         "dueDate",
+        // Q3 (portal-10): an export invoice's sealed facts (null here, a tax invoice)
+        "exportFacts",
         // FX-4 (A5 5): false here (a tax invoice); true only for a proforma sealed with the estimate marker
         "gstEstimate",
         "id",
