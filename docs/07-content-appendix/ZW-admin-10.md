@@ -127,6 +127,14 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Proposed: "Your password, where you're signed in, and your recovery codes."
   - Recommendation: approve.
 - **Batch 5 (S24's revision, S42, S43, S44) APPROVED as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-13 00:20 IST.**
+- **S45** (b4 item 1; batch 6) The browser couldn't run the password hashing (Argon2id in a Web Worker; on a phone short of memory it can fail). Today both the sign-in and the password change show the network line, which blames the connection.
+  - Proposed: "Your browser couldn't prepare your password just now. Close other tabs or apps, then try again."
+  - Shown on: the sign-in screen, the invite screen and Your account › Password.
+  - Recommendation: approve.
+- **S46** (b4 question 2, M12; batch 6) Sales' line on a converted estimate once the made document is issued (Sales can't open the invoice, so no number is shown).
+  - Proposed: "Converted to a proforma." / "Converted to an invoice." (once issued; before that S34's "Converted to a proforma draft." / "Converted to an invoice draft." stay)
+  - Recommendation: approve.
+- **Batch 6 for the main session (2026-12-13):** S45, S46.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
