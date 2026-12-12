@@ -1,7 +1,7 @@
 // S-M2 (Your account › Password; Tier A staff auth): the browser's side of a password change, without React (the designer's screen calls these). The order of
 // the checks, the three Argon2id runs that make the request's body (only client hashes leave the browser), and where each refusal is shown. Words: 07-ZW
 // S19–S29; the new password's rules are the invite's (`lib/password-policy.ts`).
-import { NETWORK, type PasswordChangeBody, RequestError } from "../api.ts";
+import { HASH_FAILED, HashFailure, NETWORK, type PasswordChangeBody, RequestError } from "../api.ts";
 import { PASSWORD_COPY, SIGN_IN_EMPTY } from "./copy-zw.ts";
 import { DOC_ERRORS } from "./doc-shared.ts";
 
@@ -43,7 +43,7 @@ export async function passwordChangeBody(
 ): Promise<PasswordChangeBody> {
   const newSalt = deps.salt();
   // admin-10 early check item 8: one Argon2id run (and one Web Worker, about 19 MiB) at a time, never three at once, so a low-memory phone isn't asked
-  // for three Workers together. A hashing failure is a plain Error and reads as the sign-in screen's own (`passwordRefusal`: the network line).
+  // for three Workers together. A hashing failure (`HashFailure`) reads as on the sign-in screen (`passwordRefusal`: 07-ZW S45).
   const currentHash = await deps.hash(f.current, stored.salt, stored.params);
   const newHashCurrentSalt = await deps.hash(f.next, stored.salt, stored.params);
   const newHash = await deps.hash(f.next, newSalt, stored.newParams);
@@ -72,7 +72,9 @@ export const lockWait = (retryAfterS: number | undefined): string => {
  * step-up was cancelled: the form stays as it was). A wrong current password is 400 and never ends the session (no 401 path here).
  */
 export function passwordRefusal(e: unknown): { field: PasswordField | null; text: string } | null {
-  // A hashing failure (not a RequestError) shows what the sign-in screen shows for one (`errorText`: the network line; it has no line of its own).
+  // A hashing failure: 07-ZW S45, as the sign-in and invite screens show it (`errorText`); anything else that isn't a request (the password dictionaries'
+  // chunk didn't load): the network line.
+  if (e instanceof HashFailure) return { field: null, text: HASH_FAILED };
   if (!(e instanceof RequestError)) return { field: null, text: NETWORK };
   switch (e.code) {
     case "step_up_cancelled":

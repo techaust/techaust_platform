@@ -1,11 +1,15 @@
 // admin-10 (project-10 stream A), fix step b5 after review 1 [ADM-G-03]: R4 (a USD refund's INR figure in rupees), and the steps that follow in this file.
-import { describe, expect, it } from "vitest";
-import { errorText, NETWORK, RequestError } from "../api.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { errorText, HASH_FAILED, HashFailure, hashPassword, NETWORK, RequestError } from "../api.ts";
+import accountPasswordSource from "../routes/account-password.tsx?raw";
 import auditScreen from "../routes/audit.tsx?raw";
 import inviteSource from "../routes/invite.tsx?raw";
+import signInSource from "../routes/sign-in.tsx?raw";
 import { auditCsv, entryActionText, readSummary } from "./audit.ts";
 import { INVITE_LINK_INCOMPLETE } from "./copy-zw.ts";
 import { inviteLinkRefused, inviteStartFailure } from "./format.ts";
+import { passwordRefusal } from "./password-change.ts";
+import { passwordSignIn } from "./password-sign-in.ts";
 
 describe("R4: the audit log shows a refund's INR figure in rupees", () => {
   it("refund.inr on a USD refund: the bank's INR debit reads as rupees, never dollars", () => {
@@ -168,5 +172,110 @@ describe("R7: a security alert row says what changed, never the raw code", () =>
 
   it("the audit screen names each entry through entryActionText", () => {
     expect(auditScreen).toContain("const what = entryActionText(e);");
+  });
+});
+
+describe("S45: a hashing failure has its own line on sign-in, the invite and Your account › Password", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const PARAMS = { v: 19, m: 19_456, t: 2, p: 1 };
+  const req = { password: "correct horse battery", salt: "c2FsdA", params: PARAMS };
+
+  it("is 07-ZW S45 word for word", () => {
+    expect(HASH_FAILED).toBe(
+      "Your browser couldn't prepare your password just now. Close other tabs or apps, then try again.",
+    );
+  });
+
+  it("errorText: a hashing failure reads S45; a request its own words; anything else the network line", () => {
+    expect(errorText(new HashFailure())).toBe(HASH_FAILED);
+    expect(errorText(new RequestError(401, "invalid_credentials", "Wrong email or password"))).toBe(
+      "Wrong email or password",
+    );
+    expect(errorText(new RequestError(0, "network", NETWORK))).toBe(NETWORK);
+    expect(errorText(new TypeError("Failed to fetch dynamically imported module"))).toBe(NETWORK);
+  });
+
+  it("hashPassword rejects with HashFailure when no Worker can be made", async () => {
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          throw new RangeError("out of memory");
+        }
+      },
+    );
+    await expect(hashPassword(req)).rejects.toBeInstanceOf(HashFailure);
+  });
+
+  /** A Web Worker stand-in that answers the posted request with `answer` (or fails). */
+  const fakeWorker = (answer: "ok" | "not-ok" | "error" | "messageerror" | "post-throws") => {
+    const made: { terminated: boolean }[] = [];
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage: ((e: { data: unknown }) => void) | null = null;
+        onerror: (() => void) | null = null;
+        onmessageerror: (() => void) | null = null;
+        state = { terminated: false };
+        constructor() {
+          made.push(this.state);
+        }
+        terminate() {
+          this.state.terminated = true;
+        }
+        postMessage() {
+          if (answer === "post-throws") throw new DOMException("could not clone", "DataCloneError");
+          queueMicrotask(() => {
+            if (answer === "ok") this.onmessage?.({ data: { ok: true, hash: "h", ms: 12 } });
+            else if (answer === "not-ok") this.onmessage?.({ data: { ok: false } });
+            else if (answer === "error") this.onerror?.();
+            else this.onmessageerror?.();
+          });
+        }
+      },
+    );
+    return made;
+  };
+
+  it("hashPassword resolves on an answer; every failure is a HashFailure and the Worker is ended", async () => {
+    const okWorkers = fakeWorker("ok");
+    await expect(hashPassword(req)).resolves.toEqual({ hash: "h", ms: 12 });
+    expect(okWorkers[0]?.terminated).toBe(true);
+    for (const answer of ["not-ok", "error", "messageerror", "post-throws"] as const) {
+      const made = fakeWorker(answer);
+      await expect(hashPassword(req), answer).rejects.toBeInstanceOf(HashFailure);
+      expect(made[0]?.terminated, answer).toBe(true);
+    }
+  });
+
+  it("sign-in: the hashing failure comes back to the screen, which says it through errorText", async () => {
+    const s = passwordSignIn({
+      salt: async () => ({ salt: "s", params: PARAMS }),
+      hash: async () => {
+        throw new HashFailure();
+      },
+      login: async () => ({ challenge: "x" }),
+    });
+    const r = await s.attempt("a@example.test", "pw");
+    expect(r.kind).toBe("error");
+    expect(errorText((r as { error: unknown }).error)).toBe(HASH_FAILED);
+    expect(signInSource).toContain("hash: hashPassword");
+    expect(signInSource).toMatch(/setError\(\{ text: errorText\(err\)/);
+  });
+
+  it("invite: the details step's hashing runs inside the try whose failure reads errorText", () => {
+    expect(inviteSource).toMatch(
+      /const hashed = await hashPassword\([^)]*\);[\s\S]*?\} catch \(err\) \{\s*setError\(errorText\(err\)\);/,
+    );
+  });
+
+  it("Your account › Password: S45 as the form's line, on no field; the chunk failure keeps the network line", () => {
+    expect(passwordRefusal(new HashFailure())).toEqual({ field: null, text: HASH_FAILED });
+    expect(passwordRefusal(new TypeError("x"))).toEqual({ field: null, text: NETWORK });
+    expect(accountPasswordSource).toContain("hashPassword({ password, salt, params })");
+    expect(accountPasswordSource).toContain("const r = passwordRefusal(e);");
   });
 });
