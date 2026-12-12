@@ -306,6 +306,115 @@ Please say when each is on main (or which you'd rather portal-10 leave as a foll
 
 ## Designer report
 
+### Designer report D1
+Designer (cloud session portal-10), branch `fix/portal-10-d1` from `origin/design/portal-10` (merged its later run-file commits once), 2026-12-12. Tier B. Pushed after every item; tip listed by `git log origin/design/portal-10..fix/portal-10-d1`.
+
+**Skills:** `frontend-design:frontend-design` loaded first. It set the direction inside docs/06 and the brand rules: no new decoration, the existing system's devices only (ledger rows, the muted small face, the double rule), so the new pieces read as part of each document: the ageing summary is one plain ledger row; "(in credit)" is a muted second line under the figure, never a colour or a minus; the received rows sit in the totals table. `dataviz`: not applicable (the ageing summary is four figures in a table, not a chart). The Playwright MCP isn't available in this cloud session, so throwaway Playwright 1.64.1 scripts under `.logs/portal-10-d1/tools/` were used instead, with `pdftoppm`, ImageMagick and axe-core 4.14.
+
+**Items (brief D1 and the lead's extensions):**
+1. **D-V1, D-C7: done.** `.cover` `min-height: 262mm`; `.cover__facts` `break-inside: avoid` (added to `WHOLE`). New audit cases: 1,500 characters → 4 pages, 6,000 → 6. I tried `break-before: avoid` on the facts to pull the cover's last lines with them, but Chromium then split the facts, so it was dropped; on a 6,000-character cover the facts sit alone at the top of page 4.
+2. **D-V2, D-V6, X38, X39, X44: done, `STATEMENT_LAYOUT_ID` `statement-6`.** References wrap in the Document column. The four figures are `minmax(max-content, 1fr)` and the band wraps, so at ₹10 crore the "Amount due" box moves under them on the right. A balance below zero reads "{amount} (in credit)" with no minus sign (opening, entries and closing). "To" is over the client. The ageing summary ("Amount due by age", four columns) sits under the figures, built from a new optional `ageingMinor` input formatted by core and printed only while something is due. **The data that fills it is a follow-up** (below). Audit cases: 22/27-character references at ₹10 crore with ageing (1 page); a client in credit (1 page).
+3. **D-V5: kept, with a reason (lead's decision needed).** Measured, not guessed. The page is 281.3 mm of content for 263 mm. Tightening the SWIFT box (padding, leading, row gap) takes it from 77.8 to 69.0 mm, but the right column (totals 26.5, INR values 22.6, signature 29.5 mm: 87.7 mm natural) then sets the height, so the page still needs 13.4 mm more. A true one-line invoice without a delivery address is about 8 mm shorter and still doesn't fit. Fitting it needs a visible change; neither option was taken: (a) on a USD invoice, set "Value in INR" in the party block's third column, under the invoice facts, where about 21 mm is free, **plus** SWIFT rows in two columns; or (b) keep two pages for this fixture (the lead's 2026-11-02 note in `page-count.spec.ts`). `PAGES` were not re-pinned for this case.
+4. **D-V7: done, root cause found.** The cut's rotated bar (10.4 mm wide, from `100% - 6.6mm`) reached 0.35 mm past the box. On a proposal that is the text area's edge, so the document was wider than the page, Chromium shrank every page (content scale 3.1165 instead of 3.125, about 0.3 %), and the page's own clip shaved the box's right side. In the PDF vectors the old clip never touched the border itself. The bar now ends inside the corner (9.85 mm, on the clip's diagonal). The outline is an inset 0.4 mm `box-shadow`, because Chromium prints a 0.4 mm border snapped to one CSS pixel (0.26 mm), lighter than the 0.4 mm cut. The padding keeps the old pixel, so nothing inside moves. `.inv-pay` padding was adjusted to match. The audit now fails any document wider than the page. Page counts unchanged.
+5. **D-C12, D-V9: done. D-V11: follow-up.** `scripts/build-assets.ts` inlines `ibm-plex-mono-latin.woff2` and `-rupee.woff2` from `packages/ui/fonts` (13.7 KB of font). `assets.ts` went from 215,563 to 234,484 bytes; the jobs bundle from 892,032 to 913,559 bytes (limit 1,000,000), startup 81.8 ms. `certificate-scripts.spec` counts each font once (subset prefix removed) and allows only Archivo, Noto Sans and IBM Plex Mono: 4/4 (was 2/4). Certificate PDF with a Bengali name: 118,101 bytes; with a Devanagari name: 117,836. **D-V11** (static Archivo instances) needs a font instancer. harfbuzzjs is only a `packages/ui` dependency, and adding it to `packages/pdf` changes the lockfile (the owner's go-ahead), so it stays a follow-up; no sizes before and after.
+6. **D-V10: done.** `visual/__snapshots__/` is git-ignored on every platform, and the `playwright.config.ts` comment is corrected.
+7. **Emails: done.**
+   - **Layout:**
+     - **Preheader (D-C5):** the first paragraph, hidden and padded; a test send's preview says it's a test. `emailClientProblems` gains preheader, article and text-footer rules.
+     - **Plain text:**
+       - The staff notification's text starts with its heading (D-C6).
+       - URLs sit on their own line, then `-- ` and the footer lines (D-V17).
+       - A new text/HTML parity test covers every template and variant.
+     - **Label and value rows (D-V3):** they stack under 400 px; a number breaks only after "/" (`<wbr>`); the lead alert uses the same table.
+     - **Non-breaking spaces (D-V15):** dates, times and "{number} v{n}" in the body. The heading is left as it was: held together there, "(TH/PRP/2627/0001 v1)" would run past 320 px.
+     - **Article wrapper:** `role="article" aria-roledescription="email" aria-label="{subject}" lang="en-IN" dir="ltr"` (D-V16, D-C16).
+     - **VML button:** width from its label, at least 200 px (D-V18).
+     - **Outlook.com dark rules** for `.bt` and `.ac` (D-C16).
+     - **Empty values (D-C20):** an empty first name reads "Hi,"; an empty title gives "{number} v{n}" in subjects.
+   - **Copy (07-ZX, approved):**
+     - X27 ("here is") and X28 (part-paid resend; a zero or full balance keeps the usual sentence until X29).
+     - X31; X32 (plain text, also the invoice's link-only text twin, the same sentence).
+     - X33; X35 (both sign-offs dropped; `request.received` no longer prints core's `closing`).
+     - X36: the why line by reader. A client line only when the message carries `client_name` (`org_name` for the sign-in link), the website line on `lead.acknowledgement` and `lead.reply`, and ZX-S7 on staff emails. None on `staff.invite` (the reader isn't a member yet), the digest or the notification (they have their own why lines).
+     - ZX-S4, ZX-S5 and ZX-S6.
+   - **Not built, as told:** X29 and X30 (the core `paid`/`bank` keys aren't on main), and X34 (core `copy-zq`). I didn't edit `apps/jobs/src/invoice-mail.ts`.
+8. **D-C17, D-C18: done.** `packages/pdf/src/layout/parts.ts` holds `cssString`, `DOCUMENT_CSP`, `SYMBOL_URI`, `logoHtml`, `amountHtml` and `pageFooterCss`. Every audit case's HTML was compared before and after: identical except the certificate footer's explicit `font-weight: 400` (the default anyway) and a blank line in the receipt's page CSS. `packages/email/src/pieces.ts` holds `Piece`, `B`, `line`, `hi`, `capital` and `sentence`, with every snapshot unchanged. `requests.ts` is re-exported. The "PENDING"/"[Placeholder]" comments now name each approval, and the audit spec's orphaned JSDoc is back above `splitBlocks`. Left as they are (core lists them): the unused data keys (`first_name` on `staff.notification`, `owner_first_name` on `edf.reminder` and `realisation.alert`) and the PLAUSIBLE dead skeleton branch.
+9. **Extension PDFs: done.**
+   - **X37, D-V4:** the invoice for a payment received has no Due date. Under the total: "Amount received {total}", "on {date}" under it, then "Balance due" at zero. Its INR values sit in the empty "How to pay" column, so the owner's one-page export invoice stays one page. The Q37 variant, two pages before, is now one (re-pinned in `page-count.spec.ts`).
+   - **ZX-S8:** the stored supplier copy of a proforma prints DUPLICATE FOR SUPPLIER.
+   - **D-V12:**
+     - Invoice family: the supplier's GSTIN and State are label and value rows (`supplier.gstin`/`state` in the view); the Udyam line stays right under them as one text node.
+     - Statement: X39 "To".
+     - Receipt: X40 "From".
+   - **Receipt (`receipt-page-2`):** X40; X42 "Thank you for your payment." before the closing line; X43 "Balance remaining on {invoice}: {amount}", printed when the view has it (**the data is a follow-up**). Receipts are now in `layout-audit.spec`, with `.rct-close` whole. That caught a split once the thanks line was added (the closing block's `break-before: avoid` was dropped; it carries the last invoice line).
+   - **X41:** the certificate prints "India (IN)" through `countryName`; XX, T1 and ZZ print as recorded.
+10. **Main session's email contract (late item): done.** A USD invoice-family PDF prints bank details only from its sealed SWIFT block; with only an INR account it prints no bank rows and keeps the reference and portal lines. INR documents are unchanged, and the skeleton follows the same rule. Three tests cover it.
+
+**Page counts changed or added:**
+- New pins:
+  - covers: 1,500 characters 4, 6,000 characters 6
+  - statements: long references with crore figures 1, in credit 1
+  - receipts in the audit: 1, 1, 1, 3, and the one with balances 1
+- Changed: the owner's case with the Q37 sentence, 2 → 1.
+- Every other pin is unchanged.
+
+**Files:**
+- `packages/pdf`:
+  - `src/layout/` `{parts,styles,statement,receipt,invoice,invoice-skeleton,document,deed,certificate-skeleton,copy}.ts`
+  - `src/` `{statement-view,invoice-view,invoice-types,render}.ts`, `src/generated/assets.ts`
+  - `scripts/build-assets.ts`, `playwright.config.ts`
+  - `visual/` `{layout-audit,page-count,certificate-scripts}.spec.ts`
+  - `test/` `{fixtures/audit,statement,statement-layout,layout,assets,invoice-layout,invoice-layout-m52,receipt-layout,m45}.ts`
+- `packages/email`:
+  - `src/` `{templates,index,billing,offers,deeds,reports,requests,invoices,pieces}.ts`
+  - `test/*.test.ts`, `test/client-problems.ts`
+  - `test/__snapshots__/` (105 updated)
+- `.gitignore`
+
+**Screenshots** (`.logs/shots/portal-10-d1/`, deviceScaleFactor 1, each looked at):
+- `cover-1500-strip.png`, `cover-6000-strip.png`: long covers running on, the facts whole.
+- `statement-long-references-crore-amounts-ageing-top.png`: wrapped references; the Amount due box under the ₹10 crore figures; the ageing row.
+- `statement-in-credit-top.png`: "(in credit)" under each balance; "To".
+- `statement-short-3-entries-top.png`: the ordinary statement with the ageing summary.
+- `lut-before.png`: D-V5's two pages, measured.
+- `accept-corner-after.png`: the box corner at 1200 dpi, an even 0.4 mm.
+- `pdf/adv-igst-1.png`: the owner's export invoice for a payment received (paid rows, INR values on the left, supplier GSTIN rows, one page).
+- `receipt-pages.png`: receipt-page-2, with and without balances.
+- `receipt-longest-23.png`: the split the new audit caught (before the fix).
+- `email/*-{600,375,320}-{light,dark,forced}.png` (8 templates × 9).
+- Montages `m-*-light.png`, `m-*-dark.png`: stacked facts at 375 and 320; no overflow; dark and the inverted forced dark hold.
+
+**Commands** (each through `tools/heavy.sh`):
+
+| Check | Result |
+|---|---|
+| `pnpm --filter @techaust/pdf exec vitest run` | 435 passed |
+| `pnpm --filter @techaust/email exec vitest run` | 212 passed |
+| `pnpm --filter @techaust/jobs test` | 821 passed |
+| `layout-audit` + `page-count` + `certificate-scripts` (full) | 144 passed, 16 sweeps skipped by design; `page-count` again after the last change: 40/40 |
+| typechecks (pdf, email, jobs) | clean |
+| `pnpm --filter @techaust/jobs build` | 913,559 bytes, startup 81.8 ms |
+| `pnpm lint` (once) | 0 errors; 14 warnings and 8 infos, none in my files (e.g. the builder's `envelope`/`render`/`variants` tests) |
+
+axe on all 41 email snapshots (600 and 320 px, light and dark; 164 runs): 0 WCAG A/AA violations. The best-practice rules `landmark-one-main` and `region` remain on every run: `role="article"` (as briefed) isn't a landmark, and a `main` inside an email would nest in webmail's own `main`.
+
+**Not verified:** Browser Run's Chromium and fonts; real mail clients (Outlook for Windows VML widths, Outlook.com dark rules, Gmail app, Apple Mail); the portal Worker's bytes after the `invoice-view` field additions (not built); PDF screen-reader order. No placeholder text was added.
+
+**Follow-ups (exact changes for the builder or main session):**
+1. **X43 data** (`packages/core/src/receipts.ts`, fenced): `ReceiptOf` gains a sealed `remaining: { number: string; amountMinor: number }[]` (invoices with a balance after this payment), bumping core `RECEIPT_LAYOUT_ID` to `receipt-2`. The jobs issue fills it, and `packages/pdf/src/receipt-view.ts` maps it to `remaining` with `fmt`. Until then the line never prints.
+2. **X44 data** (builder, `apps/jobs/src/statement-pdf.ts` and `packages/db`): read the open balances by age as at the statement's end date and pass `ageingMinor: [d0_30, d31_60, d61_90, over90]` to `statementView`. **A question for the lead or owner:** do the columns age by due date (core `ageingBucket`: `not_due`, `d1_30`, …) with "0–30 days" including not yet due, or by issue date?
+3. **X36 client line** (core `packages/core/src/invoice-email.ts` `INVOICE_EMAIL_DATA` plus the jobs senders): every client email's message carries `client_name` (the client's display name). Today no sender fills it, so client emails carry no why line. `renderEmail` already reads it (`whyLineFor`). The admin's Settings test-send fixtures (`packages/email/src/fixtures.ts`) could add it too once the senders do.
+4. **X35** (core `packages/core/src/copy-zr.ts:55`): `REQUEST_RECEIVED_COPY.closing` is now unused; remove it.
+5. **D-C20 in core copy:** the refund emails' "Hi ${first_name}," (`copy-zq` `REFUND_EMAIL_COPY.body`, `copy-zt` `REFUND_REVERSED_COPY.body`) should read "Hi," when the first name is empty, as `pieces.ts` `hi()` does.
+6. **X34:** already requested (Requests, item 4).
+7. **D-V5:** the lead chooses (a) or (b) above.
+8. **D-V11:** static Archivo instances, needing harfbuzzjs in `packages/pdf` devDependencies (the owner's go-ahead) or an instancing step in `packages/ui`'s font build.
+9. **`apps/jobs/test/statement-b.test.ts:339`:** a comment still says "layout statement-5" (jobs test, not edited).
+
+**Open questions:** item 3 (D-V5 option) and follow-up 2 (the ageing basis).
+
+Usage: designer D1 claude-opus-5-5/high, skills frontend-design (dataviz n/a).
+
 ## Review
 
 ## Integration notes
