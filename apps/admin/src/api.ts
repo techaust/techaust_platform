@@ -1913,23 +1913,48 @@ export type PasswordChangeBody = {
   newHash: string;
 };
 
-/** A message to show for any failure: the server's own words, or a plain network message. */
-export const errorText = (e: unknown) => (e instanceof RequestError ? e.message : NETWORK);
+/**
+ * 07-ZW S45 (approved 2026-12-13 03:45 IST): the browser couldn't run the password hashing (Argon2id in a Web Worker; a phone short of memory can fail it).
+ * Shown on the sign-in screen, the invite screen and Your account › Password instead of the network line, which blamed the connection.
+ */
+export const HASH_FAILED =
+  "Your browser couldn't prepare your password just now. Close other tabs or apps, then try again.";
 
-/** Hash a password in a Web Worker. Resolves with the client hash and how long Argon2id took. */
+/** `hashPassword`'s one failure: the Web Worker couldn't start, run or answer (never a request, so never the network line). */
+export class HashFailure extends Error {
+  constructor() {
+    super("Hashing failed");
+    this.name = "HashFailure";
+  }
+}
+
+/** A message to show for any failure: the server's own words, the hashing failure's line (S45), or a plain network message. */
+export const errorText = (e: unknown) =>
+  e instanceof RequestError ? e.message : e instanceof HashFailure ? HASH_FAILED : NETWORK;
+
+/** Hash a password in a Web Worker. Resolves with the client hash and how long Argon2id took; any failure rejects with `HashFailure` (S45). */
 export function hashPassword(req: HashRequest): Promise<{ hash: string; ms: number }> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./hash.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<HashResponse>) => {
-      worker.terminate();
-      if (e.data.ok) resolve({ hash: e.data.hash, ms: e.data.ms });
-      else reject(new Error("Hashing failed"));
+    let worker: Worker | null = null;
+    const fail = () => {
+      worker?.terminate();
+      reject(new HashFailure());
     };
-    worker.onerror = () => {
-      worker.terminate();
-      reject(new Error("Hashing failed"));
-    };
-    worker.postMessage(req);
+    try {
+      worker = new Worker(new URL("./hash.worker.ts", import.meta.url), { type: "module" });
+      const w = worker;
+      w.onmessage = (e: MessageEvent<HashResponse>) => {
+        w.terminate();
+        if (e.data.ok) resolve({ hash: e.data.hash, ms: e.data.ms });
+        else reject(new HashFailure());
+      };
+      w.onerror = fail;
+      w.onmessageerror = fail;
+      w.postMessage(req);
+    } catch {
+      // the Worker couldn't be made or sent the request (out of memory, or Workers blocked)
+      fail();
+    }
   });
 }
 

@@ -30,6 +30,8 @@ import { type CatalogueGap, catalogueGaps, type ServiceFacts, servicesOf } from 
 
 /** The invoice-family type an estimate's conversion makes (admin-10 M12): `invoiceTypeFor` in invoice-type-for.ts. */
 export type ConvertedType = "proforma" | "tax_invoice" | "export_invoice";
+/** 07-ZW S46 (admin-10 b5): whether the invoice an estimate became is still a draft or has been issued (any status past `draft`; never the ledger's). */
+export type ConvertedStatus = "draft" | "issued";
 
 export type ContactFacts = { id: string; name: string; email: string; anonymised_at: number | null };
 
@@ -122,7 +124,13 @@ export type ViewInput = {
   /** A save already worked the draft out: pass it (and the state it built) instead of computing twice. */
   prepared?: { state: DocState; computation: Computation };
   /** What an accepted estimate became (an invoice draft or a care plan), or null: read with the document, in the same D1 call. */
-  convertedTo?: { kind: "invoice" | "care_plan"; id: string; type: ConvertedType | null } | null;
+  convertedTo?: {
+    kind: "invoice" | "care_plan";
+    id: string;
+    type: ConvertedType | null;
+    /** The invoice's draft or issued state (S46); null for a care plan. */
+    status: ConvertedStatus | null;
+  } | null;
   /** The CURRENT catalogue rows of the services on the draft's lines (one batched read); the draft's `catalogueGaps` come from them. */
   catalogueItems?: readonly ServiceFacts[];
 };

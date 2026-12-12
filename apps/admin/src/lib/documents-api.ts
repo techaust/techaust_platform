@@ -236,8 +236,16 @@ export type DocumentViewBase = {
   /** A frozen version: the recipient and issuer as frozen (drafts read the live client and contact). */
   recipient?: RecipientView | null;
   issuer?: IssuerView | null;
-  /** An accepted estimate that was converted: what it became (admin-10 M12: an invoice draft's own type; null for a care plan). */
-  convertedTo?: { kind: "invoice" | "care_plan"; id: string; type?: ConvertType | null } | null;
+  /**
+   * An accepted estimate that was converted: what it became (admin-10 M12: an invoice draft's own type; null for a care plan), and (07-ZW S46, b5) whether
+   * that invoice is still a draft or has been issued (null for a care plan; absent from an older answer).
+   */
+  convertedTo?: {
+    kind: "invoice" | "care_plan";
+    id: string;
+    type?: ConvertType | null;
+    status?: "draft" | "issued" | null;
+  } | null;
   /** admin-10 M12: what "Convert to invoice" makes now (the advance mode in Settings › Tax), for an estimate that can still be converted; else null. */
   convertsTo?: ConvertType | null;
   /** The PDF of this version (M4.4): none for a draft, pending once sent until the jobs Worker has made it, then ready; erased (T7) once deleted. */
