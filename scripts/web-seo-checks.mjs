@@ -28,11 +28,6 @@ export function noindexPages(builtNames) {
 
 /** Every title but the home page's ends with this (owner, 2026-12-12; audit W-17). */
 export const TITLE_SUFFIX = " | TecHaust";
-/**
- * Titles 07 writes with the company name in them and no " | TecHaust": they keep their 07 wording until the owner
- * answers (open question in docs/runs/site-10.md, "Fixes (designer, 2026-12-12)").
- */
-export const TITLE_SUFFIX_PENDING = new Set(["about.html", "contact.html"]);
 
 const strip = (html) =>
   html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, " ");
@@ -55,7 +50,7 @@ export function checkSeoTags(name, html, noindexSet = NOINDEX_PAGES) {
   if (!title) problems.push(`${name}: no <title>`);
   else if ([...title].length > TITLE_MAX)
     problems.push(`${name}: <title> is ${[...title].length} characters (at most ${TITLE_MAX})`);
-  if (title && name !== "index.html" && !TITLE_SUFFIX_PENDING.has(name) && !title.endsWith(TITLE_SUFFIX))
+  if (title && name !== "index.html" && !title.endsWith(TITLE_SUFFIX))
     problems.push(`${name}: <title> "${title}" must end "${TITLE_SUFFIX}"`);
   if (title && /\.\s*\|/.test(title)) problems.push(`${name}: <title> has a full stop before "|"`);
   const robots = metaContent(html, "robots");

@@ -135,10 +135,10 @@ Branch `fix/pc-10-web` (from `origin/design/footer-compact-build`, `origin/main`
 | W-11 header 768–1279 | Kept as built (owner); docs/06 §4.2 updated | docs said partial nav + "More" | docs match |
 | W-12 Cookie settings | Fixed: when the dialog exists the link gets `role="button"`, `aria-haspopup="dialog"` and Space activates it; without the dialog (no GA4 id, today) it stays a link to /cookies | link opening a dialog | button semantics |
 | W-13 robots.txt | Kept: nothing in code; Cloudflare prepends its managed block. A note for the owner's Cloudflare review | | |
-| W-14 JSON-LD | Fixed: `areaServed` India + "Worldwide"; a visible "Home" crumb starts every trail and the BreadcrumbList matches it (home item `https://techaust.com/`). Kept: no `Person` on /about (optional; it adds a schema type to `ALLOWED_TYPES` and states facts about the founder that 07 doesn't list for markup; owner's call) | "International"; no Home | as fixed |
+| W-14 JSON-LD | Fixed: `areaServed` India + "Worldwide"; a visible "Home" crumb starts every trail and the BreadcrumbList matches it (home item `https://techaust.com/`). Kept: no `Person` on /about until the founder's bio and headshot are final (lead decision, 2026-12-12) | "International"; no Home | as fixed |
 | W-15 blog | Fixed: `/blog` is noindex, out of the sitemap, the footer and the site search until the first post; the empty-blog description retired (07-F) | indexed dead end | noindex |
 | W-16 forms | Fixed: the network line (owner's words) when `fetch` fails; the address is a `mailto:` link in both lines (`replaceChildren`, no HTML strings) | one generic line, plain address | as fixed |
-| W-17 titles | Fixed: " \| TecHaust" except home, no full stop before the bar, 404 "Page not found \| TecHaust", thanks "Thanks, we've got it \| TecHaust"; noindex pages carry no description (both checked by the build). Kept: About ("About TecHaust Technologies \| Senior software studio, India") and Contact ("Contact TecHaust Technologies") as 07 writes them: changing them is new copy (open question) | mixed | as fixed; `TITLE_SUFFIX_PENDING` lists the two |
+| W-17 titles | Fixed: " \| TecHaust" except home, no full stop before the bar, 404 "Page not found \| TecHaust", thanks "Thanks, we've got it \| TecHaust"; noindex pages carry no description (both checked by the build). About is "About: senior software studio, India \| TecHaust" and Contact "Contact us \| TecHaust" (owner, 2026-12-12, recorded in 07 §5.7 and §5.8); no page is exempt from the suffix any more | mixed | every title but home's ends " \| TecHaust" (build check) |
 
 ### code-10 findings (web)
 
@@ -192,7 +192,10 @@ Screenshots (`.logs/pc-10-web/`):
 - Real screen readers (NVDA), Windows High Contrast, INP, Lighthouse (the audit's CI run stands), the cookie banner (off without a GA4 id), the form network line in a live browser offline (covered by the script's logic and unit tests only).
 - The page-dates guard against a staging build (it skips snapshot builds by design).
 
-### Open questions
+### Lead's answers (2026-12-12)
 
-1. About and Contact titles: keep 07's ("About TecHaust Technologies | Senior software studio, India", "Contact TecHaust Technologies") or move them to the " | TecHaust" pattern (for example "About | TecHaust", "Contact | TecHaust")? Recommendation: the pattern, once the owner words them.
-2. `Person` JSON-LD on /about (W-14, optional): add, or leave out? Recommendation: leave out until the owner's bio and headshot are final.
+- Titles (owner): About "About: senior software studio, India | TecHaust", Contact "Contact us | TecHaust". Done, recorded in docs/07 with "owner, 2026-12-12".
+- `Person` JSON-LD (lead): left out until the founder's bio and headshot are final.
+- The blog's `istIsoDay` change stays a later follow-up; the builder takes the bold fallback font.
+
+No open questions remain from this run.

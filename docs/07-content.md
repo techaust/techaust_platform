@@ -466,7 +466,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **CTA:** Start a pilot
 
 ### 5.7 About (`/about`)
-- **Meta:** "About TecHaust Technologies | Senior software studio, India" · "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad."
+- **Meta:** "About: senior software studio, India | TecHaust" (title: owner, 2026-12-12; was "About TecHaust Technologies | Senior software studio, India") · "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad."
 - **H1:** "A small senior team, by design"
 - **Story (draft, 🟧 OWNER reviews):** "TecHaust Technologies is a software and AI automation studio in Balurghat, West Bengal. We've delivered 20+ projects (business web apps, SaaS products, automations and mobile apps) for clients in India and abroad. We stay deliberately small: a few senior people who build carefully, explain clearly, and look after what they ship."
 - **Founder:** headshot ✅ (2026-11-04) · "**Rupak Sarkar**, Founder and CEO" · bio ✅ (approved 2026-11-07; `site.founderBio`) · LinkedIn link ✅ (2026-10-23)
@@ -480,7 +480,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **CTA:** Talk to us
 
 ### 5.8 Contact (`/contact`)
-- **Meta:** "Contact TecHaust Technologies" · "Email, WhatsApp or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
+- **Meta:** "Contact us | TecHaust" (title: owner, 2026-12-12; was "Contact TecHaust Technologies") · "Email, WhatsApp or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **Meta while there is no WhatsApp number** (07-ZA item 2, owner 2026-10-30): "Email us or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **H1:** "Talk to us"
 - **Lede:** "Tell us a little about what you need. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
