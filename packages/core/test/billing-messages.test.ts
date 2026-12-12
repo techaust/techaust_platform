@@ -175,6 +175,39 @@ describe("the M5.4 email templates", () => {
       expect.arrayContaining(["offset_days", "when", "kind", "url", "number"]),
     );
   });
+  it("every document email carries the `paid` and `bank` flags, right after `attached` (D-C1, D-C4)", () => {
+    for (const t of [
+      "invoice.sent",
+      "proforma.sent",
+      "credit_note.sent",
+      "debit_note.sent",
+      "reminder.sent",
+    ] as const) {
+      const keys: readonly string[] = INVOICE_EMAIL_DATA[t];
+      expect(keys.slice(keys.indexOf("attached"), keys.indexOf("attached") + 3)).toEqual([
+        "attached",
+        "paid",
+        "bank",
+      ]);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+    expect(INVOICE_EMAIL_DATA["invoice.sent"]).toEqual([
+      "first_name",
+      "number",
+      "issue_date",
+      "due_date",
+      "total",
+      "balance",
+      "url",
+      "attached",
+      "paid",
+      "bank",
+      "parent_number",
+      "sender_name",
+      "reason",
+      "parent_balance",
+    ]);
+  });
   it("the note keys: `reason` and `parent_balance` are in every document email; noteReasonWords prints the label then the text in brackets, 'other' its text alone, an unknown code as it is", () => {
     for (const t of [
       "invoice.sent",

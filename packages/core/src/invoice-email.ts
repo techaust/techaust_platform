@@ -19,6 +19,10 @@ const DOCUMENT_KEYS = [
   "url",
   /** "1" when the PDF is attached to this email; "" when it is a link only (the client's setting, or the PDF was over the size cap). */
   "attached",
+  /** "1" when nothing is owed on the document (its balance is 0, or it is a tax invoice for a payment received): the email says it is paid, never "due". */
+  "paid",
+  /** "1" when the sealed issuer block carries bank details (INR or SWIFT); "" when the house rule is off or no account was active. */
+  "bank",
   /** A credit or debit note only: the number of the invoice it is against. */
   "parent_number",
   /** The sender's name (the company's trade name for an automatic send). */
