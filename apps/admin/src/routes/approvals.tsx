@@ -20,6 +20,7 @@ import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
 import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
+import { approvalsEmptyLine, firstWaitingTab } from "../lib/copy-zw.ts";
 import {
   APPROVAL_FILTERS,
   APPROVAL_LABELS,
@@ -116,13 +117,24 @@ function Approvals() {
   useEffect(() => {
     if (probeFound) switchTo("issue");
   }, [probeFound, switchTo]);
-  // Opened without a kind or a linked request: the queue that has requests waiting, when only the issue queue has some.
+  // admin-10 L16 (07-ZW S17): opened without a kind or a linked request, the page opens on the first tab, in the tabs' order, with something waiting
+  // (once the counts are read).
+  const tabOrder: QueueKind[] = payments ? ["discount", "issue", "payment"] : ["discount", "issue"];
+  const waitingBy: Partial<Record<QueueKind, number>> = {
+    ...(discountWaiting ? { discount: discountWaiting.n } : {}),
+    ...(issueWaiting ? { issue: issueWaiting.n } : {}),
+    ...(paymentWaiting ? { payment: paymentWaiting.n } : {}),
+  };
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || linked || kindP !== null || !discountWaiting || !issueWaiting) return;
+    if (opened.current || linked || kindP !== null || counts.state !== "ready") return;
     opened.current = true;
-    if (discountWaiting.n === 0 && issueWaiting.n > 0) switchTo("issue");
-  }, [linked, kindP, discountWaiting, issueWaiting, switchTo]);
+    const first = firstWaitingTab(tabOrder, waitingBy);
+    if (first && first !== "discount") switchTo(first);
+  });
+  // S17: an empty tab says what it is empty of; the shared line stays when every tab is empty
+  const everyTabEmpty = counts.state === "ready" && firstWaitingTab(tabOrder, waitingBy) === null;
+  const emptyLine = (tabName: string) => approvalsEmptyLine(tabName, everyTabEmpty, DOC_COPY.approvalsEmpty);
   const onLinkedDone = () => {
     if (linked)
       navigate(
@@ -166,7 +178,12 @@ function Approvals() {
   const queue = probing ? (
     <div aria-busy="true" />
   ) : kind === "payment" ? (
-    <PaymentApprovals key={state ?? "all"} owner={owner} state={state} />
+    <PaymentApprovals
+      key={state ?? "all"}
+      owner={owner}
+      state={state}
+      emptyLine={owner && state === "pending" ? emptyLine(PAY_COPY.heading) : undefined}
+    />
   ) : kind === "issue" ? (
     <IssueQueue
       owner={owner}
@@ -175,6 +192,7 @@ function Approvals() {
       linkedFirst={probeFound ? probe.data : undefined}
       onLinkedDone={onLinkedDone}
       onDecided={() => counts.reload(true)}
+      emptyLine={emptyLine(INV_COPY.kindIssue)}
     />
   ) : (
     <DiscountQueue
@@ -183,6 +201,7 @@ function Approvals() {
       linked={linked}
       onLinkedDone={onLinkedDone}
       onDecided={() => counts.reload(true)}
+      emptyLine={emptyLine(DOC_COPY.colDiscount)}
     />
   );
 
@@ -231,6 +250,8 @@ function DiscountQueue(props: {
   linked: string | undefined;
   onLinkedDone: () => void;
   onDecided: () => void;
+  /** S17: what an owner's empty pending list says (this tab's own line, or the shared one when every tab is empty). */
+  emptyLine: string;
 }) {
   const toast = useToast();
   const { owner, state, linked } = props;
@@ -390,7 +411,7 @@ function DiscountQueue(props: {
                 icon={state && state !== "pending" ? <Search /> : <ClipboardCheck />}
                 title={
                   owner && state === "pending"
-                    ? DOC_COPY.approvalsEmpty.replace(/\.$/, "")
+                    ? props.emptyLine.replace(/\.$/, "")
                     : DOC_PENDING.noOpenApprovals.replace(/\.$/, "")
                 }
               >

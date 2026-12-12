@@ -49,6 +49,8 @@ export function IssueQueue(props: {
   onLinkedDone: () => void;
   /** A request was decided (the page's counts change). */
   onDecided?: () => void;
+  /** 07-ZW S17: what an owner's empty pending list says (this tab's own line, or the shared one when every tab is empty). */
+  emptyLine?: string | undefined;
 }) {
   const toast = useToast();
   const [deciding, setDeciding] = useState<IssueApprovalRow | null>(null);
@@ -174,7 +176,7 @@ export function IssueQueue(props: {
                 icon={props.state && props.state !== "pending" ? <Search /> : <ClipboardCheck />}
                 title={
                   props.owner && props.state === "pending"
-                    ? DOC_COPY.approvalsEmpty.replace(/\.$/, "")
+                    ? (props.emptyLine ?? DOC_COPY.approvalsEmpty).replace(/\.$/, "")
                     : DOC_PENDING.noOpenApprovals.replace(/\.$/, "")
                 }
               >

@@ -19,7 +19,12 @@ import {
 import { paymentHref } from "./panel.tsx";
 import { day, PaymentPill } from "./parts.tsx";
 
-export function PaymentApprovals(props: { owner: boolean; state: string | null }) {
+export function PaymentApprovals(props: {
+  owner: boolean;
+  state: string | null;
+  /** 07-ZW S17: an owner's empty pending list on the Approvals page says what it is empty of. */
+  emptyLine?: string | undefined;
+}) {
   const filter = props.state ? { status: props.state } : {};
   const list = useLoad(() => paymentsApi.approvals(filter), props.state ?? "all");
   // Visual review (low): the queue follows `next` with line 36's "Show more payments", as /payments does. admin-10 C16–C18: the shared pager; re-check
@@ -85,7 +90,7 @@ export function PaymentApprovals(props: { owner: boolean; state: string | null }
         empty={
           <EmptyState
             icon={props.state && props.state !== "pending" ? <Search /> : <ClipboardCheck />}
-            title={PAY_UI.noneToCheck.replace(/\.$/, "")}
+            title={(props.emptyLine ?? PAY_UI.noneToCheck).replace(/\.$/, "")}
           >
             {null}
           </EmptyState>

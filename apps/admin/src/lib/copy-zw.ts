@@ -65,3 +65,21 @@ export function signInMissing(email: string, password: string): SignInMissing {
     ...(password ? {} : { password: SIGN_IN_EMPTY.password }),
   };
 }
+
+/**
+ * S17 (live C7, L16): an Approvals tab with nothing waiting says what it is empty of ("No discounts waiting for your approval."); a tab name already plural
+ * is used as it is ("No payments …"). `shared`: the one line every tab used, kept when every tab is empty.
+ */
+export function approvalsEmptyLine(tabName: string, everyTabEmpty: boolean, shared: string): string {
+  if (everyTabEmpty) return shared;
+  const lower = tabName.toLowerCase();
+  return `No ${lower.endsWith("s") ? lower : `${lower}s`} waiting for your approval.`;
+}
+
+/** L16: the tab the Approvals page opens on: the first, in the tabs' order, with something waiting; the first tab when none has (or the counts aren't read). */
+export function firstWaitingTab<K extends string>(
+  order: readonly K[],
+  waiting: Partial<Record<K, number>>,
+): K | null {
+  return order.find((k) => (waiting[k] ?? 0) > 0) ?? null;
+}

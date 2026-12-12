@@ -5,7 +5,13 @@ import leadSource from "../routes/leads/lead.tsx?raw";
 import timeExportSource from "../routes/time/export.tsx?raw";
 import { readSummary } from "./audit.ts";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
-import { INVITE_LINK_INCOMPLETE, PREFS_UNSAVED_WHAT, signInMissing } from "./copy-zw.ts";
+import {
+  approvalsEmptyLine,
+  firstWaitingTab,
+  INVITE_LINK_INCOMPLETE,
+  PREFS_UNSAVED_WHAT,
+  signInMissing,
+} from "./copy-zw.ts";
 import { inviteStartFailure, moneyText } from "./format.ts";
 import { APP_TITLE, pageTitle } from "./page-title.ts";
 
@@ -209,5 +215,33 @@ describe("L15 (07-ZW S16): the audit log in plain words", () => {
     expect(src).toMatch(
       /technical\.length > 0 && \(\s*<details className="diff">\s*<summary>\s*Technical details/,
     );
+  });
+});
+
+describe("L16 (07-ZW S17): Approvals", () => {
+  it("an empty tab names what it is empty of; a plural tab name as it is; the shared line when every tab is empty", () => {
+    const shared = "Nothing waiting for your approval.";
+    expect(approvalsEmptyLine("Discount", false, shared)).toBe("No discounts waiting for your approval.");
+    expect(approvalsEmptyLine("Payments", false, shared)).toBe("No payments waiting for your approval.");
+    expect(approvalsEmptyLine("Issue invoice", false, shared)).toBe(
+      "No issue invoices waiting for your approval.",
+    );
+    expect(approvalsEmptyLine("Discount", true, shared)).toBe(shared);
+  });
+
+  it("opens on the first tab, in order, with something waiting", () => {
+    const order = ["discount", "issue", "payment"] as const;
+    expect(firstWaitingTab(order, { discount: 0, issue: 0, payment: 1 })).toBe("payment");
+    expect(firstWaitingTab(order, { discount: 2, issue: 1 })).toBe("discount");
+    expect(firstWaitingTab(order, { discount: 0, issue: 0, payment: 0 })).toBeNull();
+    expect(firstWaitingTab(order, {})).toBeNull();
+  });
+
+  it("each queue takes its line from the page", () => {
+    const page = sources["../routes/approvals.tsx"] as string;
+    expect(page).toContain("emptyLine={emptyLine(DOC_COPY.colDiscount)}");
+    expect(page).toContain("emptyLine={emptyLine(INV_COPY.kindIssue)}");
+    expect(page).toContain("emptyLine(PAY_COPY.heading)");
+    expect(page).toContain("const first = firstWaitingTab(tabOrder, waitingBy);");
   });
 });
