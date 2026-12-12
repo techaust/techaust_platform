@@ -1,6 +1,6 @@
 # 07-ZW: admin-10 (project-10 stream A), admin screen copy
 
-Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). More lines may follow from the live sweep. Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
+Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). S9–S11 (2026-12-12, from builder b1) wait for the main session's approval. More lines may follow from the live sweep. Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
 
 Run file: [admin-10](../runs/admin-10.md).
 
@@ -33,6 +33,16 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Proposed name: "your notification settings"
   - Recommendation: approve.
 - **S8** (C1) Words read by screen readers only, after a value whose unit or currency is shown as a symbol: units "days", "months", "per cent"; currencies "rupees", "US dollars". For example a field reads "Escalate after, 6, days" and "Amount to use, 500, rupees".
+  - Recommendation: approve.
+- **S9** (D4) A save refused as stale (409 `stale_version`) in the Payments panel's dialogs. The panel now reloads itself before the line shows, so "Reload and" no longer fits.
+  - Current: "Someone else saved this at the same moment. Reload and try again."
+  - Proposed (Payments panel dialogs only; other screens keep the current line, since they don't reload by themselves): "Someone else saved this at the same moment. The latest figures are shown now, so check them and try again."
+  - Recommendation: approve.
+- **S10** (S-L1) A refund id that isn't the gateway's shape, typed when recording a refund made in the gateway (today it borrows "The gateway shows no completed refund with that id for this payment and amount", which isn't what happened).
+  - Proposed: "That isn't a {Gateway} refund id. Copy it from the refund in {Gateway}'s dashboard (it starts with {prefix})." For PayPal, which has no prefix: "That isn't a PayPal refund id. Copy it from the refund in PayPal's dashboard."
+  - Recommendation: approve.
+- **S11** (D10) The client search in "Record payment" tells screen readers how many clients it found (a polite status line, also visible under the box).
+  - Proposed: "1 client found" / "{n} clients found" / "No client matches."
   - Recommendation: approve.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 

@@ -1,4 +1,4 @@
-Status: builder b1 running (Tier A part); live sweep running; S-M2 queued for the analyst's brief
+Status: WAITING ON OWNER (07-ZW S9–S11 staff lines for the main session); analyst early check of b1 (Tier A) running; live sweep running
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
