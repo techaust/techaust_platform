@@ -7,6 +7,7 @@
 //   - a timeout, a network error or a 5xx/429: retried by the queue (its dead letter is only logged: tomorrow's run reads the next day);
 //   - a GraphQL error with no data, another 4xx, an answer that isn't JSON or is over the cap: logged and acknowledged (a retry can't help);
 //   - partial data (a dataset missing): what came is written, the rest is logged as missing (never written as zero).
+import { readTextCapped } from "@techaust/core/body";
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import {
   isUsageMessage,
@@ -40,34 +41,6 @@ async function ringTokenBell(env: Env, day: string, reason: string, now: number)
   } catch (e) {
     logEvent("usage.token_bell_failed", { reason, error: e instanceof Error ? e.name : "unknown" });
   }
-}
-
-/**
- * L53: the answer's text, read with a byte count: null as soon as it passes `cap` (the rest is cancelled unread). A read that fails throws (the caller
- * retries).
- */
-export async function readCapped(res: Response, cap = MAX_ANSWER_BYTES): Promise<string | null> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > cap) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
 }
 
 /**
@@ -144,7 +117,8 @@ async function readAndStore(
   }
   let text: string | null;
   try {
-    text = await readCapped(res);
+    // L53: the answer's text through the shared byte cap (`@techaust/core/body`): null once it passes the cap, the rest cancelled unread.
+    text = await readTextCapped(res, MAX_ANSWER_BYTES);
   } catch (e) {
     logEvent("usage.fetch_failed", { error: e instanceof Error ? e.name : "unknown" });
     return "retry";

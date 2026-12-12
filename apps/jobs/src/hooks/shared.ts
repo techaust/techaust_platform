@@ -45,35 +45,5 @@ export async function hookModeOf(
 /** A JSON content type (any charset). */
 export const isJsonType = (type: string | null): boolean => /^application\/json(\s*;|$)/i.test(type ?? "");
 
-/** The body as raw bytes, streamed and cut at `max` (null: too large). A declared length above the cap is refused before reading. */
-export async function readCapped(
-  req: Pick<Request, "headers" | "body">,
-  max: number,
-): Promise<Uint8Array | null> {
-  const declared = Number(req.headers.get("content-length") ?? Number.NaN);
-  if (declared > max) return null;
-  if (!req.body) return new Uint8Array(0);
-  const reader = req.body.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.byteLength;
-  }
-  return out;
-}
-
 /** UTF-8, refusing invalid bytes (a body that isn't text is never parsed). */
 export const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });

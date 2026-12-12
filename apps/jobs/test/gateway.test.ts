@@ -163,6 +163,36 @@ describe("POST /razorpay [JOB-HOOK-01..03]", () => {
     expect(res.status).toBe(413);
   });
 
+  it("D-Q3: a declared content-length over the cap is 413 before any read, and the body is cancelled unread", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        c.enqueue(enc.encode("{}"));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const req = {
+      method: "POST",
+      url: "https://jobs.example.test/razorpay",
+      headers: new Headers({
+        "content-type": "application/json",
+        "content-length": String(HOOK_MAX_BYTES + 1),
+      }),
+      body,
+    } as unknown as Request;
+    const res = await razorpayHook(
+      req,
+      makeEnv({ RAZORPAY_WEBHOOK_SECRET: SECRET }) as unknown as { DB: D1Database; LEADS_QUEUE: Queue },
+    );
+    expect(res.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThanOrEqual(1);
+  });
+
   it("the secret unset: 503 hook_unconfigured and nothing written (not even a failure count)", async () => {
     const before = (
       await realEnv.DB.prepare("SELECT count(*) AS n FROM hook_failures").first<{ n: number }>()

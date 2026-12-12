@@ -18,6 +18,7 @@
 // 2026-11-01 (08-C RB-40)). CPU (JOB-HOOK-03, ≤ 5 ms p99): one HMAC over at most 64 KiB, one parse, two D1 statements, one send; the key is imported once per
 // isolate and the code warmed at start-up (`warmRazorpayHook`).
 
+import { readBodyCapped } from "@techaust/core/body";
 import { uuidv7 } from "@techaust/core/ids";
 import { envMarkVerdict } from "@techaust/core/payments";
 import {
@@ -44,7 +45,7 @@ import {
   WEBHOOK_EVENT_STATE_SQL,
 } from "@techaust/db/gateway";
 import { logEvent } from "../log.ts";
-import { answer, strictUtf8 as decoder, HOOK_MAX_BYTES, readCapped, refuse, secretOf } from "./shared.ts";
+import { answer, strictUtf8 as decoder, HOOK_MAX_BYTES, refuse, secretOf } from "./shared.ts";
 
 export { HOOK_MAX_BYTES };
 
@@ -78,7 +79,7 @@ export async function razorpayHook(req: Request, env: HookEnv, now = Date.now())
 async function handleHook(req: Request, env: HookEnv, now: number): Promise<Response> {
   const type = req.headers.get("content-type") ?? "";
   if (!/^application\/json(\s*;|$)/i.test(type)) return refuse(415, "unsupported_media_type");
-  const raw = await readCapped(req, HOOK_MAX_BYTES);
+  const raw = await readBodyCapped(req, HOOK_MAX_BYTES);
   if (raw === null) return refuse(413, "payload_too_large");
   const secret = secretOf(env, "RAZORPAY_WEBHOOK_SECRET");
   if (!secret) return refuse(503, "hook_unconfigured");

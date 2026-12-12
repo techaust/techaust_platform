@@ -17,6 +17,7 @@
 // Never logged: the body, the header, the secret, or anything personal; the row keeps whitelisted facts only (Settled by the lead on the safest reading, 2026-11-02
 // (08-C RB-41)). CPU (JOB-HOOK-03, ≤ 5 ms p99): one HMAC over at most 64 KiB (the key imported once per isolate), one parse, two D1 statements, one send; a
 // foreign event costs the HMAC and the parse only.
+import { readBodyCapped } from "@techaust/core/body";
 import { uuidv7 } from "@techaust/core/ids";
 import {
   refundFactsRecord,
@@ -32,16 +33,7 @@ import {
   WEBHOOK_EVENT_STATE_SQL,
 } from "@techaust/db/gateway";
 import { logEvent } from "../log.ts";
-import {
-  answer,
-  HOOK_MAX_BYTES,
-  hookModeOf,
-  isJsonType,
-  readCapped,
-  refuse,
-  secretOf,
-  strictUtf8,
-} from "./shared.ts";
+import { answer, HOOK_MAX_BYTES, hookModeOf, isJsonType, refuse, secretOf, strictUtf8 } from "./shared.ts";
 
 /** The owners' bell at the fifth failure in a window (07-ZM S17; staff words, lead under the owner's delegation; the finance Worker's copy is held equal by a test). */
 export const BELL_SIGNATURES_STRIPE =
@@ -77,7 +69,7 @@ export async function stripeHook(req: Request, env: HookEnv, now = Date.now()): 
 
 async function handleHook(req: Request, env: HookEnv, now: number, out: { o?: string }): Promise<Response> {
   if (!isJsonType(req.headers.get("content-type"))) return refuse(415, "unsupported_media_type");
-  const raw = await readCapped(req, HOOK_MAX_BYTES);
+  const raw = await readBodyCapped(req, HOOK_MAX_BYTES);
   if (raw === null) return refuse(413, "payload_too_large");
   const secret = secretOf(env, "STRIPE_WEBHOOK_SECRET");
   if (!secret) return refuse(503, "hook_unconfigured");
