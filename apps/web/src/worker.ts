@@ -27,6 +27,8 @@ app.use(
   secureHeaders({
     strictTransportSecurity: "max-age=31536000; includeSubDomains",
     xContentTypeOptions: "nosniff",
+    // DENY as on the static pages (security-10 M1); Hono's default is SAMEORIGIN.
+    xFrameOptions: "DENY",
     referrerPolicy: "strict-origin-when-cross-origin",
     crossOriginOpenerPolicy: "same-origin",
     permissionsPolicy: { camera: [], microphone: [], geolocation: [], payment: [] },

@@ -1,0 +1,114 @@
+{
+  "/": {
+    "lastmod": "2026-12-12",
+    "hash": "de6b9c2a35b7afba"
+  },
+  "/services": {
+    "lastmod": "2026-12-12",
+    "hash": "57820bf30c3d3ea8"
+  },
+  "/services/discovery-sprint": {
+    "lastmod": "2026-10-23",
+    "hash": "e2cbf5e9fb516388"
+  },
+  "/services/app-rescue": {
+    "lastmod": "2026-10-23",
+    "hash": "247cb46fdad8a10a"
+  },
+  "/services/fractional-cto": {
+    "lastmod": "2026-10-23",
+    "hash": "534688de4629ad2d"
+  },
+  "/services/custom-web-apps": {
+    "lastmod": "2026-10-23",
+    "hash": "78a14ae5cf00d06b"
+  },
+  "/services/mvp-saas-development": {
+    "lastmod": "2026-10-23",
+    "hash": "e2ef1be1c6145ede"
+  },
+  "/services/mobile-apps": {
+    "lastmod": "2026-10-23",
+    "hash": "5bbf2aa8d54c0a57"
+  },
+  "/services/ai-document-automation": {
+    "lastmod": "2026-12-12",
+    "hash": "114b5d637ddfe99f"
+  },
+  "/services/workflow-automation": {
+    "lastmod": "2026-12-12",
+    "hash": "ae05bec6560efcec"
+  },
+  "/services/whatsapp-automation": {
+    "lastmod": "2026-12-12",
+    "hash": "8a6f9fcce57b7695"
+  },
+  "/services/ai-knowledge-assistants": {
+    "lastmod": "2026-12-12",
+    "hash": "faacff2d52a9f77c"
+  },
+  "/services/ai-features-for-software": {
+    "lastmod": "2026-10-23",
+    "hash": "c8530c316528bc40"
+  },
+  "/services/business-systems-integration": {
+    "lastmod": "2026-12-12",
+    "hash": "8b9a2d92581c41fb"
+  },
+  "/services/care-plans": {
+    "lastmod": "2026-12-12",
+    "hash": "2db46f37228ce7e3"
+  },
+  "/services/dev-subscription": {
+    "lastmod": "2026-10-23",
+    "hash": "c19d06ff21316ab5"
+  },
+  "/industries": {
+    "lastmod": "2026-10-23",
+    "hash": "24b2b57cd27eb86b"
+  },
+  "/industries/finance-accounting-legal": {
+    "lastmod": "2026-12-12",
+    "hash": "7222c076d8726e36"
+  },
+  "/industries/retail-ecommerce-logistics": {
+    "lastmod": "2026-12-12",
+    "hash": "4a8bc7c11c4c6383"
+  },
+  "/industries/saas-startups": {
+    "lastmod": "2026-10-23",
+    "hash": "8b6c0a54553f7328"
+  },
+  "/pricing": {
+    "lastmod": "2026-10-30",
+    "hash": "ce34430c5f811e2c"
+  },
+  "/how-we-work": {
+    "lastmod": "2026-12-12",
+    "hash": "cd2a28222a92b0d0"
+  },
+  "/how-we-build-ai": {
+    "lastmod": "2026-10-23",
+    "hash": "45523ef074763364"
+  },
+  "/about": {
+    "lastmod": "2026-12-12",
+    "hash": "0a104916e3c3d9ae"
+  },
+  "/work": {
+    "lastmod": "2026-11-01",
+    "hash": "bf0b35fb11a327e7"
+  },
+  "/blog": {
+    "lastmod": "2026-11-01",
+    "hash": "05a4e51650e43827"
+  },
+  "/contact": {
+    "lastmod": "2026-12-12",
+    "hash": "4272dd5d884d9282"
+  },
+  "/get-a-quote": {
+    "lastmod": "2026-11-01",
+    "hash": "ef131798b7e1838a"
+  }
+}

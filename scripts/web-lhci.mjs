@@ -2,6 +2,10 @@
 // apps/web/lighthouserc.json (performance >= 0.95; accessibility, best practices and SEO = 1). Run: `pnpm --filter
 // @techaust/web lhci` after `pnpm --filter @techaust/web build` and `pnpm dev:secrets` (through tools/heavy.sh).
 //
+// No SEO assertion on the 404 and /blog (lighthouserc.json's second group): both are noindex on purpose. /blog stays
+// noindex, with no description, until its first post (audit W-15); it returns to the SEO group with the first post
+// (JSON takes no comments, so this note and test/lhci.test.ts carry it).
+//
 // How SEO is measured honestly: staging config blocks indexing on purpose (the static `_headers` sends
 // `X-Robots-Tag: noindex` until Phase 7 and the non-production robots.txt disallows everything), which would make
 // Lighthouse's "is crawlable" audit fail on every page. So the run serves a COPY of dist (apps/web/.lhci/site, git-ignored)

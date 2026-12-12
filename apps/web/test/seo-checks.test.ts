@@ -1,6 +1,6 @@
 // The SEO tags on every built page (WEB-G-09) and the JavaScript budget (WEB-G-13, NFR-1): each check must FAIL on bad
 // input (fixtures), and the real built site must pass when apps/web/dist exists. Runs in Node.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -8,25 +8,37 @@ import { describe, expect, it } from "vitest";
 import * as seo from "../../../scripts/web-seo-checks.mjs";
 // @ts-expect-error plain .mjs without types
 import { walk } from "../../../scripts/web-shared.mjs";
+import { built } from "./built";
 
 const full = (over: Record<string, string | null> = {}, name = "about") => {
+  const title = over.title === undefined ? "Pricing | TecHaust" : over.title;
   const v: Record<string, string | null> = {
-    title: "About TecHaust Technologies",
+    title,
     description: "A small studio.",
     canonical: `https://techaust.com/${name}`,
-    "og:title": "About TecHaust Technologies",
+    "og:title": title,
     "og:description": "A small studio.",
     "og:url": `https://techaust.com/${name}`,
     "og:image": "https://techaust.com/og/about.png",
+    "og:image:width": "1200",
+    "og:image:height": "630",
+    "og:image:alt": title,
+    "og:site_name": "TecHaust Technologies",
+    "og:locale": "en_IN",
     "twitter:card": "summary_large_image",
+    "twitter:image:alt": title,
     robots: null,
     ...over,
   };
   const meta = (k: string, attr = "property") =>
     v[k] === null ? "" : `<meta ${attr}="${k}" content="${v[k]}" />`;
+  const og = ["og:title", "og:description", "og:url", "og:image", "og:image:width", "og:image:height"]
+    .concat(["og:image:alt", "og:site_name", "og:locale"])
+    .map((k) => meta(k))
+    .join("");
   return `<html><head>${v.title === null ? "" : `<title>${v.title}</title>`}${meta("description", "name")}${
     v.canonical === null ? "" : `<link rel="canonical" href="${v.canonical}" />`
-  }${meta("og:title")}${meta("og:description")}${meta("og:url")}${meta("og:image")}${meta("twitter:card", "name")}${meta("robots", "name")}</head><body><h1>x</h1></body></html>`;
+  }${og}${meta("twitter:card", "name")}${meta("twitter:image:alt", "name")}${meta("robots", "name")}</head><body><h1>x</h1></body></html>`;
 };
 
 describe("checkSeoTags (WEB-G-09)", () => {
@@ -45,8 +57,29 @@ describe("checkSeoTags (WEB-G-09)", () => {
   });
 
   it("counts a decoded character reference as one character", () => {
-    const t = `${"x".repeat(59)}&amp;`;
-    expect(seo.checkSeoTags("about.html", full({ title: t, "og:title": t }))).toEqual([]);
+    const t = `${"x".repeat(48)}&amp; | TecHaust`;
+    expect(seo.checkSeoTags("about.html", full({ title: t }))).toEqual([]);
+  });
+
+  it('ends every title but the home page\'s with " | TecHaust", never with a full stop before it (W-17)', () => {
+    expect(
+      seo.checkSeoTags("pricing.html", full({ title: "Pricing | TecHaust Technologies" })).join(),
+    ).toContain('must end " | TecHaust"');
+    expect(seo.checkSeoTags("thanks.html", full({ title: "Thanks. | TecHaust" })).join()).toContain(
+      "full stop",
+    );
+    expect(seo.checkSeoTags("index.html", full({ title: "TecHaust Technologies: Studio" }, ""))).toEqual([]);
+  });
+
+  it("needs the share image's size and alt text, the site name and the locale (code-10 finding 10)", () => {
+    for (const k of ["og:image:alt", "twitter:image:alt", "og:site_name", "og:locale"])
+      expect(seo.checkSeoTags("about.html", full({ [k]: null })).join(), k).toContain(`no ${k}`);
+    expect(seo.checkSeoTags("about.html", full({ "og:image:width": "600" })).join()).toContain(
+      "1200 and 630",
+    );
+    expect(seo.checkSeoTags("about.html", full({ "og:image:alt": "Other" })).join()).toContain(
+      "og:image:alt differs",
+    );
   });
 
   it("fails on a canonical that is missing, off the site or not this page's URL (a .html file name)", () => {
@@ -62,6 +95,22 @@ describe("checkSeoTags (WEB-G-09)", () => {
   it("fails on a missing og:image, og:url, og:description, twitter:card or description", () => {
     for (const k of ["og:image", "og:url", "og:description", "twitter:card", "description"])
       expect(seo.checkSeoTags("about.html", full({ [k]: null })).join(), k).toContain(k);
+  });
+
+  it("makes the blog index noindex only while no post is built (W-15)", () => {
+    expect([...seo.noindexPages(["index.html", "blog.html"])]).toContain("blog.html");
+    expect([...seo.noindexPages(["index.html", "blog.html", "blog/a-post.html"])]).not.toContain("blog.html");
+    const noindex = full(
+      { title: "Blog | TecHaust", robots: "noindex, nofollow", canonical: null, description: null },
+      "blog",
+    );
+    expect(seo.checkSeoTags("blog.html", noindex, seo.noindexPages(["blog.html"]))).toEqual([]);
+    expect(seo.checkSeoTags("blog.html", noindex).join()).toContain("noindex is only for");
+  });
+
+  it("a noindex page has no meta description (W-17)", () => {
+    const withDescription = full({ robots: "noindex, nofollow", canonical: null }, "thanks");
+    expect(seo.checkSeoTags("thanks.html", withDescription).join()).toContain("no meta description");
   });
 
   it("allows noindex only on the 404 and /thanks, and requires it there", () => {
@@ -163,7 +212,7 @@ describe("JavaScript budget (WEB-G-13, NFR-1)", () => {
 
 describe("the built site (needs apps/web/dist)", () => {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
-  const names: string[] = existsSync(dist)
+  const names: string[] = built(dist)
     ? (walk(dist) as string[])
         .filter((f) => f.endsWith(".html"))
         .map((f) => f.slice(dist.length + 1).replaceAll("\\", "/"))
@@ -171,7 +220,11 @@ describe("the built site (needs apps/web/dist)", () => {
 
   it.skipIf(names.length === 0)("every page has its SEO tags, a unique title and its share image", () => {
     const pages: [string, string][] = names.map((n) => [n, readFileSync(`${dist}/${n}`, "utf8")]);
-    const problems = [...pages.flatMap(([n, h]) => seo.checkSeoTags(n, h)), ...seo.checkUniqueTitles(pages)];
+    const noindex = seo.noindexPages(names);
+    const problems = [
+      ...pages.flatMap(([n, h]) => seo.checkSeoTags(n, h, noindex)),
+      ...seo.checkUniqueTitles(pages),
+    ];
     expect(problems).toEqual([]);
   });
 

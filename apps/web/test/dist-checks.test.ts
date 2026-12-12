@@ -1,18 +1,20 @@
 // The build checks (scripts/web-dist-checks.mjs): each one must FAIL on bad input (WEB-G-07, -12, -18, audit M-3), and
 // the real built site must pass when apps/web/dist exists (`pnpm --filter @techaust/web build` always runs them too).
 // Runs in Node (it reads files).
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { publicTextIssues } from "../../../packages/core/src/public-text.ts";
 // @ts-expect-error plain .mjs without types
 import * as c from "../../../scripts/web-dist-checks.mjs";
+import { built } from "./built";
 
 const SCRIPT = "(function(){document.documentElement.className='js'})()";
 const headers = (extra = "") => `/*
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=()
   Cross-Origin-Opener-Policy: same-origin
@@ -55,6 +57,15 @@ describe("CSP and inline scripts (WEB-G-12)", () => {
       "frame-ancestors",
     );
     expect(c.checkHeaders(headers())).toEqual([]);
+  });
+
+  it("requires X-Frame-Options: DENY (security-10 M1)", () => {
+    expect(c.checkHeaders(headers().replace("  X-Frame-Options: DENY\n", "")).join()).toContain(
+      "x-frame-options",
+    );
+    expect(
+      c.checkHeaders(headers().replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join(),
+    ).toContain("X-Frame-Options must be DENY");
   });
 
   it.each([
@@ -183,11 +194,17 @@ describe("unrendered content in visible text (review finding 4)", () => {
     expect(c.checkLeftovers("a.html", body("<p>Tally &rarr; Zoho &#x2194; Xero</p>"))).toHaveLength(2);
   });
 
-  it("allows the visually hidden arrow CopyText keeps for screen readers, and scripts and comments", () => {
+  it("fails on a visually hidden arrow too: screen readers hear the word, never the character (W-09)", () => {
+    expect(
+      c.checkLeftovers("a.html", body('<p>Tally <span class="visually-hidden astro-x1">→</span> Zoho</p>')),
+    ).toHaveLength(1);
+    expect(c.checkLeftovers("a.html", body('<span class="visually-hidden">↔</span>'))).toHaveLength(1);
+  });
+
+  it("allows CopyText's icon with its hidden word, and scripts and comments", () => {
     const ok = body(
       [
-        '<p>Tally <span class="copy__arrow astro-x1"><svg></svg><span class="visually-hidden astro-x1">→</span></span> Zoho</p>',
-        '<span class="visually-hidden">↔</span>',
+        '<p>Tally <span class="copy__arrow astro-x1"><svg></svg><span class="visually-hidden astro-x1">to</span></span> Zoho</p>',
         "<script>const a = '{{x}}';</script><!-- ** → -->",
       ].join(""),
     );
@@ -266,7 +283,7 @@ describe('"and", never "&", in page text (owner, 2026-10-22; docs/07 §1.1)', ()
 
 describe("the inline head script (first paint, WEB-G-06)", () => {
   const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
-  const built = existsSync(`${webDir}/dist/404.html`);
+  const isBuilt = built(`${webDir}/dist/404.html`);
   const now = Date.now();
 
   function run(store: Record<string, string>, search = "") {
@@ -288,7 +305,7 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
   }
 
   // /thanks keeps room for its reference lines only when the URL carries one (company-phone review finding 4).
-  it.skipIf(!built)("marks a URL that carries a lead reference", () => {
+  it.skipIf(!isBuilt)("marks a URL that carries a lead reference", () => {
     expect(run({}, "?ref=L-7K3QM").classes).toContain("has-ref");
     expect(run({}, "?x=1&ref=L-7K3QM").classes).toContain("has-ref");
     expect(run({}).classes).not.toContain("has-ref");
@@ -296,11 +313,11 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
     expect(run({}, "?pref=L-7K3QM").classes).not.toContain("has-ref");
   });
 
-  it.skipIf(!built)("defaults to rupees with no stored value", () => {
+  it.skipIf(!isBuilt)("defaults to rupees with no stored value", () => {
     expect(run({}).dataset.currency).toBe("inr");
   });
 
-  it.skipIf(!built)("a stored choice wins over the cached geo answer", () => {
+  it.skipIf(!isBuilt)("a stored choice wins over the cached geo answer", () => {
     const usd = JSON.stringify({ c: "usd", at: now });
     expect(run({ ta_currency: "inr", ta_geo: usd }).dataset.currency).toBe("inr");
     expect(run({ ta_currency: "usd", ta_geo: JSON.stringify({ c: "inr", at: now }) }).dataset.currency).toBe(
@@ -308,12 +325,19 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
     );
   });
 
-  it.skipIf(!built)("uses the cached geo answer for 30 days, then rupees until a new answer arrives", () => {
-    expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 29 * 864e5 }) }).dataset.currency).toBe("usd");
-    expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 31 * 864e5 }) }).dataset.currency).toBe("inr");
-  });
+  it.skipIf(!isBuilt)(
+    "uses the cached geo answer for 30 days, then rupees until a new answer arrives",
+    () => {
+      expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 29 * 864e5 }) }).dataset.currency).toBe(
+        "usd",
+      );
+      expect(run({ ta_geo: JSON.stringify({ c: "usd", at: now - 31 * 864e5 }) }).dataset.currency).toBe(
+        "inr",
+      );
+    },
+  );
 
-  it.skipIf(!built)("survives corrupt storage and sets the theme and the js class before paint", () => {
+  it.skipIf(!isBuilt)("survives corrupt storage and sets the theme and the js class before paint", () => {
     expect(run({ ta_geo: "{not json" }).dataset.currency).toBe("inr");
     const r = run({ ta_theme: "dark" });
     expect(r.dataset.theme).toBe("dark");
@@ -324,7 +348,7 @@ describe("the inline head script (first paint, WEB-G-06)", () => {
 describe("the real build (skipped until apps/web/dist exists)", () => {
   const webDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
   // Reads every built page and asset (SEO, JSON-LD, share images, JS budget): seconds under a parallel `pnpm test`.
-  it.skipIf(!existsSync(`${webDir}/dist/404.html`))(
+  it.skipIf(!built(`${webDir}/dist/404.html`))(
     "passes every check",
     () => {
       // P7: dist/_headers carries noindex unless the build was a production one, which its robots.txt shows (production allows crawling).
@@ -335,15 +359,12 @@ describe("the real build (skipped until apps/web/dist exists)", () => {
     30_000,
   );
 
-  it.skipIf(!existsSync(`${webDir}/dist/404.html`))(
-    "has the head script's hash in the committed _headers",
-    () => {
-      const html = readFileSync(`${webDir}/dist/404.html`, "utf8");
-      const scripts = c.inlineScripts(html);
-      expect(scripts).toHaveLength(1);
-      expect(readFileSync(`${webDir}/public/_headers`, "utf8")).toContain(c.sha256Source(scripts[0]));
-    },
-  );
+  it.skipIf(!built(`${webDir}/dist/404.html`))("has the head script's hash in the committed _headers", () => {
+    const html = readFileSync(`${webDir}/dist/404.html`, "utf8");
+    const scripts = c.inlineScripts(html);
+    expect(scripts).toHaveLength(1);
+    expect(readFileSync(`${webDir}/public/_headers`, "utf8")).toContain(c.sha256Source(scripts[0]));
+  });
 });
 
 describe("links off techaust.com open in a new tab and say so (owner, 2026-10-23)", () => {

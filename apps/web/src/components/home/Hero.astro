@@ -11,7 +11,9 @@ import CopyText from "../CopyText.astro";
 import CurrencyNote from "../CurrencyNote.astro";
 
 const h = home.hero;
-// The h1 keeps its text exactly; each sentence starts a new line from 480 px (a <br> hidden on phones).
+// The h1 keeps its text exactly; from 480 px each sentence is a balanced line block of its own, so a sentence that
+// wraps splits evenly ("Automate / the rest."), never "Automate the / rest." (audit W-04). On phones the sentences
+// run on as one balanced paragraph.
 const lines = h.h1.split(/(?<=\.)\s+/);
 ---
 
@@ -22,9 +24,8 @@ const lines = h.h1.split(/(?<=\.)\s+/);
       {
         lines.map((l, i) => (
           <>
-            {i > 0 && <br class="hero__br" />}
             {i > 0 && " "}
-            {l}
+            <span class="hero__line">{l}</span>
           </>
         ))
       }
@@ -64,10 +65,10 @@ const lines = h.h1.split(/(?<=\.)\s+/);
     max-inline-size: none;
   }
 
-  /* One text block (not a block per sentence), so the whole h1 is the page's largest paint (LCP). */
-  @media (max-width: 29.99rem) {
-    .hero__br {
-      display: none;
+  @media (min-width: 30rem) {
+    .hero__line {
+      display: block;
+      text-wrap: balance;
     }
   }
 

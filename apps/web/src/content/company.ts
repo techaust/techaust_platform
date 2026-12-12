@@ -136,7 +136,7 @@ export const howWeBuildAi = {
 
 export const about = {
   meta: {
-    title: "About TecHaust Technologies | Senior software studio, India",
+    title: "About: senior software studio, India | TecHaust",
     description:
       "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad.",
   },

@@ -101,6 +101,54 @@ test("an invalid contact form shows the error summary and puts focus on it, with
   await expect(page).toHaveURL(/\/contact$/);
 });
 
+/** Fills the contact form's required fields with the keyboard and leaves focus on the submit button. */
+async function fillContact(page: Page) {
+  await reach(page, page.locator("#f-name"));
+  await type(page, "Test Person");
+  await reach(page, page.locator("#f-email"));
+  await type(page, "test.person@example.test");
+  await reach(page, page.locator("#f-message"));
+  await type(page, "We would like to automate our month-end invoice matching.");
+  await reach(page, page.locator("[data-submit]"));
+}
+
+// The status line when a send fails (audit W-16; site-10 review finding 2). Both requests are answered by the test's
+// route and never reach the Worker, so they don't use the address limit above.
+test("a send that gets no answer shows the network line, with the address as a mailto link", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await prepare(page);
+  await page.route("**/api/forms/*", (r) => r.abort("internetdisconnected"));
+  await page.goto("/contact");
+  await fillContact(page);
+  await readyToSubmit(page, "contact");
+  await page.keyboard.press("Enter");
+  const status = page.locator("[data-status-text]");
+  await expect(status).toContainText("We couldn’t reach our server.");
+  await expect(status.locator('a[href="mailto:contact@techaust.com"]')).toHaveText("contact@techaust.com");
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.locator("#f-name")).toHaveValue("Test Person"); // nothing typed is lost
+});
+
+test("an answer that isn't JSON shows the generic line, with the address as a mailto link", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await prepare(page);
+  await page.route("**/api/forms/*", (r) =>
+    r.fulfill({ status: 500, contentType: "text/html", body: "<html><body>Internal error</body></html>" }),
+  );
+  await page.goto("/contact");
+  await fillContact(page);
+  await readyToSubmit(page, "contact");
+  await page.keyboard.press("Enter");
+  const status = page.locator("[data-status-text]");
+  await expect(status).toContainText("Something went wrong. Please try again");
+  await expect(status).not.toContainText("couldn’t reach");
+  await expect(status.locator('a[href="mailto:contact@techaust.com"]')).toHaveText("contact@techaust.com");
+});
+
 test("the quote form runs through its four steps and submits by keyboard", async ({ page }) => {
   test.setTimeout(90_000); // as the contact form's test
   await prepare(page);

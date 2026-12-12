@@ -10,12 +10,14 @@ import { lintBuiltPage, lintSource, readAllowList, visibleText } from "./web-con
 import { checkLinks } from "./web-link-check.mjs";
 import { builtHeadersFor, hasRobotsHeader, wantsNoindex } from "./web-noindex.mjs";
 import { checkOgImage, readDist } from "./web-og.mjs";
+import { checkWebPageDates } from "./web-page-dates.mjs";
 import {
   checkSeoTags,
   checkSitemap,
   checkStructuredData,
   checkUniqueTitles,
   measureJs,
+  noindexPages,
 } from "./web-seo-checks.mjs";
 import { readSiteString, walk } from "./web-shared.mjs";
 
@@ -101,6 +103,7 @@ export function cspHostProblems(csp) {
 const REQUIRED_HEADERS = [
   "strict-transport-security",
   "x-content-type-options",
+  "x-frame-options",
   "referrer-policy",
   "permissions-policy",
   "cross-origin-opener-policy",
@@ -115,6 +118,9 @@ export function checkHeaders(headersText) {
   for (const name of REQUIRED_HEADERS) if (!h[name]) problems.push(`_headers: "/*" has no ${name}`);
   if (h["x-content-type-options"] && h["x-content-type-options"].toLowerCase() !== "nosniff")
     problems.push("_headers: X-Content-Type-Options must be nosniff");
+  // security-10 M1: framing refused for browsers and graders that read only this header (the CSP says it too).
+  if (h["x-frame-options"] && h["x-frame-options"].toUpperCase() !== "DENY")
+    problems.push("_headers: X-Frame-Options must be DENY");
   if (!h["content-security-policy"]) return problems;
   const csp = parseCsp(h["content-security-policy"]);
   if (!csp["frame-ancestors"]?.includes("'none'")) problems.push("CSP: frame-ancestors must be 'none'");
@@ -214,18 +220,17 @@ export function checkAmpersands(name, html) {
   return problems;
 }
 
-const HIDDEN_ARROW = /<span\b[^>]*\bclass="[^"]*\bvisually-hidden\b[^"]*"[^>]*>\s*[→↔]\s*<\/span>/gi;
-
 /**
  * Content the renderer should have consumed must not reach a visitor: `{{…}}` price tokens, `**` bold marks and the
- * arrow characters → / ↔ (not in the fonts; CopyText draws icons). The one allowed arrow is the visually hidden
- * screen-reader copy CopyText keeps beside each icon (`<span class="visually-hidden">→</span>`).
+ * arrow characters → / ↔ (not in the fonts; CopyText draws icons). Not even hidden: beside each icon CopyText keeps
+ * the word a screen reader says, "to" for → and "with" for ↔ (owner, 2026-12-12; audit W-09), never the character,
+ * which screen readers read as "right arrow".
  */
 // Arrow entities Astro could write instead of the characters (it doesn't today).
 const ARROW_ENTITY = /&(?:rarr|harr|#8594|#8596|#x2192|#x2194);/gi;
 
 export function checkLeftovers(name, html) {
-  const text = visibleText(html.replace(HIDDEN_ARROW, "").replace(ARROW_ENTITY, "→"));
+  const text = visibleText(html.replace(ARROW_ENTITY, "→"));
   const problems = [];
   // the pattern is shared with the catalogue publish (@techaust/core public-text.ts, FX-2 review finding 1)
   for (const hit of text.matchAll(UNRENDERED)) {
@@ -339,12 +344,17 @@ export function checkLegalPages(dist) {
 }
 
 const META_MAX = 155;
-// noindex pages that no search result shows: the 404 and the form's thank-you page (07 §5.10 gives it no description).
-const NO_DESCRIPTION = new Set(["404.html", "thanks.html"]);
 
-/** WEB-G-09 / 07 §1: every built page has a meta description, not empty and at most 155 characters. */
+/**
+ * WEB-G-09 / 07 §1: every indexable page has a meta description, not empty and at most 155 characters; a noindex page
+ * (the 404, /thanks, the blog before its first post) has none, since no search result shows it (owner, 2026-12-12).
+ */
 export function checkMetaDescription(name, html) {
-  if (NO_DESCRIPTION.has(name)) return [];
+  const robots = /<meta\b[^>]*\bname="robots"[^>]*>/i.exec(html)?.[0] ?? "";
+  if (/\bnoindex\b/i.test(robots))
+    return /<meta\b[^>]*\bname="description"/i.test(html)
+      ? [`${name}: a noindex page carries no meta description`]
+      : [];
   const tag = /<meta\b[^>]*\bname="description"[^>]*>/i.exec(html);
   const raw = tag ? /\bcontent="([^"]*)"/i.exec(tag[0])?.[1] : undefined;
   if (raw === undefined || !raw.trim()) return [`${name}: no meta description (07-F lists the wording)`];
@@ -422,6 +432,11 @@ export function checkWeb(webDir, { env = process.env.CLOUDFLARE_ENV || undefined
   const allow = readAllowList(webDir);
   problems.push(...lintSource(webDir));
   const pages = [];
+  const noindex = noindexPages(
+    walk(dist)
+      .map((f) => relative(dist, f).split(sep).join("/"))
+      .filter((n) => n.endsWith(".html")),
+  );
   for (const file of walk(dist)) {
     const name = relative(dist, file).split(sep).join("/");
     if (/^preview(\/|\.|$)/i.test(name)) problems.push(`${name}: preview pages must not be in the build`);
@@ -440,7 +455,7 @@ export function checkWeb(webDir, { env = process.env.CLOUDFLARE_ENV || undefined
         ...checkExternalLinks(name, text),
         ...lintBuiltPage(name, text, allow.entries),
         // M2.5: SEO tags, JSON-LD against the page, and the share image (WEB-G-09, WEB-SVC-04, WEB-OG).
-        ...checkSeoTags(name, text),
+        ...checkSeoTags(name, text, noindex),
         ...checkStructuredData(name, text),
         ...checkOgImage(name, text, readDist(dist)),
       );
@@ -471,6 +486,8 @@ export function checkWeb(webDir, { env = process.env.CLOUDFLARE_ENV || undefined
   else problems.push(".well-known/security.txt: not built (WEB-SEC)");
   if (!existsSync(join(dist, "rss.xml"))) problems.push("rss.xml: not built (WEB-BLOG)");
   problems.push(...checkLegalPages(dist));
+  // code-10 finding 5: a page's text never changes without its sitemap date.
+  problems.push(...checkWebPageDates(webDir));
   for (const file of walk(join(webDir, "src"))) {
     const name = relative(webDir, file).split(sep).join("/");
     if (name.startsWith("src/preview/") || !/\.(astro|ts|tsx|md|mdx|ya?ml|json)$/.test(name)) continue;
