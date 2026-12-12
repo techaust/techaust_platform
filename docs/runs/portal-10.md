@@ -667,6 +667,7 @@ Usage: designer D1 claude-opus-5-5/high, skills frontend-design (dataviz n/a).
 ## Review
 
 ## Integration notes
+- 2026-12-12: `pnpm check` on `design/portal-10` after both merges (19bdfe4d): exit 0 (lint, typecheck of every package, web binding guard, content lint, Worker config guard, `check-spa-headers` admin and portal, migration guard 90, CSS collisions ok).
 - 2026-12-12: `fix/portal-10-d1` merged into `design/portal-10` (designer D1: pdf 435, email 212, jobs 821 tests passed; layout-audit + page-count + certificate-scripts 144 passed, 16 sweeps skipped by design; jobs bundle 913,559 bytes, 81.8 ms; lint clean; email axe 0 WCAG violations in 164 runs). Open from D1: D-V5 (lead's decision (a), to do), D-V11 (needs harfbuzzjs in `packages/pdf`: owner's go-ahead for a package), X43/X36/X44 data (requests below), X29/X30/X34 (core on main).
 - 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
 
