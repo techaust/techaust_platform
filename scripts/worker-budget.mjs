@@ -489,7 +489,13 @@ export function spaFirstVisits(html, readBytes, { layout = null, landing }) {
     .filter((p) => !loaded(p) && !routeSet.has(p))
     .map((file) => ({ file, gzipBytes: sum(extraOf(file)) }))
     .sort((a, b) => b.gzipBytes - a.gzipBytes || a.file.localeCompare(b.file));
-  const landingFile = named(landing, "landing");
+  // The landing page may be a route of the entry or of the layout, so it is looked up among every route.
+  const landingHits = routeFiles.filter((p) => chunkName(p) === landing);
+  if (landingHits.length !== 1)
+    problems.push(
+      `the landing chunk "${landing}" is ${landingHits.length === 0 ? "not a route chunk of the build" : `${landingHits.length} chunks`}`,
+    );
+  const landingFile = landingHits.length === 1 ? landingHits[0] : null;
   return {
     entry: { files: [...entryFiles], gzipBytes: entryBytes },
     layout:

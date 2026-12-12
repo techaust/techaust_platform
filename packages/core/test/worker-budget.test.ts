@@ -131,6 +131,20 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
     ]);
     expect(m.landing?.name).toBe("dashboard");
     expect(m.heaviest?.name).toBe("client");
+    // a landing route the layout imports (not the entry) is found too
+    const viaShell: Record<string, string> = {
+      ...site,
+      "/assets/shell-ssssssss.js": `${site["/assets/shell-ssssssss.js"]}const h=()=>import("./home-hhhhhhhh.js");`,
+      "/assets/home-hhhhhhhh.js": "export const h=4;",
+    };
+    const readViaShell = (p: string) => {
+      const text = viaShell[p];
+      if (text === undefined) throw new Error(`ENOENT ${p}`);
+      return Buffer.from(text);
+    };
+    const v = spaFirstVisits(html, readViaShell, { layout: "shell", landing: "home" });
+    expect(v.problems).toEqual([]);
+    expect(v.landing?.name).toBe("home");
     expect(m.onDemand).toEqual([
       { file: "/assets/dict-zzzzzzzz.js", gzipBytes: gz("/assets/dict-zzzzzzzz.js") },
     ]);
@@ -166,7 +180,7 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
     ]);
     expect(spaFirstVisits(html, readBytes, { layout: "frame", landing: "home" }).problems).toEqual([
       'the layout chunk "frame" is not an import() chunk of the build',
-      'the landing chunk "home" is not an import() chunk of the build',
+      'the landing chunk "home" is not a route chunk of the build',
     ]);
     expect(
       spaFirstVisits("<p>no script</p>", readBytes, { layout: null, landing: "home" }).problems[0],

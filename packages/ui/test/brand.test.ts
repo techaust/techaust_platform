@@ -11,6 +11,8 @@ import { pngInfo, sourceHash } from "../src/brand/png.ts";
 import { PRINT_CMYK, PRINT_SOURCE_KEY, printSourceHash } from "../src/brand/print.ts";
 import { tokens } from "../src/tokens/model.ts";
 
+const STATUS_KEY = /^(success|warning|danger|info)-/;
+
 const root = join(import.meta.dirname, "..");
 const brandDir = join(root, "brand");
 const masterSvg = readFileSync(join(brandDir, "source", "techaust-master.svg"), "utf8");
@@ -159,7 +161,13 @@ describe("vector files are up to date with the master", () => {
 });
 
 describe("colour versions", () => {
-  const palette = new Set(Object.values(tokens.palette).map((h) => h.toUpperCase()));
+  // Brand art uses the brand palette only: the status colours (success, warning, danger, info) live in `palette` for the
+  // print layer, but a logo, social image or wallpaper painted in one of them must still fail here.
+  const palette = new Set(
+    Object.entries(tokens.palette)
+      .filter(([key]) => !STATUS_KEY.test(key))
+      .map(([, h]) => h.toUpperCase()),
+  );
   it.each(Object.keys(brandFiles(brand)))("%s uses only palette colours", (file) => {
     const svg = readFileSync(join(brandDir, file), "utf8");
     for (const m of svg.matchAll(/#[0-9A-Fa-f]{6}\b/g))

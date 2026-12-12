@@ -166,3 +166,41 @@ Branch `fix/pc-10-core` from 107e6dde, PC builder, Opus 5.5 high, Tier B, no scr
 **Not verified:** the bold fallback's CLS (no Chromium here; the 103.45 % is the lead's measurement); web tests and the web build after the token and font changes (the CSS only gains variables and the bold face's numbers); admin and portal Worker suites (fenced).
 
 **Open (noted, not mine):** packages/email's `documentData` doesn't read `paid`, `settled` or `bank` yet, so the templates still say "due" on a settled invoice: the portal-10 designer's templates.
+
+## Re-check (reviewer, 2026-12-12)
+
+Copied by the lead from the reviewer's reply (the reviewer changes no files). Fix diff `107e6dde..ff9b5d36`, checked out at ff9b5d36; Opus 5.5, high. Skills: `code-review` (high, read-only fork, 6 points, each verified), `cloudflare:workers-best-practices` (the jobs change adds no D1 read, buffering or module state). No screens in this diff.
+
+**Verdict: APPROVE.** Every earlier finding is fixed; one medium and five low findings, all follow-ups.
+
+**Earlier findings, all fixed:**
+1. High, `paid`/`settled`: `apps/jobs/src/invoice-mail.ts:98` is the lead's contract (`settled = !credit && balance_minor <= 0`, `paid = settled && (paid_minor > 0 || tds_minor > 0)`); the advance shortcut is gone; `NOTE_FACTS_SQL` carries `paid_minor`, `tds_minor`; `settled` in core `DOCUMENT_KEYS`, the warm sample and the reminder keys. Tests cover owed, paid in full, part paid, money plus TDS, TDS alone, credit notes alone ("1"/""), paid advance, chargeback-reopened advance (""/""), credit note (""/""). Mutations (`paid = settled`; `settled` without `!credit`; `NOTE_FACTS_SQL` without `tds_minor`) each failed exactly the expected case, then restored.
+2. High, NFR-3 gate: entry + layout + route, gzipped per file, each counted once; the admin shell's `import()` counted (shell +105,248 in 31 files); a route's own later `import()` listed on demand (zxcvbn loads on first use, `password-policy.ts:28`). Admin passes only through `scripts/spa-budget-allow.json` (`upTo` 350,000, added 2026-12-12, expires 2027-01-11, Lead). Tested failures: expired, stale, malformed (every shape), over `upTo`, incomplete measurement (no verdict). Portal: heaviest profile 147,215, no entry.
+3. Fully credited invoice: fixed by 1.
+4. USD `bank`: INR block for INR, SWIFT for USD, "" otherwise (`invoice-mail.ts:76-80`), tested.
+5. `clients_anonymise_no_open_refund` pinned to `OPEN_REFUND_STATUSES` as written and as installed.
+6. `istIsoTime` re-exported and tested.
+7. Script `src` parsing: off-site sources listed, never read; an unreadable file a problem, not a crash; `data-src` never matches; unquoted and single-quoted values read.
+8. Core `testTimeout: 30_000`; coverage 98.08 % statements, 96.17 % branches.
+9. docs/05 §12.3 deploy rows match the workflows (except finding 6); the quoted-text link edits reverted.
+- A. Bold fallback: `packages/ui/src/fonts/config.ts:101` `sizeAdjust: 1.0345` with the measurement cited; `generated/fonts.css` 103.45 / 84.87 / 20.30 / 0.00 %; drift test passes; one override allowed.
+- B. Status palette: `--color-{success,warning,danger,info}-{700,300}` declared once in `tokens.css` `:root` (and `theme.css` `@theme`), no theme override; semantic tokens refer to them; contrast and drift tests pass.
+
+**Findings (follow-ups):**
+1. Medium, `packages/ui/tokens/tokens.json:26-33` with `packages/ui/test/{brand,social,wallpapers}.test.ts`: the status colours are now in `palette`, so the "palette colours only" brand guards would pass a logo, social image or wallpaper painted in a status colour. Fix: leave the status keys out of those guards.
+2. Low, pre-existing, `packages/email/src/index.ts:76`: `documentData` drops `paid`, `settled`, `bank` (comment stale); templates still say "due" and "pay by bank transfer" on a settled invoice. Already portal-10's.
+3. Low, `apps/jobs/src/invoice-mail.ts:79` vs `packages/pdf/src/layout/invoice.ts:423-427`: a USD document whose seal holds only an INR account gets `bank` "" but the PDF prints the INR account (only with the "Bank details" house rule off). Decide when portal-10 wires the templates.
+4. Low, `scripts/worker-budget.mjs:452,492`: the landing chunk is looked up only among the entry's `import()` targets; a landing route moved under the shell would fail every build loudly. Fix: look it up among all routes.
+5. Low, `scripts/spa-budget-allow.json:8`: from 2027-01-12 every admin build fails (CI, staging, `deploy-prod.yml`) until admin-10's split lands or the entry is renewed. Record 2027-01-11 as a dated duty in 12.
+6. Low, `docs/05-architecture.md:616`: "each followed by `scripts/prod-health.mjs`" overstates the workflow (admin is checked once, after its fourth Worker; the website only with `check_web`).
+
+**Commands (each through `tools/heavy.sh`):** core 2,763 passed (98.08 / 96.17 %); db 1,139; ui 477 (2 skipped); jobs 824; email 205; mutation runs as above; `pnpm typecheck` exit 0; `pnpm check` exit 0; admin build exit 0 (entry 119,818 + shell 105,248; dashboard 259,990; heaviest client 339,845 under `upTo`; 12 routes over 250,000, allowed until 2027-01-11); portal build exit 0 (entry 143,061; home 146,330; heaviest profile 147,215). Not verified: web build and tests after the font and token changes, the fallback's CLS in a browser, the admin and portal Worker suites. Logs copied to `.logs/rc10-core/`.
+
+## Lead's triage of the re-check (2026-12-12)
+
+- **1 fixed** (lead, this branch): the three brand guards leave out `^(success|warning|danger|info)-` keys (`STATUS_KEY`); ui 477 passed, 2 skipped.
+- **4 fixed** (lead): the landing chunk is looked up among every route (entry's and layout's); new test with a landing route imported by the layout; `worker-budget.test.ts` 53 passed.
+- **6 fixed** (lead): docs/05 §12.3 now says admin is checked once after its fourth Worker, portal and jobs after theirs, the website only with `check_web`.
+- **2, 3** stay with portal-10 (sent with the email contract); 3 is decided there when the templates read `bank`.
+- **5** goes into `docs/12-status.md` as a dated duty: 2027-01-11, admin's NFR-3 allow-list entry ends.
+- The website checks after the font and token changes run in CI on this PR and on `fix/pc-10-web` after it takes `main`.
