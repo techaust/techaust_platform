@@ -13,7 +13,7 @@ import { type Column, DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { CheckCircle, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { moneyText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/doc-shared.ts";
 import { type AgeingTotals, m73Api, readPages } from "../../lib/m73-api.ts";
 import {
   AGEING_COPY as A,

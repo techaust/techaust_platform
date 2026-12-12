@@ -7,7 +7,7 @@ import { Modal } from "../../components/dialog.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
-import { DOC_COPY, DOC_PENDING, DOC_TOASTS } from "../../lib/documents.ts";
+import { DOC_COPY, DOC_PENDING, DOC_TOASTS } from "../../lib/doc-shared.ts";
 import { INV_COPY, invErrorText, typeLabel } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
 import { ClientPicker } from "../projects/new.tsx";

@@ -15,7 +15,7 @@ import { Alert, Calendar, Plus, RotateCcw } from "../../components/icons.tsx";
 import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
-import { DOC_COPY, dayText, inWords, lineColumns } from "../../lib/documents.ts";
+import { DOC_COPY, dayText, inWords, lineColumns } from "../../lib/doc-shared.ts";
 import { badgeOf, blockerTarget, INV_COPY, INV_ERRORS, moneyText, splitAtPlace } from "../../lib/invoices.ts";
 import {
   againstLine,

@@ -4,7 +4,7 @@
 import { isInvoiceFlowType } from "@techaust/core/invoices";
 import type { DashboardTiles } from "../api.ts";
 import { ACTION_LABELS, actionText } from "./audit.ts";
-import { DOC_PENDING } from "./documents.ts";
+import { DOC_PENDING } from "./doc-shared.ts";
 
 export const TILE_TITLES = {
   leads: "Leads",

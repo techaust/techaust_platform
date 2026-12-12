@@ -17,7 +17,7 @@ import {
   placeOfSupplyLabel,
   placeOfSupplyText,
   taxLinesOf,
-} from "../../lib/documents.ts";
+} from "../../lib/doc-shared.ts";
 import type { LineFigures, Supply, Totals, ViewLine, ViewStep } from "../../lib/documents-api.ts";
 import { taxHeadEstimate } from "../../lib/invoices.ts";
 import { milliToQty } from "../../lib/qty.ts";

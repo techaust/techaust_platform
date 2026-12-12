@@ -3,7 +3,7 @@
 // S19–S29; the new password's rules are the invite's (`lib/password-policy.ts`).
 import { NETWORK, type PasswordChangeBody, RequestError } from "../api.ts";
 import { PASSWORD_COPY, SIGN_IN_EMPTY } from "./copy-zw.ts";
-import { DOC_ERRORS } from "./documents.ts";
+import { DOC_ERRORS } from "./doc-shared.ts";
 
 export type PasswordForm = { current: string; next: string; confirm: string };
 export type PasswordField = keyof PasswordForm;

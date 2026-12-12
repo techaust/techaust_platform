@@ -18,7 +18,7 @@ import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { hoursLoggedLine } from "../../lib/care.ts";
-import { OPEN_IT } from "../../lib/documents.ts";
+import { OPEN_IT } from "../../lib/doc-shared.ts";
 import { personLabel, personLabels } from "../../lib/people.ts";
 import {
   COPY,

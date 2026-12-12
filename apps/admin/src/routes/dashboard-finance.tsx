@@ -14,7 +14,7 @@ import type { AgeingByCurrency, Currency, FinanceTile, OwedByCurrency } from "..
 import { Legend, SegmentedBar } from "../components/chart/index.ts";
 import { StatusPill } from "../components/display.tsx";
 import { AlertTriangle, CheckCircle, Clock, FileText, Receipt, Wallet } from "../components/icons.tsx";
-import { moneyText } from "../lib/documents.ts";
+import { moneyText } from "../lib/doc-shared.ts";
 import { AGEING_LABELS, deltaText, M73_TITLES, monthName } from "../lib/m73-reports.ts";
 import { PAY_COPY, PAY_UI } from "../lib/payments.ts";
 import {

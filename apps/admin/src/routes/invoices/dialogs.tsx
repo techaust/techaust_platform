@@ -15,7 +15,7 @@ import { useLoad } from "../../components/states.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
 import { WITHDRAW_COPY } from "../../lib/copy-zf.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
-import { dayText } from "../../lib/documents.ts";
+import { dayText } from "../../lib/doc-shared.ts";
 import { moneyText } from "../../lib/format.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import {

@@ -11,7 +11,7 @@ import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
 import { FieldError } from "../../components/ui.tsx";
 import { imsHeldLine } from "../../lib/copy-zd.ts";
 import { dateError } from "../../lib/date-field.ts";
-import { moneyText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/doc-shared.ts";
 import { type DocRef, documentHref, GST_COPY, type IssueLine } from "../../lib/reports.ts";
 
 /** An amount through core's formatter, in tabular numerals, never broken across lines. */

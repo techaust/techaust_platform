@@ -6,7 +6,7 @@ import { type Currency, ensureStepUp } from "../../api.ts";
 import { Skeleton } from "../../components/display.tsx";
 import { ChevronRight, Download } from "../../components/icons.tsx";
 import { LiveRegion, Notice } from "../../components/ui.tsx";
-import { moneyText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/doc-shared.ts";
 import { PIPELINE_COPY, REVENUE_COPY } from "../../lib/m73-reports.ts";
 import { FINANCE_COPY, reportErrorText } from "../../lib/reports.ts";
 import { csvBlob, saveFile } from "../../lib/reports-api.ts";

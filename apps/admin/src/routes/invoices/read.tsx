@@ -19,7 +19,7 @@ import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
 import { WITHDRAW_COPY } from "../../lib/copy-zf.ts";
-import { dayText, discountSources, formatIstDay } from "../../lib/documents.ts";
+import { dayText, discountSources, formatIstDay } from "../../lib/doc-shared.ts";
 import type { ViewLine } from "../../lib/documents-api.ts";
 import { sendState } from "../../lib/invoice-send.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
@@ -51,7 +51,6 @@ import type { InvoiceWithNotes, NoteKind } from "../../lib/notes-api.ts";
 import { PDF_COPY } from "../../lib/pdf.ts";
 import { LinesTable, TaxPreview } from "../documents/money.tsx";
 import { PdfPanel, type PdfSource, type PdfWords, useMailAfterPdf } from "../documents/pdf-panel.tsx";
-import { VoidDialog, WithdrawDialog } from "./dialogs.tsx";
 import {
   AgainstInvoice,
   ImsPanel,
@@ -63,23 +62,21 @@ import {
   noteKindOfView,
 } from "./notes-parts.tsx";
 import { INVOICES_CRUMB, InvoiceBadge, MilestoneOrigin, NumberMark } from "./parts.tsx";
-import {
-  CareOrigin,
-  EmailsPanel,
-  InvoiceSendDialog,
-  RemindersPanel,
-  type SendableView,
-  sentToast,
-} from "./send-parts.tsx";
+import { CareOrigin, EmailsPanel, RemindersPanel, type SendableView, sentToast } from "./send-parts.tsx";
 import { AdvanceOrigin, ExportFacts, ServiceDateSetOnce } from "./types-parts.tsx";
 
 // admin-10 b3 (NFR-3): the note dialog loads when it is first opened
 const NoteDialog = lazyNamed(() => import("./note-dialog.tsx"), "NoteDialog");
+// admin-10 b4 (NFR-3): the send dialog loads when it is first opened
+const InvoiceSendDialog = lazyNamed(() => import("./send-dialog.tsx"), "InvoiceSendDialog");
 // admin-10 b3 (NFR-3): a proforma's parts load only for a proforma
 const ProformaPanel = lazyNamed(() => import("./proforma-parts.tsx"), "ProformaPanel");
 const ProformaPayments = lazyNamed(() => import("./proforma-parts.tsx"), "ProformaPayments");
 // admin-10 b3 (NFR-3): the ledger panel loads with its own loading rows, as its data does.
 const PaymentsPanel = lazyNamed(() => import("../payments/panel.tsx"), "PaymentsPanel");
+// admin-10 b4 (NFR-3): the void and withdraw dialogs load when they are first opened.
+const VoidDialog = lazyNamed(() => import("./dialogs.tsx"), "VoidDialog");
+const WithdrawDialog = lazyNamed(() => import("./dialogs.tsx"), "WithdrawDialog");
 
 /** M6.1: the documents a payment goes on (core `PAYABLE_TYPES`). */
 const PAYABLE: readonly string[] = PAYABLE_TYPES;
@@ -514,17 +511,19 @@ export function InvoiceRead({ view, reload, role }: { view: InvoiceView; reload:
       </div>
 
       {sending && (
-        <InvoiceSendDialog
-          open
-          view={v}
-          onClose={() => setSending(false)}
-          onSent={(r) => {
-            setSending(false);
-            setOfferResume(r.remindersPaused);
-            toast("success", sentToast(r));
-            reload();
-          }}
-        />
+        <LazyPart fallback={null}>
+          <InvoiceSendDialog
+            open
+            view={v}
+            onClose={() => setSending(false)}
+            onSent={(r) => {
+              setSending(false);
+              setOfferResume(r.remindersPaused);
+              toast("success", sentToast(r));
+              reload();
+            }}
+          />
+        </LazyPart>
       )}
       {noting && (
         <LazyPart fallback={null}>
@@ -538,41 +537,45 @@ export function InvoiceRead({ view, reload, role }: { view: InvoiceView; reload:
           />
         </LazyPart>
       )}
-      {v.number && (
-        <VoidDialog
-          open={voiding}
-          number={v.number}
-          type={v.type}
-          openNotices={openNotices}
-          onClose={() => setVoiding(false)}
-          onStale={reload}
-          onVoid={async (reason) => {
-            const r = await invoicesApi.void(v.id, v.updatedAt, reason);
-            setVoiding(false);
-            reload();
-            // The void answers with the milestone's new status (M5.1 L3): the toast says where it went, with no extra read.
-            const line = milestoneBackLine(r.milestone?.status ?? null);
-            if (line) toast("success", line);
-          }}
-        />
+      {v.number && voiding && (
+        <LazyPart fallback={null}>
+          <VoidDialog
+            open
+            number={v.number}
+            type={v.type}
+            openNotices={openNotices}
+            onClose={() => setVoiding(false)}
+            onStale={reload}
+            onVoid={async (reason) => {
+              const r = await invoicesApi.void(v.id, v.updatedAt, reason);
+              setVoiding(false);
+              reload();
+              // The void answers with the milestone's new status (M5.1 L3): the toast says where it went, with no extra read.
+              const line = milestoneBackLine(r.milestone?.status ?? null);
+              if (line) toast("success", line);
+            }}
+          />
+        </LazyPart>
       )}
-      {v.number && v.type === "proforma" && (
-        <WithdrawDialog
-          open={withdrawing}
-          number={v.number}
-          openNotices={openNotices}
-          onClose={() => setWithdrawing(false)}
-          onStale={reload}
-          onWithdraw={async (reason) => {
-            const r = await invoicesApi.withdraw(v.id, v.updatedAt, reason);
-            setWithdrawing(false);
-            reload();
-            // 07-ZF 6, then the milestone's line as after a void (the withdrawal frees it the same way, L4).
-            const line = milestoneBackLine(r.milestone?.status ?? null);
-            const number = r.number ?? v.number ?? "";
-            toast("success", line ? `${WITHDRAW_COPY.toast(number)} ${line}` : WITHDRAW_COPY.toast(number));
-          }}
-        />
+      {v.number && v.type === "proforma" && withdrawing && (
+        <LazyPart fallback={null}>
+          <WithdrawDialog
+            open
+            number={v.number}
+            openNotices={openNotices}
+            onClose={() => setWithdrawing(false)}
+            onStale={reload}
+            onWithdraw={async (reason) => {
+              const r = await invoicesApi.withdraw(v.id, v.updatedAt, reason);
+              setWithdrawing(false);
+              reload();
+              // 07-ZF 6, then the milestone's line as after a void (the withdrawal frees it the same way, L4).
+              const line = milestoneBackLine(r.milestone?.status ?? null);
+              const number = r.number ?? v.number ?? "";
+              toast("success", line ? `${WITHDRAW_COPY.toast(number)} ${line}` : WITHDRAW_COPY.toast(number));
+            }}
+          />
+        </LazyPart>
       )}
     </>
   );

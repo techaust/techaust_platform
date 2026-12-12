@@ -22,7 +22,7 @@ import {
   deadlineWarnLine,
   debitLutMissingLine,
 } from "./copy-zd.ts";
-import { dayText } from "./documents.ts";
+import { dayText } from "./doc-shared.ts";
 import { fyLabel, INVT_COPY } from "./invoice-types.ts";
 import { blockerLine, invErrorText, moneyText, typeLabel, UNKNOWN } from "./invoices.ts";
 import type {
