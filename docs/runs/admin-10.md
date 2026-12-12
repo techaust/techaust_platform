@@ -1,6 +1,6 @@
 Status: audit running (reviewer live sweep + reviewer code read)
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
-Usage: (filled from `node tools/model-audit.mjs` after each agent run)
+Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
 # Run: admin-10, project-10 stream A (every admin screen at 10/10)
 
@@ -29,7 +29,13 @@ Cloud session `admin-10`, branch `design/admin-10` from `origin/main` (e4902fc6)
 
 ## Audit
 
-(findings arrive here: numbered, with severity, screen, width/theme, screenshot path and suggested fix)
+(the live sweep L* and the code read C* arrive here: numbered, with severity, screen, width/theme, screenshot path and suggested fix)
+
+### From the security stream (S, PC; message from the main session, 2026-12-12 15:55 IST; full text `docs/runs/security-10.md` on `design/site-10`)
+- **S-M1 (medium):** `apps/admin/public/_headers` sends no `X-Frame-Options` (CSP `frame-ancestors 'none'` only), so securityheaders.com likely grades A, not A+. Fix: `X-Frame-Options: DENY` in the `/*` block; `scripts/check-spa-headers.mjs` requires it for admin only (the PC adds web, portal-10 adds portal).
+- **S-L1 (low, Tier A):** the refund id the Owner types (`packages/core/src/schemas/payments.ts:179`, `text(255)`) goes into the gateway URLs in `apps/admin/worker/gateway/{razorpay,stripe,paypal}.ts` unchecked and unencoded (GET only, Owner with step-up; ASVS 2.2.1). Fix: check the format per gateway in the admin route (Razorpay `rfnd_…`, Stripe `re_…`, PayPal `[A-Z0-9]{1,64}`) and `encodeURIComponent` it in the clients; the core schema is fenced (follow-up if wanted). Analyst early check.
+- **S-L3 (low, Tier A):** `/auth/salt` (`apps/admin/worker/auth.ts:464-474`) returns stored `pw_params` for real accounts and `DEFAULT_PARAMS` for unknown ones; equal today, but a change of the defaults would reveal which accounts exist (ASVS 6.3.8). Fix: derive the fake parameters like the fake salt, or pin a test that fails when they differ. Analyst early check.
+- S-M2 (staff can't change their own password) waits for the owner's decision: not started.
 
 ## Lead decisions (for 13)
 
