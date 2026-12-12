@@ -53,6 +53,8 @@ const audits = (id: string, action: string) =>
     id,
     action,
   );
+const errorOf = async (res: Response) =>
+  ((await bodyOf(res)) as { error: { code: string; details?: { retryAfterS?: number } } }).error;
 const loginStatus = async (email: string, clientHash: string) =>
   (await call("/auth/login", { body: { email, clientHash } })).status;
 
@@ -122,7 +124,7 @@ describe("S-M2: a change", () => {
     const before = await user(s.id);
     const res = await change(s, bodyFor(s));
     expect(res.status).toBe(403);
-    expect((await bodyOf(res)).error.code).toBe("step_up_required");
+    expect((await errorOf(res)).code).toBe("step_up_required");
     expect(await user(s.id)).toEqual(before);
     expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
   });
@@ -133,7 +135,7 @@ describe("S-M2: a change", () => {
     for (let i = 1; i <= LOCK_AFTER; i++) {
       const res = await change(s, bodyFor(s, { currentHash: hashOf() }));
       expect(res.status, `try ${i}`).toBe(400);
-      expect((await bodyOf(res)).error.code).toBe("current_password_wrong");
+      expect((await errorOf(res)).code).toBe("current_password_wrong");
     }
     const counted = await attemptsRow(key);
     expect(counted?.failures).toBe(LOCK_AFTER);
@@ -142,9 +144,9 @@ describe("S-M2: a change", () => {
     // locked: refused before any check, even with the right password, and the session still works (no 401)
     const locked = await change(s, bodyFor(s));
     expect(locked.status).toBe(429);
-    const b = await bodyOf(locked);
-    expect(b.error.code).toBe("locked");
-    expect(b.error.details.retryAfterS).toBeGreaterThan(0);
+    const b = await errorOf(locked);
+    expect(b.code).toBe("locked");
+    expect(b.details?.retryAfterS).toBeGreaterThan(0);
     expect((await call("/auth/sessions", { cookie: s.cookie })).status).toBe(200);
     // sign-in is locked by the same counter (no second lock)
     expect(await loginStatus(s.email, s.clientHash)).toBe(429);
@@ -155,7 +157,7 @@ describe("S-M2: a change", () => {
     const before = await user(s.id);
     const res = await change(s, bodyFor(s, { newHashCurrentSalt: s.clientHash }));
     expect(res.status).toBe(400);
-    expect((await bodyOf(res)).error.code).toBe("same_password");
+    expect((await errorOf(res)).code).toBe("same_password");
     expect(await user(s.id)).toEqual(before);
     expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
   });
@@ -202,7 +204,7 @@ describe("S-M2: a change", () => {
     const refusing = { limit: async () => ({ success: false }) };
     const res = await change(s, bodyFor(s), withEnv(env, { RL_SIGNIN: refusing }));
     expect(res.status).toBe(429);
-    expect((await bodyOf(res)).error.code).toBe("rate_limited");
+    expect((await errorOf(res)).code).toBe("rate_limited");
     expect(await user(s.id)).toEqual(before);
     expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
   });
@@ -211,7 +213,7 @@ describe("S-M2: a change", () => {
     const s = await sessionFor("staff", { stepUp: true }); // no password stored
     const res = await change(s, bodyFor(s, { currentHash: hashOf() }));
     expect(res.status).toBe(409);
-    expect((await bodyOf(res)).error.code).toBe("password_not_set");
+    expect((await errorOf(res)).code).toBe("password_not_set");
     expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
   });
 });
