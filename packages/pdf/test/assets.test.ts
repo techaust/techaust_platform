@@ -42,7 +42,10 @@ describe("generated assets", () => {
   });
 
   it("declares Archivo 400 to 600 (never 700), and the rupee face with U+20B9", () => {
-    const faces = TECHAUST_PDF_FONT_DATA.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    const all = TECHAUST_PDF_FONT_DATA.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    // two IBM Plex Mono faces (portal-10 D-C12), checked below; every other face is Archivo
+    const faces = all.filter((f) => !f.includes('font-family: "IBM Plex Mono"'));
+    expect(all).toHaveLength(4 + PDF_FALLBACK_FONTS.length);
     expect(faces).toHaveLength(2 + PDF_FALLBACK_FONTS.length);
     for (const f of faces) {
       expect(f).toContain('font-family: "Archivo"');
@@ -53,6 +56,15 @@ describe("generated assets", () => {
     expect(rupee).toBeDefined();
     const latin = faces.find((f) => !f.includes("U+20B9"));
     expect(latin).not.toMatch(/U\+20B9/);
+  });
+
+  it("portal-10 D-C12: IBM Plex Mono 400 for its Latin characters and the rupee sign, from the UI's own files", () => {
+    const mono = (TECHAUST_PDF_FONT_DATA.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((f) =>
+      f.includes('font-family: "IBM Plex Mono"'),
+    );
+    expect(mono).toHaveLength(2);
+    for (const f of mono) expect(f).toContain("font-weight: 400;");
+    expect(mono.filter((f) => f.includes("unicode-range: U+20B9;"))).toHaveLength(1);
   });
 
   it("holds no http: or https: reference in the CSS", () => {
