@@ -1,4 +1,4 @@
-Status: analyst early check of b1 (Tier A) and S-M2 brief running; live sweep running
+Status: WAITING ON OWNER (07-ZW S12–S18 staff lines for the main session); analyst early check of b1 and S-M2 brief running; second live pass starting
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); analyst (b1 early check, S-M2 brief) running. 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: the 5-hour window reset at 16:40 IST; USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -67,6 +67,234 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 - **Q3 rules re-written inline:** `worker/deeds.ts:524` → core `deedSchedulesEditable`; `worker/refunds.ts:221` and `routes/payments/refunds-tab.tsx:28` → `z.enum(REFUND_STATUSES)` from core; a test pinning the SQL `IN ('requested','processing')` lists (`gateway/refund-events.ts:44`, and `packages/db/src/refunds.ts`, tested from admin) to core `OPEN_REFUND_STATUSES`.
 - **Q4 Biome infos:** 2 × `useTemplate` in `worker/reports.test.ts:105,108`.
 - **Q5 optional when touched:** split `src/api.ts` (2,633 lines) by area and `worker/clients.ts` by tab; replace the copy-gate boilerplate in `src/lib/copy-*.ts` (all switches on).
+
+### Live sweep (L1–L27): reviewer claude-opus-5-5/high with the browser, 2026-12-12, on e4902fc6
+The live sweep's own "C1–C10" are copy questions (not the code read's C findings); they are 07-ZW S12–S18 and the lead decisions there.
+
+Base: main checkout, branch design/admin-10 (origin/main e4902fc6 + run file). Local dev server only (`node scripts/dev.mjs admin`, port 5173), local D1, sample data only (@example.test).
+Roles enrolled over the API (Node argon2 + TOTP, the global-setup way): Owner, Accountant, Staff, Sales (Sales added: core ROLES has four roles; the brief named three).
+Sample data: E2E_SAMPLE (2 clients, project, care plan, 5 invoices incl. void, credit note, draft debit note, export), plus by the API: 2 proposals + 1 estimate (one by Sales), a client with a 100-character legal name, an Owner payment of ₹98,76,54,321.00 (confirmed), 2 Staff payments (pending: approvals), a grievance request with a 70-character address, 56 extra leads (paging, one 90-character company name), 4 email log rows.
+Scripts: /tmp/claude-0/s/999591512705/scratchpad/admin-10-audit/ (sweep.mjs, analyze.mjs, setup.mts). Raw results: results/*.jsonl there.
+
+Severity: critical / high / medium / low. An accessibility failure or a brand break is at least high; a visible defect at least medium.
+
+**Counts:** 0 critical, 5 high (L1, L2, L6, L20, L24), 10 medium (L3, L5, L7, L8, L9, L11, L12, L13, L15, L17), 12 low (L4, L10, L14, L16, L18, L19, L21, L22, L23, L25, L26, L27); 10 copy questions (C1–C10).
+**Grouping:** L1–L11 shared components and shell; L12–L16 invoices, documents, payments, audit log and approvals (L15 and L16 sit there by numbering); L17–L19 sign-in and invite; L20–L27 by area as named. Then copy questions, what couldn't be verified, and what passed.
+
+#### Shared components and shell
+
+##### L1. HIGH: every screen has the same page title, "TecHaust Admin"
+- Screen and role: every route, every role, every width and theme. The sweep read `document.title` on 87 routes × 6 combinations and got one value.
+- Problem: WCAG 2.4.2 Page Titled (Level A). Browser tabs, history, bookmarks and the screen-reader announcement after a route change can't tell "Invoices" from "TH/INV/2627/0002" or "Settings › Tax". Focus does move to the h1 on navigation, which helps, but it doesn't replace the title.
+- Cause: `apps/admin/index.html:12` holds the static `<title>TecHaust Admin</title>`, and nothing in `apps/admin/src` sets `document.title` (grep: no hits outside `approvals.tsx`, where it is a data field).
+- Fix: one hook in the shell (or each route's `handle`) sets `<page h1> · TecHaust Admin`, and records get their number or name (for example "TH/INV/2627/0002 · Invoices · TecHaust Admin"). Add an e2e assertion to the sweep that the title is unique per route.
+- Evidence: `results/owner.jsonl` (`title` field); any shot under `.logs/admin-10/shots/sweep/`.
+
+##### L2. HIGH: below 1024 px, the open search hides the bell and the account button, but Tab still lands on them (focus can't be seen)
+- Screen and role: every screen, every role, at 375 and 768 px (the folded search, `button "Search"` in the top bar), in both themes.
+- Problem: open the search and press Tab twice. Focus goes to "Notifications" and then to "Account", both drawn under the widened search input (`elementFromPoint` returns the INPUT and `.gsearch__fold`). The focus ring is invisible. This breaks WCAG 2.4.11 Focus Not Obscured (Minimum, AA) and 2.4.7. A keyboard user who presses Enter there opens a menu they can't see.
+- Shots: `.logs/admin-10/shots/flows/search-375-open.png`, `search-375-tab2-bell-hidden.png`, `search-375-tab3-account-hidden.png`.
+- Cause: `apps/admin/src/components/shell/global-search.tsx` (the folded/open state) covers `.topbar__end`, which stays in the tab order (`components/shell/app-shell.tsx:131-134`).
+- Fix: while the folded search is open, mark `.topbar__end` (and the menu button and logo) `inert`. Or make the open search a modal (native `<dialog>`, as the drawer is) that returns focus to the Search button. Add an e2e step: open the search at 375 px, Tab through it, and assert that focus stays inside the search or the Close button.
+
+##### L3. MEDIUM: a failed submit leaves keyboard focus on `<body>` (buttons are `disabled` while busy)
+- Screen and role: sign-in (`/`, signed out) at 375 dark, any role. The same pattern is in 198 `disabled={busy|saving|pending}` buttons across `apps/admin/src` (grep), so every form that answers with a server refusal and doesn't move focus to its notice is affected.
+- Problem: type a wrong password and press Continue. The button becomes disabled while "Checking…", focus drops to `<body>`, and when the error arrives ("Invalid email, password or code", `role="alert"`, so it is read out) focus doesn't come back. The next Tab starts again at the top of the page. This is WCAG 2.4.3 (focus order) and the docs/06 §5.3 ErrorSummary rule ("receives focus").
+- Shots: `.logs/admin-10/shots/signin/flow-wrongpw-375-dark.png`.
+- Cause: `apps/admin/src/routes/sign-in.tsx:210-215` (`disabled={busy}` on the submit button); the error `Notice` at `:150-159` takes no ref and no focus.
+- Fix: use `aria-disabled="true"` plus a guard in the submit handler, instead of the `disabled` attribute, on submit buttons that hold focus, so focus stays on the button. Or move focus to the error notice (`Notice` already takes a `ref`) when a request fails. Do it once in a shared submit-button helper. Check the dialogs (ConfirmDialog `components/confirm-dialog.tsx:118-125`) the same way.
+
+##### L4. LOW: on the sign-in password step the browser's native "Please fill out this field." bubble shows, not the app's own field errors
+- Screen and role: `/` signed out, every width and theme. The code and recovery steps use `noValidate` with the app's own errors; the password step doesn't (`apps/admin/src/routes/sign-in.tsx:161`).
+- Problem: docs/06 §5.4 says errors appear below fields in `danger`, with an icon. The native bubble is unstyled, disappears after a few seconds, and is in the browser's language.
+- Shot: `.logs/admin-10/shots/signin/flow-empty-375-dark.png`.
+- Fix: add `noValidate` and the app's "Enter your email" and "Enter your password" field errors with an error summary, like the other forms. Copy question: the empty-field lines.
+
+##### L5. MEDIUM: at 1440×900 and 1280×900 the side rail cuts "Emails" in half and hides "Settings" (Owner)
+- Screen and role: every screen, Owner (the longest menu: 19 items), 1280–1920 px wide at a 900 px tall window, both themes.
+- Problem: the rail's list scrolls inside a fixed-height column above "Collapse menu". At 900 px tall, "Emails" is cut by the footer border and "Settings" is below the fold with no scroll cue. This is a visible defect on the most common laptop size. Keyboard users do reach Settings, because the list scrolls on focus. A hit test (`hitsweep.mjs`) also shows that the centre of the half-visible "Settings" link at 1280×900 belongs to the "Collapse menu" button: clicking what looks like Settings collapses the rail instead. This happens on every page with the expanded rail.
+- Shots: `.logs/admin-10/shots/sweep/owner-1440-light-emails.png` (rail bottom), `owner-1440-light-home.png`.
+- Fix: tighten the group gaps and the item height to fit 19 items in about 760 px, or move "Collapse menu" into the scrolling list. If neither fits, add the edge fade the app already uses for scroll regions (`components/scroll-cue.tsx`).
+
+##### L6. HIGH: some row links in data tables are only 15–35 px tall (the project rule is 44 px)
+- Screen and role: Settings › Email › Emails (`/emails`), where the "To" link opens an email: 15 px tall at 1440 (one line) and 35 px at 768 (two lines), Owner. Requests (`/requests`), where the request-type link opens a request: 256×15 px at 1440, Owner and Staff. Both themes.
+- Problem: these are the row's primary link (not inline text in a sentence), and they have no hit layer (`::before`/`::after`: none, measured with `elementFromPoint`: 16 px of vertical hit). Other lists give the name link 44 px (Clients `.person__name`). This breaks CLAUDE.md UI and docs/06 §8 "Targets ≥ 44 px". WCAG 2.5.8 is still met by spacing, but the project rule is stricter.
+- Cause: `apps/admin/src/emails.css:28-30` (`.ml-to`, inline, no min height); `apps/admin/src/dp.css:94-96` (`.dp-row-open`).
+- Fix: give both the shared row-link treatment the Clients list uses (`display: inline-flex; min-height: 44px; align-items: center`, or a full-row hit layer), and add `/emails` and `/requests` with rows to the sweep's target check.
+- Shots: `.logs/admin-10/shots/sweep/owner-1440-light-emails.png` (rows: see `results/owner.jsonl`), `owner-1440-light-requests.png`.
+
+##### L7. MEDIUM: tab strips cut their last label mid-word with no edge cue (Payments, client, project)
+- Screen and role: Payments (`/payments`) at 768 px ("Credit at perio…") and 375 px ("All pay…"), Owner and Accountant. A client page at 768 ("Files" at the edge; Care plans, Requests and Activity are off-screen). A project page at 375 ("Dee…"). Both themes.
+- Problem: the row scrolls sideways inside its own box (`components/tabs.tsx:23-42`), but nothing shows that more tabs exist. The Reports nav got an edge fade for the same defect (AU22 L4), and tables have `scroll-cue.tsx`. Tabs have neither. This is a visible defect, and a sighted mouse user may never find Refunds or Activity.
+- Shots: `.logs/admin-10/shots/sweep/owner-768-light-payments.png`, `owner-768-light-clients_7838ba72_a21f_44e8_b3b2_86160e0ac2b2_tab_statement.png`, `tiles/owner-375-light-projects_60839ee0_f8b9_4603_81d4_ce3e17d06f59_tab_milestones.png`.
+- Fix: reuse the scroll cue (edge shade on the side that has more) on `.tabs__scroll`, or let the tabs wrap onto two rows below `md`.
+
+##### L8. MEDIUM: client statement at 768 px: big amounts overflow their tiles and the page scrolls sideways
+- Screen and role: a client's Statement tab (`/clients/:id?tab=statement`) at 768 px, both themes, Owner and Accountant. The sample client holds a ₹98,76,54,321.00 payment.
+- Problem: the four balance tiles use `repeat(4, minmax(0, 1fr))` from 768 px. "₹98,76,60,221.00" is cut under the next tile, and "−₹98,75,06,821.00" runs past the page: `scrollWidth` 787 > 768. Long data breaks the layout, and this is the one sideways page scroll in 522 Owner page loads.
+- Cause: `apps/admin/src/reports.css:796-830` (`.statement-balances`, 4 columns from 768 px, `dd` at `--text-h4`).
+- Fix: use 2 columns from 768 px and 4 only from about 1280 px (or `repeat(auto-fit, minmax(13rem, 1fr))`), and let the `dd` wrap or step down a size. Add a nine-digit crore amount to the e2e sample data, so the sweep catches it.
+- Shot: `.logs/admin-10/shots/client-statement-768.png`.
+
+##### L9. MEDIUM: forced-colours mode (Windows High Contrast) loses the current-page mark in the side rail, and the rail's wordmark fades out
+- Screen and role: every screen and role, 1280 px, `forcedColors: 'active'` emulation, app theme light and dark.
+- Problem: the current section ("Invoices", "Clients") is drawn only with a background tint and the 45° cut, which forced colours remove. Its text is the same system link colour as every other item, and only the icon keeps a brand tint. On the forced-light palette the white wordmark in the rail is almost invisible on white. Focus rings, borders, pills and dialogs survive well.
+- Shots: `.logs/admin-10/shots/forced/_invoices_id-light.png`, `.logs/admin-10/shots/forced/_clients_id-dark.png` (the logo at top left).
+- Cause: `apps/admin/src/shell.css` (`.rail__link[aria-current="page"]`: background and pseudo-element only).
+- Fix: an `@media (forced-colors: active)` block: `.rail__link[aria-current="page"] { outline: 2px solid CanvasText; forced-color-adjust: auto }` (or a `Highlight` border-left), and `forced-color-adjust: none` with a `Canvas` backing on the rail brand image (or swap to the on-light lockup). The transparent borders of hit layers show as boxes, and on the client Figures card the "Open the statement" box overlaps the "Collected" row: give those layers `border: 0` in forced colours.
+
+##### L10. LOW: the toasts at 375 px cover a quarter of the screen and can sit over the field just edited
+- Screen and role: Payments › Confirm (Owner): a 6-line toast "Payment confirmed. This credit arrived in October to December 2026 … record the advance in GSTR-1 Table 11 by hand." takes 240 px of a 900 px viewport. Settings › Company › Save: the toast sits over "Email on documents" and the "Phone" field.
+- Problem: with focus on a field under the toast, WCAG 2.4.11 (focus not obscured) is at risk for up to 6 s. The RA-41 line is long for a toast.
+- Shots: `.logs/admin-10/shots/flows/payment-confirmed-375.png`, `settings-company-after-save-375-dark.png`.
+- Fix: below `md`, dock toasts at the top under the bar, or give `main` bottom padding equal to the toast height while one shows. Keep toasts to one or two lines and put the long RA-41 sentence in the panel (it already shows there per CLAUDE.md M6.5).
+
+##### L11. MEDIUM: after an action removes the focused control, focus falls to `<body>` (save bar, Confirm, issue)
+- Screen and role: Settings › Company › "Save changes" (the save bar disappears once the form is clean). Payments › "Payments to check" › Confirm (the card disappears). Owner, 375 and 1280.
+- Problem: after the action `document.activeElement` is `<body>`, so a keyboard or screen-reader user starts again from the top of the page (WCAG 2.4.3). This is related to L3 but has its own cause: the control unmounts.
+- Fix: one helper that, after a successful action that removes its control, moves focus to a stable target: the next card's heading, the list's heading, or the form's heading (`tabIndex=-1`, as route changes already do with the h1).
+- Evidence: `confirm.mjs` and `settings-save2.mjs` output (focus `body`); shots `.logs/admin-10/shots/flows/payment-confirmed-375.png`.
+
+#### Invoices, documents and payments
+
+##### L12. MEDIUM: the "Issue invoice" confirmation names neither the client nor the amount
+- Screen and role: an invoice draft (`/invoices/:id`) › Issue invoice, Owner, every width.
+- Problem: docs/06 §5.3 ConfirmDialog says that for money and irreversible actions the dialog states a "summary (document, client, amount, what happens)". The issue dialog shows "TH/INV/2627/[ ]", the series sentence and the code field, with no client name, total or due date. The Payments "Confirm this payment" dialog does show amount, client, date and UTR, so the two are inconsistent.
+- Copy question: the example in the dialog says "for example TH/INV/2627/0001" when the next number in that series is 0003, which reads as if 0001 is what it will get. Current text: "This invoice will get the next number in the series (TH/INV/2627/…, for example TH/INV/2627/0001) and the date 12 Dec 2026."
+- Shot: `.logs/admin-10/shots/flows/invoice-issue-dialog-1280-dark.png`.
+- Fix: add a summary block (client name and code, total with currency, due date) above the code field, from the draft model already loaded.
+
+##### L13. MEDIUM: the line Tax column shows "₹3,600.00 + ₹3,600.00" with no CGST or SGST label visible
+- Screen and role: invoice drafts and proposal or estimate lines (`/invoices/:id`, `/documents/:id`), every width, Owner, Staff and Sales.
+- Problem: the final sweep's item 6 was fixed only in the read-only table (`routes/documents/money.tsx:100-118`, hidden CGST/SGST names). The editable line used by every draft invoice, proposal and estimate, `routes/documents/lines.tsx:388` (`<dd>{lineTaxText(...)}</dd>`), still prints a bare "₹3,600.00 + ₹3,600.00" for screen readers. Sighted users also see two equal amounts joined by "+" and can't tell which is which, unless they read the Total card below. 
+- Shot: `.logs/admin-10/shots/flows/invoice-issue-dialog-1280-dark.png` (background), `sweep/owner-768-light-documents_01a269ae_0ae6_7fe2_9705_09ca9cd9b3cd.png`.
+- Fix: render `LineTax` (money.tsx) in lines.tsx:388 as well, and print "CGST ₹3,600.00 · SGST ₹3,600.00" (small, muted), or use a tooltip-free two-line cell with labels.
+
+##### L14. LOW: while a line is saving, the draft shows the stale blocker "Add at least one line." and empty Taxable and Tax
+- Screen and role: invoice draft › Add from the catalogue, Owner, 1280 dark.
+- Problem: for about 1.5 s after adding a line, the side panel says "Saving…" and still "Add at least one line.", and the new line's Taxable and Tax cells are blank. The reload shows the right figures. The Total card shows no total while the draft is empty.
+- Shot: `.logs/admin-10/shots/flows/invoice-with-line-1280-dark.png`.
+- Fix: hide the blockers list (or grey it with "Checking…") while a save is in flight, and put skeleton bars in the computed cells.
+
+##### L15. MEDIUM: the audit log prints raw machine values (minor units, enum keys, JSON) to the Owner
+- Screen and role: Audit log (`/audit`), Owner and Accountant, every width.
+- Problem: entries show "Amount (minor units): 98765432100", "Allocations: []", "Parts: [\"lines\"]", "Fields: []", "Total minor: 4720000", "Type: tax_invoice", "Status: pending_verification", "Milestone id: Empty", "Content sha: 6142a15d29e5" and full UUIDs ("Client id: 7838ba72-…"). Everywhere else the app formats money with `Money` (₹9,87,65,432.10) and labels statuses ("Waiting for the owner's check"). Here the Owner has to decode paise and enum names. This is a docs/06 §5.3 `Money` rule and a UX defect, and the CSV export inherits it.
+- Cause: `apps/admin/src/lib/audit.ts:402-403` (labels "… (minor units)"), `valueText` `:422-428` (`JSON.stringify` fallback), `factText` `:451`.
+- Fix: in `factText`, format `*Minor` keys with the currency in the same summary (`moneyText`), map known enums through the existing label tables (payment status, document type), show `[]` as "None", resolve ids to names where `names` has them (it does for clients), and drop or shorten hashes to "fingerprint …29e5". Copy question: labels for Parts and Fields.
+- Shot: `.logs/admin-10/shots/tiles/audit-375-dark.png`.
+
+##### L16. LOW: Approvals opens on an empty "Discount" tab while "Payments" has one waiting; the nav has no count
+- Screen and role: `/approvals`, Owner, 1280 light.
+- Problem: the first tab is always Discount. With 0 discounts and 1 payment pending, the page says "Nothing waiting for your approval", which is untrue for the page as a whole, and the badge is only on the tab. The side nav shows counts for Requests and Payments' review, but not for Approvals. "Clear filters" shows while only the default "Pending" is chosen. The empty state has no explanation line (docs/06 §5.3 EmptyState: "Explains what goes here").
+- Shot: `.logs/admin-10/shots/flows/approvals-1280.png`.
+- Fix: open the first tab that has pending items. Word the empty state per tab ("No discount requests waiting"). Add an Approvals count to the nav (`AppShell` `badges`). Hide "Clear filters" when the filters equal the defaults.
+
+#### Sign-in and invite
+
+##### L17. MEDIUM: a malformed invite link says "Check the form and try again" on a page with no form
+- Screen and role: `/invite#t=<anything malformed>` (for example a link cut short by a mail client), signed out, every width and theme.
+- Problem: the page title "This invite link doesn't work" is right, but the red notice under it prints the API's generic 400 message, "Check the form and try again". The user has no form to check.
+- Shot: `.logs/admin-10/shots/signin/invite-bogus-375-dark.png`.
+- Fix: map any `/auth/invite/start` failure that isn't a network error to the invite page's own explanation, and drop the generic notice (`apps/admin/src/routes/invite.tsx`). Copy question: whether a cut-short link should say "This link looks incomplete. Copy the whole link from the email."
+
+##### L18. LOW: signed-out pages log two "401 (Unauthorized)" console errors
+- Screen and role: `/` signed out (sign-in), every width.
+- Problem: the session probe `GET /api/v1/auth/me` answers 401 when nobody is signed in, and the browser logs each one as a console error (two per load in dev; one in a production build without StrictMode). This is noise for any console-clean check, but harmless.
+- Fix: optional. `/auth/me` could answer `200 {user: null}` for "signed out", or the sweep can accept it. Lead's call.
+
+##### L19. LOW: the first enrolment step and the sign-in page leave focus on `<body>`
+- Screen and role: `/invite#t=…` step 1 (Your name and password) and `/` sign-in, signed out.
+- Problem: on load nothing has focus. The other steps move focus to their h1 ("Add your authenticator app"). Keyboard users start from the top of the document (one extra key here, since these pages have no skip link).
+- Fix: focus the "Your name" field (invite step 1) and the Email field on sign-in, or the h1, for consistency with steps 2 and 3.
+- Shots: `.logs/admin-10/shots/signin/invite-step1-375-dark.png`, `invite-step2-375-dark.png`.
+
+##### L20. HIGH: clicking a section name in the proposal's Send panel opens a different section (the 44 px padding on wrapped inline links overlaps)
+- Screen and role: proposal or estimate draft (`/proposals/:id`, `/estimates/:id`), the Send panel line "Write these sections or hide them before sending: Problem and goals, Timeline (milestones), Team (roles).", Owner, Staff and Sales, 375 and 1280 px, both themes.
+- Problem: a mouse or touch click on the centre of "Problem and goals" lands on "Team (roles)" from the next line. Playwright clicked the link's centre and focus went to `TEXTAREA#sec-s8-body` (Team (roles)). `elementFromPoint` at the centre of "Problem and goals" returns the "Team (roles)" link at both widths. Each `a.blockers__link` gets `padding-block: (44px − 1em)/2`, so on wrapped lines the later link's padding box paints over the earlier line's link. The same check finds two "Add the text in Catalogue" links whose centre hits another element. This is WCAG 2.5.8 (overlapping targets, so the spacing exception doesn't hold) and a functional defect: the wrong action runs. It came from the final sweep's A14 fix.
+- Cause: `apps/admin/src/documents.css:1163-1175` (`a.blockers__link { padding-block: var(--hit-pad) }`).
+- Fix: drop the vertical padding on links that sit inside wrapping sentences and accept the inline exception (WCAG allows it, and the comment at `:1154` already relies on it). Or render the section names as a vertical list of 44 px rows ("Write or hide: [Problem and goals] [Timeline] [Team]"), each a block-level target. Add an e2e step that clicks each blocker link's centre and asserts the right section opens.
+- Evidence: `overlap.mjs` and `overlap2.mjs` output; shot `.logs/admin-10/shots/flows/send-panel-links-overlap-page-1280.png`.
+
+##### L21. LOW: on a phone the breadcrumb repeats the whole page title above the h1
+- Screen and role: client, project and care plan pages at 375 px (all roles that open them). The 100-character client name prints three lines of breadcrumb, then six lines of h1.
+- Problem: the breadcrumb's last item (the current page) wraps onto its own line under "Clients >" and duplicates the heading. This wastes the first screen and reads the title twice to screen readers.
+- Shot: `.logs/admin-10/shots/tiles/longclient-375.png`, `tiles/owner-375-light-projects_60839ee0_f8b9_4603_81d4_ce3e17d06f59_tab_milestones.png`.
+- Fix: below `md`, show only the parent link ("‹ Clients") and drop the current item, or truncate it to one line with an ellipsis (`aria-current="page"` kept).
+
+##### L22. LOW: Time at 375 px: the "Previous" week button's label touches its right border
+- Screen and role: `/time`, Owner and Staff, 375 px light.
+- Problem: the three week buttons share 309 px. "‹ Previous" fills its box with no inner padding on the right, while "This week" and "Next ›" have room. The entries list nests cards inside a card, so each entry loses 32 px of width.
+- Shot: `.logs/admin-10/shots/tiles/owner-375-light-time.png`.
+- Fix: below `sm`, use icon-only Previous and Next with visually hidden words (they are already in `.week-nav__word`), or put the three buttons on a 1fr 1fr 1fr grid with `min-width: 0` and smaller inline padding. Drop the outer card border below `md`.
+
+##### L23. LOW: the data-request steps draw empty checkboxes that aren't controls
+- Screen and role: Requests › a request (`/requests`, dialog), Owner, 1280.
+- Problem: "Acknowledged", "Identity checked" and "Closed" each have a 24 px square identical to an unticked checkbox, but clicking it does nothing (the action is the button below). That invites a click that fails.
+- Shot: `.logs/admin-10/shots/flows/request-open-1280.png`.
+- Fix: use the timeline's circle style for steps not done (as care plans' "Next billing day" does), or a dashed square, so it doesn't read as a form control.
+
+##### L24. HIGH: at 320 px the care plan hours bar runs out of its card and the page scrolls sideways
+- Screen and role: Care plans list (`/care-plans`) and a client's Care plans tab (`/clients/:id?tab=care-plans`), 320 px, Owner (and every role that opens care plans: Staff, Sales, Accountant). Light shot; the cause is theme-independent.
+- Problem: in the card's two-column grid, the "Hours this period" cell holds `.plan-hours` with `min-width: 10rem` (160 px). At 320 px the column is about 120 px, so the bar and "0 min of 10 h" stick out 8 px past the card and the viewport: `scrollWidth` 328 > 320. This breaks WCAG 1.4.10 Reflow, and the brief's 320 px gate. It is the only reflow failure in 87 routes at 320 px.
+- Cause: `apps/admin/src/care.css:89-94` (`.plan-hours { min-width: 10rem }`).
+- Fix: `min-width: 0` (keep `max-width: 16rem` on `.hours`), or let the card's grid drop to one column below `sm` (480 px). Add 320 to the e2e sweep's widths: the sweep covers 375, 768, 1024, 1280 and 1600 only, so this was missed.
+- Shots: `.logs/admin-10/shots/reflow-320-care-plans.png`, `reflow-320-client-careplans.png`.
+
+##### L25. LOW: on a phone the dashboard is about 5,000 px tall: 20 activity rows push Reports and Free plan usage to the very end
+- Screen and role: Dashboard (`/`), Owner, 320 and 375 px (light and dark).
+- Problem: "Recent activity" lists 20 entries before the Reports tile and the usage tile, so the page needs about 12 screens of scrolling to reach them. The Care plan hours tile wraps "Limit reached" under "Active" at 320 px (a 2-then-1 grid).
+- Shot: `.logs/admin-10/shots/tiles/home-320.png`, `sweep/owner-375-dark-home.png`.
+- Fix: below `md`, show 5 activity rows with "Show more" (or a link to the audit log), and move Reports above Recent activity. Lay the three care counts out as `repeat(3, 1fr)` with smaller labels, or as one row of label and value pairs.
+
+#### Copy questions (current text, screen; nothing here is final wording)
+
+C1. `/invoices` intro: "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed." The list also holds export invoices, proformas, credit notes and debit notes. Copy question: "Invoices, proformas and notes you've drafted or issued…"?
+C2. `/proposals` and `/estimates` both show the h1 "Proposals and estimates", while the side nav has two items, "Proposals" and "Estimates", and the record pages' breadcrumbs say "Proposals" or "Estimates". Copy question: should the nav be one item, or the h1 follow the item clicked (with the Type filter preset)?
+C3. Issue invoice dialog: "This invoice will get the next number in the series (TH/INV/2627/…, for example TH/INV/2627/0001) and the date 12 Dec 2026." The example number isn't the next one (it was 0003). Copy question: "…the next number in the series, TH/INV/2627/0003 if no other invoice is issued first…" (see L12).
+C4. Invite page with a malformed link: the notice "Check the form and try again" (see L17). Copy question: the line for a cut-short or mistyped link.
+C5. Sign-in empty fields: no app wording exists for an empty email or password (the browser's "Please fill out this field." shows; L4). Copy question: "Enter your email address." and "Enter your password."
+C6. Audit log labels: "Amount (minor units)", "Total minor", "Parts", "Fields", "Content sha", "Milestone id: Empty" (L15). Copy question: plain labels, for example "Amount", "Changed parts", "Text fingerprint", "Milestone: none".
+C7. Approvals empty state: "Nothing waiting for your approval", shown on the Discount tab while the Payments tab has one waiting (L16). Copy question: per-tab lines ("No discount requests waiting.").
+C8. Settings › Email › Emails breadcrumb: "Settings › Email › Emails". The log is reached from the side nav item "Emails" but sits under "Email" settings in the breadcrumb, so the trail and the nav disagree. Copy question: "Emails" alone, or "Settings › Email › Email log".
+C9. Account page: there is no way to change your own password or authenticator. Every member must ask the owner for break-glass. Copy and feature question for the owner: whether "Change password" belongs on Your account (it would be a Tier A staff-auth task, not copy only).
+C10. Payments › Confirm toast: "Payment confirmed. This credit arrived in October to December 2026. If it was more than ₹1,000 over an invoice, or never on one, GST on it was due when it arrived: record the advance in GSTR-1 Table 11 by hand." This is long for a toast (L10). Copy question: a short toast plus the full line in the payment panel. VERIFY WITH CA/LEGAL is not needed for the wording; RA-41 is already settled in 08-C.
+
+#### What I could not verify, and why
+
+- NVDA, JAWS and VoiceOver: no screen reader in a cloud session. Announcements were checked only through roles and live regions (`role="alert"` and `status` on notices and toasts, `aria-current`, the h1 focus on route change).
+- Real browsers other than Chromium (Firefox, Safari, mobile Safari or Chrome on a phone), and real 200 % browser zoom. Zoom was emulated as a 640×450 CSS viewport at device scale 2. Forced colours were Chromium's emulation (`forcedColors: 'active'`), not Windows High Contrast themes.
+- PDFs: local dev has no jobs Worker or Browser Run, so every PDF panel shows "The PDF couldn't be made. Try again." or "PDF being prepared…". PDF layouts, the PDF ready state and the PDF download weren't checked.
+- Emails, reminders, receipts and the digest: no jobs Worker or SES locally. The email log screens were checked with 4 hand-inserted rows only.
+- Gateways (Razorpay, Stripe and PayPal links, refunds through a gateway, reconciliation with settlements): no stub data was loaded, so those screens were seen in their empty states only (axe 0, no reflow faults). Refund, credit-held and reconciliation flows with data weren't exercised.
+- Step-up on bank details, gateways, retention switch, register exports and invite: the dialogs opened. Only issue (Owner) and payment confirm (with an earlier step-up still valid) were completed end to end. Report exports with step-up weren't run.
+- Proposal send and accept, convert to invoice, credit and debit note issue, void and withdraw, deed, legal hold set and release, erase or anonymise: not run as flows (they need jobs, sends or would destroy sample data). Their pages were swept (axe, reflow, targets) as rendered.
+- Production build behaviour: the sweep ran on the Vite dev server (React StrictMode doubles every request; that and my parallel scripts caused 33 transient `429` rows in the Owner sweep, which were re-checked on separate sessions and are not findings).
+- The 1920 and 1024 px widths: scripted (no sideways scroll, no small text) with screenshots, and I eyeballed only the dashboard and an invoice at 1920.
+- Touch: targets were measured; no real touch device.
+
+##### L26. LOW: at 1024 px, the project page's facts strip misaligns its second row, and the top-bar search placeholder is cut
+- Screen and role: a project page (`/projects/:id`) at 1024 dark, Owner. The search placeholder is cut at 768–1024 px on every screen.
+- Problem: the facts strip puts Client, Owner, Start date and Target date in four columns, then Budget and Currency in two wider cells whose dividers don't line up with the row above. The Budget cell gets a left border the Client cell doesn't have. The search placeholder reads "Search leads, clients, projects, documents and p".
+- Shot: `.logs/admin-10/shots/tiles/milestones-1024-dark.png`.
+- Fix: keep the strip on one grid (`repeat(auto-fill, minmax(10rem, 1fr))`) so the cells wrap into the same columns. Shorten the placeholder below `lg` (copy question: "Search" or "Search records"), or let the field grow.
+
+##### L27. LOW: with WCAG 1.4.12 text spacing applied, the catalogue's "Not on the website" pill pushes the page 8 px sideways at 375 px
+- Screen and role: Catalogue (`/catalogue`), Owner, 375 light, with line height 1.5, letter spacing 0.12em, word spacing 0.16em and paragraph spacing 2em injected.
+- Problem: the pill `span.spill.spill--neutral` doesn't wrap (`white-space: nowrap`), so it ends at 383 px and `scrollWidth` 383 > 375. That's a 1.4.12 failure, though a small one. The other 13 screens checked (1280 and 375) kept everything, except intentional one-line and two-line clamps (`svc-name__short`) and visually hidden labels.
+- Shot: `.logs/admin-10/shots/spacing/_catalogue-375.png`.
+- Fix: let the pill row wrap (`flex-wrap: wrap` on `.pill-row`) and allow `white-space: normal` on `.spill` below `sm`.
+
+#### What passed (for the record)
+
+- axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa and best-practice): **0 violations** on 87 routes for the Owner at 1440, 768 and 375 px in light and dark, with the OS theme set opposite. Accountant, Staff and Sales: 0 at 1440 light and 375 dark (87 routes each). Dialogs opened (record payment, issue, confirm payment, invite, convert lead, catalogue picker, request): 0. 1,234 page loads in all.
+- In-app theme over the OS theme: `data-theme` matched the chosen theme on every load. The logo follows `data-theme`.
+- No sideways page scroll at 375, 768 (except L8), 1024, 1440 and 1920 px. At 320 px, only L24.
+- No text under 12 px anywhere. The paragraphs under 16 px are hints and meta lines at 14 px, as the type scale intends.
+- Reduced motion: the drawer animation and skeletons are static under `reduce` (no running animations).
+- Keyboard: skip link first and working; route change focuses the h1; the drawer and every modal trap focus, close on Escape and return focus to their opener; filter chips have 44 px hit layers; the focus ring is visible in both themes and in forced colours; no obscured focus except L2.
+- Error states: a 500 JSON or 502 HTML answer shows "This didn't load. Something went wrong. Try again in a moment." with Try again. A network failure shows "You seem to be offline…". A 429 is retried silently with the skeleton kept (by design, M7.5 L32). The 404 page and "You don't have access" pages render for every refused route and role, with no crash and no console error.
+- Form validation: every create form (lead, client, project, care plan, catalogue item) shows the error summary with focus and field errors.
+- Hit test: apart from L20 and the rail in L5, no control's centre activates another control (`hitsweep.mjs`, 63 routes at 1280 and 375).
 
 ### Code read, part 1 (C1–C27): reviewer claude-opus-5-5/high, 2026-12-12, on e4902fc6
 
@@ -394,6 +622,8 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 |---|---|---|---|
 | 2026-12-12 | Admin global search opens with Ctrl+K (Cmd+K on a Mac); the one-key "/" shortcut is removed (WCAG 2.1.4: a single-character shortcut must be switchable or remappable; a modifier key needs no setting) | Lead | `apps/admin/src/components/shell/global-search.tsx`, 07-ZW S1 |
 | 2026-12-12 | The staff password change (S-M2) raises its alert as `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action: the 0079 retention scrub and its trigger cover only the three existing alert actions) | Lead | `apps/admin/worker/auth.ts`, `apps/jobs/src/staff-alerts.ts` (portal-10) |
+| 2026-12-12 | `/proposals` and `/estimates` each take the h1 of their menu item, the list filtered to that type; the Emails log's breadcrumb is "Emails" alone, like the menu | Lead | `apps/admin/src/routes/documents.tsx`, `routes/emails.tsx` |
+| 2026-12-12 | Each admin screen sets its own page title, "{screen} · TecHaust Admin" (L1, WCAG 2.4.2) | Lead | `apps/admin/src` shell |
 | 2026-12-12 | Fix order for stream A: the builder takes the code read's logic and state findings and the security stream's admin items (Tier A first, analyst early check), then the designer takes the visual and accessibility findings with the live sweep's | Lead | [admin-10](runs/admin-10.md) |
 
 ## Proposed CLAUDE.md text

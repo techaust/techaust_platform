@@ -1,6 +1,6 @@
 # 07-ZW: admin-10 (project-10 stream A), admin screen copy
 
-Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). More lines may follow from the live sweep. Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
+Status: **staff lines S1–S8 approved as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-12 16:00 IST** (S5 is dropped if an approved 07-ZI or 07-ZM line already says it; S6's `{reason}` always ends with a full stop). **S9–S11 approved as written by the main session's lead under the same delegation, 2026-12-12 16:45 IST** (S9 on the Payments panel's dialogs only; S10 names each gateway as the admin already does: Razorpay, Stripe, PayPal). **S12–S18 (2026-12-12, from the live sweep) wait for the main session's approval.** Lines appear here as the audit of every admin screen finds wrong or missing wording. Staff-only lines may be approved by the main session under the owner's delegation; client-facing lines go to the owner. Until a line is approved, new wording shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case.
 
 Run file: [admin-10](../runs/admin-10.md).
 
@@ -44,6 +44,31 @@ Each line: where it shows, the current text (if any), the proposed text, and the
 - **S11** (D10) The client search in "Record payment" tells screen readers how many clients it found (a polite status line, also visible under the box).
   - Proposed: "1 client found" / "{n} clients found" / "No client matches."
   - Recommendation: approve.
+- **S12** (live C1) `/invoices` intro. The list also holds export invoices, proformas and notes.
+  - Current: "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed."
+  - Proposed: "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed."
+  - Recommendation: approve.
+- **S13** (live C3, L12) The "Issue invoice" confirmation names what is issued (docs/06 §5.3 ConfirmDialog) and stops giving a wrong example number.
+  - Current: "This invoice will get the next number in the series (TH/INV/2627/…, for example TH/INV/2627/0001) and the date 12 Dec 2026."
+  - Proposed: a summary with the labels "Client", "Total" and "Due" (their values as the invoice shows them), then "This invoice gets the next number in its series, {next number} unless another invoice is issued first, and the date {date}." When the next number can't be read: "This invoice gets the next number in its series and the date {date}."
+  - Recommendation: approve.
+- **S14** (live C4, L17) An invite link that is cut short or mistyped (today: "Check the form and try again", on a page with no form).
+  - Proposed: "This invite link isn't complete. Open it again from your email, or ask the owner for a new invite."
+  - Recommendation: approve.
+- **S15** (live C5, L4) Sign-in with an empty field (today the browser's own "Please fill out this field." bubble shows).
+  - Proposed: "Enter your email address." and "Enter your password."
+  - Recommendation: approve.
+- **S16** (live C6, L15) The audit log's field labels and values in plain words (today: "Amount (minor units): 98765432100", "Total minor", "Parts", "Fields", "Content sha", "Milestone id: Empty", raw enum keys and `[]`).
+  - Proposed labels: "Amount" and "Total" (shown as money, ₹ or $ with grouping), "Changed parts", "Changed fields", "Text fingerprint" (the first 12 characters), "Milestone"; an empty value reads "none"; an enum value shows the label the admin already uses for it elsewhere; ids stay in a "Technical details" fold, unchanged.
+  - Recommendation: approve.
+- **S17** (live C7, L16) Approvals: an empty tab says what it's empty of, and each tab shows how many wait; it opens on the first tab with something waiting.
+  - Current (one line for every tab): "Nothing waiting for your approval."
+  - Proposed: "No {tab name in lower case} waiting for your approval.", for example "No discounts waiting for your approval." and "No payments waiting for your approval."; the shared line stays when every tab is empty.
+  - Recommendation: approve.
+- **S18** (live C10, L10) Payments › Confirm: the toast is short and the long GST line moves into the payment panel, where it stays.
+  - Toast: "Payment confirmed." (approved 07-ZH line); the RA-41 line ("This credit arrived in … record the advance in GSTR-1 Table 11 by hand.") unchanged, shown in the panel beside the confirmed payment instead of in the toast.
+  - Recommendation: approve (no new words).
+- Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
 ## Client-facing lines
