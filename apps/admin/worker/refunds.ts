@@ -37,6 +37,7 @@ import * as z from "zod/mini";
 import { CLIENT_GONE } from "./anonymised.ts";
 import { type AppEnv, actor, BAD_REQUEST, err, FORBIDDEN, mutate, NOT_FOUND } from "./context.ts";
 import { refundGwOf } from "./gateway/refund-gw.ts";
+import { refundIdFits } from "./gateway/refund-ids.ts";
 import { body, idParam, param, query, STALE_VERSION } from "./http.ts";
 import { decodeCursor, encodeCursor } from "./keyset.ts";
 import { queueNotify } from "./mail.ts";
@@ -113,6 +114,12 @@ const REFUSALS = {
   // Early check 2, finding 6 (builder's draft for the lead, staff-only): a refund recorded as made in the gateway must be there, on this payment, for this amount.
   outside_not_at_gateway: E(
     "outside_not_at_gateway",
+    "The gateway shows no completed refund with that id for this payment and amount",
+  ),
+  // admin-10 S-L1 (ASVS 2.2.1): an id that can't be this gateway's refund id (`gateway/refund-ids.ts`), refused before any gateway read; the same words as
+  // `outside_not_at_gateway` (no such refund can be there), under its own code.
+  provider_refund_id_invalid: E(
+    "provider_refund_id_invalid",
     "The gateway shows no completed refund with that id for this payment and amount",
   ),
 } as const;
@@ -315,6 +322,10 @@ export const refunds = new Hono<AppEnv>()
     // B2 Q3: the RA-40 and RA-41 facts, from the payment and the invoice as read BEFORE this refund (what the dialog showed).
     const facts = refundFacts(p, d, taxR?.results[0] as StoredSetting | undefined, today);
     const way = f.manual ? "manual" : f.outside ? "outside" : "gateway";
+    // admin-10 S-L1: a refund made in the gateway's dashboard names that gateway's refund id; any other shape is refused here, before the gateway is asked
+    // or anything is written (a lost dispute names the dispute, recorded as entered).
+    if (f.outside?.origin === "outside" && !refundIdFits(p.provider, f.outside.providerRefundId))
+      return err(c, REFUSALS.provider_refund_id_invalid, 400, { provider: p.provider });
     const plan = planRefund({
       payment: {
         id: p.id,

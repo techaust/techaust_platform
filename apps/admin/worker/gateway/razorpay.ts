@@ -36,6 +36,7 @@ import {
 import { type ReconSettlement, readRazorpaySettlement } from "@techaust/core/recon";
 import { type GatewayRefund, readRazorpayRefund } from "@techaust/core/refund-gateways";
 import { isRedirect, readJsonCapped } from "./answer.ts";
+import { REFUND_ID_SHAPES } from "./refund-ids.ts";
 
 export const RAZORPAY_TIMEOUT_MS = 8_000;
 
@@ -95,7 +96,6 @@ export type RazorpayApi = {
 
 const LINK_ID = /^plink_[A-Za-z0-9]{1,58}$/;
 const PAYMENT_ID = /^pay_[A-Za-z0-9]{1,60}$/;
-const REFUND_ID = /^rfnd_[A-Za-z0-9]{1,60}$/;
 const REFERENCE = /^[A-Za-z0-9_.-]{1,40}$/;
 
 /** Basic auth for the key pair (btoa of ASCII: key ids and secrets are ASCII). */
@@ -174,8 +174,8 @@ export function razorpayApi(cfg: RazorpayConfig): RazorpayApi {
       };
     },
     async fetchRefund(refundId) {
-      if (!REFUND_ID.test(refundId)) return { ok: false, code: "not_found" };
-      const r = await call("GET", `/v1/refunds/${refundId}`);
+      if (!REFUND_ID_SHAPES.razorpay.test(refundId)) return { ok: false, code: "not_found" };
+      const r = await call("GET", `/v1/refunds/${encodeURIComponent(refundId)}`);
       if (!r.ok) return r;
       const f = readRazorpayRefund(r.value);
       return f ? { ok: true, value: f } : { ok: false, code: "bad_answer" };
