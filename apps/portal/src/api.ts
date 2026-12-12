@@ -5,6 +5,7 @@
 // No request is ever retried here: a sign-in link works once, so a second POST of the same token would only fail
 // (and count as a failed attempt). The person decides whether to press a button again.
 
+import { FILE_MIME } from "@techaust/core/file-types";
 import type { PdfView } from "@techaust/pdf/view";
 
 export type { PdfView };
@@ -63,8 +64,15 @@ async function send<T>(path: string, { body, signedIn = true, noContent = false 
   }
   // Sign-out answers 204 with no body whatever happened: never parse it.
   if (noContent && res.ok) return undefined as T;
-  const data = (await res.json().catch(() => ({}))) as T & ApiErrorBody;
-  if (res.ok) return data;
+  if (res.ok) {
+    // P-C18: an ok answer that isn't JSON (a captive portal's page, a proxy's) is our side's fault, never an empty object the screen then trips over.
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new RequestError(res.status, "server", "");
+    }
+  }
+  const data = (await res.json().catch(() => ({}))) as ApiErrorBody;
   throw errorOf(res, data, signedIn);
 }
 
@@ -89,7 +97,20 @@ export function fileNameOf(disposition: string | null): string | null {
  * A PDF as a blob (POR-05, POR-06): a GET with the session, or a POST with the link's token in the body (never in the
  * address). An error answers JSON like every other call, so it becomes the same RequestError.
  */
-async function download(path: string, body: unknown, signedIn: boolean): Promise<Download> {
+/** The PDF routes serve `application/pdf` only; the file vault serves its own canonical types (core `FILE_MIME`, worker/files.ts). */
+const PDF_TYPES: readonly string[] = ["application/pdf"];
+const FILE_TYPES: readonly string[] = Object.values(FILE_MIME);
+
+/** The media type of an answer, without its parameters, lower case. */
+const mediaTypeOf = (res: Response) =>
+  (res.headers.get("Content-Type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+
+async function download(
+  path: string,
+  body: unknown,
+  signedIn: boolean,
+  types: readonly string[] = PDF_TYPES,
+): Promise<Download> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
@@ -102,6 +123,11 @@ async function download(path: string, body: unknown, signedIn: boolean): Promise
     throw new RequestError(0, "network", "network");
   }
   if (!res.ok) throw errorOf(res, (await res.json().catch(() => ({}))) as ApiErrorBody, signedIn);
+  // P-C18: an ok answer of a type the route never serves (an HTML page from a captive portal) is never saved as the client's document.
+  if (!types.includes(mediaTypeOf(res))) {
+    await res.body?.cancel();
+    throw new RequestError(res.status, "server", "");
+  }
   return { blob: await res.blob(), fileName: fileNameOf(res.headers.get("Content-Disposition")) };
 }
 
@@ -620,7 +646,7 @@ export const portalApi = {
       {},
     ),
   /** A shared file, as an attachment (a cookie GET); 404 when it is no longer shared (C10's last line). */
-  file: (id: string) => download(`/files/${encodeURIComponent(id)}/download`, undefined, true),
+  file: (id: string) => download(`/files/${encodeURIComponent(id)}/download`, undefined, true, FILE_TYPES),
   receipts: (after?: string) =>
     send<{ items: ReceiptItem[]; next: string | null }>(`/receipts${query(q("after", after))}`, {}),
   profile: (after?: string) => send<Profile>(`/profile${query(q("after", after))}`, {}),

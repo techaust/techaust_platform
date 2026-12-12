@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, onUnauthenticated, RequestError } from "./api.ts";
+import { api, invoicesApi, onUnauthenticated, portalApi, RequestError } from "./api.ts";
 import { COPY, checkFailed, emailProblem, linkOutcome, waitText } from "./copy.ts";
 
 /** A stand-in Turnstile token (the widget's real ones are opaque strings). */
@@ -161,5 +161,68 @@ describe("own session [POR-02]", () => {
 
   it("the confirm text names the organisation (revoke-all is per contact at one organisation)", () => {
     expect(COPY.home.confirmBody("Sample Client A (sample)")).toContain("Sample Client A (sample)");
+  });
+});
+
+describe("P-C18: an ok answer the route never sends is our side's fault", () => {
+  it("a 200 that isn't JSON (a captive portal's page) throws server, never an empty object", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response("<html>Sign in to the Wi-Fi</html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          }),
+        ),
+    );
+    const e = await api.me().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(RequestError);
+    expect(e).toMatchObject({ status: 200, code: "server", message: "" });
+  });
+
+  it("the 204 of sign-out is still not parsed", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await expect(api.logout()).resolves.toBeUndefined();
+  });
+
+  it("a PDF download answered with HTML throws server; a PDF is saved with the server's name", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response("<html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+        ),
+    );
+    await expect(invoicesApi.pdf("d1")).rejects.toMatchObject({ code: "server" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("%PDF-1.4", {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'attachment; filename="TH-INV-1.pdf"',
+          },
+        }),
+      ),
+    );
+    await expect(invoicesApi.pdf("d1")).resolves.toMatchObject({ fileName: "TH-INV-1.pdf" });
+  });
+
+  it("a shared file may be any type the vault serves, never HTML", async () => {
+    const answer = (type: string) =>
+      vi.fn().mockResolvedValue(new Response("x", { status: 200, headers: { "Content-Type": type } }));
+    for (const type of ["image/png", "text/csv", "application/pdf", "application/zip"]) {
+      vi.stubGlobal("fetch", answer(type));
+      await expect(portalApi.file("f1"), type).resolves.toMatchObject({ fileName: null });
+    }
+    vi.stubGlobal("fetch", answer("text/html"));
+    await expect(portalApi.file("f1")).rejects.toMatchObject({ code: "server" });
   });
 });
