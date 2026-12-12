@@ -10,8 +10,16 @@ import { PDF_FALLBACK_FONTS, pdfFallbackFileName, unicodeRange } from "../../ui/
 const UI = fileURLToPath(new URL("../../ui/", import.meta.url));
 const OUT = fileURLToPath(new URL("../src/generated/assets.ts", import.meta.url));
 
-/** The UI font files used in documents (IBM Plex Mono only when the designer asks). */
-export const FONT_FILES = ["archivo-latin.woff2", "archivo-rupee.woff2"] as const;
+/**
+ * The UI font files used in documents: Archivo, then IBM Plex Mono (portal-10 D-C12: the certificate's fingerprints and a proposal's code ask for it;
+ * without it they printed in the machine's own monospace font).
+ */
+export const FONT_FILES = [
+  "archivo-latin.woff2",
+  "archivo-rupee.woff2",
+  "ibm-plex-mono-latin.woff2",
+  "ibm-plex-mono-rupee.woff2",
+] as const;
 
 const read = (rel: string) => readFileSync(`${UI}${rel}`);
 const text = (rel: string) => readFileSync(`${UI}${rel}`, "utf8").replace(/\r\n/g, "\n");
@@ -28,7 +36,7 @@ export function cleanSvg(name: string, raw: string): string {
   return svg;
 }
 
-/** The two Archivo @font-face blocks of the UI's fonts.css with their `src` replaced by a base64 data URI. */
+/** The Archivo and IBM Plex Mono @font-face blocks of the UI's fonts.css with their `src` replaced by a base64 data URI. */
 export function fontFaceCss(): string {
   const fonts = text("generated/fonts.css");
   const blocks = fonts.match(/@font-face\s*\{[^}]*\}/g) ?? [];
@@ -74,7 +82,7 @@ import type { BRAND_LOGOS } from "@techaust/core/settings";
 
 export type BrandLogo = (typeof BRAND_LOGOS)[number];
 
-/** @font-face rules with the Archivo woff2 files inlined (variable, weights 400 to 600, widths 100 to 116 %; the rupee sign U+20B9 in its own face), then the Noto Sans Bengali and Devanagari fallbacks under the same family for their scripts only (FX-5). */
+/** @font-face rules with the Archivo woff2 files inlined (variable, weights 400 to 600, widths 100 to 116 %; the rupee sign U+20B9 in its own face), IBM Plex Mono 400 (Latin and its rupee face), then the Noto Sans Bengali and Devanagari fallbacks under the same family for their scripts only (FX-5). */
 export const TECHAUST_PDF_FONT_DATA: string = ${j(fontCss)};
 
 /** packages/ui/generated/print.css (the @page size and margins, the colours, the print type scale). */

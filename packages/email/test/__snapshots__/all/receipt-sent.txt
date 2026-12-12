@@ -4,8 +4,11 @@ Receipt number: TH/RCT/2627/0001
 Amount received: ₹1,18,000.00
 Received on: 3 Nov 2026
 
-Open in the portal: https://example.test/sample
+Open in the portal:
+https://example.test/sample
 
 Questions? Just reply to this email.
 
+-- 
+You're receiving this because you're a contact of Sample Company in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

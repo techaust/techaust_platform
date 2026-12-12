@@ -9,7 +9,17 @@ import { fixtures } from "./fixtures.ts";
 import { ROUTES } from "./guard.ts";
 import { mkOffer } from "./offer-fixtures.ts";
 import { addressBindingOf, SESSION_LIMITED_PUBLIC } from "./rate-limit.ts";
-import { bodyOf, call, counted, countOf, sessionFor, siteverify, withEnv } from "./test-helpers.ts";
+import {
+  bodyOf,
+  call,
+  counted,
+  countOf,
+  sessionFor,
+  siteverify,
+  spyConsole,
+  withDb,
+  withEnv,
+} from "./test-helpers.ts";
 
 const RATE_LIMITED_BODY = { code: "rate_limited", message: "Too many requests. Please try again later." };
 
@@ -166,6 +176,30 @@ describe("AU55, AU60: the sign-out is limited per session and per address on its
     expect(address.keys[0]).not.toContain("203.0.113");
     expect(busyAddress.keys).toHaveLength(0);
     expect(await countOf("client_sessions", "id = ? AND revoked_at IS NULL", s.sessionId)).toBe(1);
+  });
+
+  it("P-C8: a sign-out whose D1 batch fails answers 500 and still carries the cleared cookie (the SPA reads any answer as signed out)", async () => {
+    const f = await fixtures();
+    const s = await sessionFor(f.a.finance);
+    const failing = new Proxy(env.DB, {
+      get(t, k) {
+        if (k === "batch")
+          return async () => {
+            throw new Error("D1 is down (test)");
+          };
+        const v = Reflect.get(t, k);
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const spy = spyConsole();
+    let res: Response;
+    try {
+      res = await call("/auth/logout", { method: "POST", cookie: s.cookie }, withDb(failing));
+    } finally {
+      spy.stop();
+    }
+    expect(res.status).toBe(500);
+    expect(res.headers.get("Set-Cookie") ?? "").toMatch(/__Host-ta_portal=;.*Max-Age=0/i);
   });
 
   it("over the address's sign-out limit: 429 with the cleared cookie, no D1 call, the session limiter not asked; keys per address, apart from the sign-in's", async () => {

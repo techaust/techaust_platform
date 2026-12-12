@@ -50,8 +50,10 @@ import {
   HALF_BELL_SQL,
   type PdfPage,
   putPdfOnce,
+  REFUSED_MARK_SQL,
   STAT_ADD_SQL,
   STOPPED_BELL_SQL,
+  STOPPED_MARK_SQL,
   SWEEP_ATTEMPT_SQL,
   SWEEP_MAX_FAILED_NIGHTS,
   sha256Bytes,
@@ -228,12 +230,15 @@ async function renderReceipt(
   const plan = await receiptPlan(env, row);
   if (!plan.ok && plan.skip) return skip(plan.code);
   if (!plan.ok) {
+    // portal-10 D-C8: the refusal is also marked in `pdf_failures` (the pdf.ts pattern, AU10), so a receipt whose bell was cleaned away is never picked
+    // again by the hourly sweep once `RECEIPT_PDF_PENDING_SQL` reads the mark (the PC's `refused_at IS NULL`, fix/pc-10-core 4a703c45)
     await env.DB.batch([
       env.DB.prepare(REFUSED_BELL_SQL).bind(
         row.id,
         RECEIPT_REFUSED_BELL(row.number_display ?? "Untitled"),
         "/payments",
       ),
+      env.DB.prepare(REFUSED_MARK_SQL).bind(row.id, now),
     ]);
     logEvent("pdf.refused", { stage: "render", code: "receipt_seal", family: "receipt" });
     return "refused";
@@ -310,6 +315,8 @@ export async function processReceiptDeadLetter(env: Env, body: unknown, now = Da
       RECEIPT_STOPPED_BELL(row.number_display ?? "Untitled"),
       "/payments",
     ),
+    // portal-10 D-C8: at the third failed day the receipt is marked stopped too (bell or no bell), as pdf.ts does for the other documents
+    env.DB.prepare(STOPPED_MARK_SQL).bind(row.id, now),
   ]);
   logEvent("receipt.dead_letter", { kind: body.kind });
 }

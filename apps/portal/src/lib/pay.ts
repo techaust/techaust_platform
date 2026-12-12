@@ -3,12 +3,17 @@
 // trip and say it in 07-ZI's and 07-ZM's words. Amounts are minor units read and compared through core (`parseMoney`, `compare`); nothing here adds money up.
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { isGatewayLinkUrl, type LinkHostGateway } from "@techaust/core/gateway-rpc";
-import { compare, formatMoney, money, parseMoney } from "@techaust/core/money";
+import { compare, money, parseMoney } from "@techaust/core/money";
 import { RequestError } from "../api.ts";
 import type { PayPhase } from "../components/pay/pay-status.tsx";
+import { COPY, waitText } from "../copy.ts";
+import { PENDING } from "../copy-documents.ts";
+import { INV } from "../copy-invoices.ts";
 import { PAY_ZI } from "../copy-zi.ts";
 import { PAY_ZM } from "../copy-zm.ts";
 import { PAY_ZN } from "../copy-zn.ts";
+import { ZX_COPY } from "../copy-zx.ts";
+import { moneyText } from "./money.ts";
 
 /**
  * The gateways the portal's screens send a client to (M6.3: Stripe for USD documents, Razorpay for INR; M6.4: PayPal beside Stripe on a USD document, in the
@@ -33,9 +38,7 @@ export function payWaysOf(d: {
 }
 export type PayCurrency = "INR" | "USD";
 
-export const inr = (minor: number) => formatMoney(money(minor, "INR"));
 /** An amount in the document's own currency (en-IN rupees, en-US dollars), through core. */
-export const moneyText = (minor: number, currency: PayCurrency) => formatMoney(money(minor, currency));
 /** The gateway's currency (Stripe and PayPal take US dollars, Razorpay rupees; M6.4 L23: every gateway by name). */
 export const currencyOf = (gateway: LinkHostGateway): PayCurrency =>
   gateway === "stripe" || gateway === "paypal" ? "USD" : "INR";
@@ -85,7 +88,6 @@ export const upperOf = (balanceMinor: number, maximumMinor: number | null | unde
  * the portal's Worker, its screens and the finance Worker (`isGatewayLinkUrl` in `@techaust/core/gateway-rpc`; M6.2 review finding 12).
  */
 export const isGatewayUrl = (gateway: PayGateway, v: string): boolean => isGatewayLinkUrl(gateway, v);
-export const isRazorpayUrl = (v: string): boolean => isGatewayUrl("razorpay", v);
 
 // ---- back from the gateway's page -----------------------------------------------------------------------------------------------------------------------
 
@@ -139,10 +141,14 @@ export function capturePayReturn(loc: Pick<Location, "pathname" | "search" | "ha
   if (invoice && kind) {
     // A PayPal return without our checkout id can't name what to capture: the page opens as usual (its waiting state still shows from the server's facts).
     if (kind === "paypal" && !checkoutId) return;
-    returnedTo = {
-      id: decodeURIComponent(invoice[1] as string),
-      ret: kind === "paypal" && checkoutId ? { kind, checkoutId } : { kind },
-    };
+    // P-C10: a malformed percent escape in the path is no return (never a blank page: this runs before the app renders).
+    let id: string;
+    try {
+      id = decodeURIComponent(invoice[1] as string);
+    } catch {
+      return;
+    }
+    returnedTo = { id, ret: kind === "paypal" && checkoutId ? { kind, checkoutId } : { kind } };
   }
   if (loc.pathname === PAY_RETURN_PATH) {
     if (q.get("via") === "paypal") {
@@ -174,10 +180,6 @@ export const payReturnPageKind = (): PayReturnKind => returnPage;
 /** M6.4: what PayPal's return to the signed-out page carried (null unless `via=paypal`). */
 export const payPalReturnPage = (): PayPalReturnPage | null => payPalPage;
 
-/** Test-only. */
-export const _setReturned = (id: string | null, kind: PayReturnKind = "return", checkoutId?: string) => {
-  returnedTo = id === null ? null : { id, ret: checkoutId ? { kind, checkoutId } : { kind } };
-};
 /** Test-only. */
 export const _resetPayReturnPage = () => {
   returnPage = "return";
@@ -465,4 +467,42 @@ export function showsBankTransfer(
   online: { paymentPending?: boolean; pendingPayPal?: boolean } | null | undefined,
 ): boolean {
   return online?.paymentPending !== true && online?.pendingPayPal !== true;
+}
+
+// ---- P-C2: the Pay dialog's refusal words ----------------------------------------------------------------------------------------------------------------
+
+/**
+ * The codes whose message the server words in 07-ZI's, 07-ZM's or 07-ZN's approved lines (`payAnswer` in worker/pay.ts names each; a source scan in
+ * pay-failure.test.ts keeps the two lists equal, `not_found` aside). Only these messages are shown as they come; any other answer is mapped here.
+ */
+export const PAY_WORDED_CODES: ReadonlySet<string> = new Set([
+  "amount_below_minimum",
+  "amount_above_balance",
+  "amount_above_maximum",
+  "amount_not_whole_rupee",
+  "payment_processing",
+  "link_in_progress",
+  "not_payable_online",
+  "client_gone",
+  "too_many_links",
+  "gateway_unavailable",
+  "live_not_allowed",
+  "gateway_error",
+]);
+
+/**
+ * What the Pay dialog says when making the payment link failed: the network; the server's own approved words for a code it words; on an emailed link a 404
+ * is the link that ended (signed in: the unavailable line) and a 429 the link's wait line (signed in: 07-ZX X25); anything else (a CSRF refusal, a generic
+ * 400 or 500) the gateway's unavailable line. Never the server's generic texts ("Not found", "Request refused", "Something went wrong").
+ */
+export function payFailureText(e: unknown, o: { provider: PayGateway; link: boolean }): string {
+  const unavailable = o.provider === "paypal" ? PAY_ZN.unavailable : PAY_ZI.unavailable;
+  if (!(e instanceof RequestError) || e.code === "network") return COPY.network;
+  if (PAY_WORDED_CODES.has(e.code) && e.message.trim() !== "") return e.message;
+  if (e.status === 404) return o.link ? INV.linkEnded : unavailable;
+  if (e.status === 429) {
+    const wait = waitText(e.retryAfterS);
+    return o.link ? PENDING.linkRateLimited(wait) : ZX_COPY.rateLimitedSignedIn(wait);
+  }
+  return unavailable;
 }

@@ -16,9 +16,62 @@ html {
   --mark-tone: var(--color-fill-subtle);
 }
 
+/* Dark by the OS unless the account menu chose Light, or Dark chosen in the menu (Q2 A; the tokens' own data-theme rule). */
 @media (prefers-color-scheme: dark) {
-  html {
+  html:not([data-theme="light"]) {
     --mark-tone: var(--color-surface);
+  }
+}
+
+html[data-theme="dark"] {
+  --mark-tone: var(--color-surface);
+}
+
+/* A pair of images, one per theme (the lockup, the footer symbol): only the one for the page's theme is displayed, so only one is read. The in-app
+   choice (data-theme) wins over the OS; forced colours follow the system's own scheme (its Canvas), whatever the page chose (P-V3). */
+html:root .theme-dark-only {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-light-only {
+    display: none;
+  }
+
+  html:not([data-theme="light"]) .theme-dark-only {
+    display: block;
+  }
+}
+
+html[data-theme="dark"] .theme-light-only {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-dark-only {
+  display: block;
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  html[data-theme] .theme-light-only,
+  html:not([data-theme]) .theme-light-only {
+    display: block;
+  }
+
+  html[data-theme] .theme-dark-only,
+  html:not([data-theme]) .theme-dark-only {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  html[data-theme] .theme-light-only,
+  html:not([data-theme]) .theme-light-only {
+    display: none;
+  }
+
+  html[data-theme] .theme-dark-only,
+  html:not([data-theme]) .theme-dark-only {
+    display: block;
   }
 }
 
@@ -75,8 +128,10 @@ body {
   display: contents;
 }
 
+/* P-V18: no last word left alone on a line ("it." under a notice). */
 p {
   margin: 0 0 var(--space-4);
+  text-wrap: pretty;
 }
 
 a {
@@ -356,6 +411,15 @@ input[aria-invalid="true"] {
   background: var(--color-fill-subtle);
 }
 
+/* P-V9: the script never loaded, so the box stays empty: the notice under it says so, and the grey placeholder goes. */
+.turnstile[data-state="error"]:empty {
+  display: none;
+}
+
+.turnstile-failed p {
+  margin: 0 0 var(--space-3);
+}
+
 /* The widget's frame sits inline inside Cloudflare's shadow root: no line box under it (no gap below the frame). */
 .turnstile {
   line-height: 0;
@@ -394,7 +458,7 @@ input[aria-invalid="true"] {
   color: var(--color-btn-primary-fg);
 }
 
-.btn--primary:hover:not(:disabled) {
+.btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-btn-primary-hover);
 }
 
@@ -405,7 +469,7 @@ input[aria-invalid="true"] {
   border-color: var(--color-border-control);
 }
 
-.btn--secondary:hover:not(:disabled) {
+.btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-surface-alt);
   border-color: var(--color-text-muted);
 }
@@ -419,11 +483,13 @@ input[aria-invalid="true"] {
   font-weight: 400;
 }
 
-.btn--text:hover:not(:disabled) {
+.btn--text:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--color-link-hover);
 }
 
-.btn:disabled {
+/* Disabled, or held while its request is out (BusyButton: aria-disabled keeps the button focusable, so focus never drops to the page; P-V1). */
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.7;
   cursor: not-allowed;
 }
@@ -467,6 +533,29 @@ input[aria-invalid="true"] {
 
 .notice--info {
   color: var(--color-info);
+}
+
+/* P-F1: the warning and action notices and the sign-in notice live here, not in portal.css, because the sign-in page draws them before the
+   screens' stylesheet (src/portal-styles.ts) is loaded. */
+.notice--warning {
+  color: var(--color-warning);
+}
+
+/* P-V18: the icon on the first line, as every other notice has it */
+.notice--action {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+/* the words and their action share the column beside the icon at every width (the icon never sits on a line of its own) */
+.notice--action > div {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+/* 07-A §9: what a sign-in records, under the button. */
+.signin-notice {
+  margin: var(--space-4) 0 0;
 }
 
 .notice__more {
@@ -667,12 +756,12 @@ input[aria-invalid="true"] {
   transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.btn--primary:hover:not(:disabled) .icon {
+.btn--primary:hover:not(:disabled, [aria-disabled="true"]) .icon {
   transform: translateX(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn--primary:hover:not(:disabled) .icon {
+  .btn--primary:hover:not(:disabled, [aria-disabled="true"]) .icon {
     transform: none;
   }
 }

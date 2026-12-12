@@ -12,17 +12,20 @@ import { COPY } from "../../copy.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
 import { PAY_ZM } from "../../copy-zm.ts";
 import { PAY_ZN } from "../../copy-zn.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
+import { moneyText } from "../../lib/money.ts";
 import {
   currencyOf,
   isGatewayUrl,
-  moneyText,
   type PayGateway,
   partAmount,
+  payFailureText,
   rememberPay,
   upperOf,
 } from "../../lib/pay.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { Modal } from "../dialog.tsx";
-import { Lock } from "../icons.tsx";
+import { CreditCard, Lock, Wallet } from "../icons.tsx";
 import { FieldError, Notice } from "../ui.tsx";
 
 /** The words that differ by gateway (07-ZI lines 1, 8, 9; 07-ZM lines 1, 2, 3; 07-ZN lines 1, 2, 3). Everything else is 07-ZI's currency-neutral lines. */
@@ -54,14 +57,29 @@ type Props = {
   pay: (amountMinor: number, provider: PayGateway) => Promise<PayLink>;
   /** Leaves for the gateway (the page's `location.assign`; a test passes its own). */
   leave?: (url: string) => void;
+  /** P-C2: the emailed "View & pay" page (a 404 is the link that ended; a 429 says to open the link again). */
+  link?: boolean;
+  /** X9: the document's number, for the dialog's title "Pay {number}" (without one, the question is the title). */
+  numberDisplay?: string | null | undefined;
 };
+
+/** P-V18: each way to pay carries its own icon (a card for Stripe; a wallet for Razorpay's many ways and for PayPal). */
+const ICONS: Record<PayGateway, typeof Wallet> = { razorpay: Wallet, stripe: CreditCard, paypal: Wallet };
+
+function PayIcon({ provider }: { provider: PayGateway }) {
+  const I = ICONS[provider];
+  return <I size={20} />;
+}
 
 /** The button, and its dialog. */
 export function PayNow(props: Props) {
   const [open, setOpen] = useState(false);
+  // P-C15: while the request is out, Escape doesn't close the dialog (the form reports its busy state up to the Modal).
+  const [busy, setBusy] = useState(false);
   const processing = useRef(false);
   const close = () => {
     setOpen(false);
+    setBusy(false);
     if (processing.current) {
       processing.current = false;
       props.onProcessing?.();
@@ -75,12 +93,19 @@ export function PayNow(props: Props) {
         data-gateway={props.provider}
         onClick={() => setOpen(true)}
       >
+        <PayIcon provider={props.provider} />
         {WORDS[props.provider].button}
       </button>
-      <Modal open={open} title={PAY_ZI.howMuch} onClose={close}>
+      <Modal
+        open={open}
+        title={props.numberDisplay ? ZX_COPY.payTitle(props.numberDisplay) : PAY_ZI.howMuch}
+        onClose={close}
+        busy={busy}
+      >
         {open && (
           <AmountForm
             {...props}
+            onBusy={setBusy}
             onCancel={close}
             onProcessing={() => {
               processing.current = true;
@@ -111,7 +136,9 @@ export function PayWays(
   );
 }
 
-function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => void }) {
+function AmountForm(
+  props: Props & { onCancel: () => void; onProcessing: () => void; onBusy: (busy: boolean) => void },
+) {
   const id = useId();
   const words = WORDS[props.provider];
   const currency = currencyOf(props.provider);
@@ -128,6 +155,11 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
   // M6.4: a payment already waits (409 `payment_processing`): its gateway's line is information, not an error, and there is nothing to continue to.
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const input = useRef<HTMLInputElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
   const full = show(props.balanceMinor);
@@ -152,7 +184,7 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
       amountMinor = r.minor;
     }
     setError(null);
-    setBusy(true);
+    hold(true);
     try {
       const link = await props.pay(amountMinor, props.provider);
       // The server checked the address; the browser checks again before it leaves (a wrong answer never sends a client elsewhere).
@@ -166,7 +198,7 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
       (props.leave ?? ((u: string) => window.location.assign(u)))(link.url);
       // the page is leaving: the button stays busy
     } catch (e) {
-      setBusy(false);
+      hold(false);
       // The amount's own refusals (07-ZI lines 6 and 7, 07-ZM line 6, in the server's words) go under the field; everything else is line 14 (or the server's
       // own line, 07-ZM line 4 for a payment still being confirmed).
       if (
@@ -183,15 +215,8 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
       const holding = e instanceof RequestError && e.status === 409 && e.code === "payment_processing";
       setWaiting(holding);
       if (holding) props.onProcessing();
-      setFailure(
-        e instanceof RequestError && e.code === "network"
-          ? COPY.network
-          : e instanceof RequestError && e.message
-            ? e.message
-            : props.provider === "paypal"
-              ? PAY_ZN.unavailable
-              : PAY_ZI.unavailable,
-      );
+      // P-C2: only the codes the server words in approved lines keep its message; the rest are mapped (never "Not found" or "Request refused").
+      setFailure(payFailureText(e, { provider: props.provider, link: props.link === true }));
       requestAnimationFrame(() => failureRef.current?.focus());
     }
   }
@@ -243,7 +268,8 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
           )
         ) : canPart ? (
           <fieldset className="radios pay-choices">
-            <legend className="visually-hidden">{PAY_ZI.howMuch}</legend>
+            {/* X9: the question is the amount choice's own label (the dialog's title names the document) */}
+            <legend>{PAY_ZI.howMuch}</legend>
             <label className="radio">
               <input
                 type="radio"
@@ -293,9 +319,9 @@ function AmountForm(props: Props & { onCancel: () => void; onProcessing: () => v
           {COPY.home.cancel}
         </button>
         {!waiting && (
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+          <BusyButton type="submit" className="btn btn--primary" busy={busy}>
             {words.go}
-          </button>
+          </BusyButton>
         )}
       </div>
     </form>

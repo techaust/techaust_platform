@@ -10,25 +10,14 @@ import {
   renderEmail,
   SENDERS,
 } from "../src/index.ts";
+import { htmlWords } from "./html-text.ts";
 
 const opts = { assetBase: "https://assets.example.test/brand/" };
 /** No line carries a placeholder mark any more (07-V approved by the lead on 2026-10-28). */
 const M = "";
 
 /** The words of the HTML body, tags and entities out, spaces collapsed (to compare with the text twin). */
-const words = (html: string) =>
-  html
-    .replace(/<style[\s\S]*?<\/style>/g, "")
-    .replace(/<title>[\s\S]*?<\/title>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?strong[^>]*>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const words = (html: string) => htmlWords(html);
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
 const edf = {
@@ -74,9 +63,20 @@ describe("edf.reminder [ADM-REP-07, Q55]", () => {
       `${M}3 export invoices were issued in October 2026. The EDF list is ready for your bank, due by 30 Nov 2026.`,
     );
     expect(r.html).toContain(edf.link);
-    expect(r.html).toContain('<strong style="font-weight:600;white-space:nowrap;">30 Nov 2026</strong>');
+    // the date kept on one line by non-breaking spaces too (portal-10 D-V15)
+    expect(r.html).toContain(
+      '<strong style="font-weight:600;white-space:nowrap;">30&nbsp;Nov&nbsp;2026</strong>',
+    );
     // no greeting: 07-V §10 has none
     expect(r.text).not.toContain("Hi Rupa");
+  });
+
+  it("07-ZX ZX-S5: one export invoice in the singular, subject and sentence", () => {
+    const r = renderEmail("edf.reminder", { ...edf, count: "1" }, opts);
+    expect(r.subject).toBe("EDF list for October 2026: 1 export invoice");
+    expect(flat(r.text)).toContain(
+      "1 export invoice was issued in October 2026. The EDF list is ready for your bank, due by 30 Nov 2026.",
+    );
   });
 });
 
@@ -97,11 +97,12 @@ describe("realisation.alert, four stages [ADM-INV-17, Q54]", () => {
       const [subject, sentence] = sentences[stage];
       expect(r.subject).toBe(`${M}TH/EXP/2627/0001: ${subject}`);
       expect(flat(r.text)).toContain(
-        `${M}Export invoice TH/EXP/2627/0001 to Sample client B (fake) still shows $1,000.00 outstanding. ${sentence} If the payment has arrived, record it when payments are available; if your bank extended the date, keep its letter.`,
+        `${M}Export invoice TH/EXP/2627/0001 to Sample client B (fake) still shows $1,000.00 outstanding. ${sentence} If the payment has arrived, record it under Payments; if your bank extended the date, keep its letter.`,
       );
       expect(r.text).toContain(`${M}Open export realisation`);
       const html = words(r.html);
-      for (const p of r.text.split("\n\n").map(flat).filter(Boolean)) {
+      // the footer after "-- " is the HTML's footer too, read apart
+      for (const p of r.text.slice(0, r.text.indexOf("\n\n-- \n")).split("\n\n").map(flat).filter(Boolean)) {
         const shown = p.includes(": https://") ? p.slice(0, p.indexOf(": https://")) : p;
         expect(html).toContain(shown);
       }

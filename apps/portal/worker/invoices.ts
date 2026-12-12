@@ -2,7 +2,7 @@
 // contact without "can see finance" gets the plain 404, as for a document that is not theirs). Every query goes through `forClient`/`bound` with the organisation of the session (`client_id = ?1`);
 // another organisation's invoice is the same 404 as one that does not exist. Nothing here pays or marks anything paid (M6, M7.1).
 import { portalPayKey } from "@techaust/auth";
-import { paymentNetSql } from "@techaust/db/sql-rules";
+import { gatewayPaymentPendingSql, paymentNetSql, proformaOnlinePendingSql } from "@techaust/db/sql-rules";
 import { Hono } from "hono/tiny";
 import { type AppEnv, BAD_REQUEST, type Ctx, err, NOT_FOUND, rateLimited } from "./context.ts";
 import {
@@ -17,6 +17,7 @@ import {
   onlineOf,
   openOrWithdrawnSql,
   PDF_WITHDRAWN,
+  type PendingCols,
   SUMMARY_COLS,
   SUMMARY_PARENT_JOIN,
   type SummaryRow,
@@ -25,11 +26,11 @@ import {
   VIEW_PDF_SQL,
   VIEW_SQL,
 } from "./invoice-summary.ts";
-import { bound, streamPdf } from "./offer-core.ts";
+import { pdfResponse, readPdf, streamPdf } from "./offer-core.ts";
 import { pdfFileName } from "./offer-sql.ts";
 import { createLink, payAnswer, payBody, providerOf, refreshForClient } from "./pay.ts";
 import { reservePayReturn } from "./pay-return.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { json } from "./validate.ts";
 
 /** The list's query string: `limit` (1 to 50) and the cursor from the previous page (`issue date:id`). */
@@ -38,8 +39,15 @@ const AFTER = /^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,64}$/;
 /** Our checkout id on the signed-in page's PayPal return (`c`, a UUID). */
 const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** ?1 client, ?2 and ?3 the last row's issue date and id (null on the first page), ?4 the page size plus one. Newest first. */
-export const LIST_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at
+/**
+ * ?1 client, ?2 and ?3 the last row's issue date and id (null on the first page), ?4 the page size plus one. Newest first. Q4 A (07-ZX X13): whether money
+ * is on its way for the row (a gateway payment being checked, or a proforma paid online waiting for its tax invoice), the same rules as the page's Pay block.
+ * Early check 1 (rows read): both flags run only for a row with a balance (and the proforma flag only on a proforma), so a settled history costs no
+ * payment-row visits; `invoices-rows-read.test.ts` pins the page's rows read.
+ */
+export const LIST_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at,
+     CASE WHEN d.balance_minor > 0 THEN ${gatewayPaymentPendingSql("d")} ELSE 0 END AS payment_pending,
+     CASE WHEN d.balance_minor > 0 AND d.type = 'proforma' THEN ${proformaOnlinePendingSql("d", "?1")} ELSE 0 END AS proforma_pending
    FROM documents d
    WHERE d.client_id = ?1 AND d.frozen_at IS NOT NULL AND ${openOrWithdrawnSql("d")} AND d.type IN (${TYPES_SQL})
      AND (?2 IS NULL OR d.issue_date < ?2 OR (d.issue_date = ?2 AND d.id < ?3))
@@ -83,7 +91,7 @@ export const invoices = new Hono<AppEnv>()
     if (after !== null && !AFTER.test(after)) return err(c, BAD_REQUEST, 400);
     const take = Math.min(Math.max(rawLimit === undefined ? 50 : Number(rawLimit), 1), 50);
     const [date, id] = after ? (after.split(":") as [string, string]) : [null, ""];
-    const rows = (await bound(c.env.DB, LIST_SQL, [s.clientId, date, id, take + 1]).all<SummaryRow>())
+    const rows = (await bound(c.env.DB, s, LIST_SQL, [date, id, take + 1]).all<SummaryRow & PendingCols>())
       .results;
     const page = rows.slice(0, take);
     const last = page[page.length - 1];
@@ -125,14 +133,14 @@ export const invoices = new Hono<AppEnv>()
     const payPalReturn = checkoutId !== undefined ? refreshed?.payPalReturn : undefined;
     const now = Date.now();
     const [, doc, lines, credits, online, receipts, refunds] = await c.env.DB.batch([
-      bound(c.env.DB, VIEW_SQL, [s.clientId, id, now]),
-      bound(c.env.DB, ONE_SQL, [s.clientId, id]),
-      bound(c.env.DB, LINES_SQL, [s.clientId, id]),
-      bound(c.env.DB, CREDIT_NOTES_SQL, [s.clientId, id]),
-      bound(c.env.DB, ONLINE_SQL, [s.clientId, id, now]),
+      bound(c.env.DB, s, VIEW_SQL, [id, now]),
+      bound(c.env.DB, s, ONE_SQL, [id]),
+      bound(c.env.DB, s, LINES_SQL, [id]),
+      bound(c.env.DB, s, CREDIT_NOTES_SQL, [id]),
+      bound(c.env.DB, s, ONLINE_SQL, [id, now]),
       // M6.5 (E): the receipts of the payments on this invoice, and its refunds that went out (clients see a refund only once it has gone through: 07-ZO).
-      bound(c.env.DB, RECEIPTS_OF_DOC_SQL, [s.clientId, id]),
-      bound(c.env.DB, REFUNDS_OF_DOC_SQL, [s.clientId, id]),
+      bound(c.env.DB, s, RECEIPTS_OF_DOC_SQL, [id]),
+      bound(c.env.DB, s, REFUNDS_OF_DOC_SQL, [id]),
     ]);
     const row = doc?.results[0] as SummaryRow | undefined;
     if (!row) return err(c, NOT_FOUND, 404);
@@ -174,8 +182,7 @@ export const invoices = new Hono<AppEnv>()
     // M6.3 ("What B2 must not forget" 7): the gateway the document's currency allows (one bound read), unless the request names one; finance re-checks it.
     const doc = asked
       ? null
-      : await bound(c.env.DB, "SELECT d.currency FROM documents d WHERE d.client_id = ?1 AND d.id = ?2", [
-          s.clientId,
+      : await bound(c.env.DB, s, "SELECT d.currency FROM documents d WHERE d.client_id = ?1 AND d.id = ?2", [
           id,
         ]).first<{ currency: string }>();
     const provider = providerOf(doc?.currency, asked);
@@ -195,25 +202,49 @@ export const invoices = new Hono<AppEnv>()
     const id = idOf(c);
     if (!id) return err(c, NOT_FOUND, 404);
 
-    // FX-5 (08-C RA-10): opening the PDF is a view too, written in the same batch as the read (as above), once the PDF exists.
-    const [, doc] = await c.env.DB.batch([
-      bound(c.env.DB, VIEW_PDF_SQL, [s.clientId, id, Date.now()]),
-      bound(c.env.DB, ONE_SQL, [s.clientId, id]),
+    // FX-5 (08-C RA-10): opening the PDF is a view too, written in the same batch as the read that decides to serve it, once the PDF exists.
+    // P-C13 (RA-10): and only once the stored PDF has been read. The row is read first (a batch of one), then R2, then the view's batch; a missing
+    // object is the plain 404 with no view, and a document that changed between (void, withdrawn) is answered from the re-read with no view either.
+    const db = c.env.DB;
+    const [first] = await db.batch([bound(db, s, ONE_SQL, [id])]);
+    const row = first?.results[0] as SummaryRow | undefined;
+    const refused = pdfRefusal(c, row);
+    if (refused || !row?.pdf_r2_key) return refused ?? err(c, NOT_FOUND, 404);
+    const object = await readPdf(c, row.pdf_r2_key);
+    if (!object) {
+      console.error(JSON.stringify({ level: "error", message: "pdf object missing", rid: c.var.rid }));
+      return err(c, NOT_FOUND, 404);
+    }
+    const [, again] = await db.batch([
+      bound(db, s, VIEW_PDF_SQL, [id, Date.now()]),
+      bound(db, s, ONE_SQL, [id]),
     ]);
-    const row = doc?.results[0] as SummaryRow | undefined;
-    if (!row) return err(c, NOT_FOUND, 404);
-    // ADM-INV-10 (Q3): a withdrawn proforma's stored PDF still carries the bank details, so it is never served (R2 is not read).
-    if (isWithdrawnRow(row)) return err(c, PDF_WITHDRAWN, 409);
-    if (!row.pdf_r2_key)
-      return c.json(
-        {
-          error: { code: "pdf_pending", message: "The document is still being prepared" },
-          request_id: c.var.rid,
-        },
-        409,
-      );
-    return streamPdf(c, row.pdf_r2_key, pdfFileName(row.number_display, 1));
+    const now = again?.results[0] as SummaryRow | undefined;
+    // `pdf_r2_key` is set once after freezing (`SET_ONCE_0001`), so a different key can't happen; if it ever did, the object read is not served.
+    if (!now || isWithdrawnRow(now) || now.pdf_r2_key !== row.pdf_r2_key) {
+      await object.body.cancel();
+      return pdfRefusal(c, now) ?? err(c, NOT_FOUND, 404);
+    }
+    return pdfResponse(object, pdfFileName(now.number_display, 1));
   });
+
+/**
+ * The signed-in PDF's refusals, as the row is: gone 404; a withdrawn proforma 409 `withdrawn` (ADM-INV-10 (Q3): its stored PDF still carries the bank
+ * details, so R2 is not read); no PDF yet 409 `pdf_pending`. Null: the PDF may be read.
+ */
+function pdfRefusal(c: Ctx, row: SummaryRow | undefined): Response | null {
+  if (!row) return err(c, NOT_FOUND, 404);
+  if (isWithdrawnRow(row)) return err(c, PDF_WITHDRAWN, 409);
+  if (!row.pdf_r2_key)
+    return c.json(
+      {
+        error: { code: "pdf_pending", message: "The document is still being prepared" },
+        request_id: c.var.rid,
+      },
+      409,
+    );
+  return null;
+}
 
 /**
  * M6.5 (E; POR-07 receipt download only): `GET /receipts/:id/pdf`, a payment receipt's PDF, bound to the session's client (finance-only at the guard): another
@@ -223,7 +254,7 @@ export const receipts = new Hono<AppEnv>().get("/:id/pdf", async (c) => {
   const s = scope(c);
   const id = idOf(c);
   if (!id) return err(c, NOT_FOUND, 404);
-  const r = await bound(c.env.DB, RECEIPT_PDF_SQL, [s.clientId, id]).first<{
+  const r = await bound(c.env.DB, s, RECEIPT_PDF_SQL, [id]).first<{
     number_display: string;
     pdf_r2_key: string | null;
   }>();

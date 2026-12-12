@@ -9,6 +9,9 @@ import {
   type TurnstileWidget,
 } from "@techaust/auth/client";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { COPY } from "../copy.ts";
+import { ZX_COPY } from "../copy-zx.ts";
+import { Alert } from "./icons.tsx";
 
 export function TurnstileBox({
   action,
@@ -35,5 +38,21 @@ export function TurnstileBox({
       if (widgetRef.current === w) widgetRef.current = null;
     };
   }, [action]);
-  return <div ref={box} className="turnstile" data-state={state} data-size={size} />;
+  return (
+    <>
+      <div ref={box} className="turnstile" data-state={state} data-size={size} />
+      {/* P-V9 (07-ZX X17): the check can't load (a content blocker, the network): said at once in its place, with the way to try again */}
+      {state === "error" && (
+        <div className="notice notice--error notice--action turnstile-failed" role="alert">
+          <Alert size={20} />
+          <div>
+            <p>{ZX_COPY.checkCantLoad}</p>
+            <button type="button" className="btn btn--secondary" onClick={() => window.location.reload()}>
+              {COPY.reload}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }

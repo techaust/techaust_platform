@@ -30,11 +30,17 @@ body:has(.pshell)::before {
   min-height: 100dvh;
 }
 
+/* The in-app theme (Q2 A) wins over the OS: dark by the OS unless Light was chosen, or Dark chosen. */
 @media (prefers-color-scheme: dark) {
-  .pshell {
+  :root:not([data-theme="light"]) .pshell {
     --band-bg: var(--color-ink-750);
     --band-edge: var(--color-ink-600);
   }
+}
+
+:root[data-theme="dark"] .pshell {
+  --band-bg: var(--color-ink-750);
+  --band-edge: var(--color-ink-600);
 }
 
 .skip-link {
@@ -316,9 +322,13 @@ body:has(.pshell)::before {
 
 /* Theme-aware focus inside the panel (the band sets the on-ink one). */
 @media (prefers-color-scheme: dark) {
-  .account__panel {
+  :root:not([data-theme="light"]) .account__panel {
     --color-focus: var(--color-verdigris-300);
   }
+}
+
+:root[data-theme="dark"] .account__panel {
+  --color-focus: var(--color-verdigris-300);
 }
 
 .acct__who {
@@ -358,6 +368,86 @@ body:has(.pshell)::before {
   margin-inline-start: calc(-1 * var(--space-2));
 }
 
+/* Q2 A: the theme pick (the admin's segmented row): three halves under one hairline frame, the chosen one filled with the 2 px ink bar under it. In the
+   phone menu the same tokens take their on-ink values. */
+.theme-pick {
+  margin: 0 0 var(--space-4);
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.theme-pick legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 560;
+}
+
+.theme-pick__row {
+  clear: both;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.theme-pick__opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.theme-pick__opt + .theme-pick__opt {
+  border-inline-start: 1px solid var(--color-border-control);
+}
+
+.theme-pick__opt input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.theme-pick__opt:hover {
+  background: var(--color-surface-alt);
+}
+
+.theme-pick__opt:has(input:checked) {
+  background: var(--color-selection);
+  box-shadow: inset 0 -2px 0 var(--color-text);
+  font-weight: 600;
+}
+
+.theme-pick__opt:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+/* Forced colours drop shadows and fills: the chosen half takes the system's highlight pair instead. */
+@media (forced-colors: active) {
+  .theme-pick__opt:has(input:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 /* ---------- The phone menu ---------- */
 
 .mmenu {
@@ -379,6 +469,7 @@ body:has(.pshell)::before {
   --color-border: var(--color-ink-600);
   --color-border-control: var(--color-ink-500);
   --color-surface-alt: var(--color-ink-700);
+  --color-selection: var(--color-ink-600);
   --color-focus: var(--color-verdigris-300);
 }
 
@@ -547,19 +638,6 @@ html:has(.mmenu[open]) {
   white-space: nowrap;
 }
 
-.notice--warning {
-  color: var(--color-warning);
-}
-
-.notice--action {
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.notice--action > div {
-  flex: 1 1 16rem;
-}
-
 .spill {
   --tone: var(--color-text-muted);
   display: inline-flex;
@@ -690,6 +768,7 @@ html:has(.mmenu[open]) {
 }
 
 .dcard {
+  container: dcard / inline-size;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -755,6 +834,22 @@ html:has(.mmenu[open]) {
   font-weight: 500;
 }
 
+/* P-V2: a fact never runs into its neighbour: its column can shrink, a number breaks only after "/" (DocNumber), and a narrow card (320 px, or wider
+   text spacing) lists its facts in one column. */
+.dcard__facts > div {
+  min-width: 0;
+}
+
+.dcard__facts dd {
+  overflow-wrap: anywhere;
+}
+
+@container dcard (max-width: 22rem) {
+  .dcard__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .dcard__total dd {
   font-size: var(--text-h4);
   line-height: var(--text-h4--line-height);
@@ -792,8 +887,8 @@ html:has(.mmenu[open]) {
   background: var(--color-fill-subtle);
 }
 
+/* docs/06 §5.4 (P-V13): an empty list's state spans the list's full width, the same on every screen. */
 .empty {
-  max-width: 40rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
 }
@@ -828,8 +923,10 @@ html:has(.mmenu[open]) {
   margin-bottom: 0;
 }
 
+/* The rows' text lines up with the heading above them (P-V10): the list reaches out by the rows' own padding, so only the hover fill and the rules
+   go past the text's edge. */
 .drows {
-  margin: 0;
+  margin: 0 calc(-1 * var(--space-3));
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--color-border);
@@ -893,9 +990,19 @@ html:has(.mmenu[open]) {
 }
 
 @media (min-width: 48rem) {
+  .drows {
+    margin-inline: calc(-1 * var(--space-4));
+  }
+
   .drow {
-    grid-template-columns: minmax(0, 1fr) 16rem 10rem;
     padding-inline: var(--space-4);
+  }
+}
+
+/* P-V10: three columns only where the title keeps its room; the status column holds the pill's slot and a whole "24 Nov 2026, 09:54 UTC". */
+@media (min-width: 64rem) {
+  .drow {
+    grid-template-columns: minmax(0, 1fr) 20.5rem 9rem;
   }
 
   .drow__main {
@@ -1360,6 +1467,12 @@ html:has(.mmenu[open]) {
   white-space: nowrap;
 }
 
+/* PartsLine: one part a line; a part longer than its column may still wrap inside itself. */
+.parts__part {
+  display: block;
+  white-space: normal;
+}
+
 .pfacts {
   display: grid;
   gap: var(--space-1);
@@ -1529,9 +1642,11 @@ html:has(.mmenu[open]) {
   margin: 0;
 }
 
+/* P-V18: label and value share a baseline (the label's smaller type no longer rides 2 to 3 px high). */
 .rcard :where(dl) > div,
 .rcard-foot > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
 }
@@ -1539,6 +1654,7 @@ html:has(.mmenu[open]) {
 .rcard dt {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 .rcard dd {
@@ -1903,23 +2019,15 @@ html:has(.mmenu[open]) {
   font-variant-numeric: tabular-nums;
 }
 
-.confirm__binding {
+/* 07-A §9 and 07-ZX X21: what the acceptance records, the one paragraph above the button that records it, on the accent rule. */
+.confirm__record {
+  margin: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface-alt);
   border-inline-start: 3px solid var(--color-accent-decor);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
-}
-
-/* 07-A §9: what the acceptance records, said just above the button that records it; quieter than the binding sentence it follows. */
-.confirm__record {
-  margin: var(--space-3) 0 0;
-}
-
-/* 07-A §9: what a sign-in records, under the button. */
-.signin-notice {
-  margin: var(--space-4) 0 0;
 }
 
 .radios {
@@ -1991,6 +2099,23 @@ textarea[aria-invalid="true"] {
 
 .more {
   margin-top: var(--space-6);
+}
+
+/* P-C3: why a later page didn't load, under "Show more" on every list (in the shell's stylesheet, so the Invoices and Proposals routes have it too). */
+.more__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 560;
+}
+
+.more__problem .icon {
+  flex: none;
+  margin-top: 0.1em;
 }
 
 .decide__problem {
@@ -2065,6 +2190,11 @@ textarea[aria-invalid="true"] {
 
 .spill--warning {
   --tone: var(--color-warning);
+}
+
+/* Overdue (docs/06 §5.5, P-V5): Danger. */
+.spill--danger {
+  --tone: var(--color-danger);
 }
 
 .inv-table__link {
@@ -2178,6 +2308,89 @@ textarea[aria-invalid="true"] {
   color: var(--color-text-muted);
 }
 
+/* Q3 A: an export invoice's statutory band, as the PDF's: an ink bar, the endorsement in semibold (its capitals as sealed), then the LUT line and the
+   country of destination. Long words break anywhere so the capitals never push the page wider at 320 px. */
+.inv-band {
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--container-prose);
+  margin: 0 0 var(--space-6);
+  padding-inline-start: var(--space-4);
+  border-inline-start: 3px solid var(--color-text);
+}
+
+.inv-band p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inv-band__line {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.inv-band__sub {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Q3 A: "Value in INR" under the totals, at the totals' end: the heading, the rate line as the PDF prints it, then the figures (the IGST row on the IGST
+   route only). */
+.inv-inr {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  text-align: end;
+}
+
+.inv-inr__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+}
+
+.inv-inr__rate {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+/* the figures in one column, their labels in the other, both against the right edge (the PDF's label and value rows) */
+.inv-inr__rows {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-1) 0 0;
+}
+
+.inv-inr__rows div {
+  display: contents;
+}
+
+.inv-inr .inv-inr__rows dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.inv-inr .inv-inr__rows dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .inv-doc > .notice {
   margin-bottom: var(--space-6);
 }
@@ -2205,7 +2418,7 @@ textarea[aria-invalid="true"] {
 }
 
 .inv-slip__late {
-  color: var(--color-warning);
+  color: var(--color-danger);
   font-weight: 600;
 }
 
@@ -2239,6 +2452,27 @@ textarea[aria-invalid="true"] {
   line-height: var(--text-display-2--line-height);
   font-weight: var(--text-display-2--font-weight);
   overflow-wrap: anywhere;
+}
+
+.inv-slip__money {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Q4 A (07-ZX X13): money on the way; the balance in body size, after the figures, beside the Processing pill's icon. */
+.inv-slip__after {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.inv-slip__after .icon {
+  margin-top: 0.2em;
+  color: var(--color-warning);
 }
 
 .inv-slip__actions {
@@ -2281,10 +2515,6 @@ textarea[aria-invalid="true"] {
 
 .inv-pay {
   max-width: var(--container-prose);
-}
-
-.inv-pay .block__title .icon {
-  color: var(--color-text-accent);
 }
 
 .inv-pay__ref {
@@ -2485,19 +2715,26 @@ textarea[aria-invalid="true"] {
   margin: 0 0 var(--space-2);
 }
 
+/* An amount with its currency sign inside the field, at the field's own start (P-V15): the sign is part of the box, never a detached glyph that pushes
+   the field out of line with the ones under it. */
 .pay-part__in {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   max-width: 16rem;
 }
 
-.pay-part .pay-part__in > span {
+.pay-part .pay-part__in > span,
+.pnotice .pay-part__in > span {
+  position: absolute;
+  inset-inline-start: var(--space-3);
   color: var(--color-text-muted);
   font-weight: 500;
+  pointer-events: none;
 }
 
 .pay-part__in input {
+  padding-inline-start: calc(var(--space-3) + 1.5ch);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2535,6 +2772,12 @@ textarea[aria-invalid="true"] {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
+}
+
+.pnotice__hint .icon {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--color-text-accent);
 }
 
 .pay-form .pay-how .icon {
@@ -2640,15 +2883,6 @@ textarea[aria-invalid="true"] {
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: 500;
-}
-
-.inv-slip .inv-slip__paid .icon {
-  color: var(--color-text-muted);
-}
-
-/* M6.4 (07-ZN line 14): a payment that came through PayPal, nothing waiting on it: a tick in the success colour */
-.inv-slip .inv-slip__paid:not([data-waits]) .icon {
-  color: var(--color-success);
 }
 
 .pay-return .pay-status {
@@ -2797,19 +3031,12 @@ textarea[aria-invalid="true"] {
   line-height: var(--text-sm--line-height);
 }
 
-.pnotice__hint .icon {
-  flex: none;
-  margin-top: 0.15em;
-  color: var(--color-text-accent);
-}
-
-.pnotice .pay-part__in > span {
+/* The form's one line about optional fields (docs/06 §5.4, 07-ZX X5). */
+.form-intro {
+  margin: 0 0 var(--space-4);
   color: var(--color-text-muted);
-  font-weight: 500;
-}
-
-.pnotice .pay-part__in input {
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 /* Under the bank details: the notice just sent (C14), then "I've paid". */
@@ -2914,4 +3141,24 @@ textarea[aria-invalid="true"] {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   font-variant-numeric: tabular-nums;
+}
+
+.inv-pay .block__title .icon {
+  color: var(--color-text-accent);
+}
+
+/* Every field of the notice spans the dialog's measure, so the four line up at both edges (P-V15). */
+.pnotice .pay-part__in,
+.pnotice .datefield__row {
+  max-width: none;
+}
+
+/* Last in the file (P-Q1): the icon colours of the slip's paid row, kept after every lower-specificity `.icon` rule so none sits below them. */
+.inv-slip .inv-slip__paid .icon {
+  color: var(--color-text-muted);
+}
+
+/* M6.4 (07-ZN line 14): a payment that came through PayPal, nothing waiting on it: a tick in the success colour */
+.inv-slip .inv-slip__paid:not([data-waits]) .icon {
+  color: var(--color-success);
 }

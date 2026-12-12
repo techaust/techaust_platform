@@ -67,7 +67,7 @@ async function setStatus(
   db: D1Database,
   id: string,
   status: "sent" | "skipped" | "failed" | "queued",
-  extra: { error?: string; sesMessageId?: string } = {},
+  extra: { error?: string; sesMessageId?: string | null } = {},
   now = Date.now(),
 ) {
   await db
@@ -301,6 +301,8 @@ async function sendClaimed(
     // row stays `sending`, which no later delivery claims for 5 minutes, and the delivery is acknowledged.
     try {
       await setStatus(env.DB, id, "sent", { sesMessageId: result.messageId }, now);
+      // portal-10 D-C14: SES accepted it but named no message id (stored NULL): its delivery events can't be matched to this row
+      if (result.messageId === null) logEvent("email.sent_without_message_id", { template: m.template });
     } catch (e) {
       logEvent("email.status_write_failed", {
         template: m.template,
@@ -389,7 +391,16 @@ export async function processDeadLetter(
       .first<{ ref: string }>()
       .catch(() => null);
     ref = stored?.ref ?? lead.data.ref;
-    rendered = renderEmail("lead.alert", { ...alertData(env, lead.data, ref), failed_queue: queue }, opts);
+    // portal-10 D-C15: the lead's own page only when the lead was stored; a lead that never reached the table opens the admin
+    rendered = renderEmail(
+      "lead.alert",
+      {
+        ...alertData(env, lead.data, ref),
+        failed_queue: queue,
+        ...(stored ? {} : { admin_url: env.ADMIN_URL }),
+      },
+      opts,
+    );
   } else if (queue.endsWith("-email-dlq")) {
     // A failed email: which template and which lead (its reference), never the address, the link or the text. A failed
     // staff alert is named as "staff alert": its audit ID, the member and the summary stay out of the alert.
@@ -454,6 +465,8 @@ export async function processDeadLetter(
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
+    // portal-10 D-C15: tagged with this Worker's environment like every other send (M7.2 L6), so the SES hook applies its events
+    tags: { env: env.ENVIRONMENT },
   });
   if (r.kind !== "sent") logEvent("queue.dead_letter_alert_failed", { queue, ref, why: r.error });
   return r.kind === "sent";

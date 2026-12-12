@@ -20,6 +20,7 @@
 // Never logged: the body, the token, an address or a message id. One line per call: `{ev: "hook", p: "ses", s: <status>, o: <outcome>, f: 1 on the isolate's
 // first}` (the staging CPU reading tells a first run from a warm one). CPU (JOB-HOOK-03, ≤ 5 ms p99): three digests, one parse of at most 64 KiB, one batch; the
 // configured tokens' digests are kept per isolate and the path is warmed at start-up (`warmSesHook`).
+import { readBodyCapped } from "@techaust/core/body";
 import { holdsUnknown, parseSesEvent, type SesEvent, sesEventDisposition } from "@techaust/core/email-events";
 import { staffNotify } from "@techaust/core/notifications";
 import {
@@ -30,7 +31,7 @@ import {
   sesTokenFailureStatements,
 } from "@techaust/db/email-events";
 import { logEvent } from "../log.ts";
-import { answer, HOOK_MAX_BYTES, isJsonType, readCapped, refuse, secretOf, strictUtf8 } from "./shared.ts";
+import { answer, HOOK_MAX_BYTES, isJsonType, refuse, secretOf, strictUtf8 } from "./shared.ts";
 
 /** The connection's API-key header name (run file F, H3: the EventBridge connection is created with this name). */
 export const SES_TOKEN_HEADER = "x-techaust-ses-token";
@@ -111,7 +112,7 @@ async function handleHook(
     return refuse(401, "token_invalid");
   }
   if (!isJsonType(req.headers.get("content-type"))) return refuse(415, "unsupported_media_type");
-  const raw = await readCapped(req, HOOK_MAX_BYTES);
+  const raw = await readBodyCapped(req, HOOK_MAX_BYTES);
   if (raw === null) return refuse(413, "payload_too_large");
   let obj: unknown;
   try {

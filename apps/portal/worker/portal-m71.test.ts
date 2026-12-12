@@ -10,9 +10,9 @@ import { NOTICES_OPEN_MAX, REQUESTS_PER_DAY } from "@techaust/core/portal";
 import { describe, expect, it, vi } from "vitest";
 import { fixtures } from "./fixtures.ts";
 import { SESSION_READ } from "./guard.ts";
-import { bound } from "./offer-core.ts";
 import { NOTICE_INSERT_SQL } from "./paid-notice.ts";
 import { REQUEST_INSERT_SQL } from "./requests.ts";
+import { bound, issueScope } from "./scope.ts";
 import {
   attemptsRow,
   beforeBatch,
@@ -441,6 +441,31 @@ describe("requests [POR-09, POR-11, L8, L9]", () => {
     expect(await countOf("client_requests", `contact_id = '${who.id}'`)).toBe(1);
   });
 
+  it("P-C12: a refused request names its fields: control characters in the details are `details`, an unknown key names none; access row, nothing written", async () => {
+    const f = await fixtures();
+    const who = await extraContact(f.a.id);
+    const s = await sessionFor(who);
+    let n = 0;
+    for (const [body, fields] of [
+      [{ kind: "grievance", details: "a\u0007b" }, ["details"]],
+      [{ kind: "data_access", details: "\u0007" }, ["details"]],
+      [{ kind: "grievance" }, ["details"]],
+      [{ kind: "data_access", clientId: f.b.id }, []],
+    ] as const) {
+      const rid = `ray-c12-${++n}`;
+      const res = await call("/requests", { cookie: s.cookie, body, headers: { "cf-ray": rid } });
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(await bodyOf(res), JSON.stringify(body)).toEqual({
+        error: { code: "bad_request", message: "Check the form and try again" },
+        fields,
+      });
+      expect(await rows("SELECT status FROM access_log WHERE request_id = ?1", rid)).toEqual([
+        { status: 400 },
+      ]);
+    }
+    expect(await countOf("client_requests", `contact_id = '${who.id}'`)).toBe(0);
+  });
+
   it(`the ${REQUESTS_PER_DAY + 1}th request of an IST day is 429 too_many_requests`, async () => {
     const f = await fixtures();
     const who = await extraContact(f.a.id);
@@ -791,9 +816,10 @@ describe(`"I've paid" from the emailed link [POR-06, L10]`, () => {
     const token = await linkFor(who, doc);
     const hash = await tokenHash(token);
     const now = Date.now();
+    // P-S2: the statements take an issued scope (?1 is its client).
+    const sc = issueScope({ contactId: who.id, clientId, canSeeFinance: true, sessionId: "test" });
     // A new reference each time (an open duplicate would refuse the insert for another reason).
     const noticeParams = (via: "portal" | "link", ref = `UTRLCK${++seq}`) => [
-      clientId,
       doc,
       uuidv7(),
       via,
@@ -807,16 +833,16 @@ describe(`"I've paid" from the emailed link [POR-06, L10]`, () => {
       today(),
       via === "link" ? hash : "",
     ];
-    const requestParams = () => [clientId, who.id, uuidv7(), "data_access", null, now];
+    const requestParams = () => [who.id, uuidv7(), "data_access", null, now];
     // Live client: each insert writes (the control), then the client is anonymised and none does.
-    expect((await bound(env.DB, NOTICE_INSERT_SQL, noticeParams("portal")).run()).meta.changes).toBe(1);
-    expect((await bound(env.DB, REQUEST_INSERT_SQL, requestParams()).run()).meta.changes).toBe(1);
+    expect((await bound(env.DB, sc, NOTICE_INSERT_SQL, noticeParams("portal")).run()).meta.changes).toBe(1);
+    expect((await bound(env.DB, sc, REQUEST_INSERT_SQL, requestParams()).run()).meta.changes).toBe(1);
     await env.DB.prepare("UPDATE clients SET anonymised_at = ?2 WHERE id = ?1").bind(clientId, now).run();
     for (const via of ["portal", "link"] as const)
-      expect((await bound(env.DB, NOTICE_INSERT_SQL, noticeParams(via)).run()).meta.changes, via).toBe(0);
+      expect((await bound(env.DB, sc, NOTICE_INSERT_SQL, noticeParams(via)).run()).meta.changes, via).toBe(0);
     expect(
-      (await bound(env.DB, REQUEST_INSERT_SQL, [clientId, who.id, uuidv7(), "grievance", "x", now]).run())
-        .meta.changes,
+      (await bound(env.DB, sc, REQUEST_INSERT_SQL, [who.id, uuidv7(), "grievance", "x", now]).run()).meta
+        .changes,
     ).toBe(0);
   });
 });

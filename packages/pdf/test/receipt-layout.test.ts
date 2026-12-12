@@ -3,6 +3,7 @@
 // escaping, the footer, and the forbidden words on the final page (RA-39: never a tax invoice or a voucher; RB-21 (b): no stamp or signature claim either way).
 // Invented sample data only.
 import { describe, expect, it } from "vitest";
+import { RECEIPT_PDF_COPY } from "../src/layout/copy.ts";
 import {
   RECEIPT_LAYOUT_PLACEHOLDER,
   RECEIPT_PDF_LAYOUT_ID,
@@ -24,7 +25,34 @@ const textOf = (html: string) =>
 describe("the receipt page [ADM-PAY-09][JOB-PDF-01]", () => {
   it("is the designed layout, no longer the placeholder", () => {
     expect(RECEIPT_LAYOUT_PLACEHOLDER).toBe(false);
-    expect(RECEIPT_PDF_LAYOUT_ID).toBe("receipt-page-1");
+    expect(RECEIPT_PDF_LAYOUT_ID).toBe("receipt-page-2");
+  });
+
+  it("portal-10 (receipt-page-2): 'From' over our block (X40), the thanks before the closing line (X42), what is still due per invoice only when given (X43)", () => {
+    expect(RECEIPT_PDF_COPY.from).toBe("From");
+    expect(RECEIPT_PDF_COPY.thankYou).toBe("Thank you for your payment.");
+    expect(RECEIPT_PDF_COPY.balanceRemaining("TH/INV/2627/0007", "₹5,900.00")).toBe(
+      "Balance remaining on TH/INV/2627/0007: ₹5,900.00",
+    );
+    const plain = renderReceiptHtml(receiptFixture("inr-one"));
+    const parties = plain.slice(plain.indexOf('class="parties"'));
+    expect(parties.indexOf('<p class="label">From</p>')).toBeGreaterThan(-1);
+    expect(parties.indexOf('<p class="label">From</p>')).toBeLessThan(parties.indexOf("Received from"));
+    expect(count(plain, "receipt-thanks")).toBe(1);
+    expect(plain.indexOf('data-testid="receipt-thanks"')).toBeLessThan(
+      plain.indexOf('data-testid="receipt-notice"'),
+    );
+    expect(count(plain, "receipt-remaining")).toBe(0);
+    const owing = renderReceiptHtml({
+      ...receiptFixture("inr-one"),
+      remaining: [{ number: "TH/INV/2627/0007", amount: "₹5,900.00" }],
+    });
+    expect(count(owing, "receipt-remaining")).toBe(1);
+    // (the page text puts a space after the marked ₹)
+    expect(textOf(owing)).toContain("Balance remaining on TH/INV/2627/0007: ₹ 5,900.00");
+    // inside the unbreakable closing block, before the thanks
+    const close = owing.slice(owing.indexOf('class="rct-close"'));
+    expect(close.indexOf("receipt-remaining")).toBeLessThan(close.indexOf("receipt-thanks"));
   });
 
   it("an INR transfer on one invoice: title, number, amount on the band, words, one applied line, no credit row", () => {

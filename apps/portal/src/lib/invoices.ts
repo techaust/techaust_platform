@@ -3,13 +3,13 @@
 // server's status, balance and due date, never computed from amounts.
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { formatMoney, money, negate } from "@techaust/core/money";
+import { EXPORT_PDF_COPY, NOTE_PDF_COPY } from "@techaust/pdf/copy";
 import { type InvoiceSummary, RequestError } from "../api.ts";
 import { INV } from "../copy-invoices.ts";
 import { WITHDRAWN_ZF } from "../copy-zf.ts";
-
-/** An amount of the document's currency, as core formats it (₹23,600.00, $1,200.00). */
-export const moneyText = (minor: number, currency: string) =>
-  formatMoney(money(minor, currency === "USD" ? "USD" : "INR"));
+import { ZX_COPY } from "../copy-zx.ts";
+import { moneyText } from "./money.ts";
+import { dateText } from "./offers.ts";
 
 /** A deduction as the PDF prints it (core's `negate`, never a sum here): the discount line. */
 export const minusMoneyText = (minor: number, currency: string) =>
@@ -23,27 +23,51 @@ export function qtyText(qtyMilli: number): string {
   return `${qtyMilli < 0 ? "-" : ""}${whole}${frac === "" ? "" : `.${frac}`}`;
 }
 
-/** 07-U §3's five statuses, and a withdrawn payment request (ADM-INV-10, 07-ZF 18); a credit note owes nothing, so it has none of its own. */
-export type ClientInvoiceStatus = "due" | "overdue" | "paid" | "credited" | "void" | "withdrawn" | null;
+/**
+ * 07-U §3's five statuses, a withdrawn payment request (ADM-INV-10, 07-ZF 18) and money on the way (Q4 A, 07-ZX X13); a credit note owes nothing, so it has
+ * none of its own.
+ */
+export type ClientInvoiceStatus =
+  | "due"
+  | "overdue"
+  | "paid"
+  | "credited"
+  | "void"
+  | "withdrawn"
+  | "processing"
+  | null;
 
 /** Today in IST as `YYYY-MM-DD` (the due dates are IST days). */
 export const todayIst = (now = Date.now()): string => toIsoDate(istDate(now));
 
+/**
+ * Q4 A (owner 2026-12-12): while an online payment is being checked (`paymentPending`) or a proforma paid online waits for its tax invoice
+ * (`proformaPending`), a document with a balance reads "Processing", not Due or Overdue, so the client doesn't pay twice. The flags are the server's
+ * (`onlineOf` in worker/invoice-summary.ts); a list row without them reads as before.
+ */
 export function clientStatus(
-  d: { type: string; status: string; balanceMinor: number | null; dueDate: string | null },
+  d: {
+    type: string;
+    status: string;
+    balanceMinor: number | null;
+    dueDate: string | null;
+    online?: { paymentPending?: boolean; proformaPending?: boolean } | null;
+  },
   today: string,
 ): ClientInvoiceStatus {
   if (d.status === "withdrawn") return "withdrawn";
   if (d.status === "void") return "void";
   if (d.type === "credit_note") return null;
-  if (d.balanceMinor !== null && d.balanceMinor > 0)
+  if (d.balanceMinor !== null && d.balanceMinor > 0) {
+    if (d.online?.paymentPending === true || d.online?.proformaPending === true) return "processing";
     return d.dueDate !== null && d.dueDate < today ? "overdue" : "due";
+  }
   if (d.status === "credited") return "credited";
   return "paid";
 }
 
 export const statusLabel = (s: Exclude<ClientInvoiceStatus, null>) =>
-  s === "withdrawn" ? WITHDRAWN_ZF.status : INV.status[s];
+  s === "withdrawn" ? WITHDRAWN_ZF.status : s === "processing" ? ZX_COPY.status.processing : INV.status[s];
 
 /** ADM-INV-10: a payment request TecHaust withdrew after the client received it (the server's `status`). */
 export const isWithdrawnDoc = (d: { status: string }) => d.status === "withdrawn";
@@ -103,18 +127,36 @@ type Loc = { pathname: string; search: string; hash: string };
 type Hist = { replaceState: (data: unknown, unused: string, url?: string) => void };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** Reads `#t=` on the link's path and strips the fragment; a token of the wrong shape is no token. */
+/** Q1 A (owner 2026-12-12): this tab pressed "Open document" for its stored link (a reload then opens it directly). */
+const OPENED_KEY = "ta.invoice-link-opened";
+
+/** Runs a storage call, ignoring a storage that refuses (private mode). */
+const quietly = (f: () => void) => {
+  try {
+    f();
+  } catch {
+    // Storage refused: nothing kept.
+  }
+};
+
+/**
+ * Reads `#t=` on the link's path and strips the fragment. A new well-formed token is kept for this tab and needs the "Open document" press again (the
+ * opened flag is cleared); P-C19: a `t` of the wrong shape is no token AND forgets the tab's earlier one, so a broken new link never opens an old document.
+ * No `t` at all (a reload): the tab's kept token.
+ */
 export function takeInvoiceToken(loc: Loc, hist: Hist, store: Store | null): string | null {
   if (loc.pathname !== INVOICE_LINK_PATH) return null;
   const { hash, pathname, search } = loc;
   if (hash) hist.replaceState(null, "", pathname + search);
   const t = new URLSearchParams(hash.replace(/^#/, "")).get("t");
-  if (t && TOKEN.test(t)) {
-    try {
-      store?.setItem(KEY, t);
-    } catch {
-      // Storage refused (private mode): the token still works in memory for this page.
+  if (t !== null) {
+    quietly(() => store?.removeItem(OPENED_KEY));
+    if (!TOKEN.test(t)) {
+      quietly(() => store?.removeItem(KEY));
+      return null;
     }
+    // Storage refused (private mode): the token still works in memory for this page.
+    quietly(() => store?.setItem(KEY, t));
     return t;
   }
   try {
@@ -125,17 +167,34 @@ export function takeInvoiceToken(loc: Loc, hist: Hist, store: Store | null): str
   }
 }
 
+/** Whether this tab already pressed "Open document" for its kept link (storage-safe: a refusing storage reads as not opened). */
+export function invoiceLinkOpened(store: Store | null): boolean {
+  try {
+    return store?.getItem(OPENED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Records the press of "Open document" for this tab (storage-safe). */
+export function markInvoiceLinkOpened(store: Store | null): void {
+  quietly(() => store?.setItem(OPENED_KEY, "1"));
+}
+
 let invoiceToken: string | null = null;
+
+/** This tab's `sessionStorage`, or null where reading it throws (some privacy modes). */
+export function sessionStore(): Store | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** main.tsx calls this once, before the router is created. */
 export function captureInvoiceToken(loc: Loc = location, hist: Hist = history) {
-  let store: Store | null = null;
-  try {
-    store = window.sessionStorage;
-  } catch {
-    store = null;
-  }
-  invoiceToken = takeInvoiceToken(loc, hist, store);
+  invoiceToken = takeInvoiceToken(loc, hist, sessionStore());
 }
 
 export const capturedInvoiceToken = () => invoiceToken;
@@ -149,10 +208,41 @@ export const invoicePdfName = (numberDisplay: string | null) =>
  * while the page was open (ADM-INV-10, 07-ZF 20): the page reloads so it shows the withdrawn view (no balance, no bank details, no PDF button)
  * under that line (review L3). `otherwise` words any other failure (the load-problem text).
  */
-export function pdfFailure(e: unknown, otherwise: (e: unknown) => string): { text: string; reload: boolean } {
+export function pdfFailure(
+  e: unknown,
+  otherwise: (e: unknown) => string,
+  link: boolean,
+): { text: string; reload: boolean } {
   if (e instanceof RequestError && e.code === "pdf_pending") return { text: INV.pdfNotReady, reload: false };
   if (e instanceof RequestError && e.code === "withdrawn")
     return { text: WITHDRAWN_ZF.pdfRefused, reload: true };
-  if (e instanceof RequestError && e.status === 404) return { text: INV.linkEnded, reload: false };
+  // P-C11: on the emailed link a 404 is the link that ended; signed in, the person used no link: the PDF isn't available (07-ZX X18).
+  if (e instanceof RequestError && e.status === 404)
+    return { text: link ? INV.linkEnded : ZX_COPY.pdfMissing, reload: false };
   return { text: otherwise(e), reload: false };
+}
+
+/**
+ * portal-10 D2: the PDF's "Value in INR" block as text, word for word (`@techaust/pdf/copy`) from the sealed `inr` (builder D): the rate line with its source
+ * and day, or "the rate of invoice {number}" on a credit or debit note (its PDF prints its invoice's rate); the taxable value in INR; the IGST in INR on the
+ * IGST route only (`igstMinor` null on the LUT route, where the PDF has no such row). The day is the portal's long date, as every date on screen (the PDF
+ * keeps its short one). Formatting only: every figure is the server's, through core.
+ */
+export function inrValueText(
+  doc: Pick<InvoiceSummary, "type" | "parentNumber">,
+  inr: NonNullable<InvoiceSummary["inr"]>,
+): { heading: string; rate: string; rows: { label: string; value: string }[] } {
+  const note = (doc.type === "credit_note" || doc.type === "debit_note") && doc.parentNumber !== null;
+  const I = EXPORT_PDF_COPY.inr;
+  const rows: { label: string; value: string }[] = [
+    { label: I.taxable, value: moneyText(inr.taxableMinor, "INR") },
+  ];
+  if (inr.igstMinor !== null) rows.push({ label: I.igst, value: moneyText(inr.igstMinor, "INR") });
+  return {
+    heading: I.heading,
+    rate: note
+      ? NOTE_PDF_COPY.rate(inr.rate, doc.parentNumber as string)
+      : I.rate(inr.rate, inr.source, dateText(inr.date)),
+    rows,
+  };
 }

@@ -310,11 +310,13 @@ export function toInvoiceView(
     numberDisplay: envelope.numberDisplay,
     issueDate: shortIsoDate(header.document.issueDate),
     dueDate: header.document.dueDate === null ? "" : shortIsoDate(header.document.dueDate),
+    // a proforma isn't a tax invoice (no Rule 48 copies), so the client's copy carries no mark; its stored supplier copy prints the duplicate mark so the two
+    // can be told apart (07-ZX ZX-S8; lead decision 2026-12-12, D-C19)
     copyLabel:
-      envelope.type === "proforma"
-        ? null
-        : opts.copy === "supplier"
-          ? DUPLICATE_FOR_SUPPLIER
+      opts.copy === "supplier"
+        ? DUPLICATE_FOR_SUPPLIER
+        : envelope.type === "proforma"
+          ? null
           : ORIGINAL_FOR_RECIPIENT,
     logo: company.logo,
     supplier: {
@@ -322,6 +324,8 @@ export function toInvoiceView(
       legalName: nonEmpty(company.legalName) ? company.legalName : null,
       lines: supplierLines,
       registrationAt,
+      gstin: nonEmpty(company.gstin) ? company.gstin : null,
+      state: placeOfSupplyLabel(company.stateCode, "intra"),
       // T10: 07-ZC line 6 from the frozen block (only a tax invoice can carry one: the envelope check refuses it anywhere else)
       udyam: company.udyam ? UDYAM_COPY.line(company.udyam.number, company.udyam.category) : null,
     },

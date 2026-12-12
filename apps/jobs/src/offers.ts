@@ -42,6 +42,7 @@ import {
 import type { OfferSweepMessage, PdfCertificateMessage } from "@techaust/core/pdf-jobs";
 import { markNotSent, portalBase } from "./billing-shared.ts";
 import { logEvent } from "./log.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** The jobs Env (PORTAL_URL arrived with M4.4 phase 2). */
 type OfferEnv = Env;
@@ -60,7 +61,7 @@ const percentText = (bp: number) => {
     .replace(/0+$/, "");
   return frac ? `${Math.trunc(bp / 100)}.${frac}` : String(Math.trunc(bp / 100));
 };
-const adminBase = (env: Env) => env.ADMIN_URL.replace(/\/+$/, "");
+const adminBase = (env: Env) => withoutTrailingSlashes(env.ADMIN_URL);
 const fileName = (numberDisplay: string, version: number) =>
   `${numberDisplay.replace(/[^A-Za-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "") || "document"}-v${version}.pdf`;
 const dateText = (iso: string | null) => {

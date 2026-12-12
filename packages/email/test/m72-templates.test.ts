@@ -31,7 +31,7 @@ describe("the M7.2 templates", () => {
     const d = renderEmail("digest.weekly", sampleData("digest.weekly", who, "x"), opts);
     expect(d.nonTransactional).toBe(true);
     expect(d.text).toContain(S2);
-    expect(d.text).toContain(`${S3}: https://example.test/sample`);
+    expect(d.text).toContain(`${S3}:\nhttps://example.test/sample`);
     expect(d.subject).toBe("Your week at TecHaust: 2 Nov 2026");
     for (const t of ["staff.notification", "refund.sent", "staff.signin_unfinished"] as const) {
       const r = renderEmail(t, sampleData(t, who, "x"), opts);

@@ -18,7 +18,6 @@ export const WORDS = {
     projects: "Projects",
     profile: "Profile",
   },
-  comingSoon: "Coming soon",
   // The admin shell's skip link (M3.1).
   skip: "Skip to content",
   // copy.ts (M1.6).
@@ -46,10 +45,8 @@ export const WORDS = {
   allNeeded: "All fields are needed unless marked optional",
   // docs/07 §8: the footer line of every email, reused as the portal's footer.
   footer: "TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com",
-  // docs/07-A §7 (the website terms, "Client portal"): what accepting means and what is recorded. 07-Y item 13 (owner 2026-10-29): it says
-  // "estimate" when the document is an estimate (`kind` is `kindWord`'s "proposal" or "estimate").
-  binding: (kind: string) =>
-    `Accepting ${kind === "estimate" ? "an estimate" : "a proposal"} in the portal (typing your name and clicking Accept) forms a binding agreement on the terms of that ${kind === "estimate" ? "estimate" : "proposal"}, and we keep a record of it (name, email, time, IP address, browser and a fingerprint of the document).`,
+  // 07-ZX X21 (owner 2026-12-12): the accept step's "Accepting a {kind} in the portal … binding agreement" line is gone; NOTICES.accept says what is
+  // recorded, once.
   kind: { proposal: "Proposal", estimate: "Estimate" } satisfies Record<OfferKind, string>,
   // The brief (Screens 3): the six states a client sees ("Declined" is the client's word, docs/13 2026-10-25).
   status: {
@@ -69,7 +66,7 @@ export const WORDS = {
   },
 } as const;
 
-/** 07-N, word for word (PENDING the owner's approval). `{…}` parts are filled here. */
+/** 07-N, word for word (approved). `{…}` parts are filled here. */
 export const N = {
   // §1 Portal home and lists.
   account: "Your account",
@@ -84,11 +81,6 @@ export const N = {
   decidedEmpty: "Proposals and estimates you accept or decline are kept here.",
   backToList: "All proposals and estimates",
   alsoTitle: "Also in your portal",
-  soon: {
-    invoices: "Your invoices and payments will appear here.",
-    projects: "Your projects and their milestones will appear here.",
-    profile: "Your contact details will appear here.",
-  },
 
   // §2 The proposal page.
   inScope: "In scope",
@@ -184,17 +176,4 @@ export const NOTICES = {
   signIn: "We record the time, your IP address and browser when you sign in, as a security record.",
   signInSee: "See our",
   privacyNotice: "Privacy notice",
-} as const;
-
-/**
- * 07-X (M5 owner fixes, docs/07-content-appendix/X-m5-owner-fixes.md): lines APPROVED by the owner on 2026-10-29 (switched on in FX-5), shown with the "[Placeholder] " mark before the
- * designer's recommended words until the page is approved (then `APPROVED_07X` turns true and the marks go).
- */
-export const APPROVED_07X = true;
-const X = (line: string): string => (APPROVED_07X ? line : `[Placeholder] ${line}`);
-export const OFFER_LINK = {
-  /** §5.1 (sweep finding 7): an offer's email link that has ended, in the pattern of 07-U §3's invoice line. */
-  ended: X(
-    "This link no longer works. Sign in to your client portal to see your proposals and estimates, or ask us for a new link at contact@techaust.com.",
-  ),
 } as const;

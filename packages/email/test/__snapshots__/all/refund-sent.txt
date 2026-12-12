@@ -2,6 +2,9 @@ Hi Sample, we've refunded ₹11,800.00 for TH/INV/2627/0001 on 4 Nov 2026. Banks
 
 Credit note TH/CN/2627/0001 records this refund.
 
-View invoice: https://example.test/sample
+View invoice:
+https://example.test/sample
 
+-- 
+You're receiving this because you're a contact of Sample Company in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

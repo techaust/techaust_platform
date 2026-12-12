@@ -92,7 +92,8 @@ describe("lead emails in the brand layout (docs/06 §6)", () => {
 
   it("keeps the visitor's line breaks in the alert and escapes everything", () => {
     const html = leadAlert({ ...alert, message: "<script>x</script>\nline two" }, OPTS).html;
-    expect(html).toContain("&lt;script&gt;x&lt;/script&gt;<br>line two");
+    // a "/" may break the line after it (<wbr>, portal-10 D-V3)
+    expect(html).toContain("&lt;script&gt;x&lt;/<wbr>script&gt;<br>line two");
     expect(html).not.toContain("<script>");
   });
 });

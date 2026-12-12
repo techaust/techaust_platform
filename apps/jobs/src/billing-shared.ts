@@ -1,5 +1,6 @@
 // Small reads and helpers the invoice send, the offer send and the reminders share (M5.4; review L6): one copy of the settings row they read, the lenient reader of its stored value,
 // the portal's base URL, and the not-sent mark of a send (test-hardening review L5).
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** The `payment_terms` settings row the reminder window comes from. */
 export const TERMS_READ = "SELECT value FROM settings WHERE key = 'payment_terms'";
@@ -16,7 +17,7 @@ export const storedValue = (rows: unknown): unknown => {
 
 /** The portal's origin without a trailing slash (links are built on it). */
 export const portalBase = (env: { PORTAL_URL?: string }): string =>
-  (env.PORTAL_URL ?? "").replace(/\/+$/, "");
+  withoutTrailingSlashes(env.PORTAL_URL ?? "");
 
 // A send whose email already has its log row (the email consumer took it: sent, delivered or failed) keeps that state: a redelivery refused after "Revoke links"
 // must not relabel an email that went as "Cancelled" (test-hardening, lead decision 2026-11-01). `email_log_entity` index.

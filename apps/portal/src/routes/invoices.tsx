@@ -16,16 +16,27 @@ import {
   RequestError,
 } from "../api.ts";
 import { LogIn } from "../components/icons.tsx";
-import { LoadProblemScreen, problemText } from "../components/load-problem.tsx";
+import { LoadProblemScreen } from "../components/load-problem.tsx";
+import { More } from "../components/more.tsx";
 import { PaidNoticeButton } from "../components/pay/paid-notice.tsx";
 import { PayWays } from "../components/pay/pay-now.tsx";
 import { type PayPhase, PayStatus } from "../components/pay/pay-status.tsx";
 import { PageTitle, TokenShell } from "../components/shell/portal-shell.tsx";
+import { Card, WithMailLink } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
-import { capturedInvoiceToken, invoicePdfName, pdfFailure } from "../lib/invoices.ts";
+import { ZX_COPY } from "../copy-zx.ts";
+import {
+  capturedInvoiceToken,
+  invoiceLinkOpened,
+  invoicePdfName,
+  markInvoiceLinkOpened,
+  pdfFailure,
+  sessionStore,
+} from "../lib/invoices.ts";
 import { saveDownload } from "../lib/offers.ts";
+import { usePaged } from "../lib/paged.ts";
 import {
   forgetPay,
   PAYPAL_POLL_FOR_MS,
@@ -45,7 +56,9 @@ import {
   takePayReturn,
   waitingGatewayOf,
 } from "../lib/pay.ts";
-import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
+import { problemText } from "../lib/problem.ts";
+import { useRequestSeq } from "../lib/request-seq.ts";
+import { NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { InvoicePage, InvoicesScreen } from "../screens/invoices.tsx";
 import { useMe } from "../session.tsx";
 
@@ -91,7 +104,8 @@ function DocumentScreen(props: {
   // M6.5: the receipt being downloaded, and a receipt's own message
   const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
   const [receiptProblem, setReceiptProblem] = useState<{ id: string; text: string } | null>(null);
-  const alive = useRef(true);
+  // P-C1: one counter for every read of this page (load, refresh, poll ticks): only the newest read's answer sets state; leaving the page ends them all.
+  const seq = useRequestSeq();
   const returnKind = props.returned?.kind ?? null;
   // M6.4 (run file G2): back from PayPal, the page's reads name our checkout (`GET /invoices/:id?c=…`) while PayPal's answer is still `processing`, so the
   // server captures THAT one and answers its state (`online.payPalReturn`); any other answer ends it, and later reads are plain.
@@ -112,43 +126,48 @@ function DocumentScreen(props: {
 
   /** One read of the document: while PayPal's answer is open, the read that names the checkout, and its state becomes the page's (07-ZN lines 4 to 11). */
   // Review 2 finding 7: an ask the pay quota refuses (429) reads the document plainly instead and leaves the page on line 4; the next ask names it again.
-  const read = useCallback(async (): Promise<{ document: InvoiceSummary }> => {
-    const ask = source.payPalReturn;
-    if (!(askPayPal.current && payPalCheckout && ask)) return source.load();
-    const got = await readPayPalReturn(() => ask(payPalCheckout), source.load);
-    if (!got.asked) return got.answer;
-    const r = got.answer;
-    const phase = payPalPhaseOf(payPalReturnOf(r.document.online?.payPalReturn), r.document);
-    if (alive.current) {
-      if (phase?.phase !== "checking") askPayPal.current = false;
-      if (phase?.phase === "received") forgetPay();
-      setPayState(phase);
-    }
-    return r;
-  }, [source, payPalCheckout]);
+  const read = useCallback(
+    async (n: number): Promise<{ document: InvoiceSummary }> => {
+      const ask = source.payPalReturn;
+      if (!(askPayPal.current && payPalCheckout && ask)) return source.load();
+      const got = await readPayPalReturn(() => ask(payPalCheckout), source.load);
+      if (!got.asked) return got.answer;
+      const r = got.answer;
+      const phase = payPalPhaseOf(payPalReturnOf(r.document.online?.payPalReturn), r.document);
+      if (seq.isCurrent(n)) {
+        if (phase?.phase !== "checking") askPayPal.current = false;
+        if (phase?.phase === "received") forgetPay();
+        setPayState(phase);
+      }
+      return r;
+    },
+    [source, payPalCheckout, seq],
+  );
 
   const load = useCallback(async () => {
+    const n = seq.next();
     setState({ phase: "loading" });
     try {
-      const r = await read();
-      if (alive.current) setState({ phase: "ready", doc: r.document });
+      const r = await read(n);
+      if (seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
     } catch (e) {
-      if (!alive.current) return;
+      if (!seq.isCurrent(n)) return;
       if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
       else setState({ phase: "failed", error: e });
     }
-  }, [read]);
+  }, [read, seq]);
 
   // The document again without the loading screen (review L3): the page swaps its view in place and keeps the download's message; a failed
   // reload keeps the page as it was, and the message says why.
   const refresh = useCallback(async () => {
+    const n = seq.next();
     try {
       const r = await source.load();
-      if (alive.current) setState({ phase: "ready", doc: r.document });
+      if (seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
     } catch {
       /* the page stays; its message stands */
     }
-  }, [source]);
+  }, [source, seq]);
 
   const docId = state.phase === "ready" ? state.doc.id : null;
   const press = useMemo(
@@ -180,8 +199,9 @@ function DocumentScreen(props: {
       try {
         const ask = late && !refreshed && source.refresh ? source.refresh : source.load;
         if (ask === source.refresh) refreshed = true;
+        const n = seq.next();
         const r = await ask();
-        if (!stopped && alive.current) setState({ phase: "ready", doc: r.document });
+        if (!stopped && seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
       } catch {
         /* the page stays; the next ask may answer */
       }
@@ -195,7 +215,7 @@ function DocumentScreen(props: {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [payPalMode, checking, source]);
+  }, [payPalMode, checking, source, seq]);
   // M6.4 (early check 2, "Designer must know" 2): while PayPal's answer is `processing`, ask again every 30 s (each ask may capture, and shares the `p:pay:`
   // quota), for 5 minutes at most; then stop, still on 07-ZN line 4 (the invoice shows the payment once it's confirmed). A failed ask keeps the page as it is.
   const ready = state.phase === "ready";
@@ -207,8 +227,9 @@ function DocumentScreen(props: {
     const tick = async () => {
       if (stopped || !askPayPal.current) return;
       try {
-        const r = await read();
-        if (!stopped && alive.current) setState({ phase: "ready", doc: r.document });
+        const n = seq.next();
+        const r = await read(n);
+        if (!stopped && seq.isCurrent(n)) setState({ phase: "ready", doc: r.document });
       } catch {
         /* the page stays on line 4; the next ask may answer */
       }
@@ -221,24 +242,20 @@ function DocumentScreen(props: {
       if (timer) clearTimeout(timer);
     };
     // Armed once the first answer is in (`checking` and the page ready); each answer swaps the document in place, which doesn't restart it.
-  }, [payPalMode, checking, ready, read]);
+  }, [payPalMode, checking, ready, read, seq]);
 
   useEffect(() => {
-    alive.current = true;
     void props.loadKey;
     // Re-check N2: another document (a note's parent link) starts without the previous one's download message; `refresh()` keeps it (L3).
     setPdfProblem(null);
     load();
-    return () => {
-      alive.current = false;
-    };
   }, [load, props.loadKey]);
 
   if (state.phase === "loading") return <ScreenSkeleton label={COPY.loading} />;
   if (state.phase === "missing") return props.link ? <LinkEnded /> : <NotFoundScreen homeHref="/" />;
   // The number is unknown until the invoice loads, so the failed page keeps the section's title (final sweep P1).
   if (state.phase === "failed")
-    return <LoadProblemScreen title={INV.title} error={state.error} onRetry={load} />;
+    return <LoadProblemScreen title={INV.title} error={state.error} onRetry={load} link={props.link} />;
   const doc = state.doc;
   // M6.3: the gateway of the document's currency (an older API sends none: rupees through Razorpay). M6.4: a USD document has two ways, in the server's order.
   const provider: PayGateway = doc.provider ?? (doc.currency === "USD" ? "stripe" : "razorpay");
@@ -266,6 +283,7 @@ function DocumentScreen(props: {
             ways={ways}
             quiet={payPalRetryOf(payState) !== null}
             documentId={doc.id}
+            numberDisplay={doc.numberDisplay}
             proforma={doc.type === "proforma"}
             balanceMinor={doc.balanceMinor as number}
             minimumMinor={doc.online?.minimumMinor ?? null}
@@ -273,6 +291,7 @@ function DocumentScreen(props: {
             wholeRupees={doc.wholeRupees === true}
             lastPaidAt={doc.online?.lastPaid?.at ?? null}
             pay={source.pay}
+            link={props.link}
             onProcessing={refresh}
           />
         ) : null
@@ -326,7 +345,7 @@ function DocumentScreen(props: {
               try {
                 saveDownload(await get(receiptId), `${numberDisplay.replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`);
               } catch (e) {
-                setReceiptProblem({ id: receiptId, text: pdfFailure(e, problemText).text });
+                setReceiptProblem({ id: receiptId, text: pdfFailure(e, problemText, false).text });
               } finally {
                 setReceiptBusy(null);
               }
@@ -341,7 +360,7 @@ function DocumentScreen(props: {
           saveDownload(await source.pdf(), invoicePdfName(doc.numberDisplay));
         } catch (e) {
           // ADM-INV-10: withdrawn while the page was open: 07-ZF 20, then the withdrawn view (review L3)
-          const failed = pdfFailure(e, problemText);
+          const failed = pdfFailure(e, (x) => problemText(x, { link: props.link }), props.link);
           setPdfProblem(failed.text);
           reload = failed.reload;
         } finally {
@@ -358,11 +377,13 @@ function LinkEnded() {
   return (
     <div className="screen screen--narrow">
       <header className="screen__head">
-        <PageTitle text={INV.title} className="screen__title">
-          {INV.title}
+        <PageTitle text={ZX_COPY.linkEndedTitle} className="screen__title">
+          {ZX_COPY.linkEndedTitle}
         </PageTitle>
       </header>
-      <p>{INV.linkEnded}</p>
+      <p>
+        <WithMailLink text={ZX_COPY.linkEndedBody} />
+      </p>
       <Link to="/" className="btn btn--secondary">
         <LogIn size={20} />
         {INV.signIn}
@@ -371,9 +392,14 @@ function LinkEnded() {
   );
 }
 
-/** `/i#t=…`: one document from its email, no session needed. */
+/**
+ * `/i#t=…`: one document from its email, no session needed. Q1 A (owner 2026-12-12; 08-C RA-10): nothing is asked of the server until "Open document" is
+ * pressed (07-ZX X23, X24), so a mail scanner that opens links records no view and no `doc_token.use`. The press is remembered for this tab, so a reload
+ * opens the document directly; a new link from the email asks again.
+ */
 export function InvoiceLinkRoute() {
   const token = capturedInvoiceToken();
+  const [opened, setOpened] = useState(() => token !== null && invoiceLinkOpened(sessionStore()));
   const source = useMemo<Source | null>(
     () =>
       token
@@ -387,6 +413,21 @@ export function InvoiceLinkRoute() {
         : null,
     [token],
   );
+  if (source && !opened)
+    return (
+      <Card title={INV.title} lede={ZX_COPY.openLede} focusTitle>
+        <button
+          type="button"
+          className="btn btn--primary btn--block"
+          onClick={() => {
+            markInvoiceLinkOpened(sessionStore());
+            setOpened(true);
+          }}
+        >
+          {ZX_COPY.openDocument}
+        </button>
+      </Card>
+    );
   return (
     <TokenShell>
       {source ? (
@@ -413,10 +454,17 @@ export function InvoiceLinkRoute() {
   );
 }
 
-/** `/invoices/:id`: the same page for a signed-in contact. */
+/**
+ * `/invoices/:id`: the same page for a signed-in contact. P-C1: one keyed child per document, so moving to another invoice (a note's "Against invoice" link)
+ * starts clean: its own pay return, payment state, notice and PayPal ask, never the last document's.
+ */
 export function InvoiceRoute() {
-  const me = useMe();
   const { id = "" } = useParams();
+  return <InvoiceDocument key={id} id={id} />;
+}
+
+function InvoiceDocument({ id }: { id: string }) {
+  const me = useMe();
   const source = useMemo<Source>(
     () => ({
       load: () => invoicesApi.get(id),
@@ -436,37 +484,19 @@ export function InvoiceRoute() {
   return <DocumentScreen source={source} loadKey={id} link={false} returned={returned} />;
 }
 
-/** The organisation's invoices, page by page (50 a page). */
+const readInvoices = async (after?: string) => {
+  const r = await invoicesApi.list(after);
+  return { rows: r.invoices, next: r.next };
+};
+
+/** The organisation's invoices, page by page (50 a page): the shared paging hook (P-C21), read only for a contact who can see finance. */
 export function useInvoices(enabled: boolean) {
-  const [items, setItems] = useState<InvoiceItem[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const page = useCallback(async (after?: string) => {
-    setBusy(true);
-    try {
-      const r = await invoicesApi.list(after);
-      setItems((was) => (after && was ? [...was, ...r.invoices] : r.invoices));
-      setNext(r.next);
-      setError(null);
-    } catch (e) {
-      if (!(e instanceof RequestError && e.status === 401)) setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const list = usePaged<InvoiceItem>(readInvoices);
+  const { page } = list;
   useEffect(() => {
     if (enabled) page();
   }, [page, enabled]);
-  return {
-    items,
-    next,
-    error,
-    busy,
-    problem: error ? problemText(error) : null,
-    more: () => next && page(next),
-    retry: () => page(),
-  };
+  return { ...list, items: list.rows };
 }
 
 /** `/invoices`. */
@@ -480,7 +510,8 @@ export function InvoicesRoute() {
   return (
     <InvoicesScreen
       items={list.items}
-      more={list.next ? <MoreButton onMore={() => list.more()} busy={list.busy} /> : null}
+      // P-C3: a failed later page now says so under the button
+      more={<More next={list.next} busy={list.busy} problem={list.moreProblem} onMore={list.more} />}
     />
   );
 }

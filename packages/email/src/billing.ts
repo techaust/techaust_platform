@@ -12,26 +12,10 @@
 //
 // Presentation only, never new words: the document's number and the amounts are bold in HTML (kept on one line); every variable is escaped.
 import { escapeHtml, headerValue } from "./headers.ts";
+import { B, capital, hi, line, type Piece } from "./pieces.ts";
 import { type LayoutOptions, type Para, para, type Rendered, securityEmail } from "./templates.ts";
 
-/** One piece of a sentence: plain text, or a value set in bold (a number or an amount) in HTML. */
-type Piece = string | { b: string };
-const B = (v: string): Piece => ({ b: v });
-
 const esc = escapeHtml;
-
-/** A 07-U sentence from its pieces: the values bold in HTML; the text twin says the same words. */
-function line(pieces: Piece[]): Para {
-  const text = pieces.map((p) => (typeof p === "string" ? p : p.b)).join("");
-  const html = pieces
-    .map((p) =>
-      typeof p === "string"
-        ? esc(p)
-        : `<strong style="font-weight:600;white-space:nowrap;">${esc(p.b)}</strong>`,
-    )
-    .join("");
-  return { text, html };
-}
 
 // ---- 1. Document emails (client-facing, from billing@) ------------------------------------------------------------------------------------------
 
@@ -50,6 +34,12 @@ export type DocumentEmailData = {
   reason: string;
   /** A credit note: the parent invoice's balance after the note (empty otherwise). */
   parent_balance: string;
+  /** "1" when the document is settled and money or TDS covers it (`@techaust/core/invoice-email`): the email says paid (07-ZX X29), never "due". */
+  paid: string;
+  /** "1" when nothing is owed on it (balance 0 or less, not a credit note): the email never asks for money (X45 when not `paid`). */
+  settled: string;
+  /** "1" when the sealed issuer block carries bank details the payer can use (SWIFT on USD, INR on INR): X30 picks its sentence by it. */
+  bank: string;
 };
 
 /** What a document is called in a sentence, and its button (07-U §1). */
@@ -68,8 +58,24 @@ export function closingSentence(kind: DocumentKind, attached: boolean): string {
     : "You can view and download it with the button below or in your client portal.";
 }
 
-/** "Hi {first name}, " (a missing first name reads "Hi, ", as the M5.1 emails do). */
-const hi = (first: string) => (first.trim() ? `Hi ${first.trim()}, ` : "Hi, ");
+/** 07-ZX X32 (approved 2026-12-12): the link-only sentence of the plain text, which has a link where the HTML has a button. */
+export const LINK_ONLY_TEXT = "You can view and download it with the link below or in your client portal.";
+
+/** The closing sentence as a paragraph: the link-only one says "link" in the plain text and "button" in the HTML (X32). */
+function closingPara(kind: DocumentKind, attached: boolean): Para {
+  const html = esc(closingSentence(kind, attached));
+  return attached ? { text: closingSentence(kind, true), html } : { text: LINK_ONLY_TEXT, html };
+}
+
+/** A formatted amount that is zero ("₹0.00", "$0.00"): read from the string as the jobs Worker formatted it, never worked out. */
+const isZeroAmount = (v: string): boolean => /^[^\d]*0+(?:\.0+)?$/.test(v.trim());
+
+/** 07-ZX X28: an invoice part of which is already paid (a resend): the balance is set and is neither the total nor zero. */
+export const isPartPaid = (d: Pick<DocumentEmailData, "total" | "balance">): boolean => {
+  const balance = d.balance.trim();
+  return balance !== "" && balance !== d.total.trim() && !isZeroAmount(balance);
+};
+
 const isAttached = (v: string) => v === "1";
 
 /** "Reason: {reason}." (07-U §1): a typed reason may end with its own full stop, so none is doubled. Empty when there is no reason. */
@@ -85,21 +91,69 @@ function noteFollowUp(reason: string, then: Piece[]): Piece[][] {
   return [...(r ? [[r]] : []), ...(then.length ? [then] : [])];
 }
 
+/** 07-ZX X30 (approved 2026-12-12): how to pay, by whether the sealed document carries bank details. */
+const howToPay = (d: Pick<DocumentEmailData, "bank">, word: string): string =>
+  d.bank === "1"
+    ? `You can pay by bank transfer; the bank details are on the ${word}. Your client portal shows any other ways to pay.`
+    : "Your client portal shows the ways to pay.";
+const isOne = (v: string) => v === "1";
+
 /** The subject and opening sentences of each document email (07-U §1; 07-T §2's subjects for the notes). */
 function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: string; body: Piece[][] } {
   const h = hi(d.first_name);
   switch (kind) {
     case "invoice":
-      return {
-        subject: `Invoice ${d.number} from TecHaust Technologies: ${d.total} due ${d.due_date}`,
-        body: [
-          [
-            `${h}please find invoice `,
-            B(d.number),
-            " for ",
-            B(d.total),
-            `, issued on ${d.issue_date} and due on ${d.due_date}. You can pay by bank transfer; the bank details are on the invoice.`,
+      // 07-ZX X29 (paid) and X45 (settled by credit notes, nothing paid): nothing is owed, so no "due" and no way to pay.
+      if (isOne(d.paid))
+        return {
+          subject: `Invoice ${d.number} from TecHaust Technologies (paid)`,
+          body: [
+            [
+              `${h}here is invoice `,
+              B(d.number),
+              " for ",
+              B(d.total),
+              `, issued on ${d.issue_date} for the payment we received. Nothing is due on it.`,
+            ],
           ],
+        };
+      if (isOne(d.settled))
+        return {
+          subject: `Invoice ${d.number} from TecHaust Technologies (nothing due)`,
+          body: [
+            [
+              `${h}here is invoice `,
+              B(d.number),
+              " for ",
+              B(d.total),
+              `, issued on ${d.issue_date}. Our credit notes cover it in full, so nothing is due on it.`,
+            ],
+          ],
+        };
+      return {
+        // 07-ZX X54 (approved 2026-12-12): a part-paid resend names what is still due in its subject (and heading), never the total
+        subject: isPartPaid(d)
+          ? `Invoice ${d.number} from TecHaust Technologies: ${d.balance.trim()} still due by ${d.due_date}`
+          : `Invoice ${d.number} from TecHaust Technologies: ${d.total} due ${d.due_date}`,
+        body: [
+          // 07-ZX X27 ("here is"), X28 (part paid: the balance still due), X30 (how to pay, by the sealed bank details)
+          isPartPaid(d)
+            ? [
+                `${h}here is invoice `,
+                B(d.number),
+                " for ",
+                B(d.total),
+                `, issued on ${d.issue_date}. `,
+                B(d.balance.trim()),
+                ` is still due, by ${d.due_date}. ${howToPay(d, "invoice")}`,
+              ]
+            : [
+                `${h}here is invoice `,
+                B(d.number),
+                " for ",
+                B(d.total),
+                `, issued on ${d.issue_date} and due on ${d.due_date}. ${howToPay(d, "invoice")}`,
+              ],
         ],
       };
     case "proforma":
@@ -107,11 +161,12 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
         subject: `Payment request ${d.number}: ${d.total}`,
         body: [
           [
-            `${h}please find payment request `,
+            `${h}here is payment request `,
             B(d.number),
             " for ",
             B(d.total),
-            `, valid until ${d.due_date}. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will be issued when payment is received.`,
+            // 07-ZX X27 ("here is"), X30 (how to pay; never when nothing is owed) and X31 (the tax invoice also follows delivery, 08-C RA-28)
+            `, valid until ${d.due_date}. ${isOne(d.settled) ? "" : `${howToPay(d, "payment request")} `}A tax invoice will follow once payment is received or the work is delivered.`,
           ],
         ],
       };
@@ -150,7 +205,13 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
             B(d.parent_number),
             ", because the invoice amount needed correcting upwards.",
           ],
-          ...noteFollowUp(d.reason, ["Please pay ", B(d.total), ` by ${d.due_date}.`]),
+          // a settled debit note asks for nothing; 07-ZX X55 (approved 2026-12-12): a part-paid one asks for its balance, an unpaid one for the total
+          ...noteFollowUp(
+            d.reason,
+            isOne(d.settled)
+              ? []
+              : ["Please pay ", B(isPartPaid(d) ? d.balance.trim() : d.total), ` by ${d.due_date}.`],
+          ),
         ],
       };
   }
@@ -164,7 +225,7 @@ export function documentSent(kind: DocumentKind, d: DocumentEmailData, opts: Lay
   const { subject, body } = documentBody(kind, d);
   // Every subject here is approved already (07 §8 for the invoice and the payment request; 07 §8 and 07-T §2 for the notes): no mark.
   return securityEmail(headerValue(subject), opts, {
-    before: [...body.map((pieces) => line(pieces)), line([closingSentence(kind, isAttached(d.attached))])],
+    before: [...body.map((pieces) => line(pieces)), closingPara(kind, isAttached(d.attached))],
     action: { label: DOCUMENT_WORDS[kind].button, url: d.url },
   });
 }
@@ -196,8 +257,6 @@ export function reminderStage(when: string, offsetDays: number): ReminderStage {
 
 /** "3 days" (and "1 day"): the number of days, as the table writes it. */
 const days = (n: string) => (n === "1" ? "1 day" : `${n} days`);
-/** "Invoice" at the start of a subject. */
-const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
 /** 07-U §2: the subject and the body of a reminder, by stage and document (the payment-request and debit-note variants). */
 function reminderBody(d: ReminderEmailData): { subject: string; body: Piece[][] } {
@@ -272,7 +331,7 @@ export function reminderSent(d: ReminderEmailData, opts: LayoutOptions): Rendere
   // An invoice's five subjects are 07 §8's (approved); the payment-request and debit-note variants are 07-U's only, so they carry the mark.
   return securityEmail(headerValue(subject), opts, {
     // 07-U §2: the body ends with the link-only closing sentence ("…with the button below…"); then the button; then 07 §8's "already paid" line.
-    before: [...body.map((pieces) => line(pieces)), line([closingSentence(kind, false)])],
+    before: [...body.map((pieces) => line(pieces)), closingPara(kind, false)],
     action: { label: DOCUMENT_WORDS[kind].button, url: d.url },
     // 07 §8 (approved): no mark.
     after: [line(["If you've already paid, thank you, and please ignore this."])],

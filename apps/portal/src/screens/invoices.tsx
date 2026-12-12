@@ -1,13 +1,16 @@
 // The client's invoices (M5.4; POR-06, Q49, LD62): the list, one document's page (the same for the emailed link and the signed-in contact), and the
 // home tile. Every figure is the server's, from the document's frozen row (amounts formatted through core); the full document is the PDF. Nothing here
-// pays or marks anything paid (M6, M7.1). Words: copy-invoices.ts (07-U §3, marked until approved; the PDF's own words for the lines and totals).
+// pays or marks anything paid (M6, M7.1). Words: copy-invoices.ts (07-U §3, approved; the PDF's own words for the lines, totals and export facts), 07-ZX X13 and X22.
 import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
+import { EXPORT_PDF_COPY, unitWord } from "@techaust/pdf/copy";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { InvoiceItem, InvoiceSummary } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
+import { DocNumber } from "../components/doc-number.tsx";
 import { RTable } from "../components/document/rtable.tsx";
 import {
-  Alert,
+  AlertTriangle,
   Archive,
   ArrowRight,
   CheckCircle,
@@ -16,6 +19,7 @@ import {
   Landmark,
   Receipt,
   RotateCcw,
+  ShieldQuestion,
   XCircle,
 } from "../components/icons.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
@@ -23,12 +27,13 @@ import { Notice } from "../components/ui.tsx";
 import { INV } from "../copy-invoices.ts";
 import { WITHDRAWN_ZF } from "../copy-zf.ts";
 import { ZP } from "../copy-zp.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import {
   type ClientInvoiceStatus,
   clientStatus,
+  inrValueText,
   isWithdrawnDoc,
   minusMoneyText,
-  moneyText,
   noteReasonLines,
   qtyText,
   statusLabel,
@@ -36,17 +41,22 @@ import {
   totalsRows,
   typeLabel,
 } from "../lib/invoices.ts";
+import { moneyText } from "../lib/money.ts";
 import { dateText } from "../lib/offers.ts";
 import { paidRowOf, showsBankTransfer } from "../lib/pay.ts";
 
 const LOOK = {
   due: { tone: "info", Icon: Clock },
-  overdue: { tone: "warning", Icon: Alert },
+  // docs/06 §5.5 (P-V5, P-C5): Overdue is Danger with the alert triangle.
+  overdue: { tone: "danger", Icon: AlertTriangle },
   paid: { tone: "success", Icon: CheckCircle },
   credited: { tone: "muted", Icon: CheckCircle },
   void: { tone: "muted", Icon: XCircle },
   // ADM-INV-10: taken back, kept on record; muted as Void, told from it by its icon and its word.
   withdrawn: { tone: "muted", Icon: Archive },
+  // Q4 A (07-ZX X13): money on the way, still being checked: docs/06 §5.5's "Pending verification" (Warning, shield-question), told apart from Due
+  // (info, a clock) and from Overdue (danger), so nothing reads as "pay this now".
+  processing: { tone: "warning", Icon: ShieldQuestion },
 } as const;
 
 /** 07-U §3's status, icon and words (never colour alone); a credit note has none. */
@@ -64,7 +74,10 @@ export function InvoiceStatusPill({ status }: { status: ClientInvoiceStatus }) {
 export const invoiceHref = (id: string) => `/invoices/${encodeURIComponent(id)}`;
 
 /** The button that was pressed has gone: focus moves to the line that says why, so it is read out and the keyboard has a place to start. */
-const focusOnShow = (el: HTMLElement | null) => el?.focus();
+const focusOnShow = (el: HTMLElement | null) => {
+  // the next frame: a dialog that closes in the same change still holds the page inert (P-C16)
+  if (el) requestAnimationFrame(() => el.focus());
+};
 
 /** The organisation's invoices, payment requests and notes, newest first (a table from md up, a card per document on phones). */
 export function InvoicesScreen(props: { items: InvoiceItem[]; more?: ReactNode; now?: number }) {
@@ -146,12 +159,6 @@ export function InvoicesScreen(props: { items: InvoiceItem[]; more?: ReactNode; 
     </div>
   );
 }
-
-/** Where a document comes from and how its PDF is fetched: the session's routes or the link's token. */
-export type InvoiceSource = {
-  load: () => Promise<{ document: InvoiceSummary }>;
-  pdf: () => Promise<void>;
-};
 
 /** One bank account, as the document prints it (07-R §6 and 07-S §1 labels). */
 function BankBlock({ bank }: { bank: NonNullable<InvoiceSummary["bank"]> }) {
@@ -249,8 +256,9 @@ export function InvoicePage(props: {
           <Receipt size={20} />
           {typeLabel(d.type)}
         </p>
+        {/* P-V2: at 320 px the number breaks only after a "/" */}
         <PageTitle text={number} className="screen__title inv-doc__number">
-          {number}
+          <DocNumber text={number} />
         </PageTitle>
         {(status !== null || d.parentNumber) && (
           <div className="inv-doc__meta">
@@ -280,6 +288,9 @@ export function InvoicePage(props: {
           <div>{WITHDRAWN_ZF.banner(d.withdrawnOn ? dateText(d.withdrawnOn) : "")}</div>
         </div>
       )}
+      {/* Q3 A (owner 2026-12-12): an export invoice says what its PDF says under the title, word for word: the sealed endorsement, its LUT line and
+          the country of destination (labels from @techaust/pdf/copy; display only, the PDF stays the tax invoice) */}
+      {d.exportFacts && <ExportBand facts={d.exportFacts} />}
       {props.notices}
       {props.payStatus}
       {/* 07-ZA item 15's "A tax invoice will be issued when payment is received." would contradict 07-ZF 19 on a withdrawn request: not shown there. */}
@@ -296,38 +307,48 @@ export function InvoicePage(props: {
             </span>
           )}
         </p>
-        <dl className="inv-slip__figures">
-          <div>
-            <dt>{INV.total}</dt>
-            <dd>{d.total}</dd>
-          </div>
-          {/* 07-ZA item 11: a payment shows between the total and the balance (final sweep P2). */}
-          {!credit && d.paidMinor > 0 && (
+        <div className="inv-slip__money">
+          <dl className="inv-slip__figures">
             <div>
-              <dt>{INV.paid}</dt>
-              <dd>{moneyText(d.paidMinor, d.currency)}</dd>
+              <dt>{INV.total}</dt>
+              <dd>{d.total}</dd>
             </div>
+            {/* 07-ZA item 11: a payment shows between the total and the balance (final sweep P2). */}
+            {!credit && d.paidMinor > 0 && (
+              <div>
+                <dt>{INV.paid}</dt>
+                <dd>{moneyText(d.paidMinor, d.currency)}</dd>
+              </div>
+            )}
+            {/* M6.1 (T8; 07-ZH line 18, approved): the TDS the client deducted, in the server's words and amount (core-formatted), after Paid. */}
+            {!credit && d.tdsRow && (
+              <div>
+                <dt>{d.tdsRow.label}</dt>
+                <dd>{d.tdsRow.amount}</dd>
+              </div>
+            )}
+            {!credit && d.creditedMinor > 0 && (
+              <div className="inv-slip__credited">
+                <dt>{INV.credited(creditNumbers)}</dt>
+                <dd>{moneyText(d.creditedMinor, d.currency)}</dd>
+              </div>
+            )}
+            {/* Q4 A (07-ZX X13): while money on the way is checked, the balance steps down to one quiet line under the figures */}
+            {!credit && !withdrawn && d.balance !== null && status !== "processing" && (
+              // P-V18: nothing left to pay is not the page's headline: a settled balance takes the other figures' size
+              <div className={d.balanceMinor === 0 ? undefined : "inv-slip__balance"}>
+                <dt>{INV.balanceDue}</dt>
+                <dd>{d.balance}</dd>
+              </div>
+            )}
+          </dl>
+          {status === "processing" && d.balance !== null && (
+            <p className="inv-slip__after">
+              <ShieldQuestion size={16} />
+              <span>{ZX_COPY.balanceAfterConfirm(d.balance)}</span>
+            </p>
           )}
-          {/* M6.1 (T8; 07-ZH line 18, approved): the TDS the client deducted, in the server's words and amount (core-formatted), after Paid. */}
-          {!credit && d.tdsRow && (
-            <div>
-              <dt>{d.tdsRow.label}</dt>
-              <dd>{d.tdsRow.amount}</dd>
-            </div>
-          )}
-          {!credit && d.creditedMinor > 0 && (
-            <div className="inv-slip__credited">
-              <dt>{INV.credited(creditNumbers)}</dt>
-              <dd>{moneyText(d.creditedMinor, d.currency)}</dd>
-            </div>
-          )}
-          {!credit && !withdrawn && d.balance !== null && (
-            <div className="inv-slip__balance">
-              <dt>{INV.balanceDue}</dt>
-              <dd>{d.balance}</dd>
-            </div>
-          )}
-        </dl>
+        </div>
         {/* Withdrawn while the page was open (review L3): the reloaded page keeps the download's answer, 07-ZF 20, where the button was. */}
         {withdrawn && props.pdfProblem && (
           <p className="inv-slip__note" role="status" tabIndex={-1} ref={focusOnShow}>
@@ -347,16 +368,15 @@ export function InvoicePage(props: {
                 {ZP.bankTransfer}
               </button>
             )}
-            <button
+            <BusyButton
               type="button"
               className={props.pay || bankShown ? "btn btn--secondary" : "btn btn--primary"}
               onClick={props.onPdf}
-              disabled={props.downloading}
-              aria-busy={props.downloading || undefined}
+              busy={props.downloading}
             >
               <Download size={20} />
               {INV.downloadPdf}
-            </button>
+            </BusyButton>
             {(props.pdfProblem || !d.pdfReady) && (
               <p className="inv-slip__note" role="status">
                 {props.pdfProblem ?? INV.pdfNotReady}
@@ -411,17 +431,16 @@ export function InvoicePage(props: {
                     </>
                   )}
                 </span>
-                <button
+                <BusyButton
                   type="button"
                   className="btn btn--secondary"
                   onClick={() => props.onReceipt?.(r.id, r.numberDisplay)}
-                  disabled={props.receiptBusy === r.id}
-                  aria-busy={props.receiptBusy === r.id || undefined}
+                  busy={props.receiptBusy === r.id}
                 >
                   <Download size={20} />
                   {PORTAL_RECEIPT_COPY.receiptLink}
                   <span className="visually-hidden">{` ${r.numberDisplay}`}</span>
-                </button>
+                </BusyButton>
                 {props.receiptProblem?.id === r.id && (
                   <p className="inv-receipts__note" role="status">
                     {props.receiptProblem.text}
@@ -452,10 +471,10 @@ export function InvoicePage(props: {
 
       <section className="block" aria-labelledby="inv-lines-h">
         <h2 id="inv-lines-h" className="visually-hidden">
-          {INV.pdf.lines.description}
+          {ZX_COPY.linesCaption}
         </h2>
         <RTable
-          caption={INV.pdf.lines.description}
+          caption={ZX_COPY.linesCaption}
           className="rtable--lines inv-lines"
           rowKey={(l) => String(l.position)}
           rows={d.lines}
@@ -476,7 +495,10 @@ export function InvoicePage(props: {
               key: "qty",
               label: INV.pdf.lines.qty,
               num: true,
-              cell: (l) => <span className="nowrap">{`${qtyText(l.qtyMilli)} ${l.unit}`}</span>,
+              // P-C6 (07-U): the unit as the PDF prints it ("1 lump sum", "2 days"), never the stored code
+              cell: (l) => (
+                <span className="nowrap">{`${qtyText(l.qtyMilli)} ${unitWord(l.unit, qtyText(l.qtyMilli))}`}</span>
+              ),
             },
             {
               key: "rate",
@@ -506,7 +528,40 @@ export function InvoicePage(props: {
           ]}
           foot={totalsRows(d)}
         />
+        {d.inr && <InrValue doc={d} inr={d.inr} />}
       </section>
+    </div>
+  );
+}
+
+/** Q3 A: the export invoice's statutory band (the PDF's `inv-band`): the endorsement as sealed, the LUT line, the country of destination. */
+function ExportBand({ facts }: { facts: NonNullable<InvoiceSummary["exportFacts"]> }) {
+  return (
+    <section className="inv-band" aria-label={EXPORT_PDF_COPY.title}>
+      <p className="inv-band__line">{facts.endorsement}</p>
+      {facts.lut && <p className="inv-band__sub">{EXPORT_PDF_COPY.lut(facts.lut.arn, facts.lut.fyLabel)}</p>}
+      <p className="inv-band__sub">
+        {EXPORT_PDF_COPY.countryOfDestination}: {facts.countryName}
+      </p>
+    </section>
+  );
+}
+
+/** The value in INR, word for word as the PDF's "Value in INR" block (`inrValueText`): the heading, the rate line, then the figures. */
+function InrValue({ doc, inr }: { doc: InvoiceSummary; inr: NonNullable<InvoiceSummary["inr"]> }) {
+  const t = inrValueText(doc, inr);
+  return (
+    <div className="inv-inr">
+      <h3 className="inv-inr__title">{t.heading}</h3>
+      <p className="inv-inr__rate">{t.rate}</p>
+      <dl className="inv-inr__rows">
+        {t.rows.map((r) => (
+          <div key={r.label}>
+            <dt>{r.label}</dt>
+            <dd>{r.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

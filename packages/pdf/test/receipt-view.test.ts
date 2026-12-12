@@ -45,7 +45,7 @@ const header = (o: {
 };
 
 describe("receiptView [ADM-PAY-09]", () => {
-  it("an INR bank transfer put whole on one invoice: the legal name, every issuer line, no credit left", () => {
+  it("an INR bank transfer put whole on one invoice: the trade name, then the proprietor and every issuer line, no credit left", () => {
     const v = receiptView(
       header({
         allocations: [
@@ -55,9 +55,15 @@ describe("receiptView [ADM-PAY-09]", () => {
       "TH/RCT/2627/0001",
     );
     expect(v.number).toBe("TH/RCT/2627/0001");
+    // portal-10 R-D5 (D-C13): named as the invoices name the supplier
     expect(v.issuer).toEqual({
-      name: "Example Legal",
-      lines: ["1 Example Road, Example Town", "GSTIN 19ABCDE1234F1Z5", "billing@example.test"],
+      name: "Example Trade",
+      lines: [
+        "Proprietor: Example Legal",
+        "1 Example Road, Example Town",
+        "GSTIN 19ABCDE1234F1Z5",
+        "billing@example.test",
+      ],
     });
     expect(v.receivedFrom).toEqual({ name: "Example Client Pvt Ltd", gstin: null });
     expect(v.amount).toContain("₹");
@@ -94,6 +100,15 @@ describe("receiptView [ADM-PAY-09]", () => {
     expect(v.heldAsCredit).toContain("500.00");
     expect(v.paidBy).toContain("PayPal");
     expect(v.appliedTo).toEqual([]);
+  });
+
+  it("portal-10 R-D5: a legal name equal to the trade name, or blank, prints no proprietor line; the trade name always heads", () => {
+    expect(
+      receiptView(header({ legalName: "Example Trade" }), "TH/RCT/2627/0003").issuer.lines,
+    ).not.toContain("Proprietor: Example Trade");
+    const blank = receiptView(header({ legalName: "  " }), "TH/RCT/2627/0004").issuer;
+    expect(blank.name).toBe("Example Trade");
+    expect(blank.lines.some((l) => l.startsWith("Proprietor"))).toBe(false);
   });
 
   it("part on an invoice and a refund that succeeded: the credit left is the rest", () => {

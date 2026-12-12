@@ -151,6 +151,61 @@ describe("the statement page", () => {
   });
 });
 
+describe("portal-10 (statement-6)", () => {
+  it('07-ZX X39: "To" over the client, as "From" over us', () => {
+    const html = body(renderStatementHtml(base));
+    expect(html).toContain(`<p class="label">${C.to}</p><p class="party__name">Sample client A (fake)</p>`);
+    expect(C.to).toBe("To");
+  });
+
+  it('07-ZX X38: a balance in credit prints its amount, then "(in credit)" on a line of its own; never a minus sign', () => {
+    expect(C.inCredit("₹1.00")).toBe("₹1.00 (in credit)");
+    const html = body(renderStatementHtml(returned));
+    expect(html).toContain('<td class="num">₹20,000.00<span class="stm-in-credit"> (in credit)</span></td>');
+    expect(html).not.toContain("−");
+    expect(STATEMENT_CSS).toMatch(/\.stm-in-credit \{ display: block;/);
+  });
+
+  it("07-ZX X46 to X51: the amount due by days overdue under the figures, in its words, word for word, only when the view has it", () => {
+    expect(C.ageing.heading).toBe("Amount due by days overdue");
+    expect(C.ageing.columns).toEqual([
+      "Not yet due",
+      "1–30 days overdue",
+      "31–60 days overdue",
+      "61–90 days overdue",
+      "Over 90 days overdue",
+    ]);
+    expect(body(renderStatementHtml(base))).not.toContain('data-testid="ageing"');
+    const html = body(
+      renderStatementHtml({ ...base, ageing: ["₹1.00", "₹59,000.00", "₹59,000.00", "₹0.00", "₹2.00"] }),
+    );
+    expect(html).toContain(
+      '<h2 class="stm-ageing__title" id="stm-ageing-title">Amount due by days overdue</h2>',
+    );
+    // five figures in the columns' order
+    const cells = /stm-ageing__table"><thead>[\s\S]*?<tbody><tr>([\s\S]*?)<\/tr><\/tbody>/
+      .exec(html)?.[1]
+      ?.replace(/<[^>]+>/g, "|")
+      .split("|")
+      .filter((x) => x !== "")
+      .join("");
+    expect(cells).toBe("₹1.00₹59,000.00₹59,000.00₹0.00₹2.00");
+    expect(html.match(/stm-ageing__table[\s\S]*?<\/table>/)?.[0].match(/<td class="num">/g)).toHaveLength(5);
+    // a column word may wrap; a figure never does
+    expect(STATEMENT_CSS).toContain(".doc--statement .stm-ageing__table td { white-space: nowrap; }");
+    for (const c of C.ageing.columns) expect(html).toContain(`<th scope="col" class="num">${c}</th>`);
+    expect(html.indexOf('data-testid="ageing"')).toBeGreaterThan(html.indexOf('class="stm-band"'));
+    expect(html.indexOf('data-testid="ageing"')).toBeLessThan(html.indexOf('class="grid stm-ledger"'));
+  });
+
+  it("D-V2, D-V6: references wrap in the Document column; figures keep their width and the Amount due box can move under them", () => {
+    expect(STATEMENT_CSS).toMatch(/\.stm-ledger \.c-doc \{ width: 36mm; overflow-wrap: anywhere;/);
+    expect(STATEMENT_CSS).not.toMatch(/\.c-doc \{[^}]*nowrap/);
+    expect(STATEMENT_CSS).toContain("grid-template-columns: repeat(4, minmax(max-content, 1fr));");
+    expect(STATEMENT_CSS).toContain("flex-wrap: wrap;");
+  });
+});
+
 // AU45 (07-ZU): an overpayment refunded on 03 Nov that the card network returned on 05 Dec. Sample data only: the refund id is made up.
 const returned: StatementLayoutView = {
   ...base,
@@ -158,7 +213,7 @@ const returned: StatementLayoutView = {
   opening: "₹0.00",
   debits: "₹1,20,000.00",
   credits: "₹1,40,000.00",
-  closing: "−₹20,000.00",
+  closing: "₹20,000.00 (in credit)",
   amountDue: null,
   entries: [
     {
@@ -177,7 +232,7 @@ const returned: StatementLayoutView = {
       againstNumber: null,
       debit: null,
       credit: "₹1,20,000.00",
-      balance: "−₹20,000.00",
+      balance: "₹20,000.00 (in credit)",
     },
     {
       date: "03 Nov 26",
@@ -195,7 +250,7 @@ const returned: StatementLayoutView = {
       againstNumber: null,
       debit: null,
       credit: "₹20,000.00",
-      balance: "−₹20,000.00",
+      balance: "₹20,000.00 (in credit)",
     },
   ],
   returnedNote: STATEMENT_REFUND_RETURNED_NOTE,
@@ -213,7 +268,7 @@ describe("AU45: a refund that came back (07-ZU)", () => {
     const html = body(renderStatementHtml(returned));
     const back = rowOf(html, "Refund came back");
     expect(back).toBe(
-      '<tr data-testid="entry"><td class="c-date">05 Dec 26</td><td class="c-doc">rfnd_SAMPLE0001</td><td class="c-details">Refund came back</td><td class="num"></td><td class="num">₹20,000.00</td><td class="num">−₹20,000.00</td></tr>',
+      '<tr data-testid="entry"><td class="c-date">05 Dec 26</td><td class="c-doc">rfnd_SAMPLE0001</td><td class="c-details">Refund came back</td><td class="num"></td><td class="num">₹20,000.00</td><td class="num">₹20,000.00<span class="stm-in-credit"> (in credit)</span></td></tr>',
     );
     // the refund itself stays a debit, on the day it went out
     expect(rowOf(html, C.kinds.refund)).toContain(
@@ -244,7 +299,9 @@ describe("AU45: a refund that came back (07-ZU)", () => {
 
   it("a closing below zero with the note: the closing on the double rule, no Amount due", () => {
     const html = body(renderStatementHtml(returned));
-    expect(html).toContain('data-testid="closing">−<span data-testid="rupee">₹</span>20,000.00</dd>');
+    expect(html).toContain(
+      'data-testid="closing"><span class="stm-fig__amt"><span data-testid="rupee">₹</span>20,000.00</span><span class="stm-in-credit"> (in credit)</span></dd>',
+    );
     expect(html).not.toContain('data-testid="amount-due"');
     expect(html).toContain("Closing balance");
     expect(html).toContain(STATEMENT_REFUND_RETURNED_NOTE);

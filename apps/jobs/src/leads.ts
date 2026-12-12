@@ -31,6 +31,7 @@ import { CATALOGUE } from "@techaust/db/catalogue";
 import { leadHashOrNull } from "./erasure.ts";
 import { countStatements, limitKeys, withinLimitsSql } from "./form-limits.ts";
 import { logEvent } from "./log.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 export type LeadResult = "created" | "duplicate" | "limited" | "invalid";
 
@@ -81,7 +82,8 @@ export function alertData(env: { ADMIN_URL: string }, m: LeadMessage, ref: strin
     source_page: m.sourcePage ?? "",
     type: m.type ?? "",
     plan: m.plan ?? "",
-    admin_url: env.ADMIN_URL,
+    // portal-10 D-C15: "Open in admin" opens the lead itself (`/leads/:id`, the bell's link; the stored id is `leadId(m)` whatever its reference)
+    admin_url: `${withoutTrailingSlashes(env.ADMIN_URL)}/leads/${leadId(m)}`,
   };
 }
 

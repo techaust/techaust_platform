@@ -13,8 +13,7 @@ import { profileUpdate, storedPhone } from "@techaust/core/portal-schemas";
 import { accessStmt, auditStmt } from "@techaust/db/log";
 import { Hono } from "hono/tiny";
 import { type AppEnv, accessEntry, BAD_REQUEST, type Ctx, err, requestInfo } from "./context.ts";
-import { bound } from "./offer-core.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { pageOf } from "./shared.ts";
 import { json } from "./validate.ts";
 
@@ -83,17 +82,11 @@ async function readProfile(c: Ctx) {
   if (!page) return null;
   const db = c.env.DB;
   const [me, colleagues, requests] = await db.batch([
-    bound(db, ME_SQL, [s.clientId, s.contactId]),
-    bound(db, COLLEAGUES_SQL, [s.clientId, s.contactId]),
+    bound(db, s, ME_SQL, [s.contactId]),
+    bound(db, s, COLLEAGUES_SQL, [s.contactId]),
     page.after
-      ? bound(db, MY_REQUESTS_AFTER_SQL, [
-          s.clientId,
-          s.contactId,
-          page.after.createdAt,
-          page.after.id,
-          page.take + 1,
-        ])
-      : bound(db, MY_REQUESTS_SQL, [s.clientId, s.contactId, page.take + 1]),
+      ? bound(db, s, MY_REQUESTS_AFTER_SQL, [s.contactId, page.after.createdAt, page.after.id, page.take + 1])
+      : bound(db, s, MY_REQUESTS_SQL, [s.contactId, page.take + 1]),
   ]);
   const m = me?.results[0] as MeRow | undefined;
   const rows = (requests?.results ?? []) as RequestRow[];
@@ -129,7 +122,7 @@ export const profile = new Hono<AppEnv>()
     const auditId = uuidv7();
     const stmts = [
       ...(c.var.touch ? [c.var.touch] : []),
-      bound(db, SELF_UPDATE_SQL, [s.clientId, s.contactId, name, storedPhone(phone), now, expectedUpdatedAt]),
+      bound(db, s, SELF_UPDATE_SQL, [s.contactId, name, storedPhone(phone), now, expectedUpdatedAt]),
       auditStmt(
         db,
         {
@@ -147,7 +140,7 @@ export const profile = new Hono<AppEnv>()
         "changes",
       ),
       accessStmt(db, accessEntry(c, 200), { auditId }),
-      bound(db, ME_SQL, [s.clientId, s.contactId]),
+      bound(db, s, ME_SQL, [s.contactId]),
     ];
     const results = await db.batch(stmts);
     const updated = results[c.var.touch ? 1 : 0]?.meta.changes === 1;
