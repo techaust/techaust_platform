@@ -182,3 +182,48 @@ No single scale clears both home 412 and /delivery-policy 375; the home CTA row 
 - `bash tools/heavy.sh --log perf10-check pnpm check`: ok. `pnpm lint` (final): exit 0, 14 warnings and 3 infos, none in `packages/ui`.
 
 **Not verified:** CLS on a real Android phone or Apple device; whether Chrome on Android 12+ (variable system Roboto) matches `local("Roboto")` or `local("Roboto-Regular")`; Safari's `local()` matching of "Helvetica Neue" (Apple platforms also ship Arial, which comes first in the stack, so they most likely keep the Arial faces).
+
+### Button rows (lead's decisions of 2026-12-13: Q1 keep synthetic bold on Android, a follow-up in 12; Q2 fix the 0.08 by layout)
+
+**Measured first** (`.logs/shots/perf-10/rows-before.json`): the one-row width of every row of two or more buttons (weight 600), under Archivo and under the fallback faces (fonts blocked):
+
+| Row | Archivo | Fallback (Arial Bold 103.45 %) | Where it wrapped differently |
+|---|---|---|---|
+| Home and industry hero ("Book a Discovery Sprint", "See pricing") | 370.5 px | 392.5 px | viewport about 402 to 424 px (412 measured: 0.08) |
+| Service hero ("Book an audit", "See pricing") | 294.8 | 310.6 | about 327 to 343 px |
+| CTA band, longest pair (with "Chat on WhatsApp") | 453.4 | 479.3 | below 768 px (row = page less 80 px); from 1024 px the band's column is about 330 to 400 px |
+| CTA band, About ("Talk to us") | 346.4 | 364.1 | in the desktop column, about 1070 to 1120 px |
+| 404 links (four text buttons in a list) | about 425 | about 440 | 360 px measured (0.0125); any width up to about 520 |
+
+Contact and Get a quote have no row of two or more buttons.
+
+**Change** (`82c17945`):
+- `apps/web/src/styles/page.css`: below 480 px (`max-width: 29.99rem`), every `.actions` row with two or more buttons (`:has(> .btn + .btn)`) is a column, so each button is full width, one per row. From 480 px the widest of these rows (a hero's, 392.5 px in the fallback) has at least 55 px to spare (row 447 px or more).
+- `apps/web/src/components/CTABand.astro`: the band's buttons stack below 768 px and from 1024 px (the narrow desktop column); between, the row is at least 624 px against the 479.3 px it needs.
+- `apps/web/src/pages/404.astro`: the links are one per row, left-aligned, below 768 px.
+- Uses existing tokens and breakpoints only; the buttons keep their 44 px (lg 52 px) height; the same layout under both fonts and both themes.
+
+**Re-measured** (`.logs/shots/perf-10/cls-matrix.mjs`, fonts held back 2.5 s, light and dark, the 10 templates in `apps/web/lighthouserc.json` at 320, 360, 375, 390, 412, 430, 768 and 1280 px: 160 loads; results `cls-matrix-final.{txt,json}`, the first pass after the button rows `cls-matrix-after.*`). Light and dark always matched.
+
+| Page | 320 | 360 | 375 | 390 | 412 | 430 | 768 | 1280 |
+|---|---|---|---|---|---|---|---|---|
+| / | 0.0014 | **0.0119** | 0 | 0 | 0.0001 (was 0.0801) | 0.0001 | 0.0008 | 0.0005 |
+| /services/app-rescue | 0 | 0 | **0.0233** | 0 | 0 | 0 | 0.0005 | 0.0004 |
+| /industries/saas-startups | 0 | 0 | 0 | 0 | 0 | 0 | 0.0006 | 0.0004 |
+| /pricing | 0 | 0 | 0 | 0 | 0 | 0 | 0.0003 | 0.0003 |
+| /about | **0.0106** | 0 | 0 | 0 | 0 | 0 | 0.0003 | 0.0003 |
+| /privacy | 0 | 0 | 0 | 0 | 0 | 0 | 0.0003 | 0.0016 |
+| /blog | 0.0003 | 0.0010 | 0 | 0 | 0 | 0.0003 | 0.0003 | 0.0007 |
+| /contact | 0.0001 | 0.0001 | 0.0001 | 0.0001 | 0.0001 | 0.0001 | 0.0007 | 0.0005 |
+| /get-a-quote | 0.0003 | 0.0003 | 0.0002 | 0.0002 | 0.0002 | 0.0002 | 0.0008 | 0.0004 |
+| /404 | 0 | 0 (was 0.0125) | 0 | 0 | 0 | 0 | **0.0188** | **0.0112** |
+
+**The five that miss 0.01 are text wrapping, not button rows** (found with `.logs/shots/perf-10/cls-diag.mjs`, which lists the blocks whose height changes when Archivo arrives):
+1. `/services/app-rescue` at 375 px, 0.0233: the h1 (`t-display-2`, Expanded 560) is 5 lines in the Expanded fallback and 4 in Archivo (200 to 160 px; same width). That heading's words break differently at that width; the Expanded fallback's scale is an average.
+2. `/404` at 768 and 1280 px, 0.0188 and 0.0112: the lede wraps to 2 lines in the fallback and 1 in Archivo because its measure is in `ch` (`--container-lede: 60ch`). `ch` is the width of "0" in the font in use, so the box itself is about 5 % narrower in the fallback (647 to 680 px at 768; 720 to 756 at 1280). This affects every box sized by `--container-prose` (68ch), `--container-lede` (60ch) and `--container-heading` (22ch). Possible fix: those three tokens in `em` (a tokens change: the lead's call).
+3. `/` at 360 px, 0.0119: the eyebrow (12 px, weight 600, letter-spaced) is 2 lines in the Arial Bold face (103.45 %) and 1 in Archivo. The bold scale issue again, on text this time.
+4. `/about` at 320 px, 0.0106: a long paragraph is one line longer in the fallback (290 to 263 px).
+
+**Screenshots** (`.logs/shots/perf-10/final/`, light and dark at 375, 412 and 1280 px, each with Archivo and with the fonts blocked (`-fallback`): `home-*`, `services_app-rescue-*`, `404-*`, and the CTA band (`-band`) on `home` and `about`). I opened home 412 light (Archivo and fallback: the same stacked buttons), home 1280 dark band (two full-width buttons in the column), about 412 light band and 404 375 dark: spacing, alignment and contrast fine, no overflow. Keyboard pass on home at 375 px: skip link, logo, Menu, both hero buttons, currency switch, each with a 2 px outline.
+
+**Checks:** `pnpm --filter @techaust/web build` (heavy.sh): ok, 145,905 bytes. `pnpm --filter @techaust/web test` (heavy.sh): 53 files, 1,274 passed, 3 skipped. `pnpm check` (heavy.sh): ok (css collisions ok). `pnpm lint` (final, heavy.sh): exit 0, 14 warnings and 3 infos, none in `apps/web/src` or `packages/ui`. Every server and browser the probes started was closed.
