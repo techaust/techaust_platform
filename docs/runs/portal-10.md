@@ -225,6 +225,7 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - Q3 A: the export invoice screen shows the INR amount and the LUT or zero-rated line, word for word as on the PDF.
 - Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
 - 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
+- 2026-12-12: USAGE 96 at 2026-12-12T16:22+05:30: no new agent until the 16:40 IST reset; the builder told to push after every item; the D render reviewer writes no files.
 - 2026-12-12, 16:35 IST: X25 and X26 approved as written (owner, relayed by the main session); new client lines go in batches from now on.
 - 2026-12-12, 16:15 IST: X23 "Open document" (owner chose the alternative); X24 approved as written.
 
