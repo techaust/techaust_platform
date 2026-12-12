@@ -298,6 +298,14 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     dueDate: day(10),
     currency: "USD",
     parentNumber: null,
+    // portal-10 D2: the sealed FX block as the PDF prints it under "Value in INR" (a made-up rate; the LUT route has no IGST row)
+    inr: {
+      rate: "83.5000",
+      source: "FBIL reference rate",
+      date: day(-4),
+      taxableMinor: 20_040_000,
+      igstMinor: null,
+    },
     totals: totals({ taxableMinor: 240_000, totalMinor: 240_000, totalInrMinor: 20_040_000 }),
     paidMinor: 0,
     creditedMinor: 0,
@@ -401,6 +409,49 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     ],
     bank: null,
     pdfReady: false,
+  }),
+  finish({
+    // portal-10 D2: an export invoice on the IGST route (IGST paid, no LUT line), its "Value in INR" with the IGST row, as the PDF prints it. Made-up
+    // figures, each consistent with itself (IGST 18 %, the rate 83.5).
+    id: "exp-usd-igst",
+    type: "export_invoice",
+    status: "issued",
+    numberDisplay: "TH/EXP/2627/0002",
+    exportFacts: {
+      mode: "igst_paid",
+      endorsement: EXPORT_ENDORSEMENT.igst_paid,
+      lut: null,
+      countryName: "United Kingdom (sample)",
+    },
+    issueDate: day(-2),
+    dueDate: day(12),
+    currency: "USD",
+    parentNumber: null,
+    inr: {
+      rate: "83.5000",
+      source: "FBIL reference rate",
+      date: day(-2),
+      taxableMinor: 20_040_000,
+      igstMinor: 3_607_200,
+    },
+    totals: totals({
+      taxableMinor: 240_000,
+      igstMinor: 43_200,
+      totalMinor: 283_200,
+      totalInrMinor: 23_647_200,
+    }),
+    paidMinor: 0,
+    creditedMinor: 0,
+    balanceMinor: 283_200,
+    lines: [
+      line(1, "Shopify and Zoho sync, build (sample)", 1000, "project", 180_000, 180_000, {
+        igst: 32_400,
+        rateBp: 1800,
+      }),
+      line(2, "Support, first month (sample)", 1000, "month", 60_000, 60_000, { igst: 10_800, rateBp: 1800 }),
+    ],
+    bank: SWIFT_BANK,
+    pdfReady: true,
   }),
 ];
 

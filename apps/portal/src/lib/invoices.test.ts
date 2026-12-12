@@ -1,7 +1,7 @@
 // M5.4 portal invoice rules (lib/invoices.ts, copy-invoices.ts): the status a client reads, quantities as text, 07-U word for word, and the invoice
 // link's token (taken from `/i#t=`, stripped from the address, kept for the tab only).
 
-import { PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
+import { EXPORT_PDF_COPY, NOTE_PDF_COPY, PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
 import { describe, expect, it } from "vitest";
 import { RequestError } from "../api.ts";
 import { documentWord, INV } from "../copy-invoices.ts";
@@ -10,6 +10,7 @@ import { ZX_COPY } from "../copy-zx.ts";
 import routeSource from "../routes/invoices.tsx?raw";
 import {
   clientStatus,
+  inrValueText,
   invoiceLinkOpened,
   markInvoiceLinkOpened,
   minusMoneyText,
@@ -355,5 +356,44 @@ describe("Q4 A: money on the way reads Processing (07-ZX X13) [POR-06]", () => {
   it("the label is X13's word", () => {
     expect(statusLabel("processing")).toBe(ZX_COPY.status.processing);
     expect(statusLabel("processing")).toBe("Processing");
+  });
+});
+
+describe("portal-10 D2: the value in INR reads as the PDF's block, from the sealed inr (Q3) [POR-06]", () => {
+  const lut = {
+    rate: "83.5000",
+    source: "FBIL reference rate",
+    date: "2026-10-27",
+    taxableMinor: 20_040_000,
+    igstMinor: null,
+  };
+  const invoice = { type: "export_invoice" as const, parentNumber: null };
+
+  it("the LUT route: the heading, the rate line with its source and the portal's long date, the taxable value; no IGST row", () => {
+    const t = inrValueText(invoice, lut);
+    expect(t.heading).toBe("Value in INR");
+    expect(t.rate).toBe(EXPORT_PDF_COPY.inr.rate("83.5000", "FBIL reference rate", "27 Oct 2026"));
+    expect(t.rate).toBe("Exchange rate: 1 USD = ₹83.5000 (FBIL reference rate, 27 Oct 2026)");
+    expect(t.rows).toEqual([{ label: "Taxable value in INR", value: moneyText(20_040_000, "INR") }]);
+  });
+
+  it("the IGST route: the IGST in INR after the taxable value, both formatted by core", () => {
+    const t = inrValueText(invoice, { ...lut, igstMinor: 3_607_200 });
+    expect(t.rows).toEqual([
+      { label: EXPORT_PDF_COPY.inr.taxable, value: moneyText(20_040_000, "INR") },
+      { label: EXPORT_PDF_COPY.inr.igst, value: moneyText(3_607_200, "INR") },
+    ]);
+    expect(t.rows[1]?.value).toBe("₹36,072.00");
+  });
+
+  it("a credit or debit note prints its invoice's rate, as its PDF does; any other type the source and day", () => {
+    for (const type of ["credit_note", "debit_note"] as const)
+      expect(inrValueText({ type, parentNumber: "TH/EXP/2627/0001" }, lut).rate).toBe(
+        NOTE_PDF_COPY.rate("83.5000", "TH/EXP/2627/0001"),
+      );
+    // a tax invoice with a parent (a payment request it came from) is no note: the source and day
+    expect(inrValueText({ type: "tax_invoice", parentNumber: "TH/PRO/2627/0001" }, lut).rate).toContain(
+      "FBIL reference rate",
+    );
   });
 });

@@ -97,7 +97,11 @@ const SCREENS: [string, string][] = [
   ["/invoices/dn-due?sample=on", "M5.4 Debit note, its invoice linked, a reason with words typed"],
   ["/invoices/cn-1?sample=on", "M5.4 Credit note, its invoice linked, its reason"],
   ["/invoices/inv-paid?sample=on", "M5.4 Invoice, paid and credited (Credited row)"],
-  ["/invoices/exp-usd?sample=on", "M5.4 Export invoice in USD (SWIFT)"],
+  ["/invoices/exp-usd?sample=on", "M5.4 Export invoice in USD (SWIFT), LUT route, its value in INR"],
+  [
+    "/invoices/exp-usd-igst?sample=on",
+    "portal-10 Export invoice in USD, IGST route, its value in INR with the IGST row",
+  ],
   ["/invoices/inv-long?sample=on", "M5.4 Invoice with 12 lines"],
   ["/invoices/another-client?sample=on", "M5.4 Another client's invoice (404)"],
   [`/i?sample=on#t=${SAMPLE_INVOICE_TOKENS.invoice}`, "M5.4 Email link: an invoice without signing in"],

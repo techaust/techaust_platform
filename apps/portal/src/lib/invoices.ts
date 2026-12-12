@@ -3,11 +3,13 @@
 // server's status, balance and due date, never computed from amounts.
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { formatMoney, money, negate } from "@techaust/core/money";
+import { EXPORT_PDF_COPY, NOTE_PDF_COPY } from "@techaust/pdf/copy";
 import { type InvoiceSummary, RequestError } from "../api.ts";
 import { INV } from "../copy-invoices.ts";
 import { WITHDRAWN_ZF } from "../copy-zf.ts";
 import { ZX_COPY } from "../copy-zx.ts";
 import { moneyText } from "./money.ts";
+import { dateText } from "./offers.ts";
 
 /** A deduction as the PDF prints it (core's `negate`, never a sum here): the discount line. */
 export const minusMoneyText = (minor: number, currency: string) =>
@@ -218,4 +220,29 @@ export function pdfFailure(
   if (e instanceof RequestError && e.status === 404)
     return { text: link ? INV.linkEnded : ZX_COPY.pdfMissing, reload: false };
   return { text: otherwise(e), reload: false };
+}
+
+/**
+ * portal-10 D2: the PDF's "Value in INR" block as text, word for word (`@techaust/pdf/copy`) from the sealed `inr` (builder D): the rate line with its source
+ * and day, or "the rate of invoice {number}" on a credit or debit note (its PDF prints its invoice's rate); the taxable value in INR; the IGST in INR on the
+ * IGST route only (`igstMinor` null on the LUT route, where the PDF has no such row). The day is the portal's long date, as every date on screen (the PDF
+ * keeps its short one). Formatting only: every figure is the server's, through core.
+ */
+export function inrValueText(
+  doc: Pick<InvoiceSummary, "type" | "parentNumber">,
+  inr: NonNullable<InvoiceSummary["inr"]>,
+): { heading: string; rate: string; rows: { label: string; value: string }[] } {
+  const note = (doc.type === "credit_note" || doc.type === "debit_note") && doc.parentNumber !== null;
+  const I = EXPORT_PDF_COPY.inr;
+  const rows: { label: string; value: string }[] = [
+    { label: I.taxable, value: moneyText(inr.taxableMinor, "INR") },
+  ];
+  if (inr.igstMinor !== null) rows.push({ label: I.igst, value: moneyText(inr.igstMinor, "INR") });
+  return {
+    heading: I.heading,
+    rate: note
+      ? NOTE_PDF_COPY.rate(inr.rate, doc.parentNumber as string)
+      : I.rate(inr.rate, inr.source, dateText(inr.date)),
+    rows,
+  };
 }

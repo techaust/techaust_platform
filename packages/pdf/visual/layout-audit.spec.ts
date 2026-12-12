@@ -2,11 +2,11 @@
 // case, printed by Chromium as Browser Run is asked to print it:
 //   - its page count is the pinned one (`PAGES`), so a layout change that adds or drops a page is seen;
 //   - no page is blank, no page holds only the closing line, no heading ends a page with its content overleaf, and no block that must stay whole
-//     (`WHOLE`: the totals with the signature, the tax summary, the acceptance box, the statement's figures and last lines, the deed's signature block, the
+//     (`WHOLE`: the totals with the signature, the tax summary, the acceptance box, the statement's figures, ageing row and last lines, the deed's signature block, the
 //     certificate's "Accepted by" box, the header blocks) is split over two pages, and no table cell's text runs out of its cell (the unit words);
 //   - the sweep: the content is pushed down a few millimetres at a time (a spacer under the header blocks) through most of a page, so the end of the
 //     document and every block boundary crosses the foot of a page at every height; at every step the same rules hold (the whole-block rule for the
-//     totals, the acceptance box, the deed's signature and the statement's last lines, the blocks nearest the end).
+//     totals, the acceptance box, the deed's signature, the statement's ageing row and last lines, the blocks nearest the end).
 // How a block's pages are read: everything else is made `visibility: hidden` (the layout does not change) and the pages that still carry marked content
 // are the block's. AUDIT_OUT=<folder> also writes each case's PDF there (for looking at by eye; never commit them). Sample data only.
 // Run: bash tools/heavy.sh --log pdf-audit pnpm --filter @techaust/pdf exec playwright test -c playwright.config.ts visual/layout-audit.spec.ts
@@ -72,6 +72,9 @@ const PAGES: Record<string, number> = {
   // portal-10 (statement-6): 22/27-character references and ₹10 crore figures with the ageing summary; a client in credit throughout
   "statement-long-references-crore-amounts-ageing": 1,
   "statement-in-credit": 1,
+  // portal-10 D2 (X46–X51): the five-column ageing row with every bucket filled (₹12 crore the widest), and with only "Not yet due"
+  "statement-ageing-every-bucket-filled": 1,
+  "statement-ageing-only-not-yet-due": 1,
   // portal-10 (receipt-page-2): the receipts, here as well as in page-count.spec.ts, and one with what is still due on two invoices (07-ZX X43)
   "receipt-inr-one": 1,
   "receipt-usd-credit": 1,
@@ -92,13 +95,21 @@ const WHOLE = [
   ".inv-summary-block",
   ".sec--acceptance",
   ".stm-band",
+  ".stm-ageing",
   ".stm-foot",
   ".deed .sign",
   ".cert__who",
   ".rct-close",
 ];
 /** The ones the sweep checks at every step (the blocks nearest the end of a document, where a page break lands). */
-const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign", ".rct-close"];
+const WHOLE_IN_SWEEP = [
+  ".totals",
+  ".sec--acceptance",
+  ".stm-ageing",
+  ".stm-foot",
+  ".deed .sign",
+  ".rct-close",
+];
 
 async function print(page: Page, html: string, css = ""): Promise<{ pdf: PDFDocument; bytes: Buffer }> {
   await page.emulateMedia({ media: "print" });
