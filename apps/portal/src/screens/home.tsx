@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { OfferItem } from "../api.ts";
 import { BusyButton } from "../components/busy-button.tsx";
+import { DocNumber } from "../components/doc-number.tsx";
 import { ArrowRight, FileText } from "../components/icons.tsx";
 import { Moment } from "../components/moment.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
@@ -37,7 +38,9 @@ export function DocCard(props: { doc: OfferItem; href: string }) {
       <dl className="dcard__facts">
         <div>
           <dt>{WORDS.doc.number}</dt>
-          <dd className="nowrap">{doc.numberDisplay}</dd>
+          <dd>
+            <DocNumber text={doc.numberDisplay} />
+          </dd>
         </div>
         <div>
           <dt>{WORDS.doc.version}</dt>

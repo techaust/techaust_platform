@@ -29,7 +29,7 @@ html[data-theme="dark"] {
 
 /* A pair of images, one per theme (the lockup, the footer symbol): only the one for the page's theme is displayed, so only one is read. The in-app
    choice (data-theme) wins over the OS; forced colours follow the system's own scheme (its Canvas), whatever the page chose (P-V3). */
-.theme-dark-only {
+html:root .theme-dark-only {
   display: none;
 }
 

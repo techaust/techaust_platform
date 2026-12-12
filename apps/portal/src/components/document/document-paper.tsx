@@ -12,6 +12,7 @@ import { Fragment, type ReactNode } from "react";
 import type { PdfView } from "../../api.ts";
 import { N, WORDS } from "../../copy-documents.ts";
 import { BusyButton } from "../busy-button.tsx";
+import { DocNumber, keepDate } from "../doc-number.tsx";
 import { Download } from "../icons.tsx";
 import { PageTitle } from "../shell/portal-shell.tsx";
 import { ThemedImage } from "../ui.tsx";
@@ -88,10 +89,17 @@ function Masthead({ view }: { view: PdfView }) {
 }
 
 function Parties({ view }: { view: PdfView }) {
-  const facts: [string, string][] = [
-    [C.document.number, `${view.numberDisplay} v${view.version}`],
-    [C.document.date, view.issueDate],
-    [C.document.validUntil, view.validUntil],
+  // P-V2: the number breaks only after a "/", "v{n}" stays with its last part, dates keep their own spaces.
+  const facts: [string, ReactNode][] = [
+    [
+      C.document.number,
+      <>
+        <DocNumber text={view.numberDisplay} />
+        {`\u00a0v${view.version}`}
+      </>,
+    ],
+    [C.document.date, keepDate(view.issueDate)],
+    [C.document.validUntil, keepDate(view.validUntil)],
     [C.document.currency, view.currency],
   ];
   return (
@@ -124,7 +132,7 @@ function Parties({ view }: { view: PdfView }) {
           {facts.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd className="nowrap">{v}</dd>
+              <dd>{v}</dd>
             </div>
           ))}
         </dl>
@@ -161,7 +169,9 @@ function Cover({ view }: { view: PdfView }) {
       <dl className="facts cover__facts">
         <div>
           <dt>{WORDS.doc.number}</dt>
-          <dd className="nowrap">{view.numberDisplay}</dd>
+          <dd>
+            <DocNumber text={view.numberDisplay} />
+          </dd>
         </div>
         <div>
           <dt>{WORDS.doc.version}</dt>
@@ -169,11 +179,11 @@ function Cover({ view }: { view: PdfView }) {
         </div>
         <div>
           <dt>{N.date}</dt>
-          <dd className="nowrap">{view.issueDate}</dd>
+          <dd>{keepDate(view.issueDate)}</dd>
         </div>
         <div>
           <dt>{WORDS.doc.validUntil}</dt>
-          <dd className="nowrap">{view.validUntil}</dd>
+          <dd>{keepDate(view.validUntil)}</dd>
         </div>
         <div className="cover__contact">
           <dt>{N.contactAtTecHaust}</dt>
