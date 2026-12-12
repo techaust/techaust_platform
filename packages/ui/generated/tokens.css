@@ -24,6 +24,14 @@
   --color-stone-300: #d3dbd6;
   --color-stone-500: #75867f;
   --color-mist: #e4ebe7;
+  --color-success-700: #44700e;
+  --color-success-300: #a9d46b;
+  --color-warning-700: #8f5b00;
+  --color-warning-300: #e9b44c;
+  --color-danger-700: #b3261e;
+  --color-danger-300: #ff8a80;
+  --color-info-700: #2b5797;
+  --color-info-300: #8db4ff;
   --color-white: #ffffff;
   --color-black: #000000;
   --color-bg: #f6f7f5;

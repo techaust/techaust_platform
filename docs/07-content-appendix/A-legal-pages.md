@@ -10,6 +10,7 @@
 | **Placeholders** | `{{postal_address}}` (🟧 OWNER) · `{{effective_date}}` (set at launch) · `privacy@`/`security@` aliases (🟧 OWNER creates them in Zoho) |
 | **Identity rule** | Owner decision: legal pages name "TecHaust Technologies, a sole proprietorship based in Balurghat, West Bengal" and the Grievance Officer **Rupak Sarkar (Founder and CEO)** (title owner, 2026-12-12). **No GSTIN on the website.** |
 | **Website notice** | Each page shows "Version X · Effective {{date}}" and a short changelog at the bottom. |
+| **Current text** | The sections below keep each page's v0.1 draft with the later versions' changes noted above it (code-10 finding 26). The **current published text** of every page (the draft with every approved change applied) is `apps/web/src/content/legal-pages.ts` (`buildLegalPages`), with each page's version, effective date and changes in `apps/web/src/content/legal.ts`; the changed lines themselves are in this appendix's version notes and in [07-ZE](ZE-terms-offers-deed.md). Read a page's current words there, not from the v0.1 text below. |
 
 ---
 

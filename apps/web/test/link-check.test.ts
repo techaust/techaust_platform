@@ -132,17 +132,40 @@ describe("pre-production readiness (never run by CI or staging)", () => {
     ).toHaveLength(1);
   });
 
-  it("blocks production while the launch date is empty or a legal page's effective date is before it", () => {
-    const legalTs = `a: { effective: "2026-10-22" }, b: { effective: "2026-10-22" }`;
-    expect(r.checkLaunchDate('launchDate: "" as string,', legalTs).join()).toMatch(/launch date is not set/);
-    expect(r.checkLaunchDate('launchDate: "2026-11-01" as string,', legalTs).join()).toMatch(
-      /2026-10-22 are before site.launchDate 2026-11-01/,
+  it("blocks production unless each legal page is effective on the launch day, or on the day of its later change", () => {
+    const page = (version: string, effective: string, changed: string) =>
+      `{ version: "${version}", effective: "${effective}", changes: [{ version: "0.1", date: "2026-10-22", note: "x" }, { version: "${version}", date: "${changed}", note: "y" }] },`;
+    const launch = 'launchDate: "2026-11-08" as string,';
+    // at launch: changed before launch, effective = the launch day
+    expect(r.checkLaunchDate(launch, page("0.3", "2026-11-08", "2026-11-07"))).toEqual([]);
+    // changed after launch: effective = the change day (Lead, 2026-12-12)
+    expect(r.checkLaunchDate(launch, page("0.4", "2026-12-12", "2026-12-12"))).toEqual([]);
+    // forgotten at launch, earlier than its own change, a future typo: all refused
+    expect(r.checkLaunchDate(launch, page("0.3", "2026-10-22", "2026-10-21")).join()).toMatch(
+      /must be 2026-11-08/,
     );
-    expect(r.checkLaunchDate('launchDate: "2026-10-22",', legalTs)).toEqual([]);
-    // A page changed after launch carries its change day (Lead, 2026-12-12).
-    const changed = `a: { effective: "2026-10-22" }, b: { effective: "2026-12-12" }`;
-    expect(r.checkLaunchDate('launchDate: "2026-10-22",', changed)).toEqual([]);
-    expect(r.checkLaunchDate('launchDate: "2026-10-22",', "nothing here").join()).toMatch(/No `effective`/);
+    expect(r.checkLaunchDate(launch, page("0.4", "2026-11-08", "2026-12-12")).join()).toMatch(
+      /must be 2026-12-12/,
+    );
+    expect(r.checkLaunchDate(launch, page("0.4", "2027-12-12", "2026-12-12")).join()).toMatch(
+      /must be 2026-12-12/,
+    );
+    // no changes row for the current version
+    expect(
+      r.checkLaunchDate(launch, `{ version: "0.5", effective: "2026-12-12", changes: [] },`).join(),
+    ).toMatch(/no "changes" row/);
+    expect(
+      r.checkLaunchDate('launchDate: "" as string,', page("0.1", "2026-11-08", "2026-10-22")).join(),
+    ).toMatch(/launch date is not set/);
+    expect(
+      r.checkLaunchDate('launchDate: "08-11-2026",', page("0.1", "2026-11-08", "2026-10-22")).join(),
+    ).toMatch(/not a YYYY-MM-DD date/);
+    expect(r.checkLaunchDate(launch, "nothing here").join()).toMatch(/No `effective`/);
+  });
+
+  it("passes on the real site config and legal data", () => {
+    const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+    expect(r.checkLaunchDate(read("../src/config/site.ts"), read("../src/content/legal.ts"))).toEqual([]);
   });
 
   it("reads every real legal page's effective date from content/legal.ts (they must stay string literals)", () => {

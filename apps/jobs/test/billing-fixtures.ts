@@ -183,6 +183,10 @@ export type DocOver = {
   rendered?: boolean;
   balance?: number;
   total?: number;
+  /** The ledger figures behind the balance (0 by default): money paid, TDS and credit notes. */
+  paid?: number;
+  tds?: number;
+  credited?: number;
   dueDate?: string;
   issueDate?: string;
   voided?: boolean;
@@ -194,6 +198,19 @@ export type DocOver = {
   supplyType?: string;
   placeOfSupply?: string;
   recipient?: string;
+  /** The sealed issuer's `bank` block (portal-10 D-C4): an INR account by default; `{ inr: null }` is an invoice issued with no active account (the house rule off). */
+  issuerBank?: { inr: unknown; swift?: unknown };
+};
+
+/** Made-up INR account details for the default sealed issuer block (not a real account). */
+export const FIXTURE_BANK = {
+  inr: {
+    accountName: "TecHaust Technologies",
+    accountNo: "000000000000",
+    ifsc: "TEST0000000",
+    bankName: "Test Bank",
+    branch: null,
+  },
 };
 
 /** An issued (frozen) document of the invoice family, with its stored PDF unless `rendered: false`. */
@@ -232,12 +249,13 @@ export async function mkDoc(
       stateCode: "19",
       logo: "x",
     },
+    bank: o.issuerBank ?? FIXTURE_BANK,
     sender: { staffId: "system", name: "TecHaust", email: "billing@example.test" },
   });
   await run(
     `INSERT INTO documents (id, type, status, client_id, currency, version_group_id, version, series, fy, number, number_display, frozen_at, issue_date, due_date, subtotal_minor, taxable_minor, total_minor, balance_minor,
-       content_sha256, pdf_r2_key, pdf_sha256, snapshot_sha256, issuer, parent_id, voided_at, void_reason, header_extras, updated_at, supply_type, place_of_supply_code, recipient)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?1, 1, ?6, '2627', ?7, ?8, 1000, ?9, ?10, 100000, 100000, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 7000, ?22, ?23, ?24)`,
+       paid_minor, tds_minor, credited_minor, content_sha256, pdf_r2_key, pdf_sha256, snapshot_sha256, issuer, parent_id, voided_at, void_reason, header_extras, updated_at, supply_type, place_of_supply_code, recipient)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?1, 1, ?6, '2627', ?7, ?8, 1000, ?9, ?10, 100000, 100000, ?11, ?12, ?25, ?26, ?27, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 7000, ?22, ?23, ?24)`,
     id,
     type,
     status,
@@ -262,6 +280,9 @@ export async function mkDoc(
     o.supplyType ?? null,
     o.placeOfSupply ?? null,
     o.recipient ?? null,
+    o.paid ?? 0,
+    o.tds ?? 0,
+    o.credited ?? 0,
   );
   return {
     id,

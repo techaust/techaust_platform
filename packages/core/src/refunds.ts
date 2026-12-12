@@ -8,6 +8,7 @@
 //   - the warnings: a refund of export money (RB-43) and credit that may be an advance (RA-41).
 // The live guard is the existing `liveModeAllowed` (`@techaust/core/payments`), checked by the route before anything is written (review fix 3).
 
+import { IST_OFFSET_MS } from "./dates.ts";
 import { refundDueOf } from "./ledger.ts";
 
 export const REFUND_PROVIDERS = ["manual", "razorpay", "stripe", "paypal"] as const;
@@ -335,7 +336,7 @@ export function previousReturnPeriod(today: string, frequency: "monthly" | "quar
 /** The last UTC instant (ms) of an ISO day in IST (23:59:59.999 IST), so "held at the period's end" counts everything recorded that day. */
 export const istDayEndMs = (iso: string): number =>
   Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + 1) -
-  19_800_000 -
+  IST_OFFSET_MS -
   1;
 
 /**
