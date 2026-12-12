@@ -234,3 +234,27 @@ Checks (logs in `.logs/`):
 - axe (WCAG 2.0/2.1/2.2 A and AA) on /privacy, /cookies, /terms at 375 and 1280, both themes: 12 runs, 0 violations. Console errors: none.
 
 Not verified: `pnpm --filter @techaust/web e2e` and `lhci` in full (Playwright's Chromium isn't installed here; CI runs both); a real offline Turnstile refresh (covered by the unit test of the branch only); NVDA. No placeholder text was added and no copy changed. No open questions.
+
+## Re-check (reviewer, 2026-12-12)
+
+Copied by the lead from the reviewer's reply (the reviewer changes no files). Fix range 8b54c50d..985562ce (5360a1d3, ea796b00, 985562ce; 18 files in `apps/web`, `scripts/` and this file); Opus 5.5, high. Skills: `code-review` (high: no runtime bug; doc and comment nits below), `cloudflare:web-perf` (the Lighthouse re-measure), `frontend-design:frontend-design` (the visual pass: status line, focus rings, stacked and column tables in both themes; nothing to change).
+
+**Verdict: APPROVE.** Every high and medium finding fixed; no regression; nothing critical or high left.
+
+**Earlier findings:** (1) `/blog` in the group without SEO (`^((?!/(404|blog)$).)*$` keeps SEO 1 for the other 8 URLs; `lhci.test.ts` proves one group per URL); re-measured on the production-like copy: /blog SEO 0.54 by design (noindex, no description; `dist/blog.html` still `noindex, nofollow`), /about SEO 1. (2) `form-status.ts` pure, 9 unit cases; `e2e/forms.spec.ts` 5 of 5 on the system Chrome, both new cases included; on /contact with fetch forced to fail at 375 and 1280 px in both themes: the network line, one `mailto:contact@techaust.com` link, typed text kept, no page errors, one Tab to the link with a visible ring. (3) body read and parse are separate steps in `failedAt`: a failed read gives the network line, non-JSON the generic line, offline with no token the network line (unit only). (4) dark-theme print computes `#44700e #8f5b00 #b3261e #2b5797`; switching to the palette names is needed once core is on main (finding 1 below). (5) `scroll-box.ts` on every legal page with a table: no box scrolls at 375/768/1280/1920 px in both themes and none is a tab stop (80 Tabs through /cookies); a box narrowed to 16rem takes Tab with a ring and loses the stop when restored; JavaScript off keeps `tabindex="0"`. (6)–(10) `??`, PROD-only blog cache, locality first or empty, the labels citation and logo fills in order: all fixed.
+
+**Findings:**
+1. Medium, `apps/web/test/print-status.test.ts:24`, `apps/web/src/styles/global.css:429-432`: once `fix/pc-10-core` merges, `tokens.semantic.<status>.light` is a palette name (`"success-700"`), so the hex comparison fails for all four colours. Fix: the print block names `var(--color-<status>-700)` and drops the TODO, when this branch takes main in.
+2. Low, `global.css:396-397`: the comment still says the status colours keep their theme value.
+3. Low, `apps/web/src/lib/structured-data.ts:33-34,40`: an empty address part (a doubled comma) still reaches the street line, and the test pins `"1 Main Road, , Balurghat"`. Fix: `.filter(Boolean)`.
+4. Low, `apps/web/lighthouserc.json:25,34`: nothing puts /blog back in the SEO group after the first post. Fix: a test that fails while a post is published and /blog is still in the no-SEO group.
+
+**What ran:** web build exit 0 (dist checks pass); web tests 53 files, 1,271 passed, 3 skipped; `pnpm check` exit 0; axe (`e2e/axe.spec.ts`, system Chrome) on all 37 built pages at 1280 and 375 px, light and dark: 0 moderate, serious or critical; `keyboard.spec.ts` passed (157 of 157 in total); width sweep 37 pages × 16 widths 320–1920 px, no sideways scroll; no console errors. Screenshots (19) copied to `.logs/rc10-web/`. Not verified: the Playwright MCP failed to connect (the checks ran through `@playwright/test` with `channel: "chrome"`); Lighthouse performance and best practices are null on the system Chrome (NO_NAVSTART), so only SEO and accessibility were measured; no full `lhci` run (CI runs it); no real offline Turnstile refresh; no NVDA.
+
+## Lead's triage of the re-check (2026-12-12)
+
+- **1 fixed** after #231 merged (this branch took main in): the print block reads `var(--color-<status>-700)`; `print-status.test.ts` requires the token's light value to be a palette name and the print block to name exactly it.
+- **2 fixed:** the comment says the status colours print in their light values.
+- **3 fixed:** `.filter(Boolean)`; the test expects `"1 Main Road, Balurghat"`.
+- **4 fixed:** `lhci.test.ts` fails when a non-draft post exists while /blog is still in the group without SEO.
+- After the merge of main: web build exit 0, web tests 53 files, 1,272 passed, 3 skipped; `pnpm check` exit 0.

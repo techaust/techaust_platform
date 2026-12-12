@@ -422,13 +422,12 @@ a:hover {
     --color-btn-secondary-fg: var(--color-ink-900);
     --color-focus: var(--color-verdigris-700);
     --color-selection: var(--color-verdigris-100);
-    /* The status colours' light values (tokens.json semantic success/warning/danger/info, `light`): the dark ones are
-       pale and fade on paper. TODO(pc-10-core): use the palette names once fix/pc-10-core gives these colours names
-       in the tokens; test/print-status.test.ts pins the values to tokens.json meanwhile. */
-    --color-success: #44700e;
-    --color-warning: #8f5b00;
-    --color-danger: #b3261e;
-    --color-info: #2b5797;
+    /* The status colours' light values (the palette names tokens.json gives semantic success/warning/danger/info,
+       `light`): the dark ones are pale and fade on paper. test/print-status.test.ts pins them to tokens.json. */
+    --color-success: var(--color-success-700);
+    --color-warning: var(--color-warning-700);
+    --color-danger: var(--color-danger-700);
+    --color-info: var(--color-info-700);
     /* The section rhythm of a phone: paper needs no screen-tall gaps. */
     --section-y: var(--space-12);
   }
