@@ -870,8 +870,10 @@
   }
 }
 
+/* a long state wraps in its column; its corners stay a tag's (a full radius made a four-line pill a circle) */
 .pay-table .spill {
   white-space: normal;
+  border-radius: var(--radius-md);
 }
 
 /* the entry ("Payment · NEFT") stays on one line in the table; a phone's card lets it wrap */

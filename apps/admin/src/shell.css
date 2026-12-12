@@ -284,6 +284,15 @@ body:has(.shell) {
     color: HighlightText;
   }
 
+  /* the block and its edge are drawn by the pseudo-elements: in forced colours they take the highlight too, never the ink they keep otherwise */
+  .rail__link[aria-current="page"]::after {
+    background: Highlight;
+  }
+
+  .rail__link[aria-current="page"]::before {
+    background: HighlightText;
+  }
+
   .rail__brand {
     forced-color-adjust: none;
     background: var(--color-ink-900);
