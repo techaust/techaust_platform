@@ -30,11 +30,17 @@ body:has(.pshell)::before {
   min-height: 100dvh;
 }
 
+/* The in-app theme (Q2 A) wins over the OS: dark by the OS unless Light was chosen, or Dark chosen. */
 @media (prefers-color-scheme: dark) {
-  .pshell {
+  :root:not([data-theme="light"]) .pshell {
     --band-bg: var(--color-ink-750);
     --band-edge: var(--color-ink-600);
   }
+}
+
+:root[data-theme="dark"] .pshell {
+  --band-bg: var(--color-ink-750);
+  --band-edge: var(--color-ink-600);
 }
 
 .skip-link {
@@ -316,9 +322,13 @@ body:has(.pshell)::before {
 
 /* Theme-aware focus inside the panel (the band sets the on-ink one). */
 @media (prefers-color-scheme: dark) {
-  .account__panel {
+  :root:not([data-theme="light"]) .account__panel {
     --color-focus: var(--color-verdigris-300);
   }
+}
+
+:root[data-theme="dark"] .account__panel {
+  --color-focus: var(--color-verdigris-300);
 }
 
 .acct__who {
@@ -356,6 +366,86 @@ body:has(.pshell)::before {
 
 .acct__all .btn--text {
   margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* Q2 A: the theme pick (the admin's segmented row): three halves under one hairline frame, the chosen one filled with the 2 px ink bar under it. In the
+   phone menu the same tokens take their on-ink values. */
+.theme-pick {
+  margin: 0 0 var(--space-4);
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.theme-pick legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 560;
+}
+
+.theme-pick__row {
+  clear: both;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.theme-pick__opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.theme-pick__opt + .theme-pick__opt {
+  border-inline-start: 1px solid var(--color-border-control);
+}
+
+.theme-pick__opt input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.theme-pick__opt:hover {
+  background: var(--color-surface-alt);
+}
+
+.theme-pick__opt:has(input:checked) {
+  background: var(--color-surface-alt);
+  box-shadow: inset 0 -2px 0 var(--color-text);
+  font-weight: 600;
+}
+
+.theme-pick__opt:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+/* Forced colours drop shadows and fills: the chosen half takes the system's highlight pair instead. */
+@media (forced-colors: active) {
+  .theme-pick__opt:has(input:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* ---------- The phone menu ---------- */

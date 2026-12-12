@@ -3,13 +3,14 @@
 // lockup is always its on-dark version. The current section is marked with aria-current, bold text and a verdigris bar
 // whose end carries the mark's 45° cut (docs/06 §4.3). Below md the sections move into a full-screen menu (docs/06 §4.2).
 import "../../portal.css";
-import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import symbolColor from "@techaust/ui/brand/logo-symbol-color.svg?url";
 import symbolDark from "@techaust/ui/brand/logo-symbol-dark.svg?url";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { DOC_TITLE_SUFFIX, PRODUCT } from "../../copy.ts";
 import { WORDS } from "../../copy-documents.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
+import { BandLogo, ThemedImage } from "../ui.tsx";
 import { AccountMenu, type AccountProps, MobileMenu } from "./account-menu.tsx";
 import { NAV, type NavKey } from "./nav.tsx";
 
@@ -31,12 +32,7 @@ export function PortalShell(props: {
       <header className="pbar">
         <div className="pbar__row">
           <Link to={props.hrefOf("home")} className="pbar__brand">
-            <img
-              src={logoDark}
-              alt={`TecHaust Technologies ${PRODUCT.toLowerCase()}, home`}
-              width="200"
-              height="28"
-            />
+            <BandLogo alt={`TecHaust Technologies ${PRODUCT.toLowerCase()}, home`} width="200" height="28" />
             <span className="pbar__product" aria-hidden="true">
               {PRODUCT}
             </span>
@@ -51,7 +47,7 @@ export function PortalShell(props: {
             />
           </div>
         </div>
-        <nav className="pnav" aria-label="Portal">
+        <nav className="pnav" aria-label={ZX_COPY.navName}>
           <ul className="pnav__list">
             {NAV.filter((item) => !props.hidden?.includes(item.key)).map((item) => (
               <li key={item.key}>
@@ -108,10 +104,14 @@ export function PortalFooter() {
   return (
     <footer className="pfoot">
       <div className="pfoot__inner">
-        <picture>
-          <source srcSet={symbolDark} media="(prefers-color-scheme: dark)" />
-          <img src={symbolColor} alt="" width="20" height="20" className="pfoot__mark" />
-        </picture>
+        <ThemedImage
+          light={symbolColor}
+          dark={symbolDark}
+          alt=""
+          width="20"
+          height="20"
+          className="pfoot__mark"
+        />
         <p>
           {footerParts.before}
           {footerParts.email && (
@@ -137,7 +137,7 @@ export function TokenShell(props: { children: ReactNode }) {
       <header className="pbar pbar--slim">
         <div className="pbar__row">
           <span className="pbar__brand">
-            <img src={logoDark} alt="TecHaust Technologies" width="200" height="28" />
+            <BandLogo alt="TecHaust Technologies" width="200" height="28" />
             <span className="pbar__product">{PRODUCT}</span>
           </span>
         </div>

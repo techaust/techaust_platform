@@ -16,9 +16,62 @@ html {
   --mark-tone: var(--color-fill-subtle);
 }
 
+/* Dark by the OS unless the account menu chose Light, or Dark chosen in the menu (Q2 A; the tokens' own data-theme rule). */
 @media (prefers-color-scheme: dark) {
-  html {
+  html:not([data-theme="light"]) {
     --mark-tone: var(--color-surface);
+  }
+}
+
+html[data-theme="dark"] {
+  --mark-tone: var(--color-surface);
+}
+
+/* A pair of images, one per theme (the lockup, the footer symbol): only the one for the page's theme is displayed, so only one is read. The in-app
+   choice (data-theme) wins over the OS; forced colours follow the system's own scheme (its Canvas), whatever the page chose (P-V3). */
+.theme-dark-only {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-light-only {
+    display: none;
+  }
+
+  html:not([data-theme="light"]) .theme-dark-only {
+    display: block;
+  }
+}
+
+html[data-theme="dark"] .theme-light-only {
+  display: none;
+}
+
+html[data-theme="dark"] .theme-dark-only {
+  display: block;
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  html[data-theme] .theme-light-only,
+  html:not([data-theme]) .theme-light-only {
+    display: block;
+  }
+
+  html[data-theme] .theme-dark-only,
+  html:not([data-theme]) .theme-dark-only {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  html[data-theme] .theme-light-only,
+  html:not([data-theme]) .theme-light-only {
+    display: none;
+  }
+
+  html[data-theme] .theme-dark-only,
+  html:not([data-theme]) .theme-dark-only {
+    display: block;
   }
 }
 

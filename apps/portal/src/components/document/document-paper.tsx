@@ -14,6 +14,7 @@ import { N, WORDS } from "../../copy-documents.ts";
 import { BusyButton } from "../busy-button.tsx";
 import { Download } from "../icons.tsx";
 import { PageTitle } from "../shell/portal-shell.tsx";
+import { ThemedImage } from "../ui.tsx";
 import { Markdown } from "./markdown.tsx";
 import { type Column, RTable } from "./rtable.tsx";
 
@@ -73,10 +74,14 @@ function PartsLine({ text, className }: { text: string; className?: string }) {
 function Masthead({ view }: { view: PdfView }) {
   return (
     <div className="mast">
-      <picture>
-        <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-        <img src={logoColor} alt="TecHaust Technologies" className="mast__logo" width="200" height="28" />
-      </picture>
+      <ThemedImage
+        light={logoColor}
+        dark={logoDark}
+        alt="TecHaust Technologies"
+        className="mast__logo"
+        width="200"
+        height="28"
+      />
       <p className="mast__kind">{view.docLabel}</p>
     </div>
   );

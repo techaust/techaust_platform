@@ -1,14 +1,15 @@
 // Who is signed in, and the two ways out (POR-02): on md and wider a disclosure in the band (a button and a panel, not
 // role="menu": it holds text as well as actions); below md the same content sits in the full-screen menu with the
 // sections. "Sign out of all devices" asks first (ConfirmDialog, M1.6 wording).
-import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { N, WORDS } from "../../copy-documents.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
+import { setTheme, THEME_LABELS, THEME_LEGEND, THEME_PREFS, useTheme } from "../../lib/theme.ts";
 import { BusyButton } from "../busy-button.tsx";
 import { ConfirmDialog } from "../dialog.tsx";
-import { ChevronDown, LogOut, Menu, X } from "../icons.tsx";
-import { Notice } from "../ui.tsx";
+import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, X } from "../icons.tsx";
+import { BandLogo, Notice } from "../ui.tsx";
 import { NAV, type NavKey } from "./nav.tsx";
 
 export type AccountProps = {
@@ -19,6 +20,34 @@ export type AccountProps = {
   /** Ends this contact's sessions for this organisation on every device. Throws an Error whose message is shown. */
   onSignOutAll: () => Promise<void>;
 };
+
+const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
+
+/**
+ * Q2 A (owner, 2026-12-12): the portal's theme, as the admin's account menu has it (System, Light, Dark; the admin's words). Native radios in one row of
+ * three, so the arrow keys move between them; kept on this device (lib/theme.ts).
+ */
+function ThemePick() {
+  const theme = useTheme();
+  const name = useId();
+  return (
+    <fieldset className="theme-pick">
+      <legend>{THEME_LEGEND}</legend>
+      <div className="theme-pick__row">
+        {THEME_PREFS.map((t) => {
+          const I = THEME_ICONS[t];
+          return (
+            <label key={t} className="theme-pick__opt">
+              <input type="radio" name={name} value={t} checked={theme === t} onChange={() => setTheme(t)} />
+              <I size={16} />
+              {THEME_LABELS[t]}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 /** The signed-in details and the sign-out actions, shared by the panel and the phone menu. */
 function AccountBody(props: AccountProps & { onConfirming: (v: boolean) => void }) {
@@ -45,6 +74,7 @@ function AccountBody(props: AccountProps & { onConfirming: (v: boolean) => void 
         <p className="acct__email">{props.contact.email}</p>
         <p className="acct__org">{props.org}</p>
       </div>
+      <ThemePick />
       {error && <Notice tone="error">{error}</Notice>}
       <BusyButton type="button" className="btn btn--secondary btn--block" onClick={signOut} busy={busy}>
         <LogOut size={20} />
@@ -190,7 +220,7 @@ export function MobileMenu(
         {open && (
           <div className="mmenu__inner">
             <div className="mmenu__top">
-              <img src={logoDark} alt="TecHaust Technologies" width="171" height="24" />
+              <BandLogo alt="TecHaust Technologies" width="171" height="24" />
               <h2 id={titleId} className="visually-hidden">
                 {N.menu}
               </h2>
@@ -199,7 +229,7 @@ export function MobileMenu(
                 <span className="visually-hidden">{N.closeMenu}</span>
               </button>
             </div>
-            <nav aria-label="Portal">
+            <nav aria-label={ZX_COPY.navName}>
               <ul className="mmenu__list">
                 {NAV.filter((item) => !props.hidden?.includes(item.key)).map((item) => (
                   <li key={item.key}>

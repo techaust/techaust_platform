@@ -8,13 +8,51 @@ import { Link } from "react-router";
 import { COPY, DOC_TITLE_SUFFIX, PRODUCT } from "../copy.ts";
 import { Alert, ArrowLeft, Check, Info } from "./icons.tsx";
 
-/** The primary lockup, in its on-dark version when the OS is in dark mode (docs/06 §1). */
-export function Logo() {
+/**
+ * One image per theme (Q2 A): the page shows only the one for its theme (the account menu's choice over the OS; forced colours by the system's scheme),
+ * so a screen reader reads only that one (app.css `.theme-light-only`, `.theme-dark-only`). Never a `<picture media>`, which can't see the in-app choice.
+ */
+export function ThemedImage(props: {
+  light: string;
+  dark: string;
+  alt: string;
+  className: string;
+  width: string;
+  height: string;
+}) {
+  const { light, dark, alt, className, width, height } = props;
+  return (
+    <>
+      <img src={light} alt={alt} className={`${className} theme-light-only`} width={width} height={height} />
+      <img src={dark} alt={alt} className={`${className} theme-dark-only`} width={width} height={height} />
+    </>
+  );
+}
+
+/**
+ * The lockup on the ink band: its on-dark version in both themes, except under forced colours with a light system scheme, where the band becomes the
+ * system's light Canvas and the colour lockup is the one that shows (P-V3).
+ */
+export function BandLogo(props: { alt: string; width: string; height: string }) {
   return (
     <picture>
-      <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-      <img src={logoColor} alt="TecHaust Technologies" className="logo" width="285" height="40" />
+      <source srcSet={logoColor} media="(forced-colors: active) and (prefers-color-scheme: light)" />
+      <img src={logoDark} alt={props.alt} width={props.width} height={props.height} />
     </picture>
+  );
+}
+
+/** The primary lockup, in its on-dark version in the dark theme (docs/06 §1). */
+export function Logo() {
+  return (
+    <ThemedImage
+      light={logoColor}
+      dark={logoDark}
+      alt="TecHaust Technologies"
+      className="logo"
+      width="285"
+      height="40"
+    />
   );
 }
 
