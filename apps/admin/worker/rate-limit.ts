@@ -26,7 +26,10 @@ export const RATE_LIMITED: ApiError = {
   message: "Too many requests. Please try again later.",
 };
 
-/** The public sign-in rows limited per address, and the binding of each (C2, L5). Each route keeps its own counter (the key carries the pattern). */
+/**
+ * The public sign-in rows limited per address, and the binding of each (C2, L5). Each route keeps its own counter (the key carries the pattern). S-M2's
+ * `/auth/password` is the one signed-in row: the guard (the per-session limit, then the session read) runs before its address limit.
+ */
 export const ADDRESS_LIMITED: Readonly<Record<string, "RL_SIGNIN" | "RL_INVITE">> = {
   "/api/v1/auth/salt": "RL_SIGNIN",
   "/api/v1/auth/login": "RL_SIGNIN",
@@ -71,7 +74,10 @@ export async function forwardAllowed(c: Ctx): Promise<boolean> {
   return token ? sessionAllowed(c, await tokenHash(token)) : true;
 }
 
-/** C2, L5: the per-address limit of the public sign-in rows, after CSRF and before the body is read, the guard, Turnstile or any D1 statement. */
+/**
+ * C2, L5: the per-address limit of the public sign-in rows, after CSRF and before the body is read, the guard, Turnstile or any D1 statement. For S-M2's
+ * signed-in `/auth/password` the guard (the per-session limit, then the session read) has already run; the body and every other D1 statement still come after.
+ */
 export const addressLimit = createMiddleware<AppEnv>(async (c, next) => {
   const row = c.var.route;
   const name = row && row.method === "POST" ? ADDRESS_LIMITED[row.path] : undefined;

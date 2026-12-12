@@ -15,6 +15,7 @@ import {
   careIssueMessage,
   careScanMessage,
   EMAIL_TEMPLATES,
+  emailAttachment,
   emailMessage,
   INVOICE_EXPANSION_KINDS,
   invoiceSendMessage,
@@ -175,6 +176,41 @@ describe("the M5.4 email templates", () => {
       expect.arrayContaining(["offset_days", "when", "kind", "url", "number"]),
     );
   });
+  it("every document email carries the `paid`, `settled` and `bank` flags, right after `attached` (D-C1, D-C4)", () => {
+    for (const t of [
+      "invoice.sent",
+      "proforma.sent",
+      "credit_note.sent",
+      "debit_note.sent",
+      "reminder.sent",
+    ] as const) {
+      const keys: readonly string[] = INVOICE_EMAIL_DATA[t];
+      expect(keys.slice(keys.indexOf("attached"), keys.indexOf("attached") + 4)).toEqual([
+        "attached",
+        "paid",
+        "settled",
+        "bank",
+      ]);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+    expect(INVOICE_EMAIL_DATA["invoice.sent"]).toEqual([
+      "first_name",
+      "number",
+      "issue_date",
+      "due_date",
+      "total",
+      "balance",
+      "url",
+      "attached",
+      "paid",
+      "settled",
+      "bank",
+      "parent_number",
+      "sender_name",
+      "reason",
+      "parent_balance",
+    ]);
+  });
   it("the note keys: `reason` and `parent_balance` are in every document email; noteReasonWords prints the label then the text in brackets, 'other' its text alone, an unknown code as it is", () => {
     for (const t of [
       "invoice.sent",
@@ -219,5 +255,20 @@ describe("the M5.4 email templates", () => {
         attachment: { key: "docs/tax_invoice/2026-27/12345-v1.pdf", filename: "TH-INV-2627-12345.pdf" },
       }).success,
     ).toBe(true);
+  });
+  it('an attachment\'s file name must end in a real ".pdf" (portal-10 D-C20: the dot is literal)', () => {
+    const named = (filename: string) =>
+      emailAttachment.safeParse({ key: "docs/tax_invoice/2026-27/12345-v1.pdf", filename }).success;
+    expect(named("TH-INV-2627-12345.pdf")).toBe(true);
+    expect(named("TH INV 0001.pdf")).toBe(true);
+    for (const bad of [
+      "xpdf",
+      "TH-INV-2627-12345xpdf",
+      "TH-INV-2627-12345_pdf",
+      "TH-INV.pdf.exe",
+      ".pdf",
+      "a.PDF",
+    ])
+      expect(named(bad), bad).toBe(false);
   });
 });

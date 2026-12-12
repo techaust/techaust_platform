@@ -1,6 +1,6 @@
-Status: designer d1 running; builder b4a (S-M2 worker tests, early-check items 3–5 and 7) starting
+Status: designer d1 running; b4a (S-M2 worker tests) merged
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
-Usage: reviewer (second live pass) claude-opus-5-5/high, skills code-review (stopped by the 5-hour limit once, resumed); analyst (b1 early check, S-M2 brief) claude-opus-5-5/high, skills security-review (its harness failed: no `origin/HEAD`); reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 10 at 2026-12-12T21:51+05:30 (next reset 02:40 IST); USAGE 0 at 2026-12-12T21:44+05:30 (reset; analyst and designer started); USAGE 96 at 2026-12-12T20:17+05:30; USAGE 93 (main session, 19:15 IST; no new agent until the 21:40 IST reset); USAGE 85 at 2026-12-12T18:21+05:30; USAGE 83 at 2026-12-12T18:15+05:30 (no new agent until the 21:40 IST reset); USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST; no new agent unless needed to finish a running one); USAGE 44 at 2026-12-12T17:21+05:30 (climbing fast: the next agent starts only after the current one finishes); USAGE 14 at 2026-12-12T16:52+05:30 (resets 21:40 IST); USAGE 0 at 2026-12-12T16:45+05:30 (reset; the second live pass and builder b1 resumed); USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
+Usage: analyst (b2 early check) claude-opus-5-5/high, skills security-review (harness failed: no `origin/HEAD`); designer d1 claude-opus-5-5/high, skills frontend-design:frontend-design, dataviz (running); builder b4a claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session; flagged by model-audit for that reason); reviewer (second live pass) claude-opus-5-5/high, skills code-review (stopped by the 5-hour limit once, resumed); analyst (b1 early check, S-M2 brief) claude-opus-5-5/high, skills security-review (its harness failed: no `origin/HEAD`); reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 31 at 2026-12-12T22:22+05:30; USAGE 10 at 2026-12-12T21:51+05:30 (next reset 02:40 IST); USAGE 0 at 2026-12-12T21:44+05:30 (reset; analyst and designer started); USAGE 96 at 2026-12-12T20:17+05:30; USAGE 93 (main session, 19:15 IST; no new agent until the 21:40 IST reset); USAGE 85 at 2026-12-12T18:21+05:30; USAGE 83 at 2026-12-12T18:15+05:30 (no new agent until the 21:40 IST reset); USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST; no new agent unless needed to finish a running one); USAGE 44 at 2026-12-12T17:21+05:30 (climbing fast: the next agent starts only after the current one finishes); USAGE 14 at 2026-12-12T16:52+05:30 (resets 21:40 IST); USAGE 0 at 2026-12-12T16:45+05:30 (reset; the second live pass and builder b1 resumed); USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
 # Run: admin-10, project-10 stream A (every admin screen at 10/10)
 
@@ -35,7 +35,7 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 
 **Copy:** only lines in 07-ZW; an unapproved line shows "[Placeholder]" in code until the main session approves it (the lead tells you). Never invent other words; report what is missing.
 
-**Fence change (main session, 2026-12-12 19:15 IST):** portal-10 owns four lines in `apps/admin` that mirror its approved email copy: `src/lib/invoice-send.ts:411` and `:430` (preview text X27, X31), `src/lib/invoice-send.test.ts:385` and `src/lib/offers.test.ts:182` (the plain-text URL on its own line). Never edit them; keep changes in those files away from them (this branch hasn't touched the three files so far). **Fence:** never edit `packages/*`, `apps/web`, `apps/portal`, `apps/jobs`, `.github`, migrations, CLAUDE.md, 12, 13, CHANGELOG. If a fix needs one, stop that item and report the exact change.
+**Fence change (main session, 2026-12-12 19:15 IST):** portal-10 owns four lines in `apps/admin` that mirror its approved email copy: `src/lib/invoice-send.ts:411` and `:430` (preview text X27, X31), `src/lib/invoice-send.test.ts:385` and `src/lib/offers.test.ts:182` (the plain-text URL on its own line). Never edit them; keep changes in those files away from them (this branch hasn't touched the three files so far). **Fence update (22:55 IST):** portal-10 also owns `src/lib/invoice-send.test.ts` around lines 364–376 (the email data object gains `paid`, `settled`, `bank`) and X30's sentence " Your client portal shows any other ways to pay." at `src/lib/invoice-send.ts:411`/`:430`. **Ours after portal-10 merges:** the send dialog's email preview follows `paid`/`settled`/`bank` as the real email does (X45 wording on a settled document; no bank sentence when `bank` is ""). **Fence:** never edit `packages/*`, `apps/web`, `apps/portal`, `apps/jobs`, `.github`, migrations, CLAUDE.md, 12, 13, CHANGELOG. If a fix needs one, stop that item and report the exact change.
 
 **Done for b1:** every item fixed or reported with a reason; `pnpm --filter @techaust/admin typecheck`, `pnpm --filter @techaust/admin test` and `pnpm lint` (once, at the end) green through `bash tools/heavy.sh --log …`; the four admin Worker byte counts from the build's `worker-budget.mjs` in the report (delete `dist/*/.dev.vars` before `check-spa-headers` locally); the report appended to this run file under "Builder report b1" with files, commands and results, what wasn't verified, open questions.
 
@@ -1065,6 +1065,39 @@ Items 1, 3, 4, 5, 7, 8, 9 go to builder step **b4** (after designer d1, on its r
 ## Handover
 
 2026-12-12 15:20 IST: run file created; audit agents starting.
+
+## Builder report b4a (builder claude-opus-5-5/high, 2026-12-12, on `fix/admin-10-b4a` from `origin/design/admin-10` df80efe9)
+
+Scope: early-check items 3, 4, 5 (a)–(f) and 7 (worker side only; nothing under `apps/admin/src` touched).
+
+**Skills:** `cloudflare:workers-best-practices` and `cloudflare:wrangler` (docs/14 §9's row for Worker code) aren't in this cloud session's skill list, so neither could load; no other listed skill fits a worker test and comment step (`code-review`/`security-review` are reviewer skills). Context7 failed to connect (proxy); not needed, no library API was used that the existing tests don't already use.
+
+### What each item became (commit)
+- **7** (8cd86e48): `rate-limit.ts` comments on `ADDRESS_LIMITED` and `addressLimit` now say `/auth/password` is the one signed-in row: the guard (the per-session limit, then the session read) runs before its address limit; the body and every other D1 statement still come after.
+- **3** (960e5ca5): the success test asserts `attemptsRow(acct:)` is null right after the 200 and before any `/auth/login` call (the seeded counter had 2 failures, so a missing clear would leave a row), and this session's `step_up_until` equal to its value before the change.
+- **4** (fcc0a7e1): the race now runs from **two** step-up sessions of the same member (so a loser that wrote its side statements would end the winner's session): one 200 and one 409 `stale_version`; the winner's `newSalt` stored; one `auth.password_change`, one `alert.2fa_change`, exactly one queued `staff.alert` with that id; revoked sessions are exactly the loser's and a third session, the winner's session has `revoked_at` null. Ran 3 extra times in isolation: stable.
+- **5** (d5543112), a new describe block: (a) a past `step_up_until` → 403 `step_up_required`, user row unchanged, no `acct:` row, no audit; (b) `PASSWORD_CHANGE_SQL` run directly → `changes` 0 with a past step-up, 0 with a revoked session (step-up live), user row unchanged; control with a live step-up session → > 0 (the `changes() > 0` rule); (c) with a captured queue and a `User-Agent`, tries 1–9 queue nothing, the tenth queues exactly `{kind: "staff.alert", auditId: <the alert.lockout row>}`, whose summary keys are exactly `city`, `country`, `ua` (ua = the header; no `cf` in tests, so country and city are null); (d) a wrong current password from `CF-Connecting-IP` writes the `ip:` row with 1 failure; a right change from the same address adds none; (e) GET for a member with no password → 409 `password_not_set`; (f) a deactivated member's POST → 401, user row unchanged, no `acct:` row, no `auth.password_change` or `alert.2fa_change` rows, no session revoked.
+- **No defect found** in `auth.ts` or `password-change.ts`; no production code changed except the two comments.
+
+### Files changed
+- `apps/admin/worker/password-change.test.ts` (+170 lines; imports `PASSWORD_CHANGE_SQL` from `auth.ts`, `ipKey`/`passwordHmac` from `@techaust/auth`, `extraSession` from the helpers)
+- `apps/admin/worker/rate-limit.ts` (two comments)
+- `docs/runs/admin-10.md` (this report)
+
+### Commands and results
+- `pnpm install --frozen-lockfile --offline`: done (links were missing in the new worktree).
+- While working: `pnpm --filter @techaust/admin exec vitest run worker/password-change.test.ts`: 11 → 17 passed; `-t "two changes"` three times: 1 passed each.
+- `pnpm exec biome check` on both changed files: clean.
+- `bash tools/heavy.sh --log b4a-admin-tests pnpm --filter @techaust/admin exec vitest run worker/password-change.test.ts worker/split.test.ts`: exit 0, 2 files, **539 passed**.
+- `bash tools/heavy.sh --log b4a-admin-typecheck pnpm --filter @techaust/admin typecheck`: exit 0, 0 `error TS` (wrangler types + both tsconfigs; the proxy refused wrangler's call to workers.cloudflare.com, which doesn't affect the generated types).
+- `bash tools/heavy.sh --log b4a-lint pnpm lint`: exit 0 (14 warnings, 6 infos, all in files this step didn't touch: portal CSS, `packages/core/src/public-text.ts`, `packages/pdf/test/*`, `apps/web/src/lib/catalogue.ts`).
+
+### Not verified
+- The full admin suite and `pnpm check` weren't run (brief: the one file, split, typecheck). No Worker bytes change (tests and comments only).
+- (c) checks the summary keys with `cf` absent (tests have no `request.cf`); real country and city values aren't exercised.
+
+### Open questions
+None.
 
 ## Designer report d1
 

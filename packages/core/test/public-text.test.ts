@@ -1,4 +1,4 @@
-// The website's public-text rules [WEB-G-07, WEB-G-14; docs/07 section 1.3], one source for the website's lint and the admin's
+// The website's public-text rules [WEB-G-07, WEB-G-14, NFR-12; docs/07 section 1.3], one source for the website's lint and the admin's
 // catalogue publish (audit A2 finding 2).
 import { describe, expect, it } from "vitest";
 import {

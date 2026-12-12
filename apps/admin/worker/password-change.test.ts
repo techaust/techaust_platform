@@ -2,8 +2,9 @@
 // counter under the member's acct: key (the tenth wrong one locks and alerts, as at sign-in); the same password refused on the server; one batch writes the
 // new password, the audit row and the alert, ends every other session and clears the counter; this session stays. Invented members (@example.com).
 import { env } from "cloudflare:workers";
-import { accountKey, DEFAULT_PARAMS, LOCK_AFTER, newSalt } from "@techaust/auth";
+import { accountKey, DEFAULT_PARAMS, ipKey, LOCK_AFTER, newSalt, passwordHmac } from "@techaust/auth";
 import { describe, expect, it } from "vitest";
+import { PASSWORD_CHANGE_SQL } from "./auth.ts";
 import { ROUTES } from "./guard.ts";
 import { isSalt } from "./password-change.ts";
 import { ADDRESS_LIMITED } from "./rate-limit.ts";
@@ -12,6 +13,7 @@ import {
   bodyOf,
   call,
   captureQueue,
+  extraSession,
   one,
   rows,
   sessionFor,
@@ -53,6 +55,13 @@ const audits = (id: string, action: string) =>
     id,
     action,
   );
+const stepUpOf = async (sessionId: string) =>
+  (
+    await one<{ step_up_until: number | null }>(
+      "SELECT step_up_until FROM staff_sessions WHERE id = ?",
+      sessionId,
+    )
+  )?.step_up_until;
 const errorOf = async (res: Response) =>
   ((await bodyOf(res)) as { error: { code: string; details?: { retryAfterS?: number } } }).error;
 const loginStatus = async (email: string, clientHash: string) =>
@@ -103,10 +112,16 @@ describe("S-M2: a change", () => {
       .bind(key, Date.now())
       .run();
     const before = await user(s.id);
+    const stepUpBefore = await stepUpOf(s.sessionId);
+    expect(stepUpBefore).toBeGreaterThan(Date.now());
     const q = captureQueue();
     const body = bodyFor(s);
     const res = await change(s, body, q.env);
     expect(res.status, await res.clone().text()).toBe(200);
+    // the counter is cleared by the change's own batch (asserted before any sign-in below, which would write it again)
+    expect(await attemptsRow(key)).toBeNull();
+    // this session keeps its step-up exactly as it was
+    expect(await stepUpOf(s.sessionId)).toBe(stepUpBefore);
     const after = await user(s.id);
     expect(after?.pw_salt).toBe(body.newSalt);
     expect(after?.pw_hmac).not.toBe(before?.pw_hmac);
@@ -183,11 +198,47 @@ describe("S-M2: a change", () => {
     expect(isSalt(`${"A".repeat(21)}B`)).toBe(false); // 22 characters with stray bits in the last one
   });
 
-  it("two changes at once: one wins, the other writes nothing (409 stale_version)", async () => {
+  it("two changes at once from two sessions: one wins, the other writes nothing (409 stale_version): no alert, no message, no revocation", async () => {
     const s = await member();
-    const [a, b] = await Promise.all([change(s, bodyFor(s)), change(s, bodyFor(s))]);
+    // a second session of the same member, also with a step-up: the loser's batch, if it wrote anything, would end the winner's session
+    const t = await extraSession(s);
+    await env.DB.prepare("UPDATE staff_sessions SET step_up_until = ?1 WHERE id = ?2")
+      .bind(Date.now() + 10 * 60_000, t.sessionId)
+      .run();
+    const third = await extraSession(s);
+    const q = captureQueue();
+    const bodies = [bodyFor(s), bodyFor(s)] as const;
+    const [a, b] = await Promise.all([
+      change(s, bodies[0], q.env),
+      change({ ...s, cookie: t.cookie }, bodies[1], q.env),
+    ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect((await errorOf(loser)).code).toBe("stale_version");
+    const wonFirst = a.status === 200;
+    const [winnerBody, winnerSession, loserSession] = wonFirst
+      ? [bodies[0], s.sessionId, t.sessionId]
+      : [bodies[1], t.sessionId, s.sessionId];
+    // the winner's salt is the one stored
+    expect((await user(s.id))?.pw_salt).toBe(winnerBody.newSalt);
     expect(await audits(s.id, "auth.password_change")).toHaveLength(1);
+    const alerts = await audits(s.id, "alert.2fa_change");
+    expect(alerts).toHaveLength(1);
+    expect(q.sent).toEqual([{ kind: "staff.alert", auditId: alerts[0]?.id }]);
+    // the winner ended the loser's session and the third one; the loser ended nothing (the winner's session is live)
+    const revoked = await rows<{ id: string }>(
+      "SELECT id FROM staff_sessions WHERE user_id = ?1 AND revoked_at IS NOT NULL ORDER BY id",
+      s.id,
+    );
+    expect(revoked.map((r) => r.id)).toEqual([loserSession, third.sessionId].sort());
+    expect(
+      (
+        await one<{ revoked_at: number | null }>(
+          "SELECT revoked_at FROM staff_sessions WHERE id = ?",
+          winnerSession,
+        )
+      )?.revoked_at,
+    ).toBeNull();
   });
 
   it("CSRF: another origin is refused before anything", async () => {
@@ -219,5 +270,123 @@ describe("S-M2: a change", () => {
     expect(res.status).toBe(409);
     expect((await errorOf(res)).code).toBe("password_not_set");
     expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
+  });
+});
+
+describe("S-M2: the early check's cases (b4a)", () => {
+  it("an expired step-up: 403 step_up_required, nothing written and nothing counted", async () => {
+    const s = await member("staff", Date.now() - 1_000);
+    const before = await user(s.id);
+    const res = await change(s, bodyFor(s));
+    expect(res.status).toBe(403);
+    expect((await errorOf(res)).code).toBe("step_up_required");
+    expect(await user(s.id)).toEqual(before);
+    expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
+    expect(await audits(s.id, "auth.password_change")).toHaveLength(0);
+  });
+
+  it("PASSWORD_CHANGE_SQL on its own: changes nothing for a past step-up or a revoked session, and one row for a live one", async () => {
+    const s = await member();
+    const stored = await user(s.id);
+    const run = async () =>
+      (
+        await env.DB.prepare(PASSWORD_CHANGE_SQL)
+          .bind(
+            s.id,
+            newSalt(),
+            await passwordHmac(env.PASSWORD_PEPPER, newSalt(), hashOf()),
+            JSON.stringify(DEFAULT_PARAMS),
+            Date.now(),
+            stored?.pw_hmac,
+            s.sessionId,
+          )
+          .run()
+      ).meta.changes;
+    const setSession = (stepUpUntil: number, revokedAt: number | null) =>
+      env.DB.prepare("UPDATE staff_sessions SET step_up_until = ?1, revoked_at = ?2 WHERE id = ?3")
+        .bind(stepUpUntil, revokedAt, s.sessionId)
+        .run();
+    await setSession(Date.now() - 1_000, null);
+    expect(await run()).toBe(0);
+    await setSession(Date.now() + 10 * 60_000, Date.now());
+    expect(await run()).toBe(0);
+    expect(await user(s.id)).toEqual(stored);
+    // the control: the same statement with a live step-up session writes (D1 counts trigger writes too, so `> 0`)
+    await setSession(Date.now() + 10 * 60_000, null);
+    expect(await run()).toBeGreaterThan(0);
+    expect((await user(s.id))?.pw_hmac).not.toBe(stored?.pw_hmac);
+  });
+
+  it("the tenth wrong current password queues the lockout message; its summary carries ua, country and city", async () => {
+    const s = await member();
+    const q = captureQueue();
+    for (let i = 1; i <= LOCK_AFTER; i++) {
+      const res = await call(
+        "/auth/password",
+        {
+          cookie: s.cookie,
+          body: bodyFor(s, { currentHash: hashOf() }),
+          headers: { "User-Agent": "LockoutAgent/1" },
+        },
+        q.env,
+      );
+      expect(res.status, `try ${i}`).toBe(400);
+      if (i < LOCK_AFTER) expect(q.sent, `try ${i}`).toEqual([]);
+    }
+    const lockouts = await audits(s.id, "alert.lockout");
+    expect(lockouts).toHaveLength(1);
+    expect(q.sent).toEqual([{ kind: "staff.alert", auditId: lockouts[0]?.id }]);
+    const summary = JSON.parse(lockouts[0]?.summary as string) as Record<string, unknown>;
+    expect(Object.keys(summary).sort()).toEqual(["city", "country", "ua"]);
+    expect(summary.ua).toBe("LockoutAgent/1");
+  });
+
+  it("a wrong current password also counts one failure for the address (ip: key)", async () => {
+    const s = await member();
+    const ip = "198.51.100.42";
+    const ik = await ipKey(env.SALT_PEPPER, ip);
+    expect(await attemptsRow(ik)).toBeNull();
+    const res = await call("/auth/password", {
+      cookie: s.cookie,
+      body: bodyFor(s, { currentHash: hashOf() }),
+      headers: { "CF-Connecting-IP": ip },
+    });
+    expect(res.status).toBe(400);
+    expect((await attemptsRow(ik))?.failures).toBe(1);
+    // a right one from the same address counts nothing more
+    const ok = await call("/auth/password", {
+      cookie: s.cookie,
+      body: bodyFor(s),
+      headers: { "CF-Connecting-IP": ip },
+    });
+    expect(ok.status).toBe(200);
+    expect((await attemptsRow(ik))?.failures).toBe(1);
+  });
+
+  it("GET for a member with no password set: 409 password_not_set", async () => {
+    const s = await sessionFor("staff", { stepUp: true }); // no password stored
+    const res = await call("/auth/password", { cookie: s.cookie });
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe("password_not_set");
+  });
+
+  it("a deactivated member's POST: 401, nothing written and nothing counted", async () => {
+    const s = await member();
+    const other = await extraSession(s);
+    await env.DB.prepare("UPDATE staff_users SET status = 'deactivated' WHERE id = ?").bind(s.id).run();
+    const before = await user(s.id);
+    const res = await change(s, bodyFor(s));
+    expect(res.status).toBe(401);
+    expect(await user(s.id)).toEqual(before);
+    expect(await attemptsRow(await accountKey(env.SALT_PEPPER, s.email))).toBeNull();
+    expect(await audits(s.id, "auth.password_change")).toHaveLength(0);
+    expect(await audits(s.id, "alert.2fa_change")).toHaveLength(0);
+    expect(
+      await rows(
+        "SELECT id FROM staff_sessions WHERE id IN (?1, ?2) AND revoked_at IS NOT NULL",
+        s.sessionId,
+        other.sessionId,
+      ),
+    ).toEqual([]);
   });
 });

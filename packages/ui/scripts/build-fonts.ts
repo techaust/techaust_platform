@@ -1,7 +1,7 @@
 // Subsets the pinned @fontsource files into packages/ui/fonts/, measures metrics, writes generated/fonts.css.
 // Run: pnpm --filter @techaust/ui build:fonts
-//   --measure-system  also re-measure Arial from the local Windows font (CI has no Arial, so its numbers
-//                     are committed in fonts/metrics.json).
+//   --measure-system  also re-measure the system fonts (config `SYSTEM_FONTS`: Arial, Arial Bold) from the local Windows
+//                     files (CI has no Arial, so their numbers are committed in fonts/metrics.json).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -10,10 +10,12 @@ import subsetFont from "subset-font";
 import {
   codePoints,
   FACES,
+  fallbackKey,
   fontFileName,
   MAIN_RANGES,
   PDF_FALLBACK_FONTS,
   pdfFallbackFileName,
+  SYSTEM_FONTS,
 } from "../src/fonts/config.ts";
 import { fontsCssFromDisk } from "../src/fonts/disk.ts";
 import { type Metrics, type MetricsFile, measure, parseFont } from "../src/fonts/metrics.ts";
@@ -48,7 +50,7 @@ for (const face of FACES) {
       String.fromCodePoint(...codePoints(MAIN_RANGES)),
       { targetFormat: "truetype", variationAxes: fb.instance },
     );
-    web[fb.family] = measure(parseFont(pinned));
+    web[fallbackKey(fb)] = measure(parseFont(pinned));
   }
 }
 
@@ -67,9 +69,14 @@ for (const f of PDF_FALLBACK_FONTS) {
 
 let system = previous.system;
 if (process.argv.includes("--measure-system")) {
-  const path = "C:/Windows/Fonts/arial.ttf";
-  if (!existsSync(path)) throw new Error(`${path} not found (run on Windows)`);
-  system = { Arial: { ...measure(parseFont(readFileSync(path))), source: "Windows 11 arial.ttf" } };
+  system = {};
+  for (const [name, path] of Object.entries(SYSTEM_FONTS)) {
+    if (!existsSync(path)) throw new Error(`${path} not found (run on Windows)`);
+    system[name] = {
+      ...measure(parseFont(readFileSync(path))),
+      source: `Windows 11 ${path.split("/").pop()}`,
+    };
+  }
 }
 writeFileSync(metricsPath, `${JSON.stringify({ web, system }, null, 2)}\n`);
 
