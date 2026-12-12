@@ -415,6 +415,72 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 
 Measured in the cloud session: `pnpm --filter @techaust/admin build` (vite build), then `check-spa-headers` and `worker-budget.mjs` per Worker. Locally the plain build copies each Worker's `.dev.vars` into `dist/` and `check-spa-headers` refuses it (as designed); the copies were deleted from `dist/` before the budget run. The SPA's largest lazy chunks are the password-strength dictionaries (1.2 MB and 428 KB, loaded only by the password screens).
 
+## Builder report b1 (Tier A part)
+
+Builder claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-b1` (from `origin/design/admin-10` dae2faf; `origin/design/admin-10` merged in before this report). **Early check:** stopped after steps 1–2 for the analyst (`git diff origin/design/admin-10...fix/admin-10-b1`); the Tier B items (step 4) are not started.
+
+**Skills:** `cloudflare:workers-best-practices` and `cloudflare:wrangler` (docs/14 §9, Worker code) are not available in this cloud session (no plugins load here), so none was loaded; the Worker changes follow CLAUDE.md's Worker rules directly. No other listed skill fits a builder's step (no screen, CPU budget work, SES or review).
+
+### What each item became
+**Worker (step 1)**
+- **S-L3:** the **test**, not the derivation: a derivation can't know which older parameters real accounts still hold without reading them (a D1 read on the unknown-email path, which would change the timing). `worker/auth.test.ts` enrols an account through the route and checks `/salt` gives it the same parameters as an unknown email, and pins `DEFAULT_PARAMS` to `{v:1, m:19456, t:2, p:1}`, so changing the defaults fails until a re-hash (or a fake mirroring the stored mix) is planned with it.
+- **S-L1:** one shape per gateway in `worker/gateway/refund-ids.ts` (`REFUND_ID_SHAPES`, `refundIdFits`; Razorpay `rfnd_…`, Stripe `re_…`/`pyr_…` as the client already had, PayPal `[A-Z0-9]{1,64}`), read by the three clients (which now also `encodeURIComponent` the id in `/refunds/:id`) and by `POST /payments/:id/refunds`: a refund recorded as made in the gateway (`outside.origin = "outside"`) whose id can't be that gateway's is **400 `provider_refund_id_invalid`** (`details.provider`) before any gateway read or write. A lost dispute (`chargeback`) carries the dispute's id and is recorded as entered (unchanged). Its message reuses `outside_not_at_gateway`'s words (no new wording; see question 2). Tests per gateway in `worker/refunds-ec2.test.ts` (route refusals with no gateway call and nothing written; each client never fetches a bad id).
+- **S-M1:** `X-Frame-Options: DENY` in `apps/admin/public/_headers` `/*`; `scripts/check-spa-headers.mjs` gains `APP_HEADERS` (admin `x-frame-options: DENY`; portal `{}` for portal-10 to extend; the PC can add web), checked like the shared set (only on `/*`). Tests in `worker/headers.test.ts` (`?raw` of the file, and the guard itself: admin refuses a missing or SAMEORIGIN value and a narrower path, the portal has no such rule). `apps/web/test/spa-headers.test.ts` (fenced, only run) still passes.
+
+**SPA, Tier A (step 2)**
+- **C3:** `signOutEnded` (api.ts): ok, 401 and 429 end the session; network, 5xx and 403 keep it, and the shell shows 07-ZW S2 in a `Notice` (focused) with Try again; one sign-out at a time.
+- **C9:** `noteUnauthenticated` (api.ts) drops the step-up with the session on every 401 path (`send`, the three XHR uploads; C22 will reuse it); `totp`, `recovery` and `inviteTotp` start with no step-up; `logout` drops it when the session ended; `signedOut` clears it too.
+- **C6:** `answerGuard` (lib/keyset-pages.ts): Reconciliation and Credit at period end take a ticket per "Show more" and drop an answer whose list was reset; Credit at period end now starts its list again when the period changes (it never did) and refuses "Show more" while the page on screen is another period's. The shared pager hook is C18 (Tier B).
+- **C7, C8:** `invAutosaves` (lib/invoices.ts) stops autosave on `error` until the next edit (an edit sets `idle`); the editor uses `waitForInflight` in save, prepare and delete, clears only its own promise, and registers `saveExtra`'s PATCH.
+- **C27:** `notesApi.draft` reads the open draft typed (no cast); a failed read is `LoadFailed` with Try again; loading shows two skeleton rows.
+- **D1:** `recordRefusalOf` (lib/m71-errors.ts): in TDS mode a refusal naming the invoice goes on the invoice field (focused).
+- **D2:** `splitWaiting` (lib/gateway.ts): a no-request online payment is listed once, under Paid online.
+- **D3:** `proformaOnlineOf`: "tax invoice to follow" and "issuing now" only with its request and nothing open in Needs review; otherwise 07-ZW S5 (label and line) with a primary Confirm. **No approved 07-ZI or 07-ZM line says this** (searched `GW_UI`, `copy-zm.ts`, `copy-zn.ts`), so S5 is used. `advance_blocked` keeps its banner as before.
+- **D4:** `isStaleVersion` (lib/payments.ts): Use credit, Move excess, Create payment link and the client's Use credit read the data again on a 409 `stale_version` and keep the dialog open with the stale line, so the next press carries the new version. The Payments panel is now keyed on the invoice id and reloads quietly when `updatedAt` changes (before, a new version unmounted the panel and its dialog through the loading state).
+- **D5:** the client's Use credit: the credit read has its own state (`LoadFailed` with Try again), none left reads "Credit held: ₹0.00" (approved line; the currency comes from a new optional `currency` prop the Overview passes), the cap check always runs, and submit waits for the read.
+- **D6:** both data exports (contact, lead) go busy (`starting`) and hold a run guard before the first request.
+- **D7:** `uploadProblem` (lib/upload-limits.ts; `PROOF_UPLOAD` 5 MB PDF/JPEG/PNG, `DEED_UPLOAD` 10 MB PDF, as the server's rules) refuses a file when picked in `FilePick` (proof, bank letter, advice; approved `PAY_ERRORS` lines) and the deed's picker (the server's own two messages, pinned to `worker/deeds.ts` by a test), so it is never hashed or sent.
+- **D8** (not in b1's list, but the lead's message gave S6's rule, so done here): a bank letter that didn't upload after the extension saved is an error toast in 07-ZW S6's words (`extensionLetterFailed`, one full stop after the reason). The lasting sign is still the row's "No letter"; a `Notice` near the row is the designer's if wanted.
+- **D10:** `withChosen` keeps the chosen client among the picker's options; a failed search shows the reason on the search field with Try again. The result count is not announced (needs words; question 3).
+- **D14:** `refundAvailableMinor`: each option in its payment's own currency, from an invoice the larger of its credit and what it holds up to the excess.
+- **D16:** a failed receipt read says "This didn't load." (LoadFailed's title, now `LOAD_FAILED_TITLE`) with Try again; a failed refunds read is `LoadFailed`.
+- **D22:** `readErasures` (lib/requests.ts) pages each action's audit list (at most 20 pages of 50) until the person's own row is found.
+- **D23:** `readDocReview` pages the open review items (at most 10 pages) until the document's count is found.
+
+### Files changed
+Worker: `apps/admin/worker/gateway/refund-ids.ts` (new), `gateway/{razorpay,stripe,paypal}.ts`, `refunds.ts`; tests `worker/auth.test.ts`, `worker/refunds-ec2.test.ts`, `worker/headers.test.ts`. Static headers and guard: `apps/admin/public/_headers`, `scripts/check-spa-headers.mjs`. SPA: `src/api.ts`, `src/session.tsx`, `src/components/states.tsx`, `src/lib/{copy-zw.ts (new), upload-limits.ts (new), deeds.ts, gateway.ts, invoices.ts, keyset-pages.ts, m71-errors.ts, notes-api.ts, payments.ts, refunds-api.ts, requests.ts}`, `src/routes/shell.tsx`, `src/routes/reconciliation.tsx`, `src/routes/invoices/{editor,note-dialog}.tsx`, `src/routes/payments/{client-credit,credit-held-tab,gateway-parts,panel,parts,record-dialog,refund-dialog,refund-parts}.tsx`, `src/routes/projects/deed.tsx`, `src/routes/clients/{data-tools,figures}.tsx`, `src/routes/leads/data-tools.tsx`, `src/routes/requests/detail.tsx`; tests `src/api.test.ts`, `src/lib/{admin10-tier-a,record-refusal}.test.ts` (new), `src/lib/{gateway,invoices,keyset-pages,notes}.test.ts`.
+
+Commits: 8803073 (S-L3), 810c473 (S-L1), 3719111 (S-M1), 1f04acf (C3, C9), 2ae02bb (C6), 4271556 (C7, C8), 60de4e4 (C27), 7c5d572 (D1), 96f031e (D2, D3, D23), a719b72 (D4, D5, D7, D10, D14, D16), 7919ed9 (D6, D22, tests), b167668 (D8).
+
+### Commands and results
+- Single files while working: `pnpm exec vitest run` on `worker/refunds-ec2.test.ts` + `worker/auth.test.ts` (51 passed), `worker/headers.test.ts` (10), `src/api.test.ts` (23), `src/lib/keyset-pages.test.ts` (12), `src/lib/invoices.test.ts` (33), `src/lib/notes.test.ts` (33), `src/lib/record-refusal.test.ts` (3), `src/lib/gateway.test.ts` (25), `src/lib/admin10-tier-a.test.ts` (18); `apps/web` `test/spa-headers.test.ts` (49, run only).
+- `node scripts/check-spa-headers.mjs --source`: ok.
+- `bash tools/heavy.sh --log b1-admin-typecheck pnpm --filter @techaust/admin typecheck`: exit 0 (after one fix: a test imported `RequestView` from the wrong module).
+- `bash tools/heavy.sh --log b1-admin-test pnpm --filter @techaust/admin test`: exit 0, **204 files, 5,528 tests passed**.
+- `bash tools/heavy.sh --log b1-admin-build pnpm --filter @techaust/admin build`: exit 0; check-spa-headers ok (no `.dev.vars` in this worktree, so nothing to delete).
+- `pnpm exec biome check` on every changed file: clean. **The whole-repository `pnpm lint` is not run yet:** it runs once, as b1's final check after the Tier B part.
+
+### Worker bytes (this branch, `worker-budget.mjs` from the build)
+| Worker | main e4902fc6 | fix/admin-10-b1 | ceiling |
+|---|---|---|---|
+| admin front | 123,612 bytes, 30.5 ms | 123,612 bytes, 28.9 ms | 150,000 |
+| admin API | 573,964 bytes, 74.3 ms | 573,964 bytes, 86.2 ms | 800,000 |
+| admin finance | 440,538 bytes, 70.7 ms | 441,019 bytes (+481: refund-ids and the route check), 73.0 ms | 800,000 (plan line 500,000) |
+| admin invoices | 581,356 bytes, 90.3 ms | 581,356 bytes, 95.2 ms | 800,000 (plan line 650,000) |
+Startup differences on unchanged bytes are machine load (fastest of 7).
+
+### Not verified
+- Nothing was looked at in a browser (no dev server started): the SPA changes are proved by pure tests and source-text tests only; the designer and the reviewer's live sweep should see C3's notice, D3's line, D5's states, D7's field errors, D10's Try again and D16's quiet line.
+- D4's "panel keyed on the invoice, quiet reload on a new version": an action that changes the invoice now reads the panel twice quietly (the action's own `panel.reload(true)` and the version effect); harmless, but two reads where one was.
+- No e2e run.
+
+### Open questions (for the lead)
+1. **D4 wording:** the stale line `DOC_ERRORS.stale_version` "Someone else saved this at the same moment. Reload and try again." now follows an automatic reload, so "Reload and" is redundant. A 07-ZW staff line such as "Someone else changed this at the same moment. The figures are up to date now, so try again." would read true; until then the approved line stays.
+2. **S-L1 wording:** `provider_refund_id_invalid` reuses `outside_not_at_gateway`'s words ("The gateway shows no completed refund with that id for this payment and amount"). True for a malformed id, but a dedicated staff line (e.g. "That isn't a {gateway} refund ID.") would say why; and the core schema's `text(255)` for `providerRefundId` (fenced, `packages/core/src/schemas/payments.ts:179`) could take the same shapes as a follow-up.
+3. **D10:** announcing the client search's result count needs words (e.g. "{n} clients found."); not done.
+4. **Commit 810c473** cites ADM-PAY-09 (Receipts); the right ID is ADM-PAY-08 (Refunds). It was already pushed, and force-push is not allowed, so it stays; the squash merge's message can carry the right ID.
+5. **D8** was done although b1's list didn't name it (the lead's S6 note implied it); D8 is otherwise unassigned in the brief.
+
 ## Handover
 
 2026-12-12 15:20 IST: run file created; audit agents starting.
