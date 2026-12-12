@@ -1173,8 +1173,7 @@ export function noteUnauthenticated(status: number, code: string) {
  * answered 429 at the edge (`/auth/logout` is a public row with no limiter of ours, so a 429 never came from the Worker and revoked nothing). The screen must
  * not say it ended.
  */
-export const signOutEnded = (e: unknown) =>
-  e instanceof RequestError && (e.status === 401 || e.status === 429);
+export const signOutEnded = (e: unknown) => e instanceof RequestError && e.status === 401;
 
 /** A new session never carries a step-up (the server sets none at sign-in): an earlier session's expiry is dropped (admin-10 C9). */
 const freshSession = <T>(r: T): T => {
