@@ -160,9 +160,9 @@ export function renderPrintCss(t: Tokens = defaultTokens): string {
   ];
   const root = [
     ...keep.map((k) => decl(`color-${k}`, light[k] ?? "")),
-    decl("font-display", fontStack(t.font.display)),
-    decl("font-sans", fontStack(t.font.sans)),
-    decl("font-mono", fontStack(t.font.mono)),
+    decl("font-display", fontStack(t.font.display, { print: true })),
+    decl("font-sans", fontStack(t.font.sans, { print: true })),
+    decl("font-mono", fontStack(t.font.mono, { print: true })),
     ...Object.entries(s).map(([k, v]) =>
       decl(`print-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, `${v}pt`),
     ),

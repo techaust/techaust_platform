@@ -60,8 +60,8 @@
   --color-info: #2b5797;
   --shadow-1: var(--elevation-1);
   --shadow-2: var(--elevation-2);
-  --font-display: "Archivo", "Archivo Expanded Fallback", "Arial", "Helvetica", sans-serif;
-  --font-sans: "Archivo", "Archivo Fallback", "Arial", "Helvetica", sans-serif;
+  --font-display: "Archivo", "Archivo Expanded Fallback", "Archivo Expanded Fallback Roboto", "Archivo Expanded Fallback Helvetica Neue", "Arial", "Helvetica", sans-serif;
+  --font-sans: "Archivo", "Archivo Fallback", "Archivo Fallback Roboto", "Archivo Fallback Helvetica Neue", "Arial", "Helvetica", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "Consolas", monospace;
   --font-display--stretch: 116%;
   --font-sans--stretch: 100%;

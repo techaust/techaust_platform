@@ -2,7 +2,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CAPSIZE_LATIN_WEIGHTS } from "../src/fonts/capsize-weightings.ts";
 import {
+  CAPSIZE_SYSTEM_FONTS,
   codePoints,
   FACES,
   fontFileName,
@@ -11,8 +13,9 @@ import {
   pdfFallbackFileName,
   RUPEE_RANGES,
 } from "../src/fonts/config.ts";
-import { parseFont } from "../src/fonts/metrics.ts";
-import { tokens } from "../src/tokens/model.ts";
+import { readMetrics } from "../src/fonts/disk.ts";
+import { fallbackFace, parseFont } from "../src/fonts/metrics.ts";
+import { fontStack, tokens } from "../src/tokens/model.ts";
 
 const fontsDir = join(import.meta.dirname, "..", "fonts");
 const MAX_BYTES = 45 * 1024; // docs/06 §3.1: ≤ 45 KB per file
@@ -54,10 +57,67 @@ describe("fonts.css", () => {
 
   it("declares a metric-matched fallback for every face the tokens name (no layout shift)", () => {
     for (const f of Object.values(tokens.font)) {
-      if (!f.metricFallback) continue;
-      expect(css).toContain(`font-family: "${f.metricFallback}";\n  src: local("Arial");`);
+      for (const family of f.metricFallback ?? []) expect(css).toContain(`font-family: "${family}";`);
     }
     expect(css).toMatch(/size-adjust: \d+\.\d+%;/);
+  });
+
+  it("each Archivo stack tries Arial, then Roboto (Android), then Helvetica Neue (Apple), each family on its own local font (perf-10 finding 5) [NFR-1]", () => {
+    const faceOf = (family: string) =>
+      [...css.matchAll(/@font-face \{[^}]*\}/g)]
+        .map((m) => m[0])
+        .filter((f) => f.includes(`font-family: "${family}";`))
+        .find((f) => !f.includes("font-weight")) ?? "";
+    for (const key of ["sans", "display"] as const) {
+      const names = tokens.font[key].metricFallback ?? [];
+      expect(names).toHaveLength(3);
+      expect(faceOf(names[0] ?? "")).toContain('src: local("Arial");');
+      expect(faceOf(names[1] ?? "")).toContain('src: local("Roboto"), local("Roboto-Regular");');
+      expect(faceOf(names[2] ?? "")).toContain('src: local("Helvetica Neue");');
+      // the stack lists them in that order, before the plain system names
+      expect(fontStack(tokens.font[key])).toBe(
+        ["Archivo", ...names, ...tokens.font[key].fallback]
+          .map((n) => (n === "sans-serif" ? n : `"${n}"`))
+          .join(", "),
+      );
+    }
+  });
+
+  it("a Capsize-sourced system font is compared with the web font by Capsize's weightings, never ours (perf-10 finding 5)", () => {
+    const metrics = readMetrics(join(import.meta.dirname, ".."));
+    for (const [name, m] of Object.entries(CAPSIZE_SYSTEM_FONTS)) {
+      expect(metrics.system[name]).toEqual({
+        unitsPerEm: m.unitsPerEm,
+        ascent: m.ascent,
+        descent: m.descent,
+        lineGap: m.lineGap,
+        source: m.source,
+        avgWidth: m.xWidthAvg,
+        weighting: "capsize",
+      });
+    }
+    const web = metrics.web["Archivo Fallback Roboto"];
+    const roboto = metrics.system.Roboto;
+    if (!web || !roboto) throw new Error("metrics.json lacks Roboto");
+    const face = fallbackFace({ family: "x", local: "Roboto" }, web, roboto);
+    const scale = (web.capsizeWidth / web.unitsPerEm / (roboto.avgWidth / roboto.unitsPerEm)) * 100;
+    expect(face).toContain(`size-adjust: ${scale.toFixed(2)}%;`);
+    // the Arial faces keep our own weightings (their numbers are unchanged)
+    expect(css).toContain('font-family: "Archivo Fallback";\n  src: local("Arial");\n  size-adjust: 98.10%;');
+  });
+
+  it("the Capsize weightings are its latin table unchanged (81 characters, Σ 1.0003)", () => {
+    const w = Object.values(CAPSIZE_LATIN_WEIGHTS);
+    expect(w).toHaveLength(81);
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1.0003, 6);
+  });
+
+  it("print keeps only the Arial fallback face: printed pages and PDFs have Archivo already (perf-10 finding 5)", () => {
+    const print = readFileSync(join(import.meta.dirname, "..", "generated", "print.css"), "utf8");
+    expect(print).toContain('--font-sans: "Archivo", "Archivo Fallback", "Arial", "Helvetica", sans-serif;');
+    expect(print).toContain(
+      '--font-display: "Archivo", "Archivo Expanded Fallback", "Arial", "Helvetica", sans-serif;',
+    );
   });
 
   it("Archivo Fallback has a bold face matched to Arial Bold at Archivo 600, so text after a bold lead-in doesn't move on swap (project-10) [NFR-1]", () => {
