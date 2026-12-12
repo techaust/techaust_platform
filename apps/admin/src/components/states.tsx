@@ -9,7 +9,6 @@ import { ROLE_LABELS, sentence } from "../lib/format.ts";
 import { useUser } from "../session.tsx";
 import { type Crumb, EmptyState, PageHeader } from "./display.tsx";
 import { Compass, RefreshCw, ShieldAlert, WifiOff } from "./icons.tsx";
-import { type NavKey, navItem } from "./shell/nav.tsx";
 
 export function NotFound() {
   const user = useUser();
@@ -51,45 +50,6 @@ export function NoAccess({ what, crumbs }: { what: string; crumbs?: Crumb[] }) {
           the owner to change your role.
         </p>
       </EmptyState>
-    </>
-  );
-}
-
-/** A section that a later milestone builds: what arrives and in which milestone, never a date. */
-export function ComingSoon({ section }: { section: NavKey }) {
-  const item = navItem(section);
-  const user = useUser();
-  const settings = user.role === "owner" || user.role === "accountant";
-  return (
-    <>
-      <PageHeader title={item.label} />
-      {item.arrives && (
-        <EmptyState
-          icon={item.icon}
-          note={`Arrives in milestone ${item.arrives.milestone}`}
-          title={`${item.label} isn't built yet`}
-          action={
-            settings ? (
-              <Link to="/settings" className="btn btn--secondary">
-                Go to settings
-              </Link>
-            ) : (
-              <Link to="/account" className="btn btn--secondary">
-                Go to your account
-              </Link>
-            )
-          }
-        >
-          <p>{item.arrives.what}</p>
-          <p className="hint">
-            {settings
-              ? "Until then, settings, users and the audit log are ready to use."
-              : user.role === "staff" || user.role === "sales"
-                ? "Until then, Leads, your account and its sign-in settings are ready to use."
-                : "Until then, your account and its sign-in settings are ready to use."}
-          </p>
-        </EmptyState>
-      )}
     </>
   );
 }

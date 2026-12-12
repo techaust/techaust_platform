@@ -5,7 +5,6 @@ import { isInvoiceFlowType } from "@techaust/core/invoices";
 import type { DashboardTiles } from "../api.ts";
 import { ACTION_LABELS, actionText } from "./audit.ts";
 import { DOC_PENDING } from "./documents.ts";
-import { FINANCE_COPY } from "./reports.ts";
 
 export const TILE_TITLES = {
   leads: "Leads",
@@ -22,11 +21,6 @@ export const TILE_TITLES = {
 export const DASH_COPY = {
   /** 07-O §7 (M4.3). */
   pipelineEmpty: "No open proposals.",
-  /** M5.5b (07-V §7, replacing 07-J's line): invoiced figures are live; collected ones arrive with payments (M6). Marked until 07-V is approved. */
-  financeArrives: FINANCE_COPY.collectedArrives,
-  paymentsArrive: "Payments waiting for checks arrive with payments.",
-  /** 07-Y item 4 (owner 2026-10-29): the finance tiles' foot line, one sentence (it used to join the two lines above and repeat itself). */
-  footLine: "Collected figures and payments waiting for checks arrive with payments.",
   notStarted: "Not started",
   system: "System",
   noLeads: "No open leads.",

@@ -1,5 +1,5 @@
-// The admin's left navigation, in the order of ADM-G-01. Sections that a later milestone builds carry what arrives
-// and when (by milestone, never a date), for their "coming soon" screen.
+// The admin's left navigation, in the order of ADM-G-01. Every section is built (admin-10 C13: the last "arrives in
+// milestone" entry, Payments, is gone with its "coming soon" screen).
 import type { Role } from "@techaust/core/permissions";
 import type { ReactNode } from "react";
 import { canSee, type NavKey } from "../../lib/access.ts";
@@ -33,8 +33,6 @@ export type NavItem = {
   icon: ReactNode;
   /** Items are drawn in groups with a hairline between them: the day's work, documents and money, oversight. */
   group: 0 | 1 | 2 | 3 | 4;
-  /** For sections a later milestone builds. */
-  arrives?: { milestone: string; what: string };
 };
 
 export const NAV: NavItem[] = [
@@ -122,10 +120,6 @@ export const NAV: NavItem[] = [
     path: "/payments",
     icon: <Wallet />,
     group: 2,
-    arrives: {
-      milestone: "M6.1–M6.5",
-      what: "Payments by Razorpay, Stripe, PayPal and bank transfer, with receipts and refunds.",
-    },
   },
   {
     key: "reconciliation",

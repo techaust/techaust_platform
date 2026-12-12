@@ -14,7 +14,6 @@ import type { AgeingByCurrency, Currency, FinanceTile, OwedByCurrency } from "..
 import { Legend, SegmentedBar } from "../components/chart/index.ts";
 import { StatusPill } from "../components/display.tsx";
 import { AlertTriangle, CheckCircle, Clock, FileText, Receipt, Wallet } from "../components/icons.tsx";
-import { DASH_COPY } from "../lib/dashboard.ts";
 import { moneyText } from "../lib/documents.ts";
 import { AGEING_LABELS, deltaText, M73_TITLES, monthName } from "../lib/m73-reports.ts";
 import { PAY_COPY, PAY_UI } from "../lib/payments.ts";
@@ -221,14 +220,7 @@ export function FinanceTiles({
           {null}
         </FinTile>
       )}
-      {tile.collected.available ? (
-        <CollectedTile collected={tile.collected} period={periodOf(tile)} />
-      ) : (
-        <p className="panel-empty fin-arrives">
-          <Wallet size={20} />
-          <span>{DASH_COPY.footLine}</span>
-        </p>
-      )}
+      <CollectedTile collected={tile.collected} period={periodOf(tile)} />
       {tile.paymentsToVerify.available && <ToCheckTile count={tile.paymentsToVerify.count} />}
     </div>
   );

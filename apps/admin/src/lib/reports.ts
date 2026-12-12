@@ -850,7 +850,6 @@ export const FINANCE_COPY = {
   noneOverdue: "Nothing overdue.",
   noneProformas: "No payment requests open.",
   noneExports: "No export deadlines coming up.",
-  collectedArrives: "Collected figures arrive with payments.",
   /** Not in 07-V: the tile's line when the stored realisation settings can't be read (the API withholds the figures, never guesses). */
   exportsSettings: "Export deadlines can't be worked out until the Tax settings are saved again.",
   /** Not in 07-V: the link of the exports tile and of the overdue tile. */

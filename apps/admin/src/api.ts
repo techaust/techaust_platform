@@ -873,7 +873,7 @@ export type DashboardTiles = {
   /** The offers out and still acceptable, before tax, by currency (M4.3, ADM-DASH-01). */
   pipelineValue?: { asOf: string; byCurrency: { currency: Currency; count: number; taxableMinor: number }[] };
   /** M5.5b (LD80): the finance tiles (Owner, Accountant). Before M5.5b the API sent `{available: false}`. */
-  finance?: FinanceTile | { available: false; arrivesWith?: unknown };
+  finance?: FinanceTile;
   /** FX-3 (A3 10): Planned projects count too. */
   projects?: { planned: number; active: number; onHold: number };
   milestones?: {
@@ -1009,23 +1009,19 @@ export type FinanceTile = {
       }
     | { available: false; reason: string };
   /** M6.1 (07-ZH line 16 "Collected this month"): confirmed payments this IST month and this FY, by currency. */
-  collected:
-    | {
-        available: true;
-        month: { currency: Currency; collectedMinor: number; count: number }[];
-        fy: { currency: Currency; collectedMinor: number; count: number }[];
-        /** M7.3 (C5 (b)) */
-        previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
-        change?: { currency: Currency; collectedMinor: number }[];
-      }
-    | { available: false; arrivesWith: string };
+  collected: {
+    available: true;
+    month: { currency: Currency; collectedMinor: number; count: number }[];
+    fy: { currency: Currency; collectedMinor: number; count: number }[];
+    /** M7.3 (C5 (b)) */
+    previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
+    change?: { currency: Currency; collectedMinor: number }[];
+  };
   /** M6.1 (07-ZH line 16 "Payments to check"): the Owner's count; another role gets `owner_only`. */
   paymentsToVerify:
     | { available: true; count: number }
     | { available: false; arrivesWith?: string; reason?: string };
 };
-export const isFinanceTile = (t: DashboardTiles["finance"]): t is FinanceTile =>
-  t !== undefined && "invoiced" in t;
 
 /** One line of a statement (M5.5b): core `StatementEntry`. */
 export type StatementEntryView = {

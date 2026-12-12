@@ -17,7 +17,6 @@ import { APPROVED_07Y, PLACEHOLDER_MARK } from "./copy-y.ts";
 import { CN_CUTOFF_HINT, GSTR1_FILING_COPY, IMS_HELD_ROW, imsHeldLine } from "./copy-zd.ts";
 import {
   byUrgency,
-  FINANCE_COPY,
   fileDownloadText,
   GST_COPY,
   GST_ERRORS,
@@ -87,7 +86,6 @@ describe("07-V is approved word for word", () => {
       GST_COPY.make,
       GST_COPY.downloadAll,
       STATEMENT_COPY.makePdf,
-      FINANCE_COPY.collectedArrives,
       TAX_FIELDS_COPY.b2clLabel,
       STAGE_LABELS.fema_overdue,
     ])
