@@ -345,19 +345,22 @@ export function sitePathOf(ref, from = "/") {
   return posix.normalize(ref.startsWith("/") ? ref : posix.join(posix.dirname(from), ref));
 }
 
+/** An attribute's value after its name: double-quoted, single-quoted or unquoted (as an HTML minifier may write it). */
+const ATTR_VALUE = `\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^\\s"'>]+))`;
+
 /**
  * The files `index.html` starts: every `<script src>` and `<link rel="modulepreload" href>`. The attribute name is anchored (a space before it), so
- * `data-src=` never counts. A reference off the site (`https://…`, `//…`) is not ours to measure: it is listed in `external`, never read.
+ * `data-src=` never counts; the value may be quoted or not. A reference off the site (`https://…`, `//…`) is not ours to measure: it is listed in `external`, never read.
  */
 export function spaEntryRefs(html) {
   const refs = [
-    ...[...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*(["'])([^"']+)\1/gi)].map((m) => m[2]),
+    ...[...html.matchAll(new RegExp(`<script\\b[^>]*?\\ssrc${ATTR_VALUE}`, "gi"))],
     ...[
       ...html.matchAll(
-        /<link\b(?=[^>]*\srel\s*=\s*["']?modulepreload\b)[^>]*?\shref\s*=\s*(["'])([^"']+)\1/gi,
+        new RegExp(`<link\\b(?=[^>]*\\srel\\s*=\\s*["']?modulepreload\\b)[^>]*?\\shref${ATTR_VALUE}`, "gi"),
       ),
-    ].map((m) => m[2]),
-  ];
+    ],
+  ].map((m) => m[1] ?? m[2] ?? m[3]);
   const paths = [];
   const external = [];
   for (const ref of refs) {
@@ -507,9 +510,10 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Problems with the NFR-3 allow-list's entries themselves: one per app, an app with a SPA budget, `upTo` (the most a first visit may weigh while the entry lives:
- * what was reviewed, so it can't grow unseen) above the limit, a reason, who added it, and `expires` after `added` by at most 30 days.
+ * what was reviewed, so it can't grow unseen) above the limit, a reason, who added it, and `expires` after `added` by at most 30 days; given `today`
+ * (YYYY-MM-DD, UTC; the build passes it), `added` no later than today.
  */
-export function spaAllowProblems(entries, budgets = BUDGETS) {
+export function spaAllowProblems(entries, budgets = BUDGETS, today = null) {
   if (!Array.isArray(entries)) return [`${SPA_ALLOW_FILE} must be a JSON array`];
   const problems = [];
   const seen = new Set();
@@ -536,6 +540,8 @@ export function spaAllowProblems(entries, budgets = BUDGETS) {
       if (!(days > 0)) problems.push(`${at}: "expires" must be after "added"`);
       if (days > SPA_ALLOW_MAX_DAYS)
         problems.push(`${at}: "expires" is more than ${SPA_ALLOW_MAX_DAYS} days after "added"`);
+      // With the build's day: an entry can't be dated ahead to stretch its 30 days.
+      if (today !== null && e.added > today) problems.push(`${at}: "added" is after today (${today})`);
     }
   }
   return problems;
@@ -548,6 +554,8 @@ export function spaAllowProblems(entries, budgets = BUDGETS) {
 export function checkSpa(measured, spa, { app, allow = [], today }) {
   const problems = [...measured.problems];
   const notes = [];
+  // An incomplete measurement (a file unread, a chunk not found) under-counts: no verdict on the limit or the entry until it is whole.
+  if (problems.length > 0) return { problems, notes };
   const worst = measured.heaviest?.total ?? measured.entry.gzipBytes + (measured.layout?.gzipBytes ?? 0);
   const entry = Array.isArray(allow) ? allow.find((e) => e?.app === app) : undefined;
   const over = worst > spa.maxGzipBytes;
@@ -660,7 +668,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     } catch (e) {
       problems.push(`${SPA_ALLOW_FILE} could not be read: ${e.message}`);
     }
-    problems.push(...spaAllowProblems(allow));
+    const today = new Date().toISOString().slice(0, 10);
+    problems.push(...spaAllowProblems(allow, BUDGETS, today));
     let html = "";
     try {
       html = readBytes("index.html").toString("utf8");
@@ -668,11 +677,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       problems.push(`the SPA's index.html could not be read: ${e.message}`);
     }
     const measured = spaFirstVisits(html, readBytes, budget.spa);
-    const verdict = checkSpa(measured, budget.spa, {
-      app,
-      allow,
-      today: new Date().toISOString().slice(0, 10),
-    });
+    const verdict = checkSpa(measured, budget.spa, { app, allow, today });
     problems.push(...verdict.problems);
     spaLines.push(...spaReport(app, measured, budget.spa));
     for (const note of verdict.notes) console.warn(`${app} SPA note: ${note}`);

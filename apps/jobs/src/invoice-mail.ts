@@ -75,7 +75,9 @@ export function senderNameOf(issuerJson: string | null): string {
  */
 export function issuerHasBank(issuerJson: string | null, currency: string): boolean {
   const bank = issuerOfJson(issuerJson)?.bank;
-  return isBlock(currency === "USD" ? bank?.swift : bank?.inr);
+  if (currency === "INR") return isBlock(bank?.inr);
+  if (currency === "USD") return isBlock(bank?.swift);
+  return false; // a currency we don't bill in: no account is known to fit it
 }
 
 /** A PDF's name on the email: the number made safe for a file name, never the client or a title. */

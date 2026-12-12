@@ -7,6 +7,7 @@ import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
 import { INVOICE_LINK_DAYS } from "@techaust/core/offers";
 import { describe, expect, it } from "vitest";
 import { emailLogId } from "../src/email.ts";
+import { issuerHasBank } from "../src/invoice-mail.ts";
 import { processInvoiceSend } from "../src/invoice-send.ts";
 import { handleQueue } from "../src/queue.ts";
 import {
@@ -243,6 +244,15 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       const [m] = queuedEmails();
       expect({ paid: m?.data.paid, settled: m?.data.settled, bank: m?.data.bank }, label).toEqual(want);
     }
+  });
+
+  it("issuerHasBank: the INR block for INR, the SWIFT block for USD, nothing for a currency we don't bill in", () => {
+    const both = JSON.stringify({ bank: { inr: { accountNo: "0" }, swift: { swift: "TESTINBB" } } });
+    expect(issuerHasBank(both, "INR")).toBe(true);
+    expect(issuerHasBank(both, "USD")).toBe(true);
+    expect(issuerHasBank(both, "EUR")).toBe(false);
+    expect(issuerHasBank(JSON.stringify({ bank: { inr: { accountNo: "0" } } }), "USD")).toBe(false);
+    expect(issuerHasBank("not json", "INR")).toBe(false);
   });
 
   it("each type has its own template; a credit note has no due date and no balance and names its invoice; a debit note too is its own", async () => {

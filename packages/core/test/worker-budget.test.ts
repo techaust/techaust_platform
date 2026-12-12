@@ -105,6 +105,12 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
       paths: ["/theme-boot.js", "/assets/index-aaaaaaaa.js", "/assets/pre-gggggggg.js"],
       external: ["https://challenges.example.test/api.js", "//cdn.example.test/x.js"],
     });
+    // unquoted and single-quoted values (an HTML minifier's output) count too
+    expect(
+      spaEntryRefs(
+        "<script src=/a.js></script><script type=module src='/b.js'></script><link rel=modulepreload href=/c.js>",
+      ).paths,
+    ).toEqual(["/a.js", "/b.js", "/c.js"]);
     expect(sitePathOf("data:text/javascript,1")).toBeNull();
     expect(sitePathOf("./x.js", "/assets/a.js")).toBe("/assets/x.js");
     expect(sitePathOf("assets/x.js")).toBe("/assets/x.js");
@@ -203,6 +209,12 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
     expect(
       checkSpa(measured(1400), spa, { app: "portal", allow: [entryFor()], today }).problems,
     ).toHaveLength(1);
+    // an incomplete measurement gives no verdict on the limit or the entry (it under-counts: never "stale")
+    const partial = { ...measured(900), problems: ["/assets/client-cccccccc.js could not be read"] };
+    expect(checkSpa(partial, spa, { app: "admin", allow: [entryFor()], today })).toEqual({
+      problems: ["/assets/client-cccccccc.js could not be read"],
+      notes: [],
+    });
   });
 
   it("allow-list entries: an app with a SPA, once; upTo above the limit; a reason, who, and at most 30 days", () => {
@@ -227,6 +239,17 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
       'entry 5 (admin): "added" and "expires" must be YYYY-MM-DD dates',
     ])
       expect(bad).toContain(want);
+  });
+
+  it("with the build's day, an entry dated ahead (to stretch its 30 days) fails", () => {
+    expect(spaAllowProblems([entryFor({ upTo: 260_000 })], BUDGETS, "2026-12-12")).toEqual([]);
+    expect(
+      spaAllowProblems(
+        [entryFor({ upTo: 260_000, added: "2027-05-01", expires: "2027-05-31" })],
+        BUDGETS,
+        "2026-12-12",
+      ),
+    ).toEqual([`${SPA_ALLOW_FILE} entry 1 (admin): "added" is after today (2026-12-12)`]);
   });
 
   it("the committed allow-list is well formed", () => {

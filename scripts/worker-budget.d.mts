@@ -82,7 +82,11 @@ export type SpaAllowEntry = {
   expires: string;
 };
 /** Problems with the NFR-3 allow-list's entries themselves. */
-export function spaAllowProblems(entries: unknown, budgets?: Record<string, { spa?: SpaBudget }>): string[];
+export function spaAllowProblems(
+  entries: unknown,
+  budgets?: Record<string, { spa?: SpaBudget }>,
+  today?: string | null,
+): string[];
 /** NFR-3's verdict: problems fail the build, notes are printed. */
 export function checkSpa(
   measured: SpaFirstVisits,
