@@ -180,7 +180,12 @@ function Payments({ role }: { role: Role }) {
       <ReviewList
         role={role}
         entry={(id, close, changed) => (
-          <EntryDialog id={id} role={role} onClose={close} onChanged={changed} />
+          <EntryDialog
+            id={id}
+            role={role}
+            onClose={close}
+            onChanged={(t, note) => changed(note ? `${t} ${note}` : t)}
+          />
         )}
         onChanged={() => {
           reviewing.reload(true);
@@ -345,6 +350,7 @@ function PaymentList(props: {
   const entryHref = (id: string) => `${paymentHref(id)}${props.linkSearch ? `?${props.linkSearch}` : ""}`;
   // admin-10 C16–C18: the shared pager; a new filter or a refresh starts the list again. Re-check finding 6 kept: an empty page ends the list, whatever
   // `next` it names, so "Show more" never asks for the same page again.
+  const [ra41Note, setRa41Note] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const pager = useShowMore({
     key: `${JSON.stringify(q)}|${props.refresh}|${tick}`,
@@ -492,6 +498,8 @@ function PaymentList(props: {
           result=""
         />
       )}
+      {/* 07-ZW S18 (L10): a confirm's RA-41 line stays on screen here, not in a long toast */}
+      {ra41Note && <Notice tone="info">{ra41Note}</Notice>}
       {list.state === "failed" ? (
         <LoadFailed error={list.error} onRetry={() => list.reload()} />
       ) : (
@@ -532,10 +540,11 @@ function PaymentList(props: {
             setOpen(null);
             props.onLinkedDone();
           }}
-          onChanged={(text) => {
+          onChanged={(text, note) => {
             setOpen(null);
             props.onLinkedDone();
             toast("success", text);
+            setRa41Note(note ?? null);
             setTick((n) => n + 1);
             list.reload(true);
             props.onChanged();
@@ -588,7 +597,8 @@ function EntryDialog(props: {
   act?: "confirm" | "reject" | undefined;
   role: Role;
   onClose: () => void;
-  onChanged: (toast: string) => void;
+  /** `note`: the RA-41 line of a confirm (07-ZW S18), for the screen to keep beside the payment. */
+  onChanged: (toast: string, note?: string) => void;
 }) {
   const entry = useLoad(() => paymentsApi.get(props.id), props.id);
   const [step, setStep] = useState<Step>(props.act ?? "view");
@@ -1088,7 +1098,12 @@ function PutOn(props: {
  * lists didn't return is read by id: a row prefilled with the amount asked, or a refused row with its reason that blocks Confirm until the Owner clears it. A
  * failed read is the failed-load state with "Try again", and Confirm stays disabled.
  */
-function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: (t: string) => void }) {
+function ConfirmStep(props: {
+  payment: PaymentView;
+  onBack: () => void;
+  /** admin-10 L10 (07-ZW S18): the short toast, and the RA-41 line apart (the list keeps it on screen beside the payment). */
+  onDone: (t: string, note?: string) => void;
+}) {
   const p = props.payment;
   const cur = p.currency;
   const load = useLoad(() => confirmDocsOf(p), `${p.id}:${p.recordedAt}`);
@@ -1154,10 +1169,11 @@ function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: 
       );
       const w = r.warnings[0];
       // second review, M1: the RA-41 line (S34) when the confirmed credit may be an advance
+      // 07-ZW S18: the toast stays short ("Payment confirmed.", with line 10's month warning when it applies); the RA-41 line goes to the list's notice
+      const note = ra41ConfirmLine(r.ra41);
       props.onDone(
-        [PAY_UI.confirmed, w ? earlierMonthLine(w.month) : "", ra41ConfirmLine(r.ra41)]
-          .filter(Boolean)
-          .join(" "),
+        [PAY_UI.confirmed, w ? earlierMonthLine(w.month) : ""].filter(Boolean).join(" "),
+        note || undefined,
       );
     } catch (e) {
       if (code.refused(e)) return;

@@ -245,3 +245,14 @@ describe("L16 (07-ZW S17): Approvals", () => {
     expect(page).toContain("const first = firstWaitingTab(tabOrder, waitingBy);");
   });
 });
+
+describe("L10 (07-ZW S18): a confirm's toast is short; its RA-41 line stays in the list", () => {
+  it("the RA-41 line is passed apart from the toast and shown as a notice", () => {
+    const src = sources["../routes/payments.tsx"] as string;
+    expect(src).toMatch(
+      /props\.onDone\(\s*\[PAY_UI\.confirmed, w \? earlierMonthLine\(w\.month\) : ""\]\.filter\(Boolean\)\.join\(" "\),\s*note \|\| undefined,\s*\);/,
+    );
+    expect(src).toContain('{ra41Note && <Notice tone="info">{ra41Note}</Notice>}');
+    expect(src).not.toMatch(/\[PAY_UI\.confirmed,[^\]]*ra41ConfirmLine/);
+  });
+});
