@@ -411,9 +411,9 @@ describe("admin-10 C3 and C9: sign-out says signed out only when it ended; a ste
   const failWith = (status: number, code: string) =>
     json(status, { error: { code, message: "x" }, request_id: "r" });
 
-  it("ok, 401 and 429 end the session (the limiter still clears the cookie); network, 5xx and 403 don't", async () => {
+  it("ok and 401 end the session; network, 5xx, 403 and an edge 429 don't (the admin's /auth/logout has no limiter of ours)", async () => {
     for (const [answer, ended] of [
-      [failWith(429, "rate_limited"), true],
+      [failWith(429, "rate_limited"), false],
       [failWith(401, "unauthenticated"), true],
       [failWith(500, "internal"), false],
       [failWith(503, "internal"), false],
@@ -440,6 +440,9 @@ describe("admin-10 C3 and C9: sign-out says signed out only when it ended; a ste
     await api.logout().catch(() => undefined);
     expect(stepUpActive()).toBe(true);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(429, "rate_limited")));
+    await api.logout().catch(() => undefined);
+    expect(stepUpActive()).toBe(true); // an edge 429 revoked nothing: the session and its step-up stand
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(401, "unauthenticated")));
     await api.logout().catch(() => undefined);
     expect(stepUpActive()).toBe(false);
     noteStepUp(SOON());

@@ -273,7 +273,7 @@ export function Component() {
       : {}),
   };
 
-  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401/429: `signOutEnded`). A request that never arrived or that
+  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401: `signOutEnded`; an edge 429 revoked nothing). A request that never arrived or that
   // the server failed leaves the session and its cookie good, so the person stays signed in and is told so (07-ZW S2), with Try again beside it.
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signingOut = useRef(false);

@@ -1168,9 +1168,10 @@ export function noteUnauthenticated(status: number, code: string) {
 }
 
 /**
- * admin-10 C3: whether a sign-out request ended the session in this browser. Yes when the server answered ok, 401 (no session left) or 429 (the
- * sign-out limiter still clears the cookie, M6–M7 audit); no when the request never arrived (network) or the server failed (5xx) or refused it (403):
- * the session and its cookie are still good, so the screen must not say it ended.
+ * admin-10 C3 (early check item 1): whether a sign-out request ended the session in this browser. Yes when the server answered ok or 401 (no session left).
+ * Anything else keeps the session and its cookie: the request never arrived (network), the server failed (5xx) or refused it (403), or Cloudflare's zone rule
+ * answered 429 at the edge (`/auth/logout` is a public row with no limiter of ours, so a 429 never came from the Worker and revoked nothing). The screen must
+ * not say it ended.
  */
 export const signOutEnded = (e: unknown) =>
   e instanceof RequestError && (e.status === 401 || e.status === 429);
