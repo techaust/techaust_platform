@@ -255,12 +255,30 @@ ${lines.map((f) => `<p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.l
 `;
 }
 
+/** The longest first name the acknowledgement repeats (portal-10 D-C2). */
+export const GREETING_NAME_MAX = 40;
+
+/**
+ * portal-10 D-C2: the first name the lead acknowledgement may repeat, or "" ("Hi," as billing's `hi()`). The form takes any one word up to 100 characters
+ * and the email goes to any typed address from hello@, so a "name" that is a link, a domain or an address ("https://spam.example/x", "www.x.in",
+ * "spam.example", "a@b.c"), or one over 40 characters, is never echoed: the acknowledgement must not carry a stranger's link.
+ */
+export function greetingName(first: string): string {
+  const name = first.trim();
+  if ([...name].length > GREETING_NAME_MAX) return "";
+  if (name.includes("://") || name.includes("@") || /www\./i.test(name) || /\.[a-z]{2,}(\/|$)/i.test(name))
+    return "";
+  return name;
+}
+
 /** Lead acknowledgement (to the visitor, from hello@). */
 export function leadAcknowledgement(d: AcknowledgementData, opts: LayoutOptions): Rendered {
   const subject = headerValue(`We've received your request (${d.ref})`);
   const call = d.cal_link ? ` If you'd like to pick a call time now: ${d.cal_link}.` : "";
+  const name = greetingName(d.first_name);
+  const hi = name ? `Hi ${name},` : "Hi,";
   const body =
-    `Hi ${d.first_name}, thanks for getting in touch about ${d.service_name}. ` +
+    `${hi} thanks for getting in touch about ${d.service_name}. ` +
     `We'll reply within one business day (Mon–Sat, 10:00–19:00 IST).${call} Your reference: ${d.ref}.`;
   const callHtml = d.cal_link
     ? ` If you'd like to pick a call time now: <a href="${e(d.cal_link)}" class="lk" style="color:${C.textAccent};text-decoration:underline;">${e(d.cal_link)}</a>.`
@@ -272,7 +290,7 @@ export function leadAcknowledgement(d: AcknowledgementData, opts: LayoutOptions)
   const html = layout(
     subject,
     heading(e(`We've received your request`)) +
-      bodyP(`Hi ${e(d.first_name)}, thanks for getting in touch about ${e(d.service_name)}.`) +
+      bodyP(`${e(hi)} thanks for getting in touch about ${e(d.service_name)}.`) +
       bodyP(`We'll reply within one business day (Mon–Sat, 10:00–19:00 IST).${callHtml}`) +
       ref,
     opts,

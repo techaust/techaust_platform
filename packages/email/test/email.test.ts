@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   escapeHtml,
   formatAddress,
+  greetingName,
   leadAcknowledgement,
   leadAlert,
   logTransport,
@@ -58,6 +59,41 @@ describe("templates (docs/07 §8)", () => {
     );
     expect(r.html).not.toContain("pick a call time");
     expect(r.html).not.toContain("— TecHaust Technologies");
+  });
+
+  it("portal-10 D-C2: a first name that is a link, a domain or an address, or over 40 characters, is never echoed: 'Hi,' instead", () => {
+    for (const bad of [
+      "https://spam.example/x",
+      "http://x",
+      "hxxp://spam",
+      "www.spam",
+      "WWW.Spam",
+      "spam.example",
+      "spam.in/",
+      "spam.example/path",
+      "user@spam.example",
+      "@handle",
+      "A".repeat(41),
+      "ক".repeat(41),
+    ]) {
+      expect(greetingName(bad), bad).toBe("");
+      const r = leadAcknowledgement(
+        { first_name: bad, service_name: "Discovery Sprint", ref: "L-7K3Q9" },
+        OPTS,
+      );
+      expect(r.text.startsWith("Hi, thanks for getting in touch about Discovery Sprint.")).toBe(true);
+      expect(r.html).toContain(">Hi, thanks for getting in touch about Discovery Sprint.</p>");
+      expect(r.text).not.toContain(bad);
+      expect(r.html).not.toContain(bad.replace("&", "&amp;"));
+    }
+    // ordinary names, Indic names and names up to 40 characters are kept
+    for (const ok of ["Asha", "Ánh", "অনন্যা", "O'Brien", "Mary-Jane", "J.", "A".repeat(40), "ক".repeat(40)])
+      expect(greetingName(ok), ok).toBe(ok);
+    expect(greetingName("  Asha  ")).toBe("Asha");
+    expect(greetingName("")).toBe("");
+    const empty = leadAcknowledgement({ first_name: "", service_name: "S", ref: "L-7K3Q9" }, OPTS);
+    expect(empty.text.startsWith("Hi, thanks for getting in touch about S.")).toBe(true);
+    expect(empty.text).not.toContain("Hi ,");
   });
 
   it("acknowledgement: the cal link appears when set; visitor text is escaped in HTML", () => {
