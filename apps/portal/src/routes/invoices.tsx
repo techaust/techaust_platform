@@ -21,10 +21,19 @@ import { PaidNoticeButton } from "../components/pay/paid-notice.tsx";
 import { PayWays } from "../components/pay/pay-now.tsx";
 import { type PayPhase, PayStatus } from "../components/pay/pay-status.tsx";
 import { PageTitle, TokenShell } from "../components/shell/portal-shell.tsx";
+import { Card } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
-import { capturedInvoiceToken, invoicePdfName, pdfFailure } from "../lib/invoices.ts";
+import { ZX_COPY } from "../copy-zx.ts";
+import {
+  capturedInvoiceToken,
+  invoiceLinkOpened,
+  invoicePdfName,
+  markInvoiceLinkOpened,
+  pdfFailure,
+  sessionStore,
+} from "../lib/invoices.ts";
 import { saveDownload } from "../lib/offers.ts";
 import {
   forgetPay,
@@ -377,9 +386,14 @@ function LinkEnded() {
   );
 }
 
-/** `/i#t=…`: one document from its email, no session needed. */
+/**
+ * `/i#t=…`: one document from its email, no session needed. Q1 A (owner 2026-12-12; 08-C RA-10): nothing is asked of the server until "Open document" is
+ * pressed (07-ZX X23, X24), so a mail scanner that opens links records no view and no `doc_token.use`. The press is remembered for this tab, so a reload
+ * opens the document directly; a new link from the email asks again.
+ */
 export function InvoiceLinkRoute() {
   const token = capturedInvoiceToken();
+  const [opened, setOpened] = useState(() => token !== null && invoiceLinkOpened(sessionStore()));
   const source = useMemo<Source | null>(
     () =>
       token
@@ -393,6 +407,21 @@ export function InvoiceLinkRoute() {
         : null,
     [token],
   );
+  if (source && !opened)
+    return (
+      <Card title={INV.title} lede={ZX_COPY.openLede} focusTitle>
+        <button
+          type="button"
+          className="btn btn--primary btn--block"
+          onClick={() => {
+            markInvoiceLinkOpened(sessionStore());
+            setOpened(true);
+          }}
+        >
+          {ZX_COPY.openDocument}
+        </button>
+      </Card>
+    );
   return (
     <TokenShell>
       {source ? (

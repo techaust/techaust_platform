@@ -184,15 +184,18 @@ export function markInvoiceLinkOpened(store: Store | null): void {
 
 let invoiceToken: string | null = null;
 
+/** This tab's `sessionStorage`, or null where reading it throws (some privacy modes). */
+export function sessionStore(): Store | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** main.tsx calls this once, before the router is created. */
 export function captureInvoiceToken(loc: Loc = location, hist: Hist = history) {
-  let store: Store | null = null;
-  try {
-    store = window.sessionStorage;
-  } catch {
-    store = null;
-  }
-  invoiceToken = takeInvoiceToken(loc, hist, store);
+  invoiceToken = takeInvoiceToken(loc, hist, sessionStore());
 }
 
 export const capturedInvoiceToken = () => invoiceToken;

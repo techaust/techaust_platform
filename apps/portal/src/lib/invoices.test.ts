@@ -244,6 +244,21 @@ describe("P-C1: each invoice page is its own keyed screen; only the newest read 
   });
 });
 
+describe("Q1 A: the emailed link asks for one press before anything is sent [POR-06, RA-10]", () => {
+  it("the route shows Open document (X23, X24) until pressed in this tab; the press is recorded before the document loads", () => {
+    const route = routeSource.slice(routeSource.indexOf("export function InvoiceLinkRoute("));
+    expect(route).toContain("useState(() => token !== null && invoiceLinkOpened(sessionStore()))");
+    const gate = route.indexOf("if (source && !opened)");
+    expect(gate).toBeGreaterThan(-1);
+    expect(route.indexOf("<DocumentScreen")).toBeGreaterThan(gate);
+    expect(route).toContain("ZX_COPY.openLede");
+    expect(route).toContain("{ZX_COPY.openDocument}");
+    expect(route.indexOf("markInvoiceLinkOpened(sessionStore())")).toBeLessThan(
+      route.indexOf("setOpened(true)"),
+    );
+  });
+});
+
 describe("Q1 A and P-C19: the link's token and the one press of Open document [POR-06]", () => {
   const token = `I${"a".repeat(42)}`;
   const other = `J${"b".repeat(42)}`;
