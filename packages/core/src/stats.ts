@@ -1,7 +1,7 @@
 // The nightly history table `stats_daily` [docs/05 section 1.2 rule 7]: which metrics the cron records, and the queue message that
 // asks for one. The dashboard's figures are LIVE; this table is history for trends and reports (and the care-plan burn per plan).
 // Pure, and no zod: the jobs Worker imports this file.
-import { istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { istIsoDay, parseIsoDate } from "./dates.ts";
 import { DAY_MS } from "./time.ts";
 
 /** `dimension` is what the value is split by (or empty): a lead stage, a project status, or a care plan id. */
@@ -37,7 +37,7 @@ export const STATS_MILESTONE_DAYS = 14;
  * The IST date the nightly statistics are recorded for: the day that just ENDED when the cron fires (22:00 UTC = 03:30 IST), that is the
  * IST date of `scheduledTime` minus one day. A billing day's closing burn is therefore kept under that day, not the next.
  */
-export const statsDateOf = (scheduledTime: number): string => toIsoDate(istDate(scheduledTime - DAY_MS));
+export const statsDateOf = (scheduledTime: number): string => istIsoDay(scheduledTime - DAY_MS);
 
 /** The messages the cron sends: one per metric, all for the same date. */
 export const statsMessages = (date: string): StatsMessage[] =>

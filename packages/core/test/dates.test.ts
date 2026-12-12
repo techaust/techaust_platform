@@ -14,6 +14,8 @@ import {
   isIstDayEnd,
   istDate,
   istDayEnd,
+  istIsoDay,
+  istIsoTime,
   isValidDate,
   parseIsoDate,
   toIsoDate,
@@ -174,5 +176,37 @@ describe("addMonths (M7.4: the Worker-side twin of the SPA-only gst addMonthsCla
         },
       ),
     );
+  });
+});
+
+describe("istIsoDay and istIsoTime (code-10 finding 3) [ADM-G-08]", () => {
+  it("turns the IST day at 18:30 UTC, not at UTC midnight", () => {
+    expect(istIsoDay(Date.UTC(2026, 10, 30, 18, 29, 59, 999))).toBe("2026-11-30");
+    expect(istIsoTime(Date.UTC(2026, 10, 30, 18, 29, 59, 999))).toBe("23:59");
+    expect(istIsoDay(Date.UTC(2026, 10, 30, 18, 30, 0, 0))).toBe("2026-12-01");
+    expect(istIsoTime(Date.UTC(2026, 10, 30, 18, 30, 0, 0))).toBe("00:00");
+    // UTC midnight is 05:30 IST on the same day.
+    expect(istIsoDay(Date.UTC(2026, 11, 31, 0, 0))).toBe("2026-12-31");
+    expect(istIsoTime(Date.UTC(2026, 11, 31, 0, 0))).toBe("05:30");
+    // The year and the financial year turn at IST midnight too.
+    expect(istIsoDay(Date.UTC(2026, 11, 31, 18, 30))).toBe("2027-01-01");
+    expect(istIsoDay(Date.UTC(2027, 2, 31, 18, 29, 59, 999))).toBe("2027-03-31");
+  });
+
+  it("agrees with toIst and the hand-written offset form for any instant", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 253_402_000_000_000 }), (ms) => {
+        const t = toIst(ms);
+        expect(istIsoDay(ms)).toBe(toIsoDate(t));
+        expect(istIsoDay(ms)).toBe(new Date(ms + 19_800_000).toISOString().slice(0, 10));
+        expect(istIsoTime(ms)).toBe(new Date(ms + 19_800_000).toISOString().slice(11, 16));
+        expect(parseIsoDate(istIsoDay(ms))).toEqual(istDate(ms));
+      }),
+    );
+  });
+
+  it("refuses a non-integer instant, as toIst does", () => {
+    expect(() => istIsoDay(1.5)).toThrow(RangeError);
+    expect(() => istIsoTime(Number.NaN)).toThrow(RangeError);
   });
 });

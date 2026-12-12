@@ -7,6 +7,7 @@ import {
   fromIst,
   fyOfDate,
   istDate,
+  istIsoDay,
   parseIsoDate,
   toIsoDate,
 } from "./dates.ts";
@@ -154,9 +155,6 @@ export function lutReminder(today: string, luts: readonly Lut[]): LutReminder | 
   };
 }
 
-/** The most letters the `luts` list keeps. */
-export const LUTS_MAX = 20;
-
 /** A letter as the list stores it. */
 export type LutEntry = { fy: string; arn: string; filedOn: string | null };
 
@@ -255,7 +253,7 @@ export type LutCheckMessage = { kind: typeof LUT_CHECK_KIND; asOf: string };
 /** The message the daily cron sends: the IST date of the run. */
 export const lutCheckMessage = (scheduledTime: number): LutCheckMessage => ({
   kind: LUT_CHECK_KIND,
-  asOf: toIsoDate(istDate(scheduledTime)),
+  asOf: istIsoDay(scheduledTime),
 });
 
 /** True for a body that says `kind: "lut.check"` (a malformed one is acknowledged and logged, never a lead). */

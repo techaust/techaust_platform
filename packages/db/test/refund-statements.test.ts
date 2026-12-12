@@ -836,6 +836,33 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
     expect(pending).not.toContain(`rct_${voided}`);
     expect(pending).not.toContain(`rct_${erased}`);
   });
+
+  it("portal-10 D-C8 (AU10): a receipt marked refused in pdf_failures is never picked again, even with no bell and few failed nights", async () => {
+    const { owner, clientId } = await setup();
+    const fy = "8606";
+    const refused = await pay(clientId, owner);
+    const tried = await pay(clientId, owner);
+    await issue(refused, fy);
+    await issue(tried, fy);
+    // One failed night each (under the cap); only the first carries the refusal mark, and no `pdf.refused` bell exists for either.
+    await run(
+      "INSERT INTO pdf_failures (document_id, nights, last_attempt_at, refused_at) VALUES (?1, 1, 7, 8)",
+      `rct_${refused}`,
+    );
+    await run(
+      "INSERT INTO pdf_failures (document_id, nights, last_attempt_at) VALUES (?1, 1, 7)",
+      `rct_${tried}`,
+    );
+    const pending = (
+      await all<{ id: string }>(
+        RECEIPT_PDF_PENDING_SQL.replace("LIMIT 20", "LIMIT 1000"),
+        Number.MAX_SAFE_INTEGER,
+        3,
+      )
+    ).map((r) => r.id);
+    expect(pending).toContain(`rct_${tried}`);
+    expect(pending).not.toContain(`rct_${refused}`);
+  });
 });
 
 // ---- the twins and the readers with refunds ------------------------------------------------------------------------------------------------------------
