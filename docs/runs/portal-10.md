@@ -882,6 +882,89 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 4. **Reviewer:** check forced colours once in Windows High Contrast (light and dark). Playwright's emulation renders system colours (`fc-*.png`), but axe reads authored colours there (188 contrast nodes), and the audit's forced-colours run recorded 0.
 5. **`packages/ui` (later):** a shared `BusyButton` and `ThemedImage` for admin and portal (both apps now hold their own copy of the pattern; the audit's note).
 
+### Designer report D2
+Designer, 2026-12-12, branch `fix/portal-10-d2` (from `origin/design/portal-10`, merged again at its tip after #231 and R-P2/R-P3; no conflict, `assets.ts` taken as the lead regenerated it). Cloud session, browser at `TECHAUST_PORT_OFFSET=0` once the lead freed the slot.
+
+**Skills:** `frontend-design:frontend-design` loaded first. It kept the work inside docs/06 and the existing devices (label and value rows, the muted small face, the right edge for figures). It changed one thing on screen: the portal's INR figures share one column, labels against them, as the PDF's label and value rows do. `dataviz`: not applicable (no chart; the ageing row is a five-cell table already built by D1).
+
+**1. D-V5 option (a): built, printed, measured, and reverted, because it does not fit one page. Lead's decision needed.** Printed in Chromium (`@playwright/test` 1.64.1), heights in mm. About 263 mm of content fits on page 1.
+
+| case | before (design/portal-10) | option (a) as built |
+|---|---|---|
+| `export-invoice-lut-short` (and its supplier duplicate, identical) | 281.3, 2 pages; parties 58.5; totals row 92.7 (How to pay box 77.8) | **285.9, still 2 pages**; parties 62.8; totals row 93.0 (box 78.1) |
+| `debit-note-usd-lut` | 253.1, 1 page; box 64.1 | **273.6, 2 pages**; box 78.1 |
+| `export-invoice-igst-short` | 261.7, 1 page | 246.5, 1 page |
+| `credit-note-usd-igst` | 249.7, 1 page | 223.9, 1 page |
+
+Why (a) does not fit:
+- In the LUT case, the totals row's height is set by the left column, not the right. The left column is the amount in words, the reverse-charge line and the How to pay box: about 19 mm plus 78 mm. Moving "Value in INR" out of the right column lowers the right column's natural height to about 62 mm, so the row saves nothing.
+- With the INR block under the facts, the third column of the parties block becomes the tallest, and the parties block grows by 4.3 mm.
+- SWIFT rows in two columns (each label over its value) save nothing in a box about 88 mm wide. Each column is about 42 mm, so "Sample Bank, Sample Branch, Kolkata", the bank address and the intermediary wrap to two lines: 37.4 mm, against 37.5 mm before. On the debit note's short SWIFT block it costs a page (box 64.1 to 78.1 mm), because values that fitted on one line now wrap.
+- To fit, the LUT case needs about 23 mm less. With the words where they are, the box would have to be about 51 mm or less, down from 78, which can't be done without dropping or shrinking the bank details.
+
+Variants worked out on paper (not built): words and reverse charge moved under the totals and the box tightened: still about 11 mm over. A wider box (8/4 columns) with one-line SWIFT rows: still about 13 mm over. Bank details in the small face: might just fit, but small type on wire details is not something I'd recommend.
+
+The commit is reverted (`b2848b3b`, then the revert), so the branch's PDFs equal `design/portal-10` and no page count moved. Options for the lead:
+- (b) **(my recommendation)** keep two pages for this fixture, as pinned since 2026-11-02;
+- (c) move only the INR block under the facts, with single-column SWIFT rows: the IGST invoices and USD credit notes gain about 15–26 mm of room, but the LUT case stays on 2 pages and gets 4 mm taller, and the USD debit note would need a re-print;
+- a redesign of the totals row, which is a visible change for the owner.
+
+**2. Portal `InrValue`: done.**
+- `apps/portal/src/lib/invoices.ts` `inrValueText` builds the PDF's whole "Value in INR" block from `d.inr`, word for word from `@techaust/pdf/copy`:
+  - the heading, then the rate line `EXPORT_PDF_COPY.inr.rate(rate, source, date)`; on a credit or debit note `NOTE_PDF_COPY.rate(rate, parent)`, as its PDF prints it;
+  - "Taxable value in INR", then "IGST in INR" only when `igstMinor` isn't null (IGST route);
+  - amounts through `moneyText` (core).
+- The day is the portal's long date ("10 Dec 2026"), as every date on screen; the PDF keeps "10 Dec 26".
+- The screen shows the block whenever `d.inr` is set (null: nothing).
+- CSS: the rate line is muted, up to 64ch, balanced. Figures are in one column with their labels beside them, right-aligned.
+- Preview: `exp-usd` gains its sealed `inr` (LUT). A new `exp-usd-igst` sample (IGST route, IGST 18 %, made-up figures, "(sample)" names) is listed in `src/preview/routes.tsx`. It sits at the end of `SAMPLE_INVOICES`, so Home's "to pay" five are unchanged.
+- Tests in `src/lib/invoices.test.ts`: the LUT route (exact rate line), the IGST route (two rows, core formatting), notes against other types.
+
+**3. The statement's five-column ageing row: done.**
+- Two audit cases through the jobs Worker's own view (`packages/pdf/test/fixtures/audit.ts`):
+  - every bucket filled, five unpaid invoices, the widest ₹12,34,56,789.01, the five adding up to the closing balance;
+  - only "Not yet due", one invoice, four ₹0.00.
+- Both print on 1 page, pinned in `PAGES`.
+- `.stm-ageing` joins `WHOLE` and `WHOLE_IN_SWEEP` in `layout-audit.spec.ts`, so the row is proved never to split in the first test and at every step of the sweep.
+- Looked at: X46–X51 headings on one line each at A4; figures right-aligned and never wrapped; the band, the ageing row and the entries in order.
+
+**Files changed** (against `e93a0b29`):
+- `apps/portal/src/lib/invoices.ts`
+- `apps/portal/src/lib/invoices.test.ts`
+- `apps/portal/src/screens/invoices.tsx`
+- `apps/portal/src/portal.css`
+- `apps/portal/src/preview/sample-invoices.ts`
+- `apps/portal/src/preview/routes.tsx`
+- `packages/pdf/test/fixtures/audit.ts`
+- `packages/pdf/visual/layout-audit.spec.ts`
+- `packages/pdf/src/layout/invoice.ts` and the two pdf tests: changed, then reverted (net zero)
+
+**Screenshots** (`/home/user/techaust_platform/.claude/worktrees/agent-a4d9572ab4be7e380/.logs/shots/portal-10-d2/`; git-ignored, the lead copies them):
+- `exp-usd-lut-{375,768,1280}-{light,dark}.png` and `-inr.png` crops: the LUT export invoice, its "Value in INR" with the rate line and the taxable row only.
+- `exp-usd-igst-{375,768,1280}-{light,dark}.png` and `-inr.png` crops: the IGST-route sample with the IGST row; the rate line on one line at 768 and 1280, two lines at 375.
+- `statement-ageing-every-bucket-filled-1.png`, `statement-ageing-only-not-yet-due-1.png`: the two new statement PDFs, page 1.
+- `lut-v1-1.png`, `lut-v1-2.png`, `debit-v1-1.png`: option (a) as built (the LUT invoice still on 2 pages; the debit note's half-width SWIFT values wrapping).
+- `*.pdf`: the measured prints (`-base` = before).
+
+No horizontal overflow at any width or theme, and no console errors. Keyboard pass at 1280: Tab runs through the preview bar, skip link, account menu, nav, Bank transfer, Download PDF, I've paid and the footer mail link, with a 2 px solid outline on each and no trap.
+
+**Commands** (all on the merged tip unless noted):
+- `pnpm --filter @techaust/pdf test`: 27 files, 435 passed.
+- `playwright test visual/layout-audit.spec.ts visual/page-count.spec.ts visual/certificate-scripts.spec.ts`: 148 passed, 16 skipped (the sweeps of documents of 3+ pages, by design), no page count moved.
+- `pnpm --filter @techaust/portal test`: 58 files, 1,066 passed.
+- typecheck pdf and portal: clean.
+- `pnpm --filter @techaust/portal build`: portal bundle 168,830 bytes (limit 200,000), startup 31.7 ms; SPA first visit 147,585 entry, heaviest route 151,972 (limit 250,000).
+- `pnpm lint` (once): clean, 3 infos.
+
+**Not verified:**
+- The portal e2e suite (not run).
+- A real Browser Run print.
+- The note rate line on screen: no USD note sample in the preview; it is covered by a unit test.
+
+**Placeholder text:** none.
+
+**Open questions:** D-V5, (b), (c) or a redesign of the totals row (above).
+
 ## Review
 
 ### Review of stream P (reviewer with browser, 2026-12-12, tip 6c52a64b): APPROVE
