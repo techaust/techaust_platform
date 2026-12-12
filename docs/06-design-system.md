@@ -295,9 +295,9 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 | `QuoteForm` ⚡ | A multi-step form (see §5.4), progressively enhanced from a single long form |
 | `WhatsAppLink` | Icon + "Chat on WhatsApp" + hours; hidden if no number is configured |
 
-### 5.3 Admin and portal (React components in `packages/ui/react`)
+### 5.3 Admin and portal (React components in each app's `src/components/`; `packages/ui` holds the tokens, fonts and brand, no React)
 
-Built on **Radix UI primitives** (Dialog, Popover, DropdownMenu, Tabs, Tooltip, Select) for accessibility, styled with the tokens. No heavyweight component library.
+Hand-built on native elements (`<dialog>` for dialogs, real buttons, inputs and tables) for accessibility, styled with the tokens. No component library: Radix UI was planned and is not used (code-10 finding 2, 2026-12-12).
 
 | Component | Notes |
 |---|---|

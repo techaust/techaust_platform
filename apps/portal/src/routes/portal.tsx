@@ -13,7 +13,7 @@ import { COPY } from "../copy.ts";
 import { WORDS } from "../copy-documents.ts";
 import { offerHref, splitOffers } from "../lib/offers.ts";
 import { usePaged } from "../lib/paged.ts";
-import { problemText } from "../lib/problem.ts";
+import { problemText, signOutCleared } from "../lib/problem.ts";
 import { forgetReturn, localStore } from "../lib/return-to.ts";
 import { DocumentsScreen, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { useMe, useSession } from "../session.tsx";
@@ -82,9 +82,9 @@ function SignedIn() {
         await api.logout();
         signedOut(COPY.signedOut);
       } catch (e) {
-        // P-C8: any answer from the server (a 429, a 500) still cleared the cookie (the Worker sets the clearing header on every answer), so the browser is
-        // signed out: say so. Only a request that got no answer leaves the person signed in.
-        if (e instanceof RequestError && e.code !== "network") {
+        // P-C8, R-P3: a 429 or a 5xx answer came from the logout route after it set the clearing header, so the browser is signed out: say so. A refusal
+        // before the route (CSRF's 403) or no answer at all leaves the person signed in.
+        if (signOutCleared(e)) {
           signedOut(COPY.signedOut);
           return;
         }

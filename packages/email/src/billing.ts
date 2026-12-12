@@ -34,6 +34,12 @@ export type DocumentEmailData = {
   reason: string;
   /** A credit note: the parent invoice's balance after the note (empty otherwise). */
   parent_balance: string;
+  /** "1" when the document is settled and money or TDS covers it (`@techaust/core/invoice-email`): the email says paid (07-ZX X29), never "due". */
+  paid: string;
+  /** "1" when nothing is owed on it (balance 0 or less, not a credit note): the email never asks for money (X45 when not `paid`). */
+  settled: string;
+  /** "1" when the sealed issuer block carries bank details the payer can use (SWIFT on USD, INR on INR): X30 picks its sentence by it. */
+  bank: string;
 };
 
 /** What a document is called in a sentence, and its button (07-U §1). */
@@ -85,15 +91,49 @@ function noteFollowUp(reason: string, then: Piece[]): Piece[][] {
   return [...(r ? [[r]] : []), ...(then.length ? [then] : [])];
 }
 
+/** 07-ZX X30 (approved 2026-12-12): how to pay, by whether the sealed document carries bank details. */
+const howToPay = (d: Pick<DocumentEmailData, "bank">, word: string): string =>
+  d.bank === "1"
+    ? `You can pay by bank transfer; the bank details are on the ${word}. Your client portal shows any other ways to pay.`
+    : "Your client portal shows the ways to pay.";
+const isOne = (v: string) => v === "1";
+
 /** The subject and opening sentences of each document email (07-U §1; 07-T §2's subjects for the notes). */
 function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: string; body: Piece[][] } {
   const h = hi(d.first_name);
   switch (kind) {
     case "invoice":
+      // 07-ZX X29 (paid) and X45 (settled by credit notes, nothing paid): nothing is owed, so no "due" and no way to pay.
+      if (isOne(d.paid))
+        return {
+          subject: `Invoice ${d.number} from TecHaust Technologies (paid)`,
+          body: [
+            [
+              `${h}here is invoice `,
+              B(d.number),
+              " for ",
+              B(d.total),
+              `, issued on ${d.issue_date} for the payment we received. Nothing is due on it.`,
+            ],
+          ],
+        };
+      if (isOne(d.settled))
+        return {
+          subject: `Invoice ${d.number} from TecHaust Technologies (nothing due)`,
+          body: [
+            [
+              `${h}here is invoice `,
+              B(d.number),
+              " for ",
+              B(d.total),
+              `, issued on ${d.issue_date}. Our credit notes cover it in full, so nothing is due on it.`,
+            ],
+          ],
+        };
       return {
         subject: `Invoice ${d.number} from TecHaust Technologies: ${d.total} due ${d.due_date}`,
         body: [
-          // 07-ZX X27 ("here is"), X28 (part paid: the balance still due); the bank sentence is 07-U's until X30's flags arrive
+          // 07-ZX X27 ("here is"), X28 (part paid: the balance still due), X30 (how to pay, by the sealed bank details)
           isPartPaid(d)
             ? [
                 `${h}here is invoice `,
@@ -102,14 +142,14 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
                 B(d.total),
                 `, issued on ${d.issue_date}. `,
                 B(d.balance.trim()),
-                ` is still due, by ${d.due_date}. You can pay by bank transfer; the bank details are on the invoice.`,
+                ` is still due, by ${d.due_date}. ${howToPay(d, "invoice")}`,
               ]
             : [
                 `${h}here is invoice `,
                 B(d.number),
                 " for ",
                 B(d.total),
-                `, issued on ${d.issue_date} and due on ${d.due_date}. You can pay by bank transfer; the bank details are on the invoice.`,
+                `, issued on ${d.issue_date} and due on ${d.due_date}. ${howToPay(d, "invoice")}`,
               ],
         ],
       };
@@ -122,8 +162,8 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
             B(d.number),
             " for ",
             B(d.total),
-            // 07-ZX X27 ("here is") and X31 (the tax invoice also follows delivery, 08-C RA-28)
-            `, valid until ${d.due_date}. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will follow once payment is received or the work is delivered.`,
+            // 07-ZX X27 ("here is"), X30 (how to pay; never when nothing is owed) and X31 (the tax invoice also follows delivery, 08-C RA-28)
+            `, valid until ${d.due_date}. ${isOne(d.settled) ? "" : `${howToPay(d, "payment request")} `}A tax invoice will follow once payment is received or the work is delivered.`,
           ],
         ],
       };
@@ -162,7 +202,11 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
             B(d.parent_number),
             ", because the invoice amount needed correcting upwards.",
           ],
-          ...noteFollowUp(d.reason, ["Please pay ", B(d.total), ` by ${d.due_date}.`]),
+          // a settled debit note asks for nothing
+          ...noteFollowUp(
+            d.reason,
+            isOne(d.settled) ? [] : ["Please pay ", B(d.total), ` by ${d.due_date}.`],
+          ),
         ],
       };
   }

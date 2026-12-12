@@ -89,6 +89,9 @@ const documentData = (get: (k: string) => string): DocumentEmailData => ({
   sender_name: get("sender_name"),
   reason: get("reason"),
   parent_balance: get("parent_balance"),
+  paid: get("paid"),
+  settled: get("settled"),
+  bank: get("bank"),
 });
 
 /** M5.4: the template key of each client document email and the document it names. */

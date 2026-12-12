@@ -29,10 +29,15 @@ export function returnPathOf(path: unknown): string | null {
   return SECTION.test(path) || ITEM.test(path) ? path : null;
 }
 
-/** Remembers `path` if it is one the callback may go to; anything else (or a storage that refuses) is ignored. */
+/** Remembers `path` if it is one the callback may go to. Any other path forgets an older entry (R-P2: a later request from Home lands on Home,
+ * never on an earlier deep link); a storage that refuses is ignored. */
 export function rememberReturn(store: Store | null, path: string, now: number): void {
   const p = returnPathOf(path);
-  if (!p || !store) return;
+  if (!store) return;
+  if (!p) {
+    forgetReturn(store);
+    return;
+  }
   try {
     store.setItem(RETURN_KEY, JSON.stringify({ p, at: now }));
   } catch {

@@ -85,6 +85,16 @@ const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 /** "2026-10-06" ⇄ CalendarDate (the format of date inputs and of date columns). */
 export const toIsoDate = ({ year, month, day }: CalendarDate) => `${pad(year, 4)}-${pad(month)}-${pad(day)}`;
+/**
+ * The IST calendar day of a UTC instant as `YYYY-MM-DD` (code-10 finding 3: the one helper for "today in IST"; never a hand-written `+ 19_800_000` or a UTC
+ * `toISOString().slice(0, 10)`). 18:29:59.999 UTC is still the same IST day; 18:30 UTC is the next.
+ */
+export const istIsoDay = (utcMs: number): string => toIsoDate(istDate(utcMs));
+/** The IST wall-clock time of a UTC instant as `HH:MM` (24-hour), the twin of `istIsoDay`. */
+export function istIsoTime(utcMs: number): string {
+  const t = toIst(utcMs);
+  return `${pad(t.hour)}:${pad(t.minute)}`;
+}
 export function parseIsoDate(value: string): CalendarDate | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!m) return null;

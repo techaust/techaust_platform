@@ -6,11 +6,17 @@
 //   - a startup budget: the fastest of compile + top-level evaluation + the start-up work an entry hands to the probe, in a fresh `node:vm` context
 //     under workerd's global-scope rules (a local proxy, not workerd),
 //   - forbidden modules: classic zod (~150 KB), and PDF code that belongs only in the jobs Worker.
+// The admin and portal entries also hold their SPA to NFR-3 (code-10 finding 16; review fix 2, 2026-12-12): the JavaScript a first visit loads is at most
+// 250 KB gzipped, for EVERY route: the entry (index.html's scripts and module preloads with their static imports), plus the layout chunk every signed-in
+// page loads with import() (admin's shell), plus that route's chunk with its static imports. Every route is printed; the heaviest is the gate. A reviewed,
+// dated exception lives in scripts/spa-budget-allow.json (30 days at most; an expired or stale entry fails).
 // The real gate stays the staging cold reading per milestone (docs/runbooks/cpu-baseline.md). Pure helpers are exported for
 // packages/core/test/worker-budget.test.ts; `node scripts/worker-budget.mjs <app>` runs the check after `vite build`.
 import { readFileSync, statSync } from "node:fs";
+import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { gzipSync } from "node:zlib";
 
 // Names only classic zod registers. zod/mini's shared core registers the same classes with a leading "$" (`$ZodNumber`), so a
 // marker counts only when the quoted name has no "$" before it.
@@ -66,6 +72,9 @@ export const ADVANCE_CODE = {
   re: /invoice\.advance_issue_auto/,
 };
 
+/** NFR-3 (docs/04): what a first visit to a SPA loads, gzipped, in bytes (250 KB, counted as 250,000 so the line never rounds in our favour). */
+export const SPA_INITIAL_GZIP_MAX = 250_000;
+
 export const BUDGETS = {
   // M5.0 (docs/13, 2026-10-27): the admin Worker is split in two. The front serves the SPA, sign-in, the member's account and staff
   // management and forwards every other route; measured 2026-10-27 at about 97 KB (esbuild), ceiling 150,000. The API Worker answers
@@ -76,6 +85,13 @@ export const BUDGETS = {
     maxBytes: 150_000,
     maxStartupMs: 200,
     forbidden: [CLASSIC_ZOD, PDF_LIB, PUPPETEER, PDF_FONTS, GST_CORE, GATEWAY_CODE],
+    // NFR-3: the first visit is the entry, the shell (loaded with import() after sign-in) and the route; "/" opens the dashboard. Measurements: docs/runs/code-10.md.
+    spa: {
+      dir: "apps/admin/dist/client",
+      maxGzipBytes: SPA_INITIAL_GZIP_MAX,
+      layout: "shell",
+      landing: "dashboard",
+    },
   },
   // M6.1 stage A: the invoice, statement, report, approval-queue and dashboard routes moved to the finance Worker (the invoices Worker since the fourth
   // admin Worker), so the API bundle must not hold the invoice code (INVOICE_CODE), nor the gateway clients (GATEWAY_CODE).
@@ -134,6 +150,13 @@ export const BUDGETS = {
     planBytes: 180_000,
     maxStartupMs: 200,
     forbidden: [CLASSIC_ZOD, PDF_LIB, PUPPETEER, PDF_FONTS, GST_CORE],
+    // NFR-3: the portal's layout is in the entry; "/" opens Home (screens/m71/home.tsx). Measurements: docs/runs/code-10.md.
+    spa: {
+      dir: "apps/portal/dist/client",
+      maxGzipBytes: SPA_INITIAL_GZIP_MAX,
+      layout: null,
+      landing: "home",
+    },
   },
   // M4.4: the jobs Worker is the one that renders PDFs, so it carries the inline fonts (TECHAUST_PDF_FONT_DATA is allowed here and only
   // here). Measured 2026-10-26 after the PDF consumers: 572,455 bytes (the base64 fonts are most of the growth), startup 43 ms in the
@@ -314,6 +337,273 @@ export function planNote(size, budget) {
   return `the Worker bundle is ${size} bytes, past its plan line of ${budget.planBytes}: plan the next split (docs/runbooks/cpu-baseline.md)`;
 }
 
+// ---- NFR-3: what a first visit to a SPA loads ------------------------------------------------------------------------------------------
+
+/** A built file's site path ("/assets/x.js"), or null for anything that isn't a path on the SPA's own site (`https://…`, `//…`, `data:`). */
+export function sitePathOf(ref, from = "/") {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith("//")) return null;
+  return posix.normalize(ref.startsWith("/") ? ref : posix.join(posix.dirname(from), ref));
+}
+
+/** An attribute's value after its name: double-quoted, single-quoted or unquoted (as an HTML minifier may write it). */
+const ATTR_VALUE = `\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^\\s"'>]+))`;
+
+/**
+ * The files `index.html` starts: every `<script src>` and `<link rel="modulepreload" href>`. The attribute name is anchored (a space before it), so
+ * `data-src=` never counts; the value may be quoted or not. A reference off the site (`https://…`, `//…`) is not ours to measure: it is listed in `external`, never read.
+ */
+export function spaEntryRefs(html) {
+  const refs = [
+    ...[...html.matchAll(new RegExp(`<script\\b[^>]*?\\ssrc${ATTR_VALUE}`, "gi"))],
+    ...[
+      ...html.matchAll(
+        new RegExp(`<link\\b(?=[^>]*\\srel\\s*=\\s*["']?modulepreload\\b)[^>]*?\\shref${ATTR_VALUE}`, "gi"),
+      ),
+    ],
+  ].map((m) => m[1] ?? m[2] ?? m[3]);
+  const paths = [];
+  const external = [];
+  for (const ref of refs) {
+    const path = sitePathOf(ref);
+    if (path === null) external.push(ref);
+    else paths.push(path);
+  }
+  return { paths, external };
+}
+
+const STATIC_IMPORT = /(?:\bimport|\bfrom)\s*["'](\.{1,2}\/[^"']+)["']/g;
+const DYNAMIC_IMPORT = /\bimport\(\s*[`"'](\.{1,2}\/[^`"']+)[`"']\s*\)/g;
+
+/**
+ * The SPA's module graph from its entry files: each reachable file with its static imports (`import "./x.js"`, `import{a}from"./x.js"`,
+ * `export*from"./x.js"`) and its `import()` chunks (Vite writes them with backticks), followed to the end. A file that can't be read is listed in
+ * `missing`, never a crash. `read` gives a file's text by its site path.
+ */
+export function spaGraph(entryPaths, read) {
+  const graph = new Map();
+  const missing = [];
+  const queue = [...entryPaths];
+  while (queue.length > 0) {
+    const path = queue.shift();
+    if (graph.has(path)) continue;
+    const node = { static: [], dynamic: [] };
+    graph.set(path, node);
+    if (!path.endsWith(".js")) continue;
+    let text;
+    try {
+      text = read(path);
+    } catch {
+      missing.push(path);
+      continue;
+    }
+    for (const m of text.matchAll(STATIC_IMPORT)) node.static.push(sitePathOf(m[1], path));
+    for (const m of text.matchAll(DYNAMIC_IMPORT)) node.dynamic.push(sitePathOf(m[1], path));
+    queue.push(...node.static, ...node.dynamic);
+  }
+  return { graph, missing };
+}
+
+/** The files `starts` load before they run: themselves and their static imports, followed to the end (never an `import()` chunk). */
+export function staticClosure(starts, graph) {
+  const seen = new Set();
+  const queue = [...starts];
+  while (queue.length > 0) {
+    const path = queue.shift();
+    if (seen.has(path)) continue;
+    seen.add(path);
+    queue.push(...(graph.get(path)?.static ?? []));
+  }
+  return seen;
+}
+
+/** A chunk's name without its folder and Vite's 8-character hash: "/assets/shell-hoIX8z7L.js" is "shell". */
+export const chunkName = (path) => path.replace(/^.*\//, "").replace(/-[A-Za-z0-9_-]{8}\.js$/, "");
+
+/**
+ * NFR-3: what a first visit to the SPA loads, gzipped (zlib's default level, as a server sends it; each file once). `entry`: index.html's scripts and
+ * module preloads with their static imports. `layout`: the layout chunk every signed-in page loads with `import()` (admin's "shell"; null when the layout is
+ * in the entry, as the portal's) with the static imports the entry doesn't already load. `routes`: every other `import()` chunk of the entry or the layout,
+ * each with what it adds; its `total` is entry + layout + route (counted with the layout even for a route outside it, such as admin's invite: never in our
+ * favour). `onDemand`: the `import()` chunks a route loads later, when the screen asks (listed, not gated). `landing` is the route a first visit to "/"
+ * opens; `heaviest` the route with the largest total. `readBytes` gives a file's bytes by its site path.
+ */
+export function spaFirstVisits(html, readBytes, { layout = null, landing }) {
+  const bytes = new Map();
+  const bytesOf = (p) => bytes.get(p) ?? bytes.set(p, readBytes(p)).get(p);
+  const gz = new Map();
+  const gzipOf = (p) => gz.get(p) ?? gz.set(p, gzipSync(bytesOf(p)).length).get(p);
+  const sum = (files) => [...files].reduce((n, p) => n + gzipOf(p), 0);
+  const { paths, external } = spaEntryRefs(html);
+  const { graph, missing } = spaGraph(paths, (p) => new TextDecoder().decode(bytesOf(p)));
+  const problems = [];
+  if (paths.length === 0)
+    problems.push("index.html names no script: the SPA's first visit could not be measured");
+  for (const p of missing) problems.push(`${p} could not be read`);
+  const missed = new Set(missing);
+  const readable = (p) => !missed.has(p);
+  const entryFiles = new Set([...staticClosure(paths, graph)].filter(readable));
+  // Route chunks are the import() targets of the entry (and, below, of the layout); an import() a route makes later (a password-strength dictionary, a CSV
+  // builder) loads when that screen asks for it, not on the visit, so it is listed in `onDemand`, never gated.
+  const targetsOf = (files) =>
+    [...new Set([...files].flatMap((p) => graph.get(p)?.dynamic ?? []))].filter(
+      (p) => readable(p) && !entryFiles.has(p),
+    );
+  const chunks = targetsOf(entryFiles);
+  const named = (name, what) => {
+    const hits = chunks.filter((p) => chunkName(p) === name);
+    if (hits.length !== 1) {
+      problems.push(
+        `the ${what} chunk "${name}" is ${hits.length === 0 ? "not an import() chunk of the build" : `${hits.length} chunks`}`,
+      );
+      return null;
+    }
+    return hits[0];
+  };
+  const layoutFile = layout === null ? null : named(layout, "layout");
+  const layoutFiles = new Set(
+    layoutFile === null
+      ? []
+      : [...staticClosure([layoutFile], graph)].filter((p) => readable(p) && !entryFiles.has(p)),
+  );
+  const entryBytes = sum(entryFiles);
+  const layoutBytes = sum(layoutFiles);
+  const loaded = (p) => entryFiles.has(p) || layoutFiles.has(p);
+  const extraOf = (file) => [...staticClosure([file], graph)].filter((p) => readable(p) && !loaded(p));
+  // The layout chunk is in layoutFiles, so `loaded` leaves it out of the routes and the on-demand list.
+  const routeFiles = [...new Set([...chunks, ...targetsOf(layoutFiles)])].filter((p) => !loaded(p));
+  const routes = routeFiles
+    .map((file) => {
+      const adds = extraOf(file);
+      const routeBytes = sum(adds);
+      return {
+        file,
+        name: chunkName(file),
+        files: adds.length,
+        routeBytes,
+        total: entryBytes + layoutBytes + routeBytes,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.file.localeCompare(b.file));
+  const routeSet = new Set(routeFiles);
+  const onDemand = targetsOf(graph.keys())
+    .filter((p) => !loaded(p) && !routeSet.has(p))
+    .map((file) => ({ file, gzipBytes: sum(extraOf(file)) }))
+    .sort((a, b) => b.gzipBytes - a.gzipBytes || a.file.localeCompare(b.file));
+  // The landing page may be a route of the entry or of the layout, so it is looked up among every route.
+  const landingHits = routeFiles.filter((p) => chunkName(p) === landing);
+  if (landingHits.length !== 1)
+    problems.push(
+      `the landing chunk "${landing}" is ${landingHits.length === 0 ? "not a route chunk of the build" : `${landingHits.length} chunks`}`,
+    );
+  const landingFile = landingHits.length === 1 ? landingHits[0] : null;
+  return {
+    entry: { files: [...entryFiles], gzipBytes: entryBytes },
+    layout:
+      layoutFile === null ? null : { file: layoutFile, files: [...layoutFiles], gzipBytes: layoutBytes },
+    routes,
+    onDemand,
+    landing: routes.find((r) => r.file === landingFile) ?? null,
+    heaviest: routes[0] ?? null,
+    external,
+    problems,
+  };
+}
+
+/** NFR-3 allow-list: the most days an entry may run (lead, 2026-12-12: an over-limit SPA is a short-lived exception while it is split). */
+export const SPA_ALLOW_MAX_DAYS = 30;
+export const SPA_ALLOW_FILE = "scripts/spa-budget-allow.json";
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Problems with the NFR-3 allow-list's entries themselves: one per app, an app with a SPA budget, `upTo` (the most a first visit may weigh while the entry lives:
+ * what was reviewed, so it can't grow unseen) above the limit, a reason, who added it, and `expires` after `added` by at most 30 days; given `today`
+ * (YYYY-MM-DD, UTC; the build passes it), `added` no later than today.
+ */
+export function spaAllowProblems(entries, budgets = BUDGETS, today = null) {
+  if (!Array.isArray(entries)) return [`${SPA_ALLOW_FILE} must be a JSON array`];
+  const problems = [];
+  const seen = new Set();
+  for (const [i, e] of entries.entries()) {
+    const at = `${SPA_ALLOW_FILE} entry ${i + 1}${typeof e?.app === "string" ? ` (${e.app})` : ""}`;
+    if (!e || typeof e !== "object") {
+      problems.push(`${at}: not an object`);
+      continue;
+    }
+    const spa = budgets[e.app]?.spa;
+    if (!spa) problems.push(`${at}: "app" must name a budget with a SPA`);
+    else if (seen.has(e.app)) problems.push(`${at}: a second entry for the same app`);
+    seen.add(e.app);
+    if (!Number.isInteger(e.upTo) || (spa && e.upTo <= spa.maxGzipBytes))
+      problems.push(`${at}: "upTo" must be a whole number of bytes above the limit`);
+    if (typeof e.reason !== "string" || e.reason.trim().length < 20)
+      problems.push(`${at}: "reason" must say why (at least 20 characters)`);
+    if (typeof e.addedBy !== "string" || e.addedBy.trim().length === 0)
+      problems.push(`${at}: "addedBy" is required`);
+    if (![e.added, e.expires].every((d) => typeof d === "string" && ISO_DAY.test(d)))
+      problems.push(`${at}: "added" and "expires" must be YYYY-MM-DD dates`);
+    else {
+      const days = (Date.parse(e.expires) - Date.parse(e.added)) / 86_400_000;
+      if (!(days > 0)) problems.push(`${at}: "expires" must be after "added"`);
+      if (days > SPA_ALLOW_MAX_DAYS)
+        problems.push(`${at}: "expires" is more than ${SPA_ALLOW_MAX_DAYS} days after "added"`);
+      // With the build's day: an entry can't be dated ahead to stretch its 30 days.
+      if (today !== null && e.added > today) problems.push(`${at}: "added" is after today (${today})`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * NFR-3's verdict for one SPA (`today` YYYY-MM-DD, UTC): fails when the heaviest first visit is over the limit, unless the app has a live allow-list entry
+ * whose `upTo` covers it (then a note). An expired entry fails, and so does a STALE one (the SPA is back under the limit: delete the entry).
+ */
+export function checkSpa(measured, spa, { app, allow = [], today }) {
+  const problems = [...measured.problems];
+  const notes = [];
+  // An incomplete measurement (a file unread, a chunk not found) under-counts: no verdict on the limit or the entry until it is whole.
+  if (problems.length > 0) return { problems, notes };
+  const worst = measured.heaviest?.total ?? measured.entry.gzipBytes + (measured.layout?.gzipBytes ?? 0);
+  const entry = Array.isArray(allow) ? allow.find((e) => e?.app === app) : undefined;
+  const over = worst > spa.maxGzipBytes;
+  const what = `the heaviest first visit (${measured.heaviest?.name ?? "the entry"}) is ${worst} bytes gzipped; NFR-3's limit is ${spa.maxGzipBytes}`;
+  if (entry === undefined) {
+    if (over) problems.push(what);
+  } else if (entry.expires < today) {
+    problems.push(
+      `${SPA_ALLOW_FILE}: the entry for ${app} expired on ${entry.expires}; ${over ? what : "delete it"}`,
+    );
+  } else if (!over) {
+    problems.push(
+      `${SPA_ALLOW_FILE}: the entry for ${app} is stale (${worst} bytes is within the limit): delete it`,
+    );
+  } else if (worst > entry.upTo) {
+    problems.push(`${what}, past the allow-list entry's ${entry.upTo}`);
+  } else {
+    notes.push(`${what}: allowed until ${entry.expires} (${SPA_ALLOW_FILE}: ${entry.reason})`);
+  }
+  return { problems, notes };
+}
+
+/** The lines the build prints: the entry, the layout, the landing and heaviest first visits, then every route's first visit (largest first) and the on-demand chunks. */
+export function spaReport(app, m, spa) {
+  const n = (x) => x.toLocaleString("en-US");
+  const lines = [
+    `${app} SPA first visit (NFR-3, gzipped, limit ${n(spa.maxGzipBytes)}): entry ${n(m.entry.gzipBytes)} in ${m.entry.files.length} files` +
+      (m.layout
+        ? `; layout ${chunkName(m.layout.file)} +${n(m.layout.gzipBytes)} in ${m.layout.files.length} files`
+        : "") +
+      (m.landing ? `; landing ${m.landing.name} ${n(m.landing.total)}` : "") +
+      (m.heaviest ? `; heaviest ${m.heaviest.name} ${n(m.heaviest.total)}` : ""),
+  ];
+  const base = (p) => p.replace(/^.*\//, "");
+  for (const r of m.routes)
+    lines.push(`  route ${base(r.file)}: ${n(r.total)} (+${n(r.routeBytes)} in ${r.files} files)`);
+  for (const d of m.onDemand)
+    lines.push(`  on demand, not gated: ${base(d.file)} +${n(d.gzipBytes)} when its screen asks`);
+  if (m.external.length > 0) lines.push(`  not measured (off the site): ${m.external.join(", ")}`);
+  return lines;
+}
+
 /** Problems with a measured bundle against its budget (empty when it passes). */
 export function checkBundle({ size, text, startupMs, inputs = [] }, budget) {
   const problems = [];
@@ -372,7 +662,34 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
   }
   const problems = checkBundle({ size, text, startupMs, inputs }, budget);
+  const spaLines = [];
+  if (budget.spa) {
+    const root = fileURLToPath(new URL(`../${budget.spa.dir}/`, import.meta.url));
+    const readBytes = (p) => readFileSync(`${root}${p.replace(/^\/+/, "")}`);
+    let allow = [];
+    try {
+      allow = JSON.parse(
+        readFileSync(fileURLToPath(new URL(`../${SPA_ALLOW_FILE}`, import.meta.url)), "utf8"),
+      );
+    } catch (e) {
+      problems.push(`${SPA_ALLOW_FILE} could not be read: ${e.message}`);
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    problems.push(...spaAllowProblems(allow, BUDGETS, today));
+    let html = "";
+    try {
+      html = readBytes("index.html").toString("utf8");
+    } catch (e) {
+      problems.push(`the SPA's index.html could not be read: ${e.message}`);
+    }
+    const measured = spaFirstVisits(html, readBytes, budget.spa);
+    const verdict = checkSpa(measured, budget.spa, { app, allow, today });
+    problems.push(...verdict.problems);
+    spaLines.push(...spaReport(app, measured, budget.spa));
+    for (const note of verdict.notes) console.warn(`${app} SPA note: ${note}`);
+  }
   if (problems.length) {
+    if (spaLines.length > 0) console.error(spaLines.join("\n"));
     console.error(`${app} bundle check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);
   }
@@ -381,4 +698,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   console.log(
     `${app} bundle ok: ${size} bytes (limit ${budget.maxBytes}), startup ${startupMs.toFixed(1)} ms fastest of 7, start-up work included (limit ${budget.maxStartupMs}), no forbidden modules`,
   );
+  if (spaLines.length > 0) console.log(spaLines.join("\n"));
 }

@@ -14,8 +14,6 @@ import { amountInWords } from "./words.ts";
 export const RECEIPT_LAYOUT_ID = "receipt-1";
 /** The receipt's id prefix (`rct_` + the payment's id). */
 export const RECEIPT_ID_PREFIX = "rct_";
-/** The numbering series of a receipt (core `SERIES.receipt`, `gst: false`). */
-export const RECEIPT_SERIES = "receipt";
 /** The most "applied to" lines a receipt prints (a payment is put on at most 10 invoices per request; credit used later may add more). */
 export const RECEIPT_APPLIED_MAX = 50;
 

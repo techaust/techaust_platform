@@ -22,7 +22,7 @@
 // email, address (other than its two-letter country code, 08-C RA-38), phone, `payer_id`, `account_id` or `PayerID`. Card credentials are never seen, sent or
 // stored (Researched 2026-10-28, RBI PA Directions 2025, Annex 1 2.1 (08-C RB-07)).
 
-import { istDate, toIsoDate } from "./dates.ts";
+import { istIsoDay } from "./dates.ts";
 import { sha256Hex } from "./hash.ts";
 import { isUuidV7 } from "./ids.ts";
 import { isEnvMark, liveModeAllowed, type ProviderEventType, type ProviderMode } from "./payments.ts";
@@ -112,9 +112,6 @@ export const PAYPAL_BRAND_NAME = "TecHaust Technologies";
 /** PayPal's bounds (Vendor facts row 3, CONFIRMED in the spec): beyond 127 the description is cut by PayPal, so we refuse it instead. */
 export const PAYPAL_DESCRIPTION_MAX = 127;
 export const PAYPAL_BRAND_MAX = 127;
-export const PAYPAL_INVOICE_ID_MAX = 127;
-/** `PayPal-Request-Id` ≤ 108 (Vendor facts row 6); keys are kept 6 hours, longer than our 3 h 30 min window. */
-export const PAYPAL_REQUEST_ID_MAX = 108;
 /** The `payer-action` URL we store in `short_url` (L17). */
 export const PAYPAL_APPROVE_URL_MAX = 200;
 
@@ -757,7 +754,7 @@ export const payPalModeOf = (source: PayPalFundingSource | null): "wallet" | "ca
  * `payments.received_on` of a PayPal payment (L9): the IST day of the capture's `create_time`, the earlier of the book entry and the bank credit (M6.2 L11).
  * Settled by the lead on the safest reading, 2026-11-01 (08-C RA-37).
  */
-export const payPalReceivedOn = (captureCreatedMs: number): string => toIsoDate(istDate(captureCreatedMs));
+export const payPalReceivedOn = (captureCreatedMs: number): string => istIsoDay(captureCreatedMs);
 
 /**
  * The fee and INR facts of a PayPal capture (Step 0 item 5; L8): the fee goes in the column of its own currency, `paypal_fee` in USD in `charges_minor`, in INR
@@ -896,15 +893,6 @@ function base64Bytes(v: string): Uint8Array<ArrayBuffer> | null {
     return null;
   }
 }
-
-/** The five headers PayPal signs with (Vendor facts row 16), lower-cased as the hook reads them. */
-export const PAYPAL_SIGNATURE_HEADERS = [
-  "paypal-transmission-id",
-  "paypal-transmission-time",
-  "paypal-transmission-sig",
-  "paypal-cert-url",
-  "paypal-auth-algo",
-] as const;
 
 export type PayPalSignatureInput = {
   /** The RAW request body (never re-serialised JSON). */
