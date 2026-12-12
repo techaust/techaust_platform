@@ -119,6 +119,14 @@ Each line: where it shows, the current text (if any), the proposed text, and the
 - **S42** (S-M2, batch 5, drafted 2026-12-12) The audit log's line for a staff password change.
   - Proposed: "{name} changed their password"
   - Recommendation: approve.
+- **S43** (second live pass M2; batch 5) A paid link card that holds only earlier links says when it was paid.
+  - Proposed: "Paid on {date}"
+  - Recommendation: approve.
+- **S44** (designer d1; batch 5) Your account's intro now that the page also changes the password.
+  - Current: "Where you're signed in, and your recovery codes."
+  - Proposed: "Your password, where you're signed in, and your recovery codes."
+  - Recommendation: approve.
+- **Batch 5 for the main session (2026-12-13):** S24's revision, S42, S43, S44.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
