@@ -35,8 +35,16 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
+import { PROFORMA_ONLINE_UNMATCHED } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
-import { GW_UI, gatewayLine, gatewayName, itemReason } from "../../lib/gateway.ts";
+import {
+  GW_UI,
+  gatewayLine,
+  gatewayName,
+  itemReason,
+  proformaOnlineOf,
+  splitWaiting,
+} from "../../lib/gateway.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
@@ -213,9 +221,9 @@ function LedgerPanel(props: {
   // M6.2: what came in online and still waits for the Owner (a mismatch, a document no longer payable), and this document's open review items.
   const reviewCount = p.gateway?.openReviewCount ?? 0;
   const review = useDocReview(v.id, reviewCount);
-  const onlineWaiting = (p.gateway?.payments ?? []).filter(
-    (g) => g.status === "pending_verification" && !g.proformaPending,
-  );
+  // admin-10 D2: a no-request online payment is listed once, under "Paid online", never also under "To check"
+  const waiting = splitWaiting(p.pending, p.gateway?.payments ?? []);
+  const onlineWaiting = waiting.online;
   // M6.5 (G1, Q1 A): the payments a refund may come from: the confirmed money-received entries on this invoice, each with what it can give back from credit
   // and what it holds here (the dialog asks for the credit note first when the invoice's excess can't cover it).
   const refundable = p.payments
@@ -350,7 +358,7 @@ function LedgerPanel(props: {
           />
         </div>
       )}
-      {p.pending.length > 0 && <Waiting panel={p} role={role} />}
+      {waiting.staff.length > 0 && <Waiting rows={waiting.staff} role={role} />}
       <OnlineWaiting rows={onlineWaiting} currency={p.currency} />
       {p.realisation && (
         <Realisation
@@ -638,13 +646,13 @@ function Entries(props: {
 }
 
 /** The entries Staff recorded against this document, waiting for the Owner's check (line 3): the Owner opens each on Payments. */
-function Waiting({ panel, role }: { panel: Panel; role: Role }) {
+function Waiting({ rows, role }: { rows: Panel["pending"]; role: Role }) {
   const owner = allowed(role, "payments.verify");
   return (
     <div className="pay-waiting">
       <h3 className="pay-sub">{PAY_COPY.toCheck}</h3>
       <ul className="pay-waiting__list">
-        {panel.pending.map((w) => (
+        {rows.map((w) => (
           <li key={w.paymentId} className="pay-waiting__row">
             <span className="pay-waiting__what">
               <Link to={paymentHref(w.paymentId)} className="tnum pay-row__link">
@@ -713,7 +721,11 @@ function ProformaPayments(props: {
         <ul className="pay-waiting__list">
           {p.pending.map((w) => {
             const online = gatewayOf(p, w.paymentId);
-            const isBlocked = online !== undefined && blocked.some((b) => b.payment_id === w.paymentId);
+            // admin-10 D3: "tax invoice to follow" only for a payment that came with its request and has nothing open in Needs review; a mismatch says it
+            // waits for the Owner's check (07-ZW S5) with a primary Confirm. `blocked` keeps its banner (advance_blocked's reason).
+            const state = online ? proformaOnlineOf(online, review.items) : null;
+            const isBlocked = state === "blocked";
+            const unmatched = state === "unmatched";
             // M6.3 staging fixes, review M3: money above the proforma's balance can't be confirmed by issuing (the advance would refuse it), so no action
             // is offered; an online payment waits for a refund and its line stands where the action would; a Staff entry is rejected on its own page
             const over = w.waitsRefund === true;
@@ -728,13 +740,20 @@ function ProformaPayments(props: {
                     <>
                       <span className="pay-online__what">
                         <CreditCard size={16} />
-                        {refund ? GW_UI.paidOnline : GW_UI.proformaToFollow}
+                        {refund
+                          ? GW_UI.paidOnline
+                          : unmatched
+                            ? PROFORMA_ONLINE_UNMATCHED.label
+                            : GW_UI.proformaToFollow}
                       </span>
                       <span className="pay-lines__meta break">
                         {gatewayLine(online.provider, online.mode, online.providerPaymentId)}
                       </span>
+                      {!refund && unmatched && (
+                        <span className="pay-lines__meta">{PROFORMA_ONLINE_UNMATCHED.line}</span>
+                      )}
                       {/* M6.3 (Q1 A): a card payment's tax invoice is never issued automatically: the Owner issues it with the day's rate (M6.4: PayPal's too) */}
-                      {!isBlocked &&
+                      {state === "to_follow" &&
                         !refund &&
                         online.provider !== "stripe" &&
                         online.provider !== "paypal" && (
@@ -748,7 +767,9 @@ function ProformaPayments(props: {
                   )}
                 </span>
                 <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
-                {(!online || isBlocked || refund) && <PaymentPill status="pending_verification" />}
+                {(!online || isBlocked || unmatched || refund) && (
+                  <PaymentPill status="pending_verification" />
+                )}
                 {refund ? (
                   <span className="pay-lines__meta pay-waiting__refund">{WAITS_REFUND_LINE}</span>
                 ) : (
@@ -756,7 +777,7 @@ function ProformaPayments(props: {
                   !over && (
                     <button
                       type="button"
-                      className={`btn ${online && !isBlocked ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
+                      className={`btn ${state === "to_follow" ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
                       onClick={() => props.onConfirm?.(w, online)}
                     >
                       {PAY_UI.confirmByIssuing}

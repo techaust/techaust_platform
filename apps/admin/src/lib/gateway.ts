@@ -417,3 +417,61 @@ export function gwErrorText(e: unknown): string {
   }
   return payErrorText(e);
 }
+
+// ---- admin-10 D2, D3, D23: the Payments panel's waiting payments and review reasons -------------------------------------------------------------------------
+
+/**
+ * admin-10 D2: the waiting entries of an invoice's Payments panel, split once. An online payment that came through this document's checkout with no request
+ * (a mismatch) is in the panel's `pending` (the server's `paymentForDocumentSql`) and in its gateway rows: it is listed once, under "Paid online" (`online`,
+ * with Open payment), and left out of "To check" (`staff`), so one payment never shows as two.
+ */
+export function splitWaiting<
+  W extends { paymentId: string },
+  G extends { paymentId: string; status: string; proformaPending: boolean },
+>(pending: readonly W[], gateway: readonly G[]): { staff: W[]; online: G[] } {
+  const online = gateway.filter((g) => g.status === "pending_verification" && !g.proformaPending);
+  const ids = new Set(online.map((g) => g.paymentId));
+  return { staff: pending.filter((w) => !ids.has(w.paymentId)), online };
+}
+
+/**
+ * admin-10 D3: what a proforma's waiting online payment says. `to_follow`: it came with its request (it matches) and nothing is open in Needs review for it,
+ * so its tax invoice follows (automatically for Razorpay). `blocked`: the automatic issue was refused (`advance_blocked`; its reason stands as the banner).
+ * `unmatched`: no request (a mismatch) or another review item open for it: no tax invoice follows until the Owner checks it (07-ZW S5).
+ */
+export type ProformaOnline = "to_follow" | "blocked" | "unmatched";
+export function proformaOnlineOf(
+  online: { paymentId: string; proformaPending: boolean },
+  openItems: readonly Pick<ReviewItem, "kind" | "payment_id">[],
+): ProformaOnline {
+  const mine = openItems.filter((i) => i.payment_id === online.paymentId);
+  if (mine.some((i) => i.kind === "advance_blocked")) return "blocked";
+  if (!online.proformaPending || mine.length > 0) return "unmatched";
+  return "to_follow";
+}
+
+/** The most pages of open review items read for one document's reasons (50 a page): bounded, so a huge backlog never turns one panel into a long scan. */
+export const DOC_REVIEW_PAGE_LIMIT = 10;
+
+/**
+ * admin-10 D23: a document's open review items. The review list has no document filter, so its pages are read in order until the document's `count` items
+ * are found, the list ends, or `DOC_REVIEW_PAGE_LIMIT` pages were read (before, only the first page was read, so "N items need review" could list none).
+ */
+export async function readDocReview(
+  documentId: string,
+  count: number,
+  load: (after?: string) => Promise<{ items: ReviewItem[]; next: string | null }>,
+  limit = DOC_REVIEW_PAGE_LIMIT,
+): Promise<ReviewItem[]> {
+  const found: ReviewItem[] = [];
+  if (count <= 0) return found;
+  let after: string | undefined;
+  for (let page = 0; page < limit; page++) {
+    const r = await load(after);
+    for (const i of r.items)
+      if (i.document_id === documentId && !found.some((f) => f.id === i.id)) found.push(i);
+    if (found.length >= count || r.next === null) break;
+    after = r.next;
+  }
+  return found;
+}

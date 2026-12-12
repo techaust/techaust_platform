@@ -10,6 +10,9 @@ import {
 } from "../../worker/gateway/reasons.ts";
 import routesSource from "../../worker/gateway/routes.ts?raw";
 import stripeSettleSource from "../../worker/gateway/stripe-settle.ts?raw";
+import type { ReviewItem } from "../api.ts";
+import panelSource from "../routes/payments/panel.tsx?raw";
+import { PROFORMA_ONLINE_UNMATCHED } from "./copy-zw.ts";
 import {
   advanceBlockerLine,
   canRetry,
@@ -20,6 +23,9 @@ import {
   payPalFacts,
   portalInvoiceUrl,
   portalLinkOffered,
+  proformaOnlineOf,
+  readDocReview,
+  splitWaiting,
   stripeFacts,
 } from "./gateway.ts";
 
@@ -260,5 +266,92 @@ describe("portalLinkOffered [ADM-PAY-01]", () => {
     expect(payPalCapturing(["already_emailed", "payment_pending_capture"], [live])).toBe(true);
     expect(payPalCapturing(["already_emailed"], [live, { status: "paid" }])).toBe(false);
     expect(payPalCapturing([], [])).toBe(false);
+  });
+});
+
+// admin-10 D2, D3, D23 [ADM-PAY-02, ADM-PAY-03, ADM-PAY-04, ADM-INV-10]: the Payments panel's waiting payments and review reasons. Invented ids.
+describe("admin-10 D2: one waiting online payment is listed once", () => {
+  it("a no-request gateway payment goes under Paid online only; Staff's entry and a matched online one stay under To check", () => {
+    const pending = [{ paymentId: "staff-1" }, { paymentId: "rzp-mismatch" }, { paymentId: "rzp-asked" }];
+    const gateway = [
+      { paymentId: "rzp-mismatch", status: "pending_verification", proformaPending: false },
+      { paymentId: "rzp-asked", status: "pending_verification", proformaPending: true },
+      { paymentId: "rzp-done", status: "confirmed", proformaPending: false },
+    ];
+    const w = splitWaiting(pending, gateway);
+    expect(w.online.map((g) => g.paymentId)).toEqual(["rzp-mismatch"]);
+    expect(w.staff.map((x) => x.paymentId)).toEqual(["staff-1", "rzp-asked"]);
+  });
+
+  it("the panel renders To check from the split, never the raw pending list", () => {
+    expect(panelSource).toContain("const waiting = splitWaiting(p.pending, p.gateway?.payments ?? []);");
+    expect(panelSource).toContain(
+      "{waiting.staff.length > 0 && <Waiting rows={waiting.staff} role={role} />}",
+    );
+    expect(panelSource).not.toContain("<Waiting panel={p}");
+  });
+});
+
+describe("admin-10 D3: a proforma's online payment says what follows only when it is true", () => {
+  const item = (kind: string, paymentId: string | null) => ({ kind, payment_id: paymentId });
+  it("with its request and nothing open: to follow; no request, or another item open for it: waits for the Owner's check; advance_blocked: blocked", () => {
+    const asked = { paymentId: "p1", proformaPending: true };
+    const mismatch = { paymentId: "p1", proformaPending: false };
+    expect(proformaOnlineOf(asked, [])).toBe("to_follow");
+    expect(proformaOnlineOf(asked, [item("amount_mismatch", "other")])).toBe("to_follow");
+    expect(proformaOnlineOf(mismatch, [])).toBe("unmatched");
+    expect(proformaOnlineOf(asked, [item("amount_mismatch", "p1")])).toBe("unmatched");
+    expect(proformaOnlineOf(asked, [item("advance_blocked", "p1"), item("amount_mismatch", "p1")])).toBe(
+      "blocked",
+    );
+    expect(proformaOnlineOf(mismatch, [item("advance_blocked", "p1")])).toBe("blocked");
+  });
+
+  it("the panel shows 07-ZW S5 and a primary Confirm for an unmatched payment, and 'issuing now' only when it follows", () => {
+    expect(PROFORMA_ONLINE_UNMATCHED.label).toBe("Paid online, waiting for your check");
+    expect(PROFORMA_ONLINE_UNMATCHED.line).toBe(
+      "It doesn't match this proforma, so its tax invoice isn't issued until you check it under Needs review.",
+    );
+    expect(panelSource).toContain("const state = online ? proformaOnlineOf(online, review.items) : null;");
+    expect(panelSource).toMatch(/\{state === "to_follow" &&\s+!refund &&/);
+    expect(panelSource).toContain('state === "to_follow" ? "btn--secondary" : "btn--primary"');
+  });
+});
+
+describe("admin-10 D23: a document's review reasons are read past the first page", () => {
+  const it_ = (id: string, documentId: string | null) => ({ id, document_id: documentId }) as ReviewItem;
+  const pages = [
+    { items: [it_("a", "x"), it_("b", "x")], next: "1" },
+    { items: [it_("c", "doc"), it_("d", "x")], next: "2" },
+    { items: [it_("e", "doc"), it_("f", "x")], next: "3" },
+    { items: [it_("g", "doc")], next: null },
+  ];
+  const server = () => {
+    const asked: (string | undefined)[] = [];
+    return {
+      asked,
+      load: async (after?: string) => {
+        asked.push(after);
+        return pages[after === undefined ? 0 : Number(after)] as (typeof pages)[number];
+      },
+    };
+  };
+
+  it("reads on until the document's count is found, then stops", async () => {
+    const s = server();
+    expect((await readDocReview("doc", 2, s.load)).map((i) => i.id)).toEqual(["c", "e"]);
+    expect(s.asked).toEqual([undefined, "1", "2"]);
+  });
+
+  it("stops at the end of the list, at the page limit, and reads nothing for a count of 0", async () => {
+    const all = server();
+    expect((await readDocReview("doc", 9, all.load)).map((i) => i.id)).toEqual(["c", "e", "g"]);
+    expect(all.asked).toEqual([undefined, "1", "2", "3"]);
+    const capped = server();
+    expect((await readDocReview("doc", 9, capped.load, 2)).map((i) => i.id)).toEqual(["c"]);
+    expect(capped.asked).toEqual([undefined, "1"]);
+    const none = server();
+    expect(await readDocReview("doc", 0, none.load)).toEqual([]);
+    expect(none.asked).toEqual([]);
   });
 });
