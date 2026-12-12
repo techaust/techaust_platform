@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: builder done (merged at 00c1ebe6); designer P starting (no browser until D1 is done); designer D1 (PDF and email layout) running
+Status: WAITING ON OWNER (Q8: how the statement's ageing summary ages); builder and designer D1 merged; designer P starting
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -288,6 +288,11 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 
 **Answers (2026-12-12, 16:50 IST, relayed by the main session):** Q7 A (owner): build the statement's ageing summary and the receipt's "Thank you" and "Balance remaining" lines; no QR code, removed from docs/06 §7.3 (done on this branch). 07-ZX X27–X44 approved as written (owner). ZX-S4–S8 approved as written (lead, under the owner's delegation).
 
+- **Q8 (X44, asked 2026-12-12): how the statement's ageing summary counts age.** The approved columns are "0–30 days", "31–60 days", "61–90 days", "Over 90 days" (no "Not yet due" column).
+  - A **(Recommended):** by the invoice's issue date (every amount due falls in one column; matches the approved columns as they are).
+  - B: by days past the due date, with amounts not yet due counted in "0–30 days".
+  - C: by days past the due date, with a new "Not yet due" column (new words for the owner).
+
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
 **Owner's answers (2026-12-12, 16:05 IST, relayed by the main session): every question takes option A, the recommended one.**
@@ -316,6 +321,9 @@ Stream D's fixes need these changes in `packages/core` and `packages/db`, which 
 2. **D-C8, `packages/db/src/receipts.ts:203` `RECEIPT_PDF_PENDING_SQL`:** also require `f.refused_at IS NULL` on the `pdf_failures` join (as `pdf.ts` does for the other documents since AU10), so a refused receipt stops being re-queued even with no active owner. Portal-10 adds the `REFUSED_MARK_SQL` / `STOPPED_MARK_SQL` writes in `apps/jobs/src/receipts.ts`.
 3. **D-C20, `packages/core/src/schemas/messages.ts:103`:** the attachment file-name pattern `.pdf$` → `\.pdf$` (an unescaped dot).
 Please say when each is on main (or which you'd rather portal-10 leave as a follow-up).
+6. **X43 (designer D1 follow-up 1), core `ReceiptOf`:** the receipt's sealed data gains the remaining balance per invoice it is allocated to (a new sealed layout `receipt-2`), mapped in `packages/pdf/src/receipt-view.ts`; until then the approved "Balance remaining on {invoice}" line prints nothing.
+7. **X36 (D1 follow-up 3), core `INVOICE_EMAIL_DATA` and the other client email data lists:** a `client_name` key, filled by the jobs senders; until then client emails carry no "why you got this" line (the website-sender line is in).
+8. **D1 follow-ups 4 and 5:** core `copy-zr` `closing` is unused now (remove); the refund emails in core `copy-zq` and `copy-zt` still read "Hi ," with an empty first name (use the "Hi," rule).
 
 **Main session (2026-12-12 16:40 IST):** all three accepted as worded; the PC builder adds them on `fix/pc-10-core` as separate commits; the PC's core PR merges before portal-10's. Portal-10 takes origin/main in when told, then finishes the jobs and email side (it may build against the exact key names meanwhile).
 
@@ -659,9 +667,11 @@ Usage: designer D1 claude-opus-5-5/high, skills frontend-design (dataviz n/a).
 ## Review
 
 ## Integration notes
+- 2026-12-12: `fix/portal-10-d1` merged into `design/portal-10` (designer D1: pdf 435, email 212, jobs 821 tests passed; layout-audit + page-count + certificate-scripts 144 passed, 16 sweeps skipped by design; jobs bundle 913,559 bytes, 81.8 ms; lint clean; email axe 0 WCAG violations in 164 runs). Open from D1: D-V5 (lead's decision (a), to do), D-V11 (needs harfbuzzjs in `packages/pdf`: owner's go-ahead for a package), X43/X36/X44 data (requests below), X29/X30/X34 (core on main).
 - 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
 
 ## Lead decisions (for 13)
+- 2026-12-12: D-V5 (a one-line LUT export invoice on two pages): option (a): "Value in INR" moves into the free space under the invoice facts and the SWIFT rows go in two columns, so it fits one page (a visible layout change inside the design system; write-once PDFs, no version). (Lead)
 - 2026-12-12: portal-10's builder brief: Processing (Q4) also on the Invoices list and Home (its own commit; stop on a bare `SCAN`); the `check-spa-headers` unit cases stay a follow-up (fenced `apps/web/test`); the emailed offer link `/o` scanner question is a follow-up for the owner, not this run. (Lead)
 - 2026-12-12: D-V5: a zero-rated LUT export invoice keeps its per-SAC tax summary (rate "Nil", amount 0); the two-page one-line invoice is fixed by tightening the layout, not by a one-line "IGST: Nil" summary. Settled by the lead on the safest reading (CGST Rule 46(1)(i)–(k) list rate and amount of tax for each line; printing Nil cannot be a deficiency, leaving it out could be read as one). (Lead)
 - 2026-12-12: D-C19: the stored, never-sent supplier copy of a proforma prints the existing "DUPLICATE FOR SUPPLIER" mark like the invoice family, so the stored copy can be told from the client's (not required by Rule 48 for a proforma). (Lead; ZX-S8 for the main session)
