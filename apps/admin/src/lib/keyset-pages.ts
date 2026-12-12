@@ -116,7 +116,7 @@ export function morePager<T>(o: {
       o.set({ ...s, loading: true, error: null });
       try {
         const page = o.readOn
-          ? await readPastEmptyPages(o.load, cursor, {
+          ? await readPastEmptyPages((c) => o.load(c ?? cursor), cursor, {
               onEmpty: () => {
                 if (guard.fresh(ticket)) o.set({ ...o.get(), checking: true });
               },
