@@ -55,7 +55,8 @@ export function OfferScreen(props: {
    * offer's newest version, so it answers false and the page reloads in place with the 07-N line.
    */
   onSuperseded: (latestId: string) => boolean;
-  notices?: ReactNode | undefined;
+  /** Notices above the document; a function gets whether the version can still be accepted (07-ZX X15: the link's line says so). */
+  notices?: ReactNode | ((acceptOpen: boolean) => ReactNode) | undefined;
   /** What a 404 shows: "Page not found" in the portal; the emailed link says it has ended, with the way to sign in (finding 7). */
   missing?: ReactNode | undefined;
   /** T11: a card under the summary for this version (the signed-in route's signed deed, once the version is accepted). */
@@ -230,7 +231,9 @@ export function OfferScreen(props: {
       replacedBy={props.replaced || page.link?.supersededFrom ? doc.version : null}
       notices={
         <>
-          {props.notices}
+          {typeof props.notices === "function"
+            ? props.notices(model.status === "sent" || model.status === "viewed")
+            : props.notices}
           {alert?.at === "top" && <AlertLine text={alert.text} />}
         </>
       }

@@ -7,6 +7,7 @@ import { BusyButton } from "../components/busy-button.tsx";
 import { ArrowRight } from "../components/icons.tsx";
 import { Card, Notice, Reference } from "../components/ui.tsx";
 import { COPY, waitText } from "../copy.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { type ContinueResult, capturedToken, createContinue, forgetToken } from "../lib/link.ts";
 import { localStore, takeReturn } from "../lib/return-to.ts";
 
@@ -41,8 +42,8 @@ export function Callback() {
 
   if (typeof view === "object" && view.kind === "invalid") {
     return (
-      <Card title={COPY.callback.invalidTitle} titleRef={titleRef} focusTitle={!token}>
-        <p>{COPY.callback.invalidBody}</p>
+      <Card title={ZX_COPY.badSignInTitle} titleRef={titleRef} focusTitle={!token}>
+        <p>{ZX_COPY.badSignInBody}</p>
         <Link to="/" className="btn btn--primary btn--block">
           {COPY.callback.requestNew}
         </Link>

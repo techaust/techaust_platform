@@ -22,7 +22,7 @@ import { PaidNoticeButton } from "../components/pay/paid-notice.tsx";
 import { PayWays } from "../components/pay/pay-now.tsx";
 import { type PayPhase, PayStatus } from "../components/pay/pay-status.tsx";
 import { PageTitle, TokenShell } from "../components/shell/portal-shell.tsx";
-import { Card } from "../components/ui.tsx";
+import { Card, WithMailLink } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
@@ -377,11 +377,13 @@ function LinkEnded() {
   return (
     <div className="screen screen--narrow">
       <header className="screen__head">
-        <PageTitle text={INV.title} className="screen__title">
-          {INV.title}
+        <PageTitle text={ZX_COPY.linkEndedTitle} className="screen__title">
+          {ZX_COPY.linkEndedTitle}
         </PageTitle>
       </header>
-      <p>{INV.linkEnded}</p>
+      <p>
+        <WithMailLink text={INV.linkEnded} />
+      </p>
       <Link to="/" className="btn btn--secondary">
         <LogIn size={20} />
         {INV.signIn}

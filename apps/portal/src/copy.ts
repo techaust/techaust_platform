@@ -52,10 +52,7 @@ export const COPY = {
     submit: "Continue to the portal",
     busy: "Signing in…",
     why: "We ask for this click so that nothing else, such as an email security scanner, can use your link first.",
-    // Missing token and 401 `link_invalid` read the same (the server's own words, as a heading and a next step).
-    invalidTitle: "This link has expired or was already used",
-    invalidBody:
-      "Sign-in links work once and expire after 15 minutes. Request a new link and use it straight away.",
+    // Missing token and 401 `link_invalid` read the same: 07-ZX X16 (copy-zx.ts `badSignInTitle`, `badSignInBody`).
     requestNew: "Request a new link",
     rateLimited: (wait: string) =>
       `Too many sign-in attempts from this network. Wait ${wait}, then request a new link.`,

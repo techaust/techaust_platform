@@ -6,14 +6,16 @@
 // 08-C RB-19; the ground for recording the IP address and browser: Settled by the lead on the safest reading, 2026-10-30 (08-C RB-12): DPDP s.7(a) with the Rule 6 log duty; GDPR Art. 6(1)(f) for EU and UK persons; the acceptance record is kept with the offer, RB-37 (b)).
 // FX-3 (A4 1, 2, 8): once the form has been checked, each error follows the field as it changes (never on blur), so the
 // line can't vanish under the pointer between pressing and releasing Accept; the whole agreement row is the checkbox's
-// label (44 px); the number in the confirmation never breaks.
+// label (44 px); the number in the confirmation breaks only after a "/" (P-V2).
 import { offerExpiredNotice } from "@techaust/core/offers";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { OfferKind, OfferStatus } from "../../api.ts";
 import { N, NOTICES, WORDS } from "../../copy-documents.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { kindWord } from "../../lib/offers.ts";
 import { BusyButton } from "../busy-button.tsx";
 import { ConfirmDialog } from "../dialog.tsx";
+import { DocNumber } from "../doc-number.tsx";
 import { Alert, CheckCircle, Clock, Download, Lock, XCircle } from "../icons.tsx";
 import { Moment } from "../moment.tsx";
 import { FieldError } from "../ui.tsx";
@@ -338,7 +340,8 @@ function AcceptForm(props: DecisionProps & { kind: string }) {
           <div>
             <dt>{WORDS.doc.number}</dt>
             <dd>
-              <span className="nowrap">{model.numberDisplay}</span> v{model.version}
+              <DocNumber text={model.numberDisplay} />
+              {`\u00a0v${model.version}`}
             </dd>
           </div>
           <div>
@@ -346,15 +349,15 @@ function AcceptForm(props: DecisionProps & { kind: string }) {
             <dd className="num-strong">{model.total}</dd>
           </div>
           <div>
-            <dt>{N.fields.acceptedBy}</dt>
+            <dt>{ZX_COPY.acceptingAs}</dt>
             <dd>
               {typed}
               {model.myEmail && <span className="line muted break">{model.myEmail}</span>}
             </dd>
           </div>
         </dl>
-        <p className="confirm__binding">{WORDS.binding(kind)}</p>
-        <p className="hint confirm__record">{NOTICES.accept}</p>
+        {/* 07-ZX X21: one paragraph about the record (the binding line said the same, and is gone) */}
+        <p className="confirm__record">{NOTICES.accept}</p>
       </ConfirmDialog>
 
       <DeclineDialog

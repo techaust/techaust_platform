@@ -45,10 +45,8 @@ export const WORDS = {
   allNeeded: "All fields are needed unless marked optional",
   // docs/07 §8: the footer line of every email, reused as the portal's footer.
   footer: "TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com",
-  // docs/07-A §7 (the website terms, "Client portal"): what accepting means and what is recorded. 07-Y item 13 (owner 2026-10-29): it says
-  // "estimate" when the document is an estimate (`kind` is `kindWord`'s "proposal" or "estimate").
-  binding: (kind: string) =>
-    `Accepting ${kind === "estimate" ? "an estimate" : "a proposal"} in the portal (typing your name and clicking Accept) forms a binding agreement on the terms of that ${kind === "estimate" ? "estimate" : "proposal"}, and we keep a record of it (name, email, time, IP address, browser and a fingerprint of the document).`,
+  // 07-ZX X21 (owner 2026-12-12): the accept step's "Accepting a {kind} in the portal … binding agreement" line is gone; NOTICES.accept says what is
+  // recorded, once.
   kind: { proposal: "Proposal", estimate: "Estimate" } satisfies Record<OfferKind, string>,
   // The brief (Screens 3): the six states a client sees ("Declined" is the client's word, docs/13 2026-10-25).
   status: {

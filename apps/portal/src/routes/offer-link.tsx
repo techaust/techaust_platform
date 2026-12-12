@@ -9,7 +9,9 @@ import { Link } from "react-router";
 import { offerLinkApi } from "../api.ts";
 import { LogIn } from "../components/icons.tsx";
 import { PageTitle, TokenShell } from "../components/shell/portal-shell.tsx";
-import { N, OFFER_LINK, WORDS } from "../copy-documents.ts";
+import { WithMailLink } from "../components/ui.tsx";
+import { N, OFFER_LINK } from "../copy-documents.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { capturedOfferToken } from "../lib/offers.ts";
 import { OfferScreen, type OfferSource } from "./offer.tsx";
 
@@ -41,17 +43,18 @@ export function OfferLinkRoute() {
           // A link always opens the newest version of its offer: a version sent while the page was open reloads in place.
           onSuperseded={() => false}
           missing={<OfferLinkEnded />}
-          notices={
+          notices={(acceptOpen) => (
             <div className="notice notice--info notice--action" role="note">
               <LogIn size={20} />
               <div>
-                <p>{N.token}</p>
+                {/* 07-ZX X15: once it can't be accepted here (accepted, declined, expired or replaced), the line only offers to sign in */}
+                <p>{acceptOpen ? N.token : ZX_COPY.offerLinkDecided}</p>
                 <Link to="/" className="btn btn--secondary">
                   {N.signIn}
                 </Link>
               </div>
             </div>
-          }
+          )}
         />
       ) : (
         <OfferLinkEnded />
@@ -65,11 +68,13 @@ function OfferLinkEnded() {
   return (
     <div className="screen screen--narrow">
       <header className="screen__head">
-        <PageTitle text={WORDS.nav.documents} className="screen__title">
-          {WORDS.nav.documents}
+        <PageTitle text={ZX_COPY.linkEndedTitle} className="screen__title">
+          {ZX_COPY.linkEndedTitle}
         </PageTitle>
       </header>
-      <p>{OFFER_LINK.ended}</p>
+      <p>
+        <WithMailLink text={OFFER_LINK.ended} />
+      </p>
       <Link to="/" className="btn btn--secondary">
         <LogIn size={20} />
         {N.signIn}

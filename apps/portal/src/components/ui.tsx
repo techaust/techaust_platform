@@ -204,6 +204,19 @@ export function Notice({
   );
 }
 
+/** A line whose email address opens the mail app (07-ZX X20; the footer's pattern): the words are unchanged, only the address becomes a link. */
+export function WithMailLink({ text }: { text: string }) {
+  const m = /[^\s·,]+@[^\s·,]+?(?=[.]?(?:\s|$))/.exec(text);
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, m.index)}
+      <a href={`mailto:${m[0]}`}>{m[0]}</a>
+      {text.slice(m.index + m[0].length)}
+    </>
+  );
+}
+
 /** The request ID of a server fault, so a client can quote it to us. */
 export function Reference({ id }: { id: string | null }) {
   if (!id) return null;

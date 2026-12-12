@@ -18,6 +18,7 @@ import { PENDING } from "../copy-documents.ts";
 import { INV } from "../copy-invoices.ts";
 import { PAY_ZI } from "../copy-zi.ts";
 import { PAY_ZM } from "../copy-zm.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import {
   forgetPay,
   PAYPAL_POLL_FOR_MS,
@@ -106,7 +107,46 @@ function PayPalReturn({ page }: { page: PayPalReturnPage }) {
       if (timer) clearTimeout(timer);
     };
   }, [page]);
-  return <PayStatus state={view} provider="paypal" signedOut />;
+  return (
+    <>
+      <ReturnHead phase={view.phase} />
+      <PayStatus state={view} provider="paypal" signedOut />
+    </>
+  );
+}
+
+/** P-V6 (07-ZX X11): the page's heading, and so its tab title, says how the payment stands. */
+export function returnTitleOf(phase: PayPhase["phase"]): string {
+  const t = ZX_COPY.returnTitle;
+  switch (phase) {
+    case "received":
+      return t.paid;
+    case "checking":
+    case "held":
+    case "not_yet":
+    case "returned":
+      return t.checking;
+    case "declined":
+    case "left":
+    case "expired":
+    case "changed":
+      return t.notCompleted;
+    case "limited":
+      return t.tooMany;
+    case "unavailable":
+      return t.paypalDown;
+  }
+}
+
+function ReturnHead({ phase }: { phase: PayPhase["phase"] }) {
+  const title = returnTitleOf(phase);
+  return (
+    <header className="screen__head">
+      <PageTitle text={title} className="screen__title">
+        {title}
+      </PageTitle>
+    </header>
+  );
 }
 
 export function PayReturnRoute() {
@@ -116,20 +156,18 @@ export function PayReturnRoute() {
   return (
     <TokenShell>
       <div className="screen screen--narrow pay-return">
-        <header className="screen__head">
-          <PageTitle text={INV.title} className="screen__title">
-            {INV.title}
-          </PageTitle>
-        </header>
         {page ? (
           <PayPalReturn page={page} />
         ) : (
-          <div className="pay-status" data-phase={left ? "left" : "returned"}>
-            {left ? <Info size={24} /> : <CheckCircle size={24} />}
-            <div className="pay-status__body">
-              <p>{left ? PAY_ZM.cancelled : PAY_ZI.returned}</p>
+          <>
+            <ReturnHead phase={left ? "left" : "returned"} />
+            <div className="pay-status" data-phase={left ? "left" : "returned"}>
+              {left ? <Info size={24} /> : <CheckCircle size={24} />}
+              <div className="pay-status__body">
+                <p>{left ? PAY_ZM.cancelled : PAY_ZI.returned}</p>
+              </div>
             </div>
-          </div>
+          </>
         )}
         <Link to="/" className="btn btn--secondary">
           <LogIn size={20} />

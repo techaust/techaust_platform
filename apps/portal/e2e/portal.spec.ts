@@ -31,7 +31,7 @@ test("home shows the money, the projects and what is shared", async ({ page }) =
   await expect(page.getByRole("link", { name: "Pay now TH/INV/2627/0007" })).toBeVisible();
   // Receipts is in the navigation for a finance contact
   await expect(
-    page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: `${P}Receipts` }),
+    page.getByRole("navigation", { name: "Portal sections" }).getByRole("link", { name: `${P}Receipts` }),
   ).toBeVisible();
 });
 
@@ -40,7 +40,7 @@ test("a contact without finance sees no money anywhere", async ({ page }) => {
   await expect(page.getByRole("heading", { name: `${P}Your projects` })).toBeVisible();
   await expect(page.getByRole("heading", { name: `${P}Invoices to pay` })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: `${P}Recent receipts` })).toHaveCount(0);
-  const nav = page.getByRole("navigation", { name: "Portal" });
+  const nav = page.getByRole("navigation", { name: "Portal sections" });
   await expect(nav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: `${P}Receipts` })).toHaveCount(0);
   await page.goto("/projects/prj-web?sample=nofinance");

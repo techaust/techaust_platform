@@ -409,6 +409,15 @@ input[aria-invalid="true"] {
   background: var(--color-fill-subtle);
 }
 
+/* P-V9: the script never loaded, so the box stays empty: the notice under it says so, and the grey placeholder goes. */
+.turnstile[data-state="error"]:empty {
+  display: none;
+}
+
+.turnstile-failed p {
+  margin: 0 0 var(--space-3);
+}
+
 /* The widget's frame sits inline inside Cloudflare's shadow root: no line box under it (no gap below the frame). */
 .turnstile {
   line-height: 0;
