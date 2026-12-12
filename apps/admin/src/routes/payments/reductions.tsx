@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { Currency } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Plus } from "../../components/icons.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { Notice } from "../../components/ui.tsx";
@@ -142,9 +142,10 @@ export function ReductionDialog(props: {
           <FormField id="rd-amount" label={ZO_UI.reductionAmount} error={errors.amount}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={amount}

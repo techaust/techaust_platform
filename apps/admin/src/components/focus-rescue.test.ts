@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { lossKind, nearestLiving } from "./focus-rescue.ts";
 
-const node = (o: Partial<{ isConnected: boolean; disabled: boolean; hidden: boolean; tagName: string }> = {}) => ({
+const node = (
+  o: Partial<{ isConnected: boolean; disabled: boolean; hidden: boolean; tagName: string }> = {},
+) => ({
   isConnected: true,
   ...o,
 });
@@ -38,7 +40,9 @@ describe("nearestLiving", () => {
     expect(nearestLiving([row, list, section])).toBe(list);
   });
   it("never goes up to the body or the root", () => {
-    expect(nearestLiving([node({ isConnected: false, tagName: "DIV" }), node({ tagName: "BODY" })])).toBeNull();
+    expect(
+      nearestLiving([node({ isConnected: false, tagName: "DIV" }), node({ tagName: "BODY" })]),
+    ).toBeNull();
     expect(nearestLiving([node({ tagName: "html" })])).toBeNull();
     expect(nearestLiving([])).toBeNull();
   });

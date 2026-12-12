@@ -19,7 +19,7 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
 import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
@@ -945,9 +945,10 @@ function AmountDialog(props: {
           <FormField id="pay-amount-one" label={props.label} error={error}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={text}

@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { paymentsApi, RequestError, stepUpActive } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Check, Receipt } from "../../components/icons.tsx";
 import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { useToast } from "../../components/toast.tsx";
@@ -556,9 +556,10 @@ function AdvanceBody(props: {
           <FormField id="adv-amount" label={INVT_COPY.amountReceived} error={errors.amount}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{v.currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={v.currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   readOnly={fixed}

@@ -20,7 +20,7 @@ import {
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import {
   Alert,
   Clock,
@@ -701,9 +701,10 @@ function LinkDialog(props: {
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">₹</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode={proforma ? "numeric" : "decimal"}
                   autoComplete="off"
                   value={text}

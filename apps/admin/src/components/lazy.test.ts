@@ -22,7 +22,9 @@ describe("LazyPart", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain(PART_FAILED);
     expect(html).toContain(">Reload</button>");
-    expect(renderToStaticMarkup(createElement(LazyFailed))).toBe(html.replace("<h1>Invoice TH/INV/2627/0001</h1>", ""));
+    expect(renderToStaticMarkup(createElement(LazyFailed))).toBe(
+      html.replace("<h1>Invoice TH/INV/2627/0001</h1>", ""),
+    );
   });
 
   it("a part that loaded renders as itself", () => {

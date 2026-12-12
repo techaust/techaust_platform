@@ -14,7 +14,7 @@ import { RequestError } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, FileText, RefreshCw, Send } from "../../components/icons.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { LOAD_FAILED_TITLE, LoadFailed, useLoad } from "../../components/states.tsx";
@@ -578,9 +578,10 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
           <FormField id="rf-inr" label={ZO_UI.inrLabel} hint={ZO_UI.inrHint} error={error}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">₹</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={amount}

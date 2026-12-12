@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { RequestError, stepUpActive } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Pencil } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
@@ -409,9 +409,10 @@ function NoteDialogBody(props: {
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.amount}
@@ -459,9 +460,10 @@ function NoteDialogBody(props: {
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.tax}
@@ -612,15 +614,15 @@ function LinePicker(props: {
                   {props.kind === "credit" ? NOTE_COPY.creditColumn : DEBIT_LINE_LABEL}
                 </span>
                 <div className="money-in">
-                  <span aria-hidden="true">{sign}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={sign} />
                   <input
                     id={id}
                     aria-labelledby={`${head} ${desc}`}
-                    aria-describedby={
-                      [props.kind === "credit" ? hint : null, err ? `${id}-error` : null]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
+                    aria-describedby={describedWith(
+                      `${id}-cur`,
+                      props.kind === "credit" ? hint : null,
+                      err ? `${id}-error` : null,
+                    )}
                     aria-invalid={err ? true : undefined}
                     inputMode="decimal"
                     autoComplete="off"

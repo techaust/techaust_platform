@@ -129,7 +129,36 @@ export function Switch(props: {
   );
 }
 
-/** A number with its unit after it ("7 days", "18 %"); the unit is part of the accessible description. */
+/** 07-ZW S8 (admin-10 C1): the words a screen reader says after a value whose unit shows as a symbol ("%"); a unit that is a word already is said as it is. */
+export const unitWords = (unit: string): string => (unit.trim() === "%" ? "per cent" : unit);
+
+/** 07-ZW S8 (admin-10 C1): the currency a money field's symbol stands for, in words. */
+export const currencyWords = (symbol: string): string =>
+  symbol === "₹" ? "rupees" : symbol === "$" ? "US dollars" : "";
+
+/** The ids of a control's descriptions, joined (none: no attribute). */
+export const describedWith = (...ids: (string | null | undefined | false)[]): string | undefined =>
+  ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * A money field's currency (docs/06 §5.3 MoneyInput "shows the currency prefix"; admin-10 C1): the symbol as drawn, hidden from screen readers, and the
+ * currency in words, hidden from sight, which the field names in its `aria-describedby` (`describedWith(…, id)`), so "Amount, 500" is heard with "rupees".
+ */
+export function CurrencyMark({ id, symbol }: { id: string; symbol: string }) {
+  const words = currencyWords(symbol);
+  return (
+    <>
+      <span aria-hidden="true">{symbol}</span>
+      {words && (
+        <span id={id} className="visually-hidden">
+          {words}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A number with its unit after it ("7 days", "18 %"); the unit, in words, is part of the field's accessible description (admin-10 C1). */
 export function NumberUnit(props: {
   a11y: FieldA11y;
   value: string;
@@ -138,10 +167,12 @@ export function NumberUnit(props: {
   onBlur?: (() => void) | undefined;
   readOnly?: boolean | undefined;
 }) {
+  const unitId = `${props.a11y.id}-unit`;
   return (
     <div className="number-unit">
       <input
         {...props.a11y}
+        aria-describedby={describedWith(props.a11y["aria-describedby"], unitId)}
         type="text"
         inputMode="numeric"
         value={props.value}
@@ -151,6 +182,9 @@ export function NumberUnit(props: {
       />
       <span className="number-unit__unit" aria-hidden="true">
         {props.unit}
+      </span>
+      <span id={unitId} className="visually-hidden">
+        {unitWords(props.unit)}
       </span>
     </div>
   );

@@ -487,6 +487,22 @@ body:has(.savebar) .toasts {
   box-shadow: inset 0 -2px 0 var(--color-text-accent);
 }
 
+/* admin-10 L7: the tab row's edge cue is a fade into the page (the labels run out under it), not the tables' ink shade, in both themes. The fade
+   stops above the row's hairline, so the rule under the tabs runs on. */
+.tabs > .scroll-cue::before,
+.tabs > .scroll-cue::after {
+  inset-block: 0 1px;
+  width: var(--space-12);
+}
+
+.tabs > .scroll-cue::before {
+  background: linear-gradient(to right, var(--color-bg) 25%, transparent);
+}
+
+.tabs > .scroll-cue::after {
+  background: linear-gradient(to left, var(--color-bg) 25%, transparent);
+}
+
 /* admin-10 C5: forced colours drop the inset rule; the open tab keeps a real border in the system's highlight colour. */
 @media (forced-colors: active) {
   .tabs__tab[aria-selected="true"] {

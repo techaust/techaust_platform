@@ -65,42 +65,42 @@ export function Tabs<K extends string>(props: {
   return (
     <div className="tabs">
       <ScrollCue more={more}>
-      <div className="tabs__scroll" ref={scroller}>
-        <div className="tabs__list" role="tablist" aria-label={props.label}>
-          {props.tabs.map((t, i) => {
-            const on = t.key === props.selected;
-            return (
-              <button
-                key={t.key}
-                ref={(el) => {
-                  if (el) refs.current.set(t.key, el);
-                  else refs.current.delete(t.key);
-                }}
-                id={tabId(t.key)}
-                type="button"
-                role="tab"
-                className="tabs__tab"
-                aria-selected={on}
-                aria-controls={on ? panelId : undefined}
-                tabIndex={on ? 0 : -1}
-                onClick={() => props.onSelect(t.key)}
-                onKeyDown={(e) => onKey(e, i)}
-                onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
-              >
-                {t.label}
-                {t.badge && (
-                  <>
-                    <span className="tabs__badge" aria-hidden="true">
-                      {t.badge.text}
-                    </span>
-                    <span className="visually-hidden">, {t.badge.label}</span>
-                  </>
-                )}
-              </button>
-            );
-          })}
+        <div className="tabs__scroll" ref={scroller}>
+          <div className="tabs__list" role="tablist" aria-label={props.label}>
+            {props.tabs.map((t, i) => {
+              const on = t.key === props.selected;
+              return (
+                <button
+                  key={t.key}
+                  ref={(el) => {
+                    if (el) refs.current.set(t.key, el);
+                    else refs.current.delete(t.key);
+                  }}
+                  id={tabId(t.key)}
+                  type="button"
+                  role="tab"
+                  className="tabs__tab"
+                  aria-selected={on}
+                  aria-controls={on ? panelId : undefined}
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => props.onSelect(t.key)}
+                  onKeyDown={(e) => onKey(e, i)}
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+                >
+                  {t.label}
+                  {t.badge && (
+                    <>
+                      <span className="tabs__badge" aria-hidden="true">
+                        {t.badge.text}
+                      </span>
+                      <span className="visually-hidden">, {t.badge.label}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
       </ScrollCue>
       {/* The panel is a Tab stop of its own (APG), so a panel that starts with text is reachable straight from its tab. */}
       <div

@@ -8,6 +8,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { api, errorText, type GroupMeta, type JsonGroup, RequestError, type SettingsDoc } from "../../api.ts";
 import { Skeleton } from "../../components/display.tsx";
 import {
+  CurrencyMark,
+  describedWith,
   ErrorSummary,
   researchedSettingsText,
   SaveBar,
@@ -253,9 +255,10 @@ export function MoneyIn(props: {
 }) {
   return (
     <div className="money-in">
-      <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+      <CurrencyMark id={`${props.a11y.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
       <input
         {...props.a11y}
+        aria-describedby={describedWith(props.a11y["aria-describedby"], `${props.a11y.id}-cur`)}
         aria-label={props.label}
         inputMode="decimal"
         autoComplete="off"

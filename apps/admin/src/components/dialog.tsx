@@ -59,7 +59,8 @@ function keepFocusInView() {
     sizes.disconnect();
     for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) removeEventListener(ev, stop, true);
   };
-  for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) addEventListener(ev, stop, { capture: true, passive: true });
+  for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"])
+    addEventListener(ev, stop, { capture: true, passive: true });
   sizes.observe(document.body);
 }
 

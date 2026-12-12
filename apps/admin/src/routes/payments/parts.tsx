@@ -8,7 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import type { PaymentStatus } from "../../api.ts";
 import { stepUpActive } from "../../api.ts";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Upload, X } from "../../components/icons.tsx";
 import { CodeField, FieldError } from "../../components/ui.tsx";
 import { dayText } from "../../lib/documents.ts";
@@ -250,14 +250,14 @@ export function AllocationTable(props: {
                   {`${PAY_UI.allocAmount}: ${name}`}
                 </label>
                 <div className="money-in alloc__in">
-                  <span aria-hidden="true">{props.symbol}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={props.symbol} />
                   <input
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
                     value={row?.text ?? ""}
                     aria-invalid={(row?.text.trim() ?? "") !== "" ? true : undefined}
-                    aria-describedby={`${id}-error`}
+                    aria-describedby={describedWith(`${id}-cur`, `${id}-error`)}
                     onChange={(e) => props.onRow(d.id, e.target.value)}
                   />
                 </div>
@@ -288,14 +288,14 @@ export function AllocationTable(props: {
                   {`${PAY_UI.allocAmount}: ${d.number ?? ""}`}
                 </label>
                 <div className="money-in alloc__in">
-                  <span aria-hidden="true">{props.symbol}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={props.symbol} />
                   <input
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
                     value={row?.text ?? ""}
                     aria-invalid={err ? true : undefined}
-                    aria-describedby={err ? `${id}-error` : undefined}
+                    aria-describedby={describedWith(`${id}-cur`, err ? `${id}-error` : null)}
                     onChange={(e) => props.onRow(d.id, e.target.value)}
                   />
                 </div>

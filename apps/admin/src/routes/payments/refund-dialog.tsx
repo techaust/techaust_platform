@@ -16,7 +16,7 @@ import { Link } from "react-router";
 import { type Currency, type PaymentStatus, paymentsApi, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -520,9 +520,10 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
             >
               {(a) => (
                 <div className="money-in">
-                  <span aria-hidden="true">{cur === "INR" ? "₹" : "$"}</span>
+                  <CurrencyMark id={`${a.id}-cur`} symbol={cur === "INR" ? "₹" : "$"} />
                   <input
                     {...a}
+                    aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                     inputMode="decimal"
                     autoComplete="off"
                     value={amount}

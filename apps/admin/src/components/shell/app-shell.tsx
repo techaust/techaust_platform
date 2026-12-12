@@ -222,46 +222,46 @@ function SideNav(props: {
         data-more-up={more.up || undefined}
         data-more-down={more.down || undefined}
       >
-      <nav className="rail__nav" aria-label="Main">
-        {groups.map((items) => (
-          <ul key={items[0]?.key} className="rail__group">
-            {items.map((item) => {
-              const current = item.key === props.current;
-              const badge = props.badges?.[item.key];
-              return (
-                <li key={item.key}>
-                  <Link
-                    to={props.hrefOf(item)}
-                    className="rail__link"
-                    aria-current={current ? "page" : undefined}
-                    onClick={props.onNavigate}
-                    onMouseEnter={(e) =>
-                      show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
-                    }
-                    onMouseLeave={() => setTip(null)}
-                    onFocus={(e) =>
-                      show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
-                    }
-                    onBlur={() => setTip(null)}
-                  >
-                    {item.icon}
-                    <span className="rail__label">{item.label}</span>
-                    {badge && (
-                      <>
-                        <span className="rail__count" aria-hidden="true">
-                          {badge.text}
-                        </span>
-                        <span className="visually-hidden">, {badge.label}</span>
-                      </>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ))}
-      </nav>
-      {props.footer && <div className="rail__foot">{props.footer}</div>}
+        <nav className="rail__nav" aria-label="Main">
+          {groups.map((items) => (
+            <ul key={items[0]?.key} className="rail__group">
+              {items.map((item) => {
+                const current = item.key === props.current;
+                const badge = props.badges?.[item.key];
+                return (
+                  <li key={item.key}>
+                    <Link
+                      to={props.hrefOf(item)}
+                      className="rail__link"
+                      aria-current={current ? "page" : undefined}
+                      onClick={props.onNavigate}
+                      onMouseEnter={(e) =>
+                        show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
+                      }
+                      onMouseLeave={() => setTip(null)}
+                      onFocus={(e) =>
+                        show(badge ? `${item.label}, ${badge.label}` : item.label, e.currentTarget)
+                      }
+                      onBlur={() => setTip(null)}
+                    >
+                      {item.icon}
+                      <span className="rail__label">{item.label}</span>
+                      {badge && (
+                        <>
+                          <span className="rail__count" aria-hidden="true">
+                            {badge.text}
+                          </span>
+                          <span className="visually-hidden">, {badge.label}</span>
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+        </nav>
+        {props.footer && <div className="rail__foot">{props.footer}</div>}
       </div>
       {tip && (
         <span className="rail__tip" style={{ top: tip.top }} aria-hidden="true">

@@ -1,6 +1,7 @@
 // Pieces the Projects screens share (M3.4): the access gate, the breadcrumbs, the status pills, the code chip and the project
 // name cell. The styles: the M3.2 panels (leads.css), the M3.3 strip and rows (clients.css) and projects.css, loaded with these
 // screens only.
+import { CurrencyMark, describedWith } from "../../components/form.tsx";
 import "../../leads.css";
 import "../../clients.css";
 import "../../projects.css";
@@ -85,9 +86,10 @@ export function MoneyIn(props: {
 }) {
   return (
     <div className="money-in">
-      <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+      <CurrencyMark id={`${props.a11y.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
       <input
         {...props.a11y}
+        aria-describedby={describedWith(props.a11y["aria-describedby"], `${props.a11y.id}-cur`)}
         inputMode="decimal"
         autoComplete="off"
         value={props.value}

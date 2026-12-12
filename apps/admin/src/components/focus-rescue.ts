@@ -16,7 +16,7 @@
 export type RescueNode = {
   readonly isConnected: boolean;
   readonly disabled?: boolean | undefined;
-  readonly hidden?: boolean | undefined;
+  readonly hidden?: boolean | "until-found" | undefined;
 };
 
 /** How the last focused control stands now that the focus is on <body>. */
@@ -31,12 +31,14 @@ export type LossKind = "none" | "wait" | "restore" | "fallback";
 export function lossKind(s: { onBody: boolean; last: RescueNode | null; waiting: boolean }): LossKind {
   if (!s.onBody || !s.last) return "none";
   if (!s.last.isConnected) return "fallback";
-  if (s.last.disabled === true || s.last.hidden === true) return "wait";
+  if (s.last.disabled === true || (s.last.hidden !== undefined && s.last.hidden !== false)) return "wait";
   return s.waiting ? "restore" : "none";
 }
 
 /** The first of `chain` (the lost control's ancestors, nearest first, as they were) still on the page, skipping the document's root and body. */
-export function nearestLiving<T extends RescueNode & { readonly tagName?: string }>(chain: readonly T[]): T | null {
+export function nearestLiving<T extends { readonly isConnected: boolean; readonly tagName?: string }>(
+  chain: readonly T[],
+): T | null {
   for (const el of chain) {
     const tag = el.tagName?.toUpperCase();
     if (tag === "BODY" || tag === "HTML") return null;
@@ -95,7 +97,13 @@ export function installFocusRescue(doc: Document = document): () => void {
     queued = 0;
     const kind = lossKind({
       onBody: doc.activeElement === doc.body || doc.activeElement === null,
-      last: last ? { isConnected: last.isConnected, disabled: (last as HTMLButtonElement).disabled, hidden: last.hidden } : null,
+      last: last
+        ? {
+            isConnected: last.isConnected,
+            disabled: (last as HTMLButtonElement).disabled,
+            hidden: last.hidden,
+          }
+        : null,
       waiting,
     });
     if (kind === "wait") waiting = true;
@@ -120,7 +128,12 @@ export function installFocusRescue(doc: Document = document): () => void {
     queued = requestAnimationFrame(() => setTimeout(check, 0));
   };
   const watch = new MutationObserver(schedule);
-  watch.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+  watch.observe(doc.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["disabled", "hidden"],
+  });
   doc.addEventListener("focusin", onFocusIn);
   doc.addEventListener("focusout", onFocusOut);
   return () => {

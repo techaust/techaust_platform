@@ -20,9 +20,8 @@ import { TIER_LABELS } from "../../lib/care.ts";
 import { erasedBanner, isErased } from "../../lib/copy-zg.ts";
 import {
   CONVERTED_TO_INVOICE,
-  convertedDraftLine,
-  openDraftLabel,
   careOfLines,
+  convertedDraftLine,
   convertedToCare,
   DOC_COPY,
   DOC_PENDING,
@@ -33,6 +32,7 @@ import {
   isRequiredSection,
   moneyText,
   OPEN_IT,
+  openDraftLabel,
   recipientLine,
   STATUS_LABELS,
   sectionLabel,
@@ -427,5 +427,7 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
 /** The number of the invoice an estimate became (null while it is a draft, or not loaded yet). */
 function useInvoiceNumber(id: string | null): { number: string | null; type: string | null } {
   const r = useLoad(() => (id ? invoicesApi.get(id) : Promise.resolve(null)), id ?? "");
-  return r.state === "ready" && r.data ? { number: r.data.number, type: r.data.type } : { number: null, type: null };
+  return r.state === "ready" && r.data
+    ? { number: r.data.number, type: r.data.type }
+    : { number: null, type: null };
 }
