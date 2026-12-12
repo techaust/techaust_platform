@@ -36,7 +36,7 @@ describe("master", () => {
     const bottom = Math.max(...pts.filter(([, y]) => y === bar).map(([x]) => x ?? 0));
     expect(top - bottom).toBeCloseTo(bar, 1);
     // …and the mark's own cuts are 45°: bar end (x + y = barEnd) and right stem (x + y = 100).
-    expect(MARK.accent).toContain(`M81 ${STROKE}L100 0`);
+    expect(MARK.accent).toContain(`H81V${STROKE}L100 0`);
   });
 });
 
@@ -62,9 +62,20 @@ describe("mark geometry (brand audit, docs/11)", () => {
         expect(Number.isInteger(n), `${px}px: ${n}`).toBe(true);
     }
     expect(pixelMark(16)).toEqual({
-      base: "M0 0H12L9 3H0ZM3 0H6V16H3Z",
-      accent: "M6 6H13V9H6ZM13 3L16 0V16H13Z",
+      base: "M0 0H12L9 3H6V16H3V3H0Z",
+      accent: "M6 6H13V3L16 0V16H13V9H6Z",
     });
+  });
+
+  it("each colour is one closed outline, never overlapping or touching subpaths (owner, 2026-12-12: the T's 1 px step)", () => {
+    for (const p of [MARK, pixelMark(16), pixelMark(32)])
+      for (const d of [p.base, p.accent]) {
+        expect(d.match(/M/g), d).toHaveLength(1);
+        expect(d.endsWith("Z"), d).toBe(true);
+      }
+    // The outline traces the same strokes: the T bar, the shared stem, the crossbar and the right stem.
+    expect(MARK.base).toBe("M0 0H73.13L55.63 17.5H38.5V100H19.5V17.5H0Z");
+    expect(MARK.accent).toBe("M38.5 39.75H81V19L100 0V100H81V57.25H38.5Z");
   });
 
   it("favicon.svg uses the 16-unit pixel grid", () => {

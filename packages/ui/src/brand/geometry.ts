@@ -19,7 +19,13 @@ export const STROKE = MARK_PARAMS.v;
 
 const r = (n: number) => Math.round(n * 100) / 100;
 
-/** The mark's two paths. `snap` rounds every coordinate to whole units (pixel-fitted favicons). */
+/**
+ * The mark's two paths. `snap` rounds every coordinate to whole units (pixel-fitted favicons).
+ *
+ * Each colour is ONE closed outline (the union of its two strokes), never two overlapping or touching subpaths:
+ * renderers anti-alias each subpath's edges on their own, so a stem drawn over a bar showed a 1 px step at the top of
+ * the T, and a crossbar touching the right stem could show a hairline seam (owner, 2026-12-12, on the business card).
+ */
 export function markPaths(p: MarkParams, snap = false) {
   const q = snap ? Math.round : r;
   const v = q(p.v);
@@ -30,8 +36,10 @@ export function markPaths(p: MarkParams, snap = false) {
   const barEnd = q(p.size - v * Math.SQRT2); // channel (perpendicular) = one stroke
   const cTop = q(p.crossbarY - p.h / 2);
   return {
-    base: `M0 0H${barEnd}L${r(barEnd - h)} ${h}H0ZM${s1} 0H${s2}V${p.size}H${s1}Z`,
-    accent: `M${s2} ${cTop}H${rx}V${r(cTop + h)}H${s2}ZM${rx} ${v}L${p.size} 0V${p.size}H${rx}Z`,
+    // The T bar with its 45° cut, then down the right side of the shared stem and back up its left side.
+    base: `M0 0H${barEnd}L${r(barEnd - h)} ${h}H${s2}V${p.size}H${s1}V${h}H0Z`,
+    // The crossbar's top, up the right stem's left side to its 45° cut, down its right side, back along the crossbar.
+    accent: `M${s2} ${cTop}H${rx}V${v}L${p.size} 0V${p.size}H${rx}V${r(cTop + h)}H${s2}Z`,
   };
 }
 
