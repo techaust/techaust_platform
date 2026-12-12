@@ -13,7 +13,6 @@ import { PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
 import type { Currency } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
-import { milliToQty } from "./catalogue.ts";
 import { Y } from "./copy-y.ts";
 import { VOID_VIEWED_COPY } from "./copy-z.ts";
 import { VOID_DELIVERED_PROFORMA, WITHDRAW_COPY, WITHDRAW_ERRORS } from "./copy-zf.ts";
@@ -54,6 +53,7 @@ import {
   VOID_PAYMENT_RECORDED,
   voidGatewayPendingText,
 } from "./payments.ts";
+import { milliToQty } from "./qty.ts";
 import { bpToPercent, moneyInput } from "./settings-form.ts";
 
 export { moneyText };

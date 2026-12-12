@@ -17,7 +17,6 @@ import type { ScheduleTrigger } from "@techaust/core/schedule-text";
 import type { Currency } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
-import { milliToQty, qtyToMilli } from "./catalogue.ts";
 import { X } from "./copy-x.ts";
 import { Y } from "./copy-y.ts";
 import type {
@@ -47,6 +46,7 @@ import type {
 } from "./documents-api.ts";
 import { sentence } from "./format.ts";
 import { moneyText } from "./projects.ts";
+import { milliToQty, qtyToMilli } from "./qty.ts";
 import { bpToPercent, intIn, moneyFrom, moneyInput, percentToBp } from "./settings-form.ts";
 
 export { moneyText };

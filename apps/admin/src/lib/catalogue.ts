@@ -189,22 +189,10 @@ const moneyError = (what: string, error: string) => `${what}: ${error}`;
 export const priceText = (minor: number, currency: Currency) =>
   formatMoney(money(minor, currency), { wholeUnits: true });
 
-/** "1", "2.5", "0.125" → 1000, 2500, 125 milli-units; null unless more than 0 with at most 3 decimals. No floats. */
-export function qtyToMilli(input: string): number | null {
-  const m = /^(\d{1,7})(?:\.(\d{1,3}))?$/.exec(input.trim());
-  if (!m) return null;
-  const milli = Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"));
-  return milli > 0 ? milli : null;
-}
+// The quantity words live in lib/qty.ts (admin-10 b3: documents and invoices use them without loading this module, its zod and the core catalogue).
+import { milliToQty, qtyToMilli } from "./qty.ts";
 
-/** 1000 → "1", 2500 → "2.5". */
-export function milliToQty(milli: number): string {
-  const whole = Math.trunc(milli / 1000);
-  const frac = String(milli % 1000)
-    .padStart(3, "0")
-    .replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : String(whole);
-}
+export { milliToQty, qtyToMilli };
 
 // ---- the entry form ------------------------------------------------------------------------------------------------------------
 

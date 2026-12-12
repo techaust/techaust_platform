@@ -9,6 +9,7 @@ import { type ReactNode, useState } from "react";
 import type { ClientFigures, ProjectBilled } from "../../api.ts";
 import { api } from "../../api.ts";
 import { AlertTriangle, Receipt, RefreshCw } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -18,9 +19,11 @@ import { PAY_COPY, PAY_UI } from "../../lib/payments.ts";
 import { moneyText } from "../../lib/projects.ts";
 import { FINANCE_COPY } from "../../lib/reports.ts";
 import { useUser } from "../../session.tsx";
-import { ClientCreditDialog } from "../payments/client-credit.tsx";
 import { ClientRefundDialog, RefundsInProgress, useOpenRefunds } from "../payments/client-refunds.tsx";
 import { useDialogState } from "../payments/parts.tsx";
+
+// admin-10 b3 (NFR-3): the Use credit dialog loads when it is first opened
+const ClientCreditDialog = lazyNamed(() => import("../payments/client-credit.tsx"), "ClientCreditDialog");
 
 /** 07-Y (FX-3): the figure labels 07-V's dashboard tiles didn't have. */
 export const FIGURES_COPY = {
@@ -221,16 +224,18 @@ export function ClientFiguresPanel(props: {
             />
           )}
           {using && (
-            <ClientCreditDialog
-              clientId={props.clientId}
-              currency={rows.find((f) => f.creditMinor > 0)?.currency}
-              onClose={() => setUsing(false)}
-              onDone={(text) => {
-                setUsing(false);
-                toast("success", text);
-                finance.reload(true);
-              }}
-            />
+            <LazyPart fallback={null}>
+              <ClientCreditDialog
+                clientId={props.clientId}
+                currency={rows.find((f) => f.creditMinor > 0)?.currency}
+                onClose={() => setUsing(false)}
+                onDone={(text) => {
+                  setUsing(false);
+                  toast("success", text);
+                  finance.reload(true);
+                }}
+              />
+            </LazyPart>
           )}
           <button type="button" className="btn btn--text panel-link" onClick={props.onStatement}>
             <Receipt size={16} />
