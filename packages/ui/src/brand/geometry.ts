@@ -35,6 +35,10 @@ export function markPaths(p: MarkParams, snap = false) {
   const rx = p.size - v; // right stem
   const barEnd = q(p.size - v * Math.SQRT2); // channel (perpendicular) = one stroke
   const cTop = q(p.crossbarY - p.h / 2);
+  // The single outlines hold only while the T bar's cut ends right of the stem and the right stem's cut ends above the
+  // crossbar; below about 10 px rounding breaks that (pixelMark(8) would clip the stem), so refuse it.
+  if (!(r(barEnd - h) > s2 && v < cTop))
+    throw new Error(`markPaths: size ${p.size} is too small for the mark's outlines`);
   return {
     // The T bar with its 45° cut, then down the right side of the shared stem and back up its left side.
     base: `M0 0H${barEnd}L${r(barEnd - h)} ${h}H${s2}V${p.size}H${s1}V${h}H0Z`,

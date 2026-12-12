@@ -78,6 +78,11 @@ describe("mark geometry (brand audit, docs/11)", () => {
     expect(MARK.accent).toBe("M38.5 39.75H81V19L100 0V100H81V57.25H38.5Z");
   });
 
+  it("every pixel size in use (10 px and up) keeps both cuts clear of the stems; smaller sizes are refused", () => {
+    for (let px = 10; px <= 64; px++) expect(() => pixelMark(px), `${px}px`).not.toThrow();
+    expect(() => pixelMark(8)).toThrow(/too small/);
+  });
+
   it("favicon.svg uses the 16-unit pixel grid", () => {
     expect(brand.faviconSvg()).toContain('viewBox="0 0 16 16"');
   });
