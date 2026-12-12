@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import deedsWorker from "../../worker/deeds.ts?raw";
 import { type AuditEntry, RequestError } from "../api.ts";
+import exportRunner from "../components/export-runner.tsx?raw";
 import clientDataTools from "../routes/clients/data-tools.tsx?raw";
 import leadDataTools from "../routes/leads/data-tools.tsx?raw";
 import clientCredit from "../routes/payments/client-credit.tsx?raw";
@@ -68,17 +69,27 @@ describe("D5: the client's credit read has its own state", () => {
 });
 
 describe("D6: a data export starts once", () => {
+  // admin-10 D18: the contact's and the lead's exports are one runner (components/export-runner.tsx)
   it.each([
     ["contact", clientDataTools],
     ["lead", leadDataTools],
-  ])("the %s export is busy before the first request and ignores a second press", (_name, src) => {
-    expect(src).toContain('| { step: "starting" }');
-    expect(src).toContain('const running = state.step === "running" || state.step === "starting";');
-    expect(src).toMatch(/if \(inRun\.current\) return;\s*inRun\.current = true;/);
-    expect(src).toMatch(/finally \{\s*inRun\.current = false;\s*\}/);
-    // the guard is taken before the summary request
-    expect(src.indexOf("inRun.current = true;")).toBeLessThan(src.indexOf("await withCode"));
+  ])("the %s export is the shared runner", (_name, src) => {
+    expect(src).toContain("<ExportRunner<");
+    expect(src).not.toContain("inRun");
+    expect(src).not.toContain("createObjectURL");
   });
+
+  it.each([["the shared runner", exportRunner]])(
+    "%s is busy before the first request and ignores a second press",
+    (_name, src) => {
+      expect(src).toContain('| { step: "starting" }');
+      expect(src).toContain('const running = state.step === "running" || state.step === "starting";');
+      expect(src).toMatch(/if \(inRun\.current\) return;\s*inRun\.current = true;/);
+      expect(src).toMatch(/finally \{\s*inRun\.current = false;\s*\}/);
+      // the guard is taken before the summary request
+      expect(src.indexOf("inRun.current = true;")).toBeLessThan(src.indexOf("await withCode"));
+    },
+  );
 });
 
 describe("D7: finance files are checked before upload", () => {
