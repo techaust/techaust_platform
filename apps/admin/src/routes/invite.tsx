@@ -47,6 +47,9 @@ export function Component() {
   const [invalid, setInvalid] = useState<string | null>(token ? null : "This invite link is incomplete.");
   // Review 1 R5: the link wasn't refused, the check failed (rate limit, server, connection): its line, never "ask for a new invite".
   const [failed, setFailed] = useState<string | null>(null);
+  // admin-10 d2 (after R5): "Try again" starts the check again without a reload; a second failure moves focus to its line.
+  const [attempt, setAttempt] = useState(0);
+  const retryRefusal = useRefusalFocus();
   const [step, setStep] = useState<Step>("details");
   const [enrol, setEnrol] = useState<Enrolment | null>(null);
   const [done, setDone] = useState<{ user: User; codes: string[] } | null>(null);
@@ -55,6 +58,7 @@ export function Component() {
   const heading = useFocusOnChange<HTMLHeadingElement>(step);
   const { user } = useSession();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `retryRefusal.show` only bumps a counter (a new function each render); `attempt` starts a retry
   useEffect(() => {
     if (!token) return;
     // admin-10 L17: a cut-short or mistyped link says so (07-ZW S14), never the generic "Check the form and try again"; review 1 R5: a rate limit, a
@@ -63,9 +67,12 @@ export function Component() {
       const e = err instanceof RequestError ? err : null;
       const text = inviteStartFailure(e, errorText(err), INVITE_LINK_INCOMPLETE);
       if (inviteLinkRefused(e)) setInvalid(text);
-      else setFailed(text);
+      else {
+        setFailed(text);
+        if (attempt > 0) retryRefusal.show();
+      }
     });
-  }, [token]);
+  }, [token, attempt]);
 
   // No token (e.g. a reload after setup took it out of the address bar): someone signed in goes home.
   if (!token && user) return <Navigate to="/" replace />;
@@ -74,7 +81,19 @@ export function Component() {
   if (failed)
     return (
       <Card title="Set up your account">
-        <Notice tone="error">{failed}</Notice>
+        <Notice tone="error" ref={retryRefusal.ref}>
+          <p>{failed}</p>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => {
+              setFailed(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </Notice>
       </Card>
     );
   if (!invite || !token) {

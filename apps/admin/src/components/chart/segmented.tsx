@@ -12,36 +12,35 @@ export type Segment = { key: string; label: string; tone: Tone; value: number; v
 export const HIT_MIN = 24;
 
 /**
- * admin-10 R14: each part's pointer target along the bar, at least `HIT_MIN` wide and never overlapping its neighbours, as near its painted span as the bar
- * allows. A part wider than the minimum is hit across its own paint; a narrow one (a 2 px bucket) is widened about its centre, pushed right past the target
- * before it and, at the bar's end, back left. When the bar can't hold every part at the minimum (it never happens at the widths we draw: five parts need
- * 120 px), the targets are the painted spans.
+ * admin-10 R14: each part's pointer target along the bar, at least `HIT_MIN` long and never overlapping its neighbours, as near its painted span as the bar
+ * allows. A narrow part (a 2 px bucket) is widened about its centre and pushed right past the target before it; then, from the bar's end, every target is
+ * pulled back inside the bar, a wide neighbour giving up some of its own paint (never below the minimum). Only a bar too short for every part at the
+ * minimum (five parts need 120 px; never at the widths we draw) keeps the painted spans.
  */
 export function hitSpans(
   spans: readonly { left: number; width: number }[],
   barWidth: number,
 ): { start: number; end: number }[] {
-  const want = spans.map((s) => Math.max(s.width, HIT_MIN));
-  if (want.reduce((n, w) => n + w, 0) > barWidth)
-    return spans.map((s) => ({ start: s.left, end: s.left + s.width }));
+  const paint = spans.map((s) => ({ start: s.left, end: s.left + s.width }));
+  if (spans.length * HIT_MIN > barWidth) return paint;
   const out: { start: number; end: number }[] = [];
   let prevEnd = 0;
-  spans.forEach((s, i) => {
-    const w = want[i] ?? HIT_MIN;
+  for (const s of spans) {
+    const w = Math.max(s.width, HIT_MIN);
     const start = Math.max(s.left + s.width / 2 - w / 2, prevEnd);
     out.push({ start, end: start + w });
     prevEnd = start + w;
-  });
+  }
   let nextStart = barWidth;
   for (let i = out.length - 1; i >= 0; i--) {
     const h = out[i];
     if (!h) continue;
-    const w = h.end - h.start;
     const end = Math.min(h.end, nextStart);
-    out[i] = { start: end - w, end };
-    nextStart = end - w;
+    const start = Math.min(h.start, end - HIT_MIN);
+    out[i] = { start, end };
+    nextStart = start;
   }
-  return out;
+  return (out[0]?.start ?? 0) < 0 ? paint : out;
 }
 
 export function SegmentedBar(props: {
