@@ -156,7 +156,12 @@ export function warmConsumers(): number {
     rendered++;
     // every `change` the alert can carry, with a role (the real data has one; it picks the "Not you?" line): the owner's line
     // for each change, then the member's line once
-    for (const change of ["recovery_code_used", "recovery_codes_regenerated", "reset_by_owner"]) {
+    for (const change of [
+      "recovery_code_used",
+      "recovery_codes_regenerated",
+      "reset_by_owner",
+      "password_changed",
+    ]) {
       renderEmail("staff.2fa_change", { ...who, time, change, role: "owner" }, opts);
       rendered++;
     }

@@ -441,8 +441,7 @@ const pending = async (id: string, asOf: number) =>
   (await realEnv.DB.prepare(RECEIPT_PDF_PENDING_SQL).bind(asOf, 3).all<{ id: string }>()).results.some(
     (r) => r.id === id,
   );
-/** The PC's `fix/pc-10-core` (4a703c45): the sweep's query reads the mark. Until it is on main, only the writes are tested. */
-const sweepReadsMark = /refused_at IS NULL/.test(RECEIPT_PDF_PENDING_SQL);
+// The sweep's query reads the mark (#231, `RECEIPT_PDF_PENDING_SQL` in @techaust/db/receipts), so a marked receipt is never re-queued.
 
 describe("portal-10 D-C8: a refused or stopped receipt is marked, bell or no bell [JOB-PDF-01]", () => {
   it("a tampered seal: the refusal batch rings the owners and marks the receipt refused, once (a second refusal keeps the first time)", async () => {
@@ -513,6 +512,6 @@ describe("portal-10 D-C8: a refused or stopped receipt is marked, bell or no bel
     for (const id of [refused, stopped]) expect(await refusedAt(id)).toBeTypeOf("number");
     // the stopped one is left out by its three nights already; the refused one only by the mark, which the PC's RECEIPT_PDF_PENDING_SQL reads
     expect(await pending(stopped, t + 3 * 86_400_000)).toBe(false);
-    if (sweepReadsMark) expect(await pending(refused, t + 60_000)).toBe(false);
+    expect(await pending(refused, t + 60_000)).toBe(false);
   });
 });
