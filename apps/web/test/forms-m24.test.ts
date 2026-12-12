@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { HOURS, site } from "../src/config/site";
 import { contactPage, formUi, noJsNote, quotePage, thanksPage } from "../src/content/forms";
+import { shell } from "../src/content/shell";
 import {
   BAND_BOUNDS,
   budgetBands,
@@ -63,6 +64,39 @@ describe("M2.4 form copy", () => {
     expect(noJsNote).toBe(
       "This form needs JavaScript for spam protection. You can email contact@techaust.com instead.",
     );
+  });
+});
+
+describe("the lines under the contact items (owner, 2026-12-12; 07 §2.2 and §5.8)", () => {
+  const EMAIL = "We reply within one business day";
+  const LINKEDIN = "Company news and updates";
+  const PLACE = "We work remotely, and visit clients in India when it helps";
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("keeps the owner's words in the footer and on the Contact page", () => {
+    expect(shell.footer.notes).toEqual({ email: EMAIL, linkedinCompany: LINKEDIN, place: PLACE });
+    expect(contactPage.panel.notes).toEqual({ email: EMAIL, address: PLACE });
+    for (const text of strings([shell.footer.notes, contactPage.panel.notes])) {
+      expect(() => parseTokens(text)).not.toThrow();
+      expect(text).not.toMatch(/&|→/);
+    }
+  });
+
+  it("sets each line in the hours' class, never typed into the component", () => {
+    const footer = source("../src/components/SiteFooter.astro");
+    for (const key of ["email", "linkedinCompany", "place"]) {
+      expect(footer).toContain(`<span class="site-footer__note">{f.notes.${key}}</span>`);
+    }
+    expect(footer).toContain(`<Hours class="site-footer__note" />`);
+    const contact = source("../src/pages/contact.astro");
+    for (const key of ["email", "address"]) {
+      expect(contact).toContain(`<span class="details__note">{c.panel.notes.${key}}</span>`);
+    }
+    expect(contact).toContain(`<Hours class="details__note" />`);
+    for (const text of [EMAIL, LINKEDIN, PLACE]) {
+      expect(footer).not.toContain(text);
+      expect(contact).not.toContain(text);
+    }
   });
 });
 

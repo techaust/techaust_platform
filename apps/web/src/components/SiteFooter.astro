@@ -2,6 +2,7 @@
 // SiteFooter (07 §2.2, WEB-G-04): brand line, Services · Industries · Company · Help, the contact block, LinkedIn,
 // the legal row with ©. Never a GSTIN, the proprietor's name or @techaustsocial (WEB-G-04). Ink in both themes, with
 // the mark tone-on-tone bleeding off the corner (docs/06 §4.3): the one large brand moment of the shell.
+// Every contact item has a quiet line under it (the hours, or the owner's lines of 2026-12-12 in shell.footer.notes).
 // Items whose config value is empty are hidden (the phone, WhatsApp and LinkedIn lines); preview pages pass
 // `placeholders` to show a labelled placeholder for the one still empty, the LinkedIn company page.
 import { site } from "../config/site";
@@ -44,6 +45,7 @@ const columns = [
             <Icon name="mail" />
             <span>{site.email}</span>
           </a>
+          <span class="site-footer__note">{f.notes.email}</span>
         </li>
         {
           site.phone.display && (
@@ -55,7 +57,7 @@ const columns = [
                   <span class="site-footer__number">{site.phone.display}</span>
                 </span>
               </a>
-              <Hours class="site-footer__hours" />
+              <Hours class="site-footer__note" />
             </li>
           )
         }
@@ -66,7 +68,7 @@ const columns = [
                 <Icon name="message" />
                 <span>{f.whatsapp}</span>
               </ExternalLink>
-              <Hours class="site-footer__hours" />
+              <Hours class="site-footer__note" />
             </li>
           )
         }
@@ -78,6 +80,7 @@ const columns = [
                 <Icon name="linkedin-box" />
                 <span>{f.linkedinCompany}</span>
               </ExternalLink>
+              <span class="site-footer__note">{f.notes.linkedinCompany}</span>
             </li>
           ) : (
             placeholders && (
@@ -87,9 +90,12 @@ const columns = [
             )
           )
         }
-        <li class="site-footer__place">
-          <Icon name="map-pin" />
-          <span>{site.locality}</span>
+        <li>
+          <span class="site-footer__place">
+            <Icon name="map-pin" />
+            <span>{site.locality}</span>
+          </span>
+          <span class="site-footer__note">{f.notes.place}</span>
         </li>
       </ul>
     </div>
@@ -248,11 +254,12 @@ const columns = [
     color: var(--color-verdigris-300);
   }
 
-  /* The hours sit under the phone and WhatsApp links as a quiet second line, aligned with the link text (as on the
-     contact page), outside the link so a long local time ("Sun–Fri, 21:30–05:30 next day PDT") never stretches it.
-     20px is the icon (Icon.astro's default size). It starts below the link's 44 px box, so the focus ring never
-     crosses it, and leaves more room under it than above, so it reads with its own link. */
-  .site-footer__contact :global(.site-footer__hours) {
+  /* Every contact item has a quiet second line (the hours under phone and WhatsApp; owner, 2026-12-12: a line under
+     email, LinkedIn and the address too), aligned with the link text (as on the contact page), outside the link so a
+     long local time ("Sun–Fri, 21:30–05:30 next day PDT") never stretches it. 20px is the icon (Icon.astro's default
+     size). It starts below the link's 44 px box, so the focus ring never crosses it, and leaves more room under it
+     than above, so it reads with its own link. :global: the hours are rendered by Hours.astro. */
+  .site-footer__contact :global(.site-footer__note) {
     display: block;
     margin-block: 0 var(--space-3);
     padding-inline-start: calc(20px + var(--space-3));

@@ -114,6 +114,12 @@ export const shell = {
     },
     whatsapp: "WhatsApp",
     linkedinCompany: "LinkedIn",
+    /** The lines under the email, LinkedIn and address items (owner, 2026-12-12; 07 §2.2), in the hours' style. */
+    notes: {
+      email: "We reply within one business day",
+      linkedinCompany: "Company news and updates",
+      place: "We work remotely, and visit clients in India when it helps",
+    },
     linkedinFounder: "Founder on LinkedIn",
     legal: [
       { label: "Privacy", href: "/privacy" },

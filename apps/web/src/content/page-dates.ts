@@ -32,6 +32,6 @@ export const pageDates: Readonly<Record<string, string>> = {
   "/about": "2026-12-12",
   "/work": "2026-10-23",
   "/blog": "2026-10-23",
-  "/contact": "2026-10-23",
+  "/contact": "2026-12-12",
   "/get-a-quote": "2026-10-23",
 };
