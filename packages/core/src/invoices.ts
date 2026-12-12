@@ -8,7 +8,7 @@
 //   - the void rule of Q1, the due date, the IST day and FY of an issue, and the Table 13 summary of the documents issued.
 // The export endorsement, the LUT helpers, the proforma notice and the exchange-rate helpers (`export-invoice.ts`, `fx.ts`) and the realisation bounds
 // (`realisation-bounds.ts`) are exported from here.
-import { addDays, fyOf, istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { addDays, fyOf, istIsoDay, parseIsoDate, toIsoDate } from "./dates.ts";
 import { type ExportRoute, type Lut, lutFor } from "./export-invoice.ts";
 import { fxDateVerdict } from "./fx.ts";
 import { canonicalJson, sha256Hex } from "./hash.ts";
@@ -123,7 +123,7 @@ export function canMoveInvoiceStatus(
 // ---- the IST day, the FY and the due date of an issue (LD19, Q3) ------------------------------------------------------------------------
 
 /** The invoice date: the IST day of the issue instant (Q3: never backdated, never in the future). Researched 2026-10-28, Rule 46 CGST Rules (08-C RA-05) (Rule 46(c), Rule 47). */
-export const issueDateOf = (nowMs: number): string => toIsoDate(istDate(nowMs));
+export const issueDateOf = (nowMs: number): string => istIsoDay(nowMs);
 
 /** The FY token ("2627") the number is taken in: judged by the IST date, so 31 March 23:59 IST is still the old FY. */
 export const issueFyOf = (nowMs: number): string => fyOf(nowMs).token;

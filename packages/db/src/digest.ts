@@ -3,7 +3,7 @@
 // (the finance tile's `INVOICED_SQL`, `COLLECTED_TILE_SQL`, `OWED_SQL`), new leads (the leads tile's last-7-days count) and the payment reminders due in the next 7
 // days. The jobs consumer runs them in its one read batch with the owners and their switches (B2); a parity test holds them to the dashboard's answer.
 
-import { fyOfDate, istDate, parseIsoDate, toIsoDate } from "@techaust/core/dates";
+import { fyOfDate, istIsoDay, parseIsoDate } from "@techaust/core/dates";
 import type { CurrencyFigure, DigestFigures } from "@techaust/core/digest";
 import { REMINDER_LIVE_STATUSES, REMINDER_TYPES } from "@techaust/core/invoices";
 import type { Currency } from "@techaust/core/money";
@@ -44,7 +44,7 @@ export const REMINDERS_DUE_SQL = `SELECT count(*) AS n FROM reminders r INDEXED 
 export type DigestWindow = { now: number; today: string; fyFrom: string; fyTo: string; monthFrom: string };
 
 export function digestWindowOf(now: number): DigestWindow {
-  const today = toIsoDate(istDate(now));
+  const today = istIsoDay(now);
   const fy = fyOfDate(parseIsoDate(today) as NonNullable<ReturnType<typeof parseIsoDate>>);
   return {
     now,

@@ -12,3 +12,14 @@ minimumReleaseAge: 1440
 allowBuilds:
   esbuild: true
   workerd: true
+
+# Security overrides (security-10 M3, 2026-12-12): build, dev and test tools only, each pinned to a fixed release at least 7 days old.
+# Remove an entry once every parent ships the fix itself (check with `node scripts/dependency-audit.mjs` and `pnpm why <name>`).
+overrides:
+  # astro > unifont asks for undici ^8.0.0; 8.11.2 has GHSA-xjj6-f33q-929c, -4w7w-5xrc-9h26, -2m5v-pch6-74hx, -qrxm-fqhp-jwvm (fixed in 8.12.2).
+  "undici@>=8.0.0 <8.12.2": "8.14.1"
+  # miniflare pins ws 8.21.0 and @cloudflare/vite-plugin 8.22.0 (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); the Cloudflare releases that carry
+  # the fix are under 7 days old. One version for every ws 8 in the tree.
+  "ws@8": "8.23.1"
+  # @lhci/cli > express 4.22.3 asks for body-parser ~1.20.5; 1.20.8 has GHSA-27r3-jxmh-p828 (fixed in 1.20.9).
+  "body-parser@>=1.20.0 <1.20.9": "1.20.9"
