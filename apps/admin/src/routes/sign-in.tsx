@@ -25,7 +25,8 @@ const HEADINGS: Record<Step, string> = {
   recovery: "Use a recovery code",
 };
 
-export function SignIn() {
+/** `onPasswordAccepted`: the password was right and the code step starts (main.tsx fetches the signed-in screens' code meanwhile; admin-10 F2). */
+export function SignIn({ onPasswordAccepted }: { onPasswordAccepted?: () => void } = {}) {
   const { signedIn, endedNote } = useSession();
   const [step, setStep] = useState<Step>("password");
   const [email, setEmail] = useState("");
@@ -113,6 +114,7 @@ export function SignIn() {
         setPassword("");
         setShow(false);
         go("code");
+        onPasswordAccepted?.();
         return;
       }
       if (check) widget.current?.reset();
