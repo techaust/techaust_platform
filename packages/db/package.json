@@ -50,7 +50,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.5.0",
     "@techaust/config": "workspace:*",
-    "@types/node": "24.19.1",
+    "@types/node": "24.19.4",
     "drizzle-kit": "0.31.11",
     "typescript": "6.0.3",
     "vitest": "4.1.11",
