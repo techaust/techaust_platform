@@ -114,6 +114,12 @@ export const shell = {
     },
     whatsapp: "WhatsApp",
     linkedinCompany: "LinkedIn",
+    /** The lines under the email, LinkedIn and address items (owner, 2026-12-12; 07 §2.2), in the hours' style. */
+    notes: {
+      email: "We reply within one business day",
+      linkedinCompany: "Company news and updates",
+      place: "We work remotely, and visit clients in India when it helps",
+    },
     linkedinFounder: "Founder on LinkedIn",
     legal: [
       { label: "Privacy", href: "/privacy" },
@@ -164,6 +170,9 @@ export const draft = {
   done: "Done",
   priceFrom: "from",
   gst: "+ GST",
+  /** What a screen reader says for 07's arrows, which the page draws as icons (owner, 2026-12-12; audit W-09). */
+  arrowTo: "to",
+  arrowWith: "with",
   themeShort: "Theme",
   // The currency switches use codes, never "$" alone (owner, 2026-10-22: "$" is also AUD, CAD, SGD…).
   inrCode: "INR",

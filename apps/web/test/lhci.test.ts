@@ -1,6 +1,6 @@
 // The Lighthouse CI wrapper (scripts/web-lhci.mjs): only the noindex header and robots.txt differ in the copy it serves,
 // the config points at the copy, and the thresholds in lighthouserc.json are the ones the brief sets. Runs in Node.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
@@ -43,16 +43,47 @@ describe("lighthouserc.json (WEB-G-13)", () => {
     expect(JSON.stringify(rc)).not.toMatch(/desktop|temporary-public-storage|"target":"lhci"/);
   });
 
-  it("asserts performance 0.95 and accessibility, best practices and SEO 1 (the 404 has noindex, so no SEO score)", () => {
-    // Two entries only: every page but the 404 (the form pages included: no lower best-practices floor), then the 404.
+  it("asserts performance 0.95 and accessibility, best practices and SEO 1 (the 404 and /blog have noindex, so no SEO score)", () => {
+    // Two entries only: every page but the 404 and /blog (the form pages included: no lower best-practices floor), then
+    // those two. /blog is noindex with no description until its first post (audit W-15), so Lighthouse's SEO score can't
+    // be 1 there (0.54 measured, site-10 review finding 1); it keeps the performance, accessibility and best-practices
+    // floors. JSON has no comments, so the note lives here: /blog returns to the SEO group with the first post (move it
+    // out of both patterns below and this test's /blog lines).
     expect(rc.ci.assert.assertMatrix).toHaveLength(2);
     const [pages, notFound] = rc.ci.assert.assertMatrix;
-    expect(new RegExp(pages.matchingUrlPattern).test("http://localhost:8798/contact")).toBe(true);
-    expect(new RegExp(pages.matchingUrlPattern).test("http://localhost:8798/404")).toBe(false);
+    const inPages = (path: string) =>
+      new RegExp(pages.matchingUrlPattern).test(`http://localhost:8798${path}`);
+    const inNoindex = (path: string) =>
+      new RegExp(notFound.matchingUrlPattern).test(`http://localhost:8798${path}`);
+    // every collected URL is in exactly one group
+    for (const url of rc.ci.collect.url as string[]) {
+      const path = new URL(url).pathname;
+      expect(inPages(path) !== inNoindex(path), path).toBe(true);
+    }
+    expect(inPages("/contact")).toBe(true);
+    expect(inPages("/blog/some-post")).toBe(true);
+    expect(inPages("/404")).toBe(false);
+    expect(inPages("/blog")).toBe(false);
+    expect(inNoindex("/blog")).toBe(true);
+    for (const c of ["performance", "accessibility", "best-practices"])
+      expect(notFound.assertions[`categories:${c}`], c).toBeDefined();
     expect(pages.assertions["categories:performance"][1].minScore).toBe(0.95);
     for (const c of ["accessibility", "best-practices", "seo"])
       expect(pages.assertions[`categories:${c}`][1].minScore).toBe(1);
     expect(notFound.assertions["categories:seo"]).toBeUndefined();
     expect(notFound.assertions["categories:accessibility"][1].minScore).toBe(1);
+  });
+
+  it("puts /blog back in the SEO group once a post is published (it drops noindex then)", () => {
+    const dir = new URL("../src/content/blog/", import.meta.url);
+    const posts = readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("_"));
+    const published = posts.filter((f) => {
+      const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(new URL(f, dir), "utf8"))?.[1] ?? "";
+      return !/^draft:\s*true\s*$/m.test(front);
+    });
+    const [, notFound] = rc.ci.assert.assertMatrix;
+    const blogInNoSeo = new RegExp(notFound.matchingUrlPattern).test("http://localhost:8798/blog");
+    // a published post with /blog still in the group without SEO: move /blog back (lighthouserc.json and the test above)
+    expect(published.length > 0 && blogInNoSeo, published.join(", ")).toBe(false);
   });
 });

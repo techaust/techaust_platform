@@ -217,6 +217,8 @@ We'll post changes here and update the date. For significant changes affecting c
 
 **Your choice.** Use "Cookie settings" in the footer to accept or reject analytics at any time. Rejecting is as easy as accepting. You can also delete cookies in your browser. We record your choice (and when you made it) so we can show we respected it.
 
+_While Google Analytics is off (no `ga4Id`, so no consent banner and no Cookie settings dialog), the paragraph is only: **Your choice.** You can delete cookies in your browser. (owner, 2026-12-12; lead, site-10 Q5)_
+
 *Version 0.1 · Effective {{effective_date}}*
 
 ---

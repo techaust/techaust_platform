@@ -1,7 +1,8 @@
 ---
 // Breadcrumbs (docs/06 §5.2, WEB-G-09): nav "Breadcrumb", an ordered list, the current page last with
 // aria-current. Separators are icons hidden from assistive tech. The same trail becomes the page's BreadcrumbList
-// JSON-LD (M2.5), added to the page graph here so the markup and the data have one source.
+// JSON-LD (M2.5), added to the page graph here so the markup and the data have one source. The trail starts at Home
+// (audit W-14: position 1 of the BreadcrumbList is the home page; the word is 07 §5.10's).
 import { serviceLabels } from "../content/labels";
 import { addLd } from "../lib/ld-collector";
 import { cleanPath } from "../lib/page-path";
@@ -12,7 +13,8 @@ interface Props {
   trail: readonly { label: string; href?: string }[];
 }
 
-const { trail } = Astro.props;
+const { trail: given } = Astro.props;
+const trail = [{ label: serviceLabels.home, href: "/" }, ...given];
 addLd(Astro.request, breadcrumbNode(trail, cleanPath(Astro.url.pathname)));
 ---
 

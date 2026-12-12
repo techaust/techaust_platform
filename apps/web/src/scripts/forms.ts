@@ -16,6 +16,7 @@
 // First, before @techaust/core builds its schemas: no zod eval probe under our CSP (see the file).
 import "./zod-jitless";
 import { contactForm, FORM_FIELDS, LEAD_REF, MIN_FILL_MS, quoteSteps } from "@techaust/core";
+import { type FailedAt, splitAtEmail, statusLineFor } from "./form-status";
 
 type Values = Record<string, string | string[]>;
 type Issue = { path: PropertyKey[]; message: string };
@@ -64,6 +65,8 @@ function enhance(form: HTMLFormElement) {
   const kind = form.dataset.form === "quote" ? "quote" : "contact";
   const msg = {
     generic: form.dataset.msgGeneric ?? "",
+    network: form.dataset.msgNetwork ?? "",
+    email: form.dataset.msgEmail ?? "",
     rate: form.dataset.msgRate ?? "",
     step: form.dataset.msgStep ?? "",
   };
@@ -191,8 +194,18 @@ function enhance(form: HTMLFormElement) {
 
   // ---------- Status and sending ----------
 
+  /** The server line; our address in it becomes a mailto link (audit W-16), built with DOM nodes, never as HTML. */
   const setStatus = (text: string) => {
-    if (statusText) statusText.textContent = text;
+    if (!statusText) return;
+    const parts = splitAtEmail(text, msg.email);
+    if (!parts) {
+      statusText.textContent = text;
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = `mailto:${msg.email}`;
+    link.textContent = msg.email;
+    statusText.replaceChildren(parts[0], link, parts[1]);
   };
 
   let sending = false;
@@ -416,7 +429,8 @@ function enhance(form: HTMLFormElement) {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     const t = await getToken();
     if (siteKey && !t) {
-      setStatus(msg.generic);
+      // No token: offline, Turnstile can't refresh one, so say it's the connection; else the generic line.
+      setStatus(statusLineFor({ at: "token", online: navigator.onLine }, msg));
       setSending(false);
       return;
     }
@@ -425,6 +439,8 @@ function enhance(form: HTMLFormElement) {
 
     let res: Response | undefined;
     let data: { ok?: boolean; ref?: string; error?: string; fields?: unknown } | null = null;
+    // The step that threw, so the line can tell a lost connection from a bad answer (scripts/form-status.ts).
+    let failedAt: FailedAt = "fetch";
     try {
       res = await fetch(form.action, {
         method: "POST",
@@ -432,9 +448,14 @@ function enhance(form: HTMLFormElement) {
         body: JSON.stringify(body),
         credentials: "same-origin",
       });
-      data = await res.json();
+      failedAt = "read";
+      const text = await res.text();
+      failedAt = "parse";
+      data = JSON.parse(text);
+      failedAt = "answer";
     } catch {
-      // Network error or not JSON: the generic line below.
+      // `failedAt` names the step: no answer or a dropped one gets the network line, an answer that isn't JSON the
+      // generic line.
     }
     if (res?.ok && data?.ok && typeof data.ref === "string" && LEAD_REF.test(data.ref)) {
       location.assign(`/thanks?ref=${encodeURIComponent(data.ref)}`);
@@ -456,7 +477,17 @@ function enhance(form: HTMLFormElement) {
         return;
       }
     }
-    setStatus(res?.status === 429 || data?.error === "rate_limited" ? msg.rate : msg.generic);
+    setStatus(
+      statusLineFor(
+        {
+          at: failedAt,
+          status: res?.status,
+          error: typeof data?.error === "string" ? data.error : undefined,
+          online: navigator.onLine,
+        },
+        msg,
+      ),
+    );
   });
 
   // Back from /thanks with the browser's Back button: the page may come back from the cache mid-"Sending".

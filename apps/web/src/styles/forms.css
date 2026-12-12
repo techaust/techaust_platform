@@ -112,6 +112,12 @@
   margin-block-start: -1px;
 }
 
+/* The address in the server line is a mailto link (audit W-16), in the line's own colour, underlined. */
+.form-status a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
 /* Empty = nothing to say: no icon, no space. */
 .field__error:has([data-error-text]:empty),
 .form-status:has([data-status-text]:empty) {
@@ -355,9 +361,10 @@
   }
 }
 
+/* Reduced motion: the ring stands still (audit W-08); "Sending" beside it says the form is busy. */
 @media (prefers-reduced-motion: reduce) {
   .spinner {
-    animation-duration: 2.4s;
+    animation: none;
   }
 
   .choice,

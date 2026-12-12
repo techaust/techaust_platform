@@ -33,18 +33,24 @@ const devPreviewPages = {
 };
 
 /**
- * The email logos (docs/06 §6) are hosted on the website at a stable path, /brand/<file>, because an email can only
- * show an image by its URL (packages/email/src/templates.ts). They are copied from @techaust/ui's generated brand files
- * at build time, never hand-copied, so they can't drift from the brand.
+ * Brand files other sites load by a stable URL, /brand/<file>: the email logos (docs/06 §6; an email can only show an
+ * image by its URL, packages/email/src/templates.ts) and the square icon search engines show for the Organization
+ * (lib/structured-data.ts LOGO_PATH). They are copied from @techaust/ui's generated brand files at build time, never
+ * hand-copied, so they can't drift from the brand.
  * @type {import("astro").AstroIntegration}
  */
-const emailLogos = {
-  name: "techaust:email-logos",
+const brandFiles = {
+  name: "techaust:brand-files",
   hooks: {
     "astro:build:done": ({ dir }) => {
       const out = new URL("brand/", dir);
       mkdirSync(out, { recursive: true });
-      for (const file of ["logo-email-badge@2x.png", "logo-email-color@2x.png", "logo-email-dark@2x.png"]) {
+      for (const file of [
+        "logo-email-badge@2x.png",
+        "logo-email-color@2x.png",
+        "logo-email-dark@2x.png",
+        "icon-512.png",
+      ]) {
         copyFileSync(fileURLToPath(import.meta.resolve(`@techaust/ui/brand/${file}`)), new URL(file, out));
       }
     },
@@ -75,7 +81,7 @@ export default defineConfig({
   trailingSlash: "never",
   // Styles are always a file, never an inline <style> (the CSP's style-src is 'self' only).
   build: { format: "file", inlineStylesheets: "never" },
-  integrations: [devPreviewPages, emailLogos, noindexOffProduction],
+  integrations: [devPreviewPages, brandFiles, noindexOffProduction],
   // The dev toolbar overlays the page and would sit in every design screenshot.
   devToolbar: { enabled: false },
   vite: {

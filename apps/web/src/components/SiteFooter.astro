@@ -1,12 +1,16 @@
 ---
 // SiteFooter (07 §2.2, WEB-G-04): brand line, Services · Industries · Company · Help, the contact block, LinkedIn,
-// the legal row with ©. Never a GSTIN, the proprietor's name or @techaustsocial (WEB-G-04). Ink in both themes, with
+// the legal row with ©. Layout B of the compact footer (owner, 2026-12-12; run file footer-compact): the brand line and
+// the contact items (two columns) on one side, the four link columns on the other; from 64rem to 80rem the brand line and
+// the contact items share a row above the link columns, so no column is cramped. Never a GSTIN, the proprietor's name or @techaustsocial (WEB-G-04). Ink in both themes, with
 // the mark tone-on-tone bleeding off the corner (docs/06 §4.3): the one large brand moment of the shell.
+// Every contact item has a quiet line under it (the hours, or the owner's lines of 2026-12-12 in shell.footer.notes).
 // Items whose config value is empty are hidden (the phone, WhatsApp and LinkedIn lines); preview pages pass
 // `placeholders` to show a labelled placeholder for the one still empty, the LinkedIn company page.
 import { site } from "../config/site";
 import { contactPage } from "../content/forms";
 import { draft, shell } from "../content/shell";
+import { hasPublishedPosts } from "../lib/blog-live";
 import CurrencyToggle from "./CurrencyToggle.astro";
 import ExternalLink from "./ExternalLink.astro";
 import Hours from "./Hours.astro";
@@ -25,73 +29,84 @@ const year = new Date().getFullYear();
 const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
 /** "Phone" (owner, 2026-11-01): the icon says it on screen, this says it to assistive technology. */
 const phoneLabel = contactPage.panel.phone;
+// "Blog" joins Company once the first post is published (owner, 2026-12-12; audit W-15).
+const blog = await hasPublishedPosts();
 const columns = [
   { title: c.services.title, links: c.services.links },
   { title: c.industries.title, links: shell.industriesMenu },
-  { title: c.company.title, links: c.company.links },
+  { title: c.company.title, links: c.company.links.filter((l) => blog || l.href !== "/blog") },
 ];
 ---
 
 <footer class="site-footer">
   <div class="site-footer__inner">
     <div class="site-footer__brand">
-      <Logo tone="on-dark" />
-      <p class="site-footer__line">{f.brandLine}</p>
-      <h2 class="visually-hidden">{draft.contactTitle}</h2>
-      <ul role="list" class="site-footer__contact">
-        <li>
-          <a href={`mailto:${site.email}`}>
-            <Icon name="mail" />
-            <span>{site.email}</span>
-          </a>
-        </li>
-        {
-          site.phone.display && (
-            <li>
-              <a href={`tel:${site.phone.dial}`}>
-                <Icon name="phone" />
-                <span>
-                  <span class="visually-hidden">{phoneLabel} </span>
-                  <span class="site-footer__number">{site.phone.display}</span>
-                </span>
-              </a>
-              <Hours class="site-footer__hours" />
-            </li>
-          )
-        }
-        {
-          wa && (
-            <li>
-              <ExternalLink href={wa}>
-                <Icon name="message" />
-                <span>{f.whatsapp}</span>
-              </ExternalLink>
-              <Hours class="site-footer__hours" />
-            </li>
-          )
-        }
-        {
-          /* The company's LinkedIn: one more way to reach us, after WhatsApp and before the address (owner, 2026-11-05). */
-          site.linkedinCompany ? (
-            <li>
-              <ExternalLink href={site.linkedinCompany}>
-                <Icon name="linkedin-box" />
-                <span>{f.linkedinCompany}</span>
-              </ExternalLink>
-            </li>
-          ) : (
-            placeholders && (
+      <div class="site-footer__intro">
+        <Logo tone="on-dark" />
+        <p class="site-footer__line">{f.brandLine}</p>
+      </div>
+      <div class="site-footer__reach">
+        <h2 class="visually-hidden">{draft.contactTitle}</h2>
+        <ul role="list" class="site-footer__contact">
+          <li>
+            <a href={`mailto:${site.email}`}>
+              <Icon name="mail" />
+              <span>{site.email}</span>
+            </a>
+            <span class="site-footer__note">{f.notes.email}</span>
+          </li>
+          {
+            site.phone.display && (
               <li>
-                <Placeholder what="LinkedIn company page URL" />
+                <a href={`tel:${site.phone.dial}`}>
+                  <Icon name="phone" />
+                  <span>
+                    <span class="visually-hidden">{phoneLabel} </span>
+                    <span class="site-footer__number">{site.phone.display}</span>
+                  </span>
+                </a>
+                <Hours class="site-footer__note" />
               </li>
             )
-          )
-        }
-        <li class="site-footer__place">
-          <Icon name="map-pin" />
-          <span>{site.locality}</span>
-        </li>
-      </ul>
+          }
+          {
+            wa && (
+              <li>
+                <ExternalLink href={wa}>
+                  <Icon name="message" />
+                  <span>{f.whatsapp}</span>
+                </ExternalLink>
+                <Hours class="site-footer__note" />
+              </li>
+            )
+          }
+          {
+            /* The company's LinkedIn: one more way to reach us, after WhatsApp and before the address (owner, 2026-11-05). */
+            site.linkedinCompany ? (
+              <li>
+                <ExternalLink href={site.linkedinCompany}>
+                  <Icon name="linkedin-box" />
+                  <span>{f.linkedinCompany}</span>
+                </ExternalLink>
+                <span class="site-footer__note">{f.notes.linkedinCompany}</span>
+              </li>
+            ) : (
+              placeholders && (
+                <li>
+                  <Placeholder what="LinkedIn company page URL" />
+                </li>
+              )
+            )
+          }
+          <li class="site-footer__where">
+            <span class="site-footer__place">
+              <Icon name="map-pin" />
+              <span>{site.locality}</span>
+            </span>
+            <span class="site-footer__note">{f.notes.place}</span>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <nav class="site-footer__nav" aria-label={draft.footerNav}>
@@ -146,31 +161,40 @@ const columns = [
 </footer>
 
 <style>
-  /* The footer is an ink surface in both themes: the semantic tokens are pointed at their on-dark palette values
-     here, so every child keeps using --color-text, --color-link, --color-focus… (contrast in the run file). */
   .site-footer {
-    --color-text: var(--color-mist);
-    --color-text-muted: var(--color-ink-300);
-    --color-link: var(--color-mist);
-    --color-link-hover: var(--color-verdigris-300);
-    --color-focus: var(--color-verdigris-300);
-    --color-border: var(--color-ink-600);
-    --placeholder-accent: var(--color-text);
+    /* The icons and the INR / USD bar: the page's accent on paper, verdigris-300 on the ink surface. */
+    --footer-accent: var(--color-text-accent);
     position: relative;
     overflow: hidden;
     isolation: isolate;
     margin-block-start: var(--section-y);
-    background: var(--color-ink-900);
     color: var(--color-text);
-    color-scheme: dark;
   }
 
-  :global(:root[data-theme="dark"]) .site-footer {
-    background: var(--color-ink-750);
-    border-block-start: 1px solid var(--color-ink-600);
+  /* On screen the footer is an ink surface in both themes: the semantic tokens are pointed at their on-dark palette
+     values here, so every child keeps using --color-text, --color-link, --color-focus… (contrast in the run file). In
+     print it is plain page content: paper takes no ink background (global.css prints the light theme's colours). */
+  @media screen {
+    .site-footer {
+      --color-text: var(--color-mist);
+      --color-text-muted: var(--color-ink-300);
+      --color-link: var(--color-mist);
+      --color-link-hover: var(--color-verdigris-300);
+      --color-focus: var(--color-verdigris-300);
+      --color-border: var(--color-ink-600);
+      --placeholder-accent: var(--color-text);
+      --footer-accent: var(--color-verdigris-300);
+      background: var(--color-ink-900);
+      color-scheme: dark;
+    }
+
+    :global(:root[data-theme="dark"]) .site-footer {
+      background: var(--color-ink-750);
+      border-block-start: 1px solid var(--color-ink-600);
+    }
   }
 
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .site-footer {
       background: var(--color-ink-750);
       border-block-start: 1px solid var(--color-ink-600);
@@ -178,15 +202,15 @@ const columns = [
   }
 
   /* The mark, one tone above the footer, bleeding off the bottom-right corner (never redrawn: the generated symbol
-     file is the mask). Only where there is room for it. */
-  @media (min-width: 48rem) {
+     file is the mask). Only on screen, where there is room for it. */
+  @media screen and (min-width: 48rem) {
     .site-footer::before {
       content: "";
       position: absolute;
       z-index: -1;
       inset-block-end: calc(-0.18 * var(--mark-size));
       inset-inline-end: calc(-0.12 * var(--mark-size));
-      --mark-size: min(36rem, 52vw);
+      --mark-size: min(30rem, 44vw);
       inline-size: var(--mark-size);
       aspect-ratio: 1;
       background: var(--color-ink-700);
@@ -210,17 +234,21 @@ const columns = [
 
   .site-footer__inner {
     display: grid;
-    gap: var(--space-12);
+    gap: var(--space-10);
     max-inline-size: var(--container-page);
     margin-inline: auto;
-    padding: var(--space-16) var(--gutter) var(--space-6);
+    padding: var(--space-12) var(--gutter) var(--space-4);
   }
 
-  .site-footer__brand {
+  .site-footer__brand,
+  .site-footer__intro {
     display: flex;
     flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .site-footer__intro {
     align-items: flex-start;
-    gap: var(--space-6);
   }
 
   .site-footer__line {
@@ -245,20 +273,23 @@ const columns = [
 
   .site-footer__contact :global(.icon),
   .site-footer__place :global(.icon) {
-    color: var(--color-verdigris-300);
+    flex: none;
+    color: var(--footer-accent);
   }
 
-  /* The hours sit under the phone and WhatsApp links as a quiet second line, aligned with the link text (as on the
-     contact page), outside the link so a long local time ("Sun–Fri, 21:30–05:30 next day PDT") never stretches it.
-     20px is the icon (Icon.astro's default size). It starts below the link's 44 px box, so the focus ring never
-     crosses it, and leaves more room under it than above, so it reads with its own link. */
-  .site-footer__contact :global(.site-footer__hours) {
+  /* Every contact item has a quiet second line (the hours under phone and WhatsApp; owner, 2026-12-12: a line under
+     email, LinkedIn and the address too), aligned with the link text (as on the contact page), outside the link so a
+     long local time ("Sun–Fri, 21:30–05:30 next day PDT") never stretches it. 20px is the icon (Icon.astro's default
+     size). It starts below the link's 44 px box, so the focus ring never crosses it, and leaves more room under it
+     than above, so it reads with its own link. :global: the hours are rendered by Hours.astro. */
+  .site-footer__contact :global(.site-footer__note) {
     display: block;
     margin-block: 0 var(--space-3);
     padding-inline-start: calc(20px + var(--space-3));
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
+    text-wrap: balance;
   }
 
   /* "+91 98830 23931" never breaks inside (375 px included). */
@@ -266,14 +297,15 @@ const columns = [
     white-space: nowrap;
   }
 
+  /* The links: two columns on a phone, four from 48rem. */
   .site-footer__nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-10) var(--space-6);
+    gap: var(--space-8) var(--space-6);
   }
 
   .site-footer__title {
-    margin-block-end: var(--space-3);
+    margin-block-end: var(--space-2);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     font-weight: 600;
@@ -281,19 +313,22 @@ const columns = [
   }
 
   /* Every link's first line sits at the same depth in its 44 px row, whether the name takes one line or two, so the
-     columns' rows line up across the footer and two-line names keep the same rhythm (audit A2 finding 14). */
+     columns' rows line up across the footer and two-line names keep the same rhythm (audit A2 finding 14). A name
+     that wraps is balanced ("Custom Web Apps / and Portals"), never one word left on a line of its own where a
+     balance exists. */
   .site-footer__col a {
     display: block;
     min-block-size: var(--target-min);
     padding-block: calc((var(--target-min) - var(--text-sm--line-height) * 1em) / 2);
     text-decoration: none;
     line-height: var(--text-sm--line-height);
+    text-wrap: balance;
   }
 
   /* The fieldset belongs to CurrencyToggle, so the footer's scoped styles reach it through :global. */
   .site-footer__col :global(.site-footer__currency) {
-    --cur-bar: var(--color-verdigris-300);
-    margin-block-start: var(--space-6);
+    --cur-bar: var(--footer-accent);
+    margin-block-start: var(--space-4);
   }
 
   .site-footer__col :global(.site-footer__currency .cur__legend) {
@@ -304,20 +339,30 @@ const columns = [
     color: var(--color-text-muted);
   }
 
+  /* Hover: the link turns verdigris (global.css) and underlines; pressed: a heavier underline. */
   .site-footer a:hover {
     text-decoration: underline;
     text-decoration-thickness: 1px;
   }
 
+  .site-footer a:active {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
   .site-footer__legal {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding-block-start: var(--space-6);
+    gap: var(--space-1) var(--space-6);
+    padding-block-start: var(--space-4);
     border-block-start: 1px solid var(--color-border);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--color-text-muted);
+  }
+
+  .site-footer__legal p {
+    white-space: nowrap;
   }
 
   .site-footer__legal ul {
@@ -339,31 +384,83 @@ const columns = [
     color: var(--color-link-hover);
   }
 
-  @media (min-width: 48rem) {
-    .site-footer__nav {
-      /* Services and Industries carry the longest names. */
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  /* The contact items in two columns, the address (the longest line) across both. */
+  @media (min-width: 30rem) {
+    .site-footer__contact {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-6);
     }
 
+    .site-footer__where {
+      grid-column: 1 / -1;
+    }
   }
 
-  .site-footer__legal p {
-    white-space: nowrap;
+  /* Four link columns, each as wide as its longest name, the space shared between them. */
+  @media (min-width: 48rem) {
+    .site-footer__nav {
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+      column-gap: var(--space-8);
+    }
   }
 
+  /* 64rem to 80rem: the brand line and the contact items share a row above the link columns, which take the full width
+     so each name stays on one line. */
   @media (min-width: 64rem) {
-    .site-footer__inner {
-      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    .site-footer__brand {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       column-gap: var(--space-12);
-      padding-block-start: var(--space-20);
+      align-items: start;
+    }
+
+    .site-footer__legal {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  /* From 80rem: the brand line and the contact items on the left, the four link columns on the right. */
+  @media (min-width: 80rem) {
+    .site-footer__inner {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: var(--space-12);
+      row-gap: var(--space-8);
+    }
+
+    .site-footer__brand {
+      display: flex;
+    }
+
+    .site-footer__line {
+      max-inline-size: 52ch;
+    }
+
+    .site-footer__reach {
+      margin-block-start: var(--space-2);
+    }
+
+    .site-footer__nav {
+      column-gap: var(--space-5);
     }
 
     .site-footer__legal {
       grid-column: 1 / -1;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-6);
+    }
+  }
+
+  /* On paper: no INR / USD switch (a screen control); the rest prints as plain page content. */
+  @media print {
+    .site-footer {
+      margin-block-start: var(--space-8);
+      border-block-start: 1px solid var(--color-border);
+    }
+
+    .site-footer__col :global(.site-footer__currency) {
+      display: none;
     }
   }
 </style>

@@ -69,7 +69,11 @@ const primary = { label: home.band.primary, href: discoveryHref };
     <div class="sheet__col">
       <h2 class="t-h2 sheet__title" id="tools-title">{x.tools.label}</h2>
       <ul class="tools" role="list" aria-labelledby="tools-title">
-        {x.tools.items.map((t) => <li class="tool">{t}</li>)}
+        {x.tools.items.map((t) => (
+          <li class="tool">
+            <CopyText text={t} as="span" />
+          </li>
+        ))}
       </ul>
     </div>
   </div>

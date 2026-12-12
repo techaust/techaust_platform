@@ -211,10 +211,12 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 |---|---|---|
 | (base) | 0 | 4-column grid, single-column content, full-screen menu |
 | `sm` | 480 px | Wider cards, 2-up small cards |
-| `md` | **768 px** | 8-column grid, 2-up service cards, side-by-side form fields, inline nav for ≤ 5 items + "More" |
-| `lg` | 1024 px | 12-column grid, full nav with dropdowns, 3-up cards, sticky ToC on long pages |
-| `xl` | 1280 px | Max container reached |
+| `md` | **768 px** | 8-column grid, 2-up service cards, side-by-side form fields; website header: logo, the CTA and "Menu" (the full-screen menu holds the nav, the theme and the currency) |
+| `lg` | 1024 px | 12-column grid, 3-up cards, sticky ToC on long pages; website header as at `md` |
+| `xl` | 1280 px | Max container reached; website header: full nav with dropdowns, the theme toggle and the CTA |
 | `2xl` | 1536 px | Larger outer margins only (content width doesn't grow) |
+
+**Website header** (owner, 2026-12-12; audit W-11): the full nav needs 1280 px with "Services" and "Industries" as dropdowns, so from 768 to 1279 px the header keeps the logo, the CTA and "Menu"; there is no partial nav with a "More" item.
 
 **Containers:** `--container-page` 1200 px · `--container-wide` 1360 px (pricing table, diagrams) · `--container-prose` 68 ch. Apps: fluid, with a side nav of 248 px (collapsible to 64 px).
 

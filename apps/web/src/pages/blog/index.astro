@@ -1,7 +1,8 @@
 ---
 // The blog (/blog, WEB-BLOG): published posts newest first (title, date, reading time, tags, description), or, until
-// the owner approves the first post, the 07-D §6 line (no list, no feed items). The RSS feed is linked in the head
-// for feed readers once there is something in it.
+// the owner approves the first post, the 07-D §6 line (no list, no feed items). Until then the page is noindex, with
+// no description, and out of the sitemap and the footer (owner, 2026-12-12; audit W-15). BaseLayout links the RSS
+// feed from every page once there is something in it.
 import { getCollection } from "astro:content";
 import "../../styles/page.css";
 import CopyText from "../../components/CopyText.astro";
@@ -16,12 +17,7 @@ const posts = published(await getCollection("blog"));
 const iso = istDay;
 ---
 
-{/* 07-ZA item 17: while no post is published, the description doesn't describe posts that aren't there. */}
-<BaseLayout
-  title={blogPage.meta.title}
-  description={posts.length > 0 ? blogPage.meta.description : blogPage.metaEmptyDescription}
-  rss={posts.length > 0}
->
+<BaseLayout title={blogPage.meta.title} description={blogPage.meta.description} noindex={posts.length === 0}>
   <PageHero title={P.blog} />
 
   <section class="section section--flush-top">
