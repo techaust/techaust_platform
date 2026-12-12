@@ -1,6 +1,10 @@
 // admin-10 (project-10 stream A), fix step b5 after review 1 [ADM-G-03]: R4 (a USD refund's INR figure in rupees), and the steps that follow in this file.
 import { describe, expect, it } from "vitest";
+import { errorText, NETWORK, RequestError } from "../api.ts";
+import inviteSource from "../routes/invite.tsx?raw";
 import { auditCsv, readSummary } from "./audit.ts";
+import { INVITE_LINK_INCOMPLETE } from "./copy-zw.ts";
+import { inviteLinkRefused, inviteStartFailure } from "./format.ts";
 
 describe("R4: the audit log shows a refund's INR figure in rupees", () => {
   it("refund.inr on a USD refund: the bank's INR debit reads as rupees, never dollars", () => {
@@ -48,5 +52,63 @@ describe("R4: the audit log shows a refund's INR figure in rupees", () => {
     ]);
     expect(csv).toContain("INR amount: ₹83,000.00");
     expect(csv).not.toContain("$83,000.00");
+  });
+});
+
+describe("R5: the invite page calls only a broken link broken", () => {
+  /** What the page does with an error from `/auth/invite/start`, as invite.tsx wires it. */
+  const outcome = (err: unknown) => {
+    const e = err instanceof RequestError ? err : null;
+    return {
+      text: inviteStartFailure(e, errorText(err), INVITE_LINK_INCOMPLETE),
+      refused: inviteLinkRefused(e),
+    };
+  };
+
+  it("a link refused by its shape (400 invalid): S14, and the link is called broken", () => {
+    expect(outcome(new RequestError(400, "invalid", "Check the form and try again"))).toEqual({
+      text: INVITE_LINK_INCOMPLETE,
+      refused: true,
+    });
+  });
+
+  it("an unknown, used or expired link (400 invite_invalid): the server's words, and the link is called broken", () => {
+    expect(
+      outcome(new RequestError(400, "invite_invalid", "This invite link is invalid or has expired")),
+    ).toEqual({ text: "This invite link is invalid or has expired", refused: true });
+  });
+
+  it("a rate limit (429 rate_limited): its own line, the link not called broken", () => {
+    expect(
+      outcome(new RequestError(429, "rate_limited", "Too many requests. Please try again later.")),
+    ).toEqual({
+      text: "Too many requests. Please try again later.",
+      refused: false,
+    });
+  });
+
+  it("a server failure (5xx): the server's line, the link not called broken", () => {
+    expect(outcome(new RequestError(500, "internal", "Something went wrong"))).toEqual({
+      text: "Something went wrong",
+      refused: false,
+    });
+    expect(outcome(new RequestError(503, "unavailable", "Try again in a minute"))).toEqual({
+      text: "Try again in a minute",
+      refused: false,
+    });
+  });
+
+  it("no answer (network) or a non-request error: the connection's line, the link not called broken", () => {
+    expect(outcome(new RequestError(0, "network", NETWORK))).toEqual({ text: NETWORK, refused: false });
+    expect(outcome(new TypeError("x"))).toEqual({ text: NETWORK, refused: false });
+  });
+
+  it("the page shows the broken-link card only for a refused link; anything else keeps the setup card with its line", () => {
+    expect(inviteSource).toMatch(
+      /if \(inviteLinkRefused\(e\)\) setInvalid\(text\);\s*else setFailed\(text\);/,
+    );
+    expect(inviteSource).toMatch(
+      /if \(failed\)\s*return \(\s*<Card title="Set up your account">\s*<Notice tone="error">\{failed\}<\/Notice>/,
+    );
   });
 });

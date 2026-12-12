@@ -57,19 +57,27 @@ export const STATUS_LABELS = {
 export const inviteTokenFromHash = (hash: string) => new URLSearchParams(hash.replace(/^#/, "")).get("t");
 
 /**
- * admin-10 L17: why an invite link didn't open, in the invite page's words. No answer: the connection's line (`networkText`). The server's own refusal of a
- * used, expired or replaced link (`invite_invalid`): its words. Anything else (a link cut short or mistyped, refused by its shape as 400 `invalid`, whose
- * "Check the form" fits a page with no form): 07-ZW S14.
+ * admin-10 L17, review 1 R5: why an invite link didn't open, in the invite page's words. Only a link refused by its shape (400 `invalid`: cut short or mistyped,
+ * whose "Check the form" fits a page with no form) gets 07-ZW S14. The server's refusal of an unknown, used, expired or replaced link (`invite_invalid`): its
+ * words. Anything else keeps the line `errorText` gives it (`text`): the connection's line with no answer, the rate limit's line on a 429 (`rate_limited`), the
+ * server's line on a 5xx, never S14, whose "ask the owner for a new invite" would replace a link that still works.
  */
 export function inviteStartFailure(
   e: { code?: string | undefined; message?: string | undefined } | null,
-  networkText: string,
+  text: string,
   incomplete: string,
 ): string {
-  if (e?.code === "network") return networkText;
   if (e?.code === "invite_invalid" && e.message) return e.message;
-  return incomplete;
+  if (e?.code === "invalid") return incomplete;
+  return text;
 }
+
+/**
+ * Review 1 R5: whether the link itself was refused (the page then says "This invite link doesn't work" and to ask the owner for a new one). A rate limit, a
+ * server failure or no answer is not the link's fault: the page keeps its "Set up your account" card with the line, and a reload later can still open it.
+ */
+export const inviteLinkRefused = (e: { code?: string | undefined } | null): boolean =>
+  e?.code === "invite_invalid" || e?.code === "invalid";
 
 /** Base32 secret in groups of four, for typing into an authenticator app. */
 export const groupSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;

@@ -11,7 +11,13 @@ import { RecoveryCodes } from "../components/recovery-codes.tsx";
 import { StrengthMeter, useStrength } from "../components/strength-meter.tsx";
 import { Card, CodeField, CopyButton, Field, Notice, useFocusOnChange } from "../components/ui.tsx";
 import { INVITE_LINK_INCOMPLETE } from "../lib/copy-zw.ts";
-import { groupSecret, inviteStartFailure, inviteTokenFromHash, ROLE_LABELS } from "../lib/format.ts";
+import {
+  groupSecret,
+  inviteLinkRefused,
+  inviteStartFailure,
+  inviteTokenFromHash,
+  ROLE_LABELS,
+} from "../lib/format.ts";
 import {
   evaluatePassword,
   lengthProblem,
@@ -39,6 +45,8 @@ export function Component() {
   const [token] = useState(() => inviteTokenFromHash(location.hash));
   const [invite, setInvite] = useState<Invite | null>(null);
   const [invalid, setInvalid] = useState<string | null>(token ? null : "This invite link is incomplete.");
+  // Review 1 R5: the link wasn't refused, the check failed (rate limit, server, connection): its line, never "ask for a new invite".
+  const [failed, setFailed] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("details");
   const [enrol, setEnrol] = useState<Enrolment | null>(null);
   const [done, setDone] = useState<{ user: User; codes: string[] } | null>(null);
@@ -49,24 +57,26 @@ export function Component() {
 
   useEffect(() => {
     if (!token) return;
-    // admin-10 L17: a cut-short or mistyped link says so (07-ZW S14), never the generic "Check the form and try again"
-    api
-      .inviteStart(token)
-      .then(setInvite, (err) =>
-        setInvalid(
-          inviteStartFailure(
-            err instanceof RequestError ? err : null,
-            errorText(err),
-            INVITE_LINK_INCOMPLETE,
-          ),
-        ),
-      );
+    // admin-10 L17: a cut-short or mistyped link says so (07-ZW S14), never the generic "Check the form and try again"; review 1 R5: a rate limit, a
+    // server failure or no answer keeps its own line and the setup card (the link may still work)
+    api.inviteStart(token).then(setInvite, (err) => {
+      const e = err instanceof RequestError ? err : null;
+      const text = inviteStartFailure(e, errorText(err), INVITE_LINK_INCOMPLETE);
+      if (inviteLinkRefused(e)) setInvalid(text);
+      else setFailed(text);
+    });
   }, [token]);
 
   // No token (e.g. a reload after setup took it out of the address bar): someone signed in goes home.
   if (!token && user) return <Navigate to="/" replace />;
   if (!token && user === undefined) return null;
   if (invalid) return <InviteInvalid reason={invalid} />;
+  if (failed)
+    return (
+      <Card title="Set up your account">
+        <Notice tone="error">{failed}</Notice>
+      </Card>
+    );
   if (!invite || !token) {
     return (
       <Card title="Set up your account" busy>
