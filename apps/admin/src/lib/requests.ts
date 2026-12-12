@@ -174,6 +174,32 @@ export function erasureMatches(entries: readonly AuditEntry[], r: RequestView): 
     .sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
 }
 
+/** The most audit pages (50 rows each) read per action while looking for a request's own erase, anonymise or withdrawal (admin-10 D22). */
+export const ERASURE_PAGE_LIMIT = 20;
+
+/**
+ * admin-10 D22: the audit rows that close this erasure (or withdrawal) request. Each action's list (newest first, from the day the request arrived) is read page
+ * by page until a page holds this person's row, the list ends, or `ERASURE_PAGE_LIMIT` pages were read; before, only the first 50 rows were read, so with more
+ * erasures since the request the matching one could be missed and the request couldn't be closed as Done.
+ */
+export async function readErasures(
+  r: RequestView,
+  load: (action: string, after?: string) => Promise<{ entries: AuditEntry[]; next: string | null }>,
+  limit = ERASURE_PAGE_LIMIT,
+): Promise<AuditEntry[]> {
+  const seen: AuditEntry[] = [];
+  for (const action of erasureActionsOf(r)) {
+    let after: string | undefined;
+    for (let page = 0; page < limit; page++) {
+      const p = await load(action, after);
+      seen.push(...p.entries);
+      if (p.next === null || erasureMatches(p.entries, r).length > 0) break;
+      after = p.next;
+    }
+  }
+  return erasureMatches(seen, r);
+}
+
 /** The audit actions to look through for a request's erasure, or (AU26) its consent withdrawal (one list read per action). */
 export const erasureActionsOf = (r: RequestView): string[] =>
   r.kind === "consent_withdrawal"
