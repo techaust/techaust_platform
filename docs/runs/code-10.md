@@ -76,6 +76,8 @@ Branch `fix/pc-10-core` from `origin/main` cb074fea, PC builder, Opus 5.5 high. 
 | Finding 15 | **Fixed.** `ses-event-simulate.mjs`: runbook `ses-and-turnstile.md` Part 10. `bench-report-page.mjs`: runbook `cpu-baseline.md`, "Local micro-benchmark: one register page". | a5ef0405 |
 | Finding 26 | **Fixed.** 07-A's status table has a "Current text" row pointing to `legal-pages.ts`/`legal.ts`. | a5ef0405 |
 | security-10 L5, L6, L7 | **Fixed.** L5: V9 (Razorpay's unsigned event-id header; PayPal's CRC32 binding, no time window, no chain check) and V3 (link tokens in `sessionStorage`) with their compensating controls. L6: V12 TLS 1.2 done (HSTS preload deferred, L9), V14 backup encryption done (envelope integrity on IAM, L8), A02 `workers_dev` off, V3 Trusted Types and V16/A09 alerting **not done** (target: the lead's, and the owner's M4 sign-up). L7: one row per secret (below). | 2730fd3e |
+| portal-10 D-C1/D-C4, jobs side (lead's added item, fence lifted for it) | **Done.** `apps/jobs/src/invoice-mail.ts` `documentData` fills `paid` ("1" when the balance is 0 or less, or the document is a tax or export invoice for a payment received, `header_extras.advance` an object: the signature trigger's own test; never on a credit note) and `bank` ("1" when the sealed issuer's `bank.inr` or `bank.swift` is a block). The advance mark is one more column in the shared `NOTE_FACTS_SQL`: **no new D1 read**. Note: issue seals whatever account is active whatever the house rule says (`issuerOf`), so `bank` follows the seal: "" only where no account was active (allowed only with the rule off) and on credit notes (sealed with none). Fixtures seal a made-up INR account by default; tests cover balance 0, both advance types, house rule off, a null SWIFT block and a credit note, plus a reminder with no account (mutation-checked). The jobs warm sample carries both keys. No email wording changed. | 890f52a5 |
+| Bold "Archivo Fallback" (lead's added item, site-10 designer's measurement) | **Done with other numbers: needs the lead's choice.** `config.ts` fallbacks take `aliases` and a `weight`; the new face is `font-weight: 600 700; src: local("Arial Bold"), local("Arial-BoldMT")`, matched to Archivo at wght 600 by the existing generator (`build:fonts -- --measure-system`, which now measures Arial and Arial Bold from Windows 11's files). Generated: **size-adjust 94.15 %, ascent 93.25 %, descent 22.30 %, line gap 0.00 %**, not the designer's 103.45 % / 84.87 % / 20.3 %. Why: by the fonts' own advance widths Arial Bold (974.93/2048 = 0.476 em) is about 6 % **wider** than Archivo 600 (0.448 em), so it must shrink; at 103.45 % real Arial Bold would be about 10 % wider than Archivo 600. The designer's ascent and descent are exactly 0.878 and 0.210 divided by 1.0345, so only the scale differs; my guess is their browser did not resolve `local("Arial Bold")` (for example Linux without Arial) and the 103.45 % scaled an emboldened regular Arial; not verified (no Chromium on this PC). Hand-writing generated numbers would break the drift tests' rule, so I did not. A ui test pins the two faces, the weight range and both `local()` names. Own commit, droppable. | e10adb7a |
 | Finding 1 | **Report only** (CLAUDE.md is the lead's): the exact lines follow. | — |
 
 ### Dependency changes (security-10 M3; the owner's yes needed, commit 82d0a7bd)
@@ -108,6 +110,8 @@ Branch `fix/pc-10-core` from `origin/main` cb074fea, PC builder, Opus 5.5 high. 
 10. "The record" → Naming: `Only README.md, CLAUDE.md, CHANGELOG.md and LICENSE sit in the repo root (tools expect them there)` → `Only README.md, CLAUDE.md, CHANGELOG.md and LICENSE sit in the repo root as files (tools expect them there), plus LICENSES/ for third-party licence texts`.
 11. Stack line (only if the M3 commit is kept): nothing to change (Lighthouse CI is not pinned there). Commands: nothing.
 
+**Owner's answer, as relayed by the lead (about 17:05 IST, 2026-12-12):** "Yes, take them now" for 82d0a7bd, the 13 newer transitive picks included. The commit stays.
+
 ### Commands and results
 - `node scripts/dependency-audit.mjs`: ok, 0 critical, 0 high, 9 moderate, 2 low.
 - `bash tools/heavy.sh --log build pnpm build`: exit 0 (every bundle within its budget; numbers above).
@@ -117,6 +121,7 @@ Branch `fix/pc-10-core` from `origin/main` cb074fea, PC builder, Opus 5.5 high. 
 - `pnpm --filter @techaust/web test`: 49 files, **1,241 passed**, 1 skipped (after a fresh web build).
 - `pnpm typecheck`: exit 0. `pnpm check`: exit 0 (lint 2,007 files: 14 warnings, 3 infos, none in changed files; every guard ok).
 - `pnpm --filter @techaust/jobs test`: 54 files, **818 passed, 3 failed**: all three are the expected D-C1/D-C4 key-set checks (`invoice-send.test.ts` ×2, `reminders.test.ts` ×1: expected keys lack `"bank"` and `"paid"`), which pass once portal-10 fills the two values in `apps/jobs/src/invoice-mail.ts`.
+- After the lead's added items: `pnpm --filter @techaust/jobs test` 54 files, **823 passed** (the three key-set failures are gone); `pnpm typecheck` exit 0; `pnpm check` ok (every guard; lint 14 warnings, 3 infos, none in changed files); `pnpm --filter @techaust/ui build:fonts -- --measure-system` exit 0; ui tests 6 files, **475 passed**, 2 skipped; web build exit 0 (the bold face is in the built stylesheet); web tests 49 files, **1,241 passed**, 1 skipped.
 - Final `pnpm lint` (once, through heavy.sh): exit 0, 2,007 files, 14 warnings and 3 infos, none in a file this branch changed.
 
 ### Not verified
@@ -125,6 +130,6 @@ Branch `fix/pc-10-core` from `origin/main` cb074fea, PC builder, Opus 5.5 high. 
 - No hosted service touched.
 
 ### Open questions
-1. The owner's yes for the M3 package changes (commit 82d0a7bd), and whether the 13 transitive picks newer than 7 days are acceptable or need pinning.
+1. The bold fallback's scale: the generated 94.15 % (from the font files) or the designer's 103.45 % (from their browser measurement)? A re-measure of CLS on Windows Chromium with real Arial Bold would settle it.
 2. ADM-CARE-04's chosen effective date for pause and cancel: build it (admin-10) or narrow the PRD to "takes effect today"?
 3. docs/05 §12.3 `deploy-staging.yml` and `deploy-prod.yml` rows are stale (lead).
