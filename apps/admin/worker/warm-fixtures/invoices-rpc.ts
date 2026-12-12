@@ -12,7 +12,7 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
       {
         r: [
           {
-            id: "a8e4a5fd-c66b-41e2-8cf7-8e0aeab8e071",
+            id: "275d440d-0f3d-4c47-98aa-6f01c747676c",
             code: "C-PROBEADV1",
             legal_name: "Riverside Traders Private Limited (sample)",
             display_name: "Riverside Traders (sample)",
@@ -28,7 +28,7 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
             attach_pdf: 0,
             anonymised_at: null,
             payment_terms_days: null,
-            updated_at: 1797114343368,
+            updated_at: 1797118645739,
           },
         ],
         c: 0,
@@ -43,14 +43,14 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
             provider: "razorpay",
             kind: "payment",
             status: "pending_verification",
-            client_id: "a8e4a5fd-c66b-41e2-8cf7-8e0aeab8e071",
+            client_id: "275d440d-0f3d-4c47-98aa-6f01c747676c",
             currency: "INR",
             amount_minor: 10620000,
             received_on: "2026-12-13",
-            reference_norm: "PAY-A10620000R01A26C5CB3F17F0585F8746670A1ACB6",
+            reference_norm: "PAY-A10620000R01A26C9E596C750CBBDE20A031C362B1",
             requested_allocations:
-              '[{"documentId":"01a26c5c-b3d4-7281-a5d7-6cc45c0b6dc9","amountMinor":10620000}]',
-            checkout_id: "01a26c5c-b3f1-7f05-85f8-746670a1acb6",
+              '[{"documentId":"01a26c9e-5951-7b97-8b00-d5a5b5972bac","amountMinor":10620000}]',
+            checkout_id: "01a26c9e-596c-750c-bbde-20a031c362b1",
             advance_receipt_id: null,
             invoice_number: null,
             live_refund: 0,
@@ -63,10 +63,10 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
       {
         r: [
           {
-            id: "01a26c5c-b3d4-7281-a5d7-6cc45c0b6dc9",
+            id: "01a26c9e-5951-7b97-8b00-d5a5b5972bac",
             type: "proforma",
             status: "issued",
-            client_id: "a8e4a5fd-c66b-41e2-8cf7-8e0aeab8e071",
+            client_id: "275d440d-0f3d-4c47-98aa-6f01c747676c",
             version_group_id: null,
             version: 1,
             series: "proforma",
@@ -105,18 +105,18 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
             total_minor: 10620000,
             terms_version_id: null,
             snapshot_r2_key: null,
-            snapshot_sha256: "deeeab579f33a25983bfdd285ecff886a730ca09cec49af22ab94b09c80b578d",
+            snapshot_sha256: "10320770333d986d0595d71a7e7d5b990a4d3e897b33e84b840e3216f63807bd",
             pdf_r2_key: null,
             pdf_sha256: null,
-            frozen_at: 1797114344424,
-            issued_by: "01a26c5c-ae92-7197-b2b9-064737c286a4",
+            frozen_at: 1797118646627,
+            issued_by: "01a26c9e-54de-756f-9bc6-818c3c997457",
             title: null,
-            contact_id: "8678b163-aafb-45d6-83b2-0bfb7a2b0948",
+            contact_id: "a88df94f-02a0-4906-96a2-0b7c7a4914a2",
             validity_days: null,
             discount_kind: null,
             discount_value: null,
             export_mode: null,
-            content_sha256: "654d31ed69b56518393e4294aa30954bc9f868017f144142092a73a696fc9fa4",
+            content_sha256: "1d44296e29732b68a7c29dc3b42e27b0e0adb9591f00d635bd734df997b869ba",
             catalogue_reference_minor: null,
             source_document_id: null,
             source_step: null,
@@ -127,13 +127,13 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
             decision_note: null,
             decided_contact_id: null,
             redacted_at: null,
-            created_by: "01a26c5c-ae92-7197-b2b9-064737c286a4",
-            created_at: 1797114344404,
-            updated_at: 1797114344424,
+            created_by: "01a26c9e-54de-756f-9bc6-818c3c997457",
+            created_at: 1797118646609,
+            updated_at: 1797118646627,
             recipient:
-              '{"legalName":"Riverside Traders Private Limited (sample)","displayName":"Riverside Traders (sample)","country":"IN","clientType":"business","gstStatus":"unregistered","stateCode":"19","address":{"line1":"5 Sample Market Street","city":"Kolkata","state":"West Bengal","stateCode":"19","postalCode":"700001","country":"IN"},"email":"advance1@example.test","contactId":"8678b163-aafb-45d6-83b2-0bfb7a2b0948","contactName":"Asha Rao (sample)"}',
+              '{"legalName":"Riverside Traders Private Limited (sample)","displayName":"Riverside Traders (sample)","country":"IN","clientType":"business","gstStatus":"unregistered","stateCode":"19","address":{"line1":"5 Sample Market Street","city":"Kolkata","state":"West Bengal","stateCode":"19","postalCode":"700001","country":"IN"},"email":"advance1@example.test","contactId":"a88df94f-02a0-4906-96a2-0b7c7a4914a2","contactName":"Asha Rao (sample)"}',
             issuer:
-              '{"company":{"tradeName":"TecHaust Technologies","legalName":"Sample Proprietor trading as TecHaust Technologies (sample)","address":"1 Sample Road, Balurghat, West Bengal 733101","gstin":"19AAAPS1234Z1ZT","stateCode":"19","logo":"logo-primary-color.svg","email":"contact@techaust.com","phone":"+91 90000 00000","principalPlace":"1 Sample Road, Balurghat"},"bank":{"inr":{"accountName":"TecHaust Technologies (sample)","accountNo":"SAMPLEBANK0001","ifsc":"SAMP0000001","bankName":"SAMPLE BANK","branch":"Sample branch"}},"signature":{"key":"settings/signature-289eba305785b821.png","sha256":"289eba305785b8213befc0c32b9b534cf3b8a96063f97ba81153e1922798b0ce","mime":"image/png"},"reverseChargeText":"Tax payable on reverse charge: No","sender":{"staffId":"01a26c5c-ae92-7197-b2b9-064737c286a4","name":"Probe Owner (sample)","email":"billing@techaust.com"}}',
+              '{"company":{"tradeName":"TecHaust Technologies","legalName":"Sample Proprietor trading as TecHaust Technologies (sample)","address":"1 Sample Road, Balurghat, West Bengal 733101","gstin":"19AAAPS1234Z1ZT","stateCode":"19","logo":"logo-primary-color.svg","email":"contact@techaust.com","phone":"+91 90000 00000","principalPlace":"1 Sample Road, Balurghat"},"bank":{"inr":{"accountName":"TecHaust Technologies (sample)","accountNo":"SAMPLEBANK0001","ifsc":"SAMP0000001","bankName":"SAMPLE BANK","branch":"Sample branch"}},"signature":{"key":"settings/signature-289eba305785b821.png","sha256":"289eba305785b8213befc0c32b9b534cf3b8a96063f97ba81153e1922798b0ce","mime":"image/png"},"reverseChargeText":"Tax payable on reverse charge: No","sender":{"staffId":"01a26c9e-54de-756f-9bc6-818c3c997457","name":"Probe Owner (sample)","email":"billing@techaust.com"}}',
             computed:
               '{"currency":"INR","supply":{"type":"intra","placeOfSupplyCode":"19","supplierStateCode":"19"},"fxRateMicros":null,"lines":[{"index":0,"sac":"998313","grossMinor":4000000,"lineDiscountMinor":0,"documentDiscountMinor":0,"discountMinor":0,"taxableMinor":4000000,"gstRateBp":1800,"effectiveRateBp":1800,"cgstMinor":360000,"sgstMinor":360000,"igstMinor":0,"lineTotalMinor":4720000,"inr":null},{"index":1,"sac":"998313","grossMinor":5000000,"lineDiscountMinor":0,"documentDiscountMinor":0,"discountMinor":0,"taxableMinor":5000000,"gstRateBp":1800,"effectiveRateBp":1800,"cgstMinor":450000,"sgstMinor":450000,"igstMinor":0,"lineTotalMinor":5900000,"inr":null}],"summary":[{"sac":"998313","gstRateBp":1800,"effectiveRateBp":1800,"taxableMinor":9000000,"cgstMinor":810000,"sgstMinor":810000,"igstMinor":0}],"subtotalMinor":9000000,"discountMinor":0,"taxableMinor":9000000,"cgstMinor":810000,"sgstMinor":810000,"igstMinor":0,"roundOffMinor":0,"totalMinor":10620000,"words":"Rupees One Lakh Six Thousand Two Hundred Only","inr":null}',
           },
@@ -145,7 +145,7 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
       {
         r: [
           {
-            id: "01a26c5c-b3d4-75c1-821d-8b908e64a001",
+            id: "01a26c9e-5951-7154-9c43-d8127dc6d1e4",
             position: 1,
             catalogue_item_id: "47b3e950-00ba-8a50-8f27-23da5060b34c",
             description: "Discovery Sprint",
@@ -178,11 +178,11 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
       {
         r: [
           {
-            id: "8678b163-aafb-45d6-83b2-0bfb7a2b0948",
+            id: "a88df94f-02a0-4906-96a2-0b7c7a4914a2",
             name: "Asha Rao (sample)",
             email: "advance1@example.test",
             anonymised_at: null,
-            updated_at: 1797114343374,
+            updated_at: 1797118645745,
           },
         ],
         c: 0,
@@ -194,7 +194,7 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
           {
             key: "company",
             value:
-              '{"tradeName":"TecHaust Technologies","legalName":"Sample Proprietor trading as TecHaust Technologies (sample)","gstin":"19AAAPS1234Z1ZT","stateCode":"19","address":"1 Sample Road, Balurghat, West Bengal 733101","documentsEmail":"contact@techaust.com","documentsPhone":"+91 90000 00000","principalPlace":"1 Sample Road, Balurghat","logoLight":"logo-primary-color.svg","logoDark":"logo-primary-dark.svg","signature":{"key":"settings/signature-289eba305785b821.png","mime":"image/png","size":679,"sha256":"289eba305785b8213befc0c32b9b534cf3b8a96063f97ba81153e1922798b0ce","width":240,"height":80,"updatedAt":1797114343327},"udyam":null}',
+              '{"tradeName":"TecHaust Technologies","legalName":"Sample Proprietor trading as TecHaust Technologies (sample)","gstin":"19AAAPS1234Z1ZT","stateCode":"19","address":"1 Sample Road, Balurghat, West Bengal 733101","documentsEmail":"contact@techaust.com","documentsPhone":"+91 90000 00000","principalPlace":"1 Sample Road, Balurghat","logoLight":"logo-primary-color.svg","logoDark":"logo-primary-dark.svg","signature":{"key":"settings/signature-289eba305785b821.png","mime":"image/png","size":679,"sha256":"289eba305785b8213befc0c32b9b534cf3b8a96063f97ba81153e1922798b0ce","width":240,"height":80,"updatedAt":1797118645706},"udyam":null}',
             version: 3,
           },
         ],
@@ -215,7 +215,7 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
             bank_address: null,
             intermediary: null,
             purpose_code: null,
-            updated_at: 1797114283354,
+            updated_at: 1797118585728,
           },
         ],
         c: 0,
@@ -244,11 +244,11 @@ export const INVOICES_RPC_WARM: WarmAdvanceFixture = {
       {
         r: [
           {
-            id: "8678b163-aafb-45d6-83b2-0bfb7a2b0948",
+            id: "a88df94f-02a0-4906-96a2-0b7c7a4914a2",
             name: "Asha Rao (sample)",
             email: "advance1@example.test",
             anonymised_at: null,
-            updated_at: 1797114343374,
+            updated_at: 1797118645745,
             is_billing: 1,
             is_primary: 1,
             portal_access: 1,
