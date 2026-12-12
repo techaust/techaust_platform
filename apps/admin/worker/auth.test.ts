@@ -4,6 +4,7 @@ import {
   b64url,
   CHALLENGE_TTL_MS,
   currentStep,
+  DEFAULT_PARAMS,
   enc,
   fromB64url,
   ipKey,
@@ -159,6 +160,22 @@ describe("no enumeration of accounts [ADM-AUTH-02]", () => {
     expect(seen[1]).toEqual(seen[0]);
     expect(seen[2]).toEqual(seen[0]);
     expect(seen[0]).toMatchObject({ status: 200, calls: 1 });
+  });
+
+  // S-L3 (admin-10, ASVS 6.3.8): /salt answers a usable account with its stored Argon2id parameters and an unknown email with DEFAULT_PARAMS. They are
+  // equal only because every enrolment stores DEFAULT_PARAMS (invite/finish). The fake parameters can't be derived like the fake salt: a derivation
+  // can't know which older parameters real accounts still hold without reading them. So this test pins both halves: an account enrolled through the
+  // route gets the same parameters as an unknown email, and DEFAULT_PARAMS is pinned here, so changing the defaults fails until a re-hash of every
+  // stored account (or a fake that mirrors the stored mix) is planned with it.
+  it("/salt gives an enrolled account the same parameters as an unknown email; the defaults are pinned (S-L3)", async () => {
+    const e = await enrol(`salt-params-${Date.now()}@example.com`, "staff", "Salt Params");
+    const paramsOf = async (email: string) =>
+      ((await (await call("/auth/salt", { body: { email } })).json()) as { params: unknown }).params;
+    const real = await paramsOf(e.email);
+    const unknown = await paramsOf("salt-params-nobody@example.com");
+    expect(real).toEqual(unknown);
+    expect(unknown).toEqual(DEFAULT_PARAMS);
+    expect(DEFAULT_PARAMS).toEqual({ v: 1, m: 19_456, t: 2, p: 1 });
   });
 
   it("/login answers unknown, invited, deactivated and wrong-password alike", async () => {
