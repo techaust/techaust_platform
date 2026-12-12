@@ -37,7 +37,10 @@ export function postalAddressNode(s: Pick<SiteSlice, "postalAddress" | "locality
   const raw = s.postalAddress.trim();
   if (!raw) return null;
   const pin = /\b(\d{6})\b/.exec(raw)?.[1];
-  const parts = raw.split(",").map((p) => p.trim());
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
   const last = parts.at(-1) ?? "";
   const region = pin && last.includes(pin) ? last.replace(pin, "").trim() : "";
   const locality = s.locality.split(",")[0]?.trim() ?? "";

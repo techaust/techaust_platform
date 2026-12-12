@@ -1,6 +1,6 @@
 // The Lighthouse CI wrapper (scripts/web-lhci.mjs): only the noindex header and robots.txt differ in the copy it serves,
 // the config points at the copy, and the thresholds in lighthouserc.json are the ones the brief sets. Runs in Node.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
@@ -72,5 +72,18 @@ describe("lighthouserc.json (WEB-G-13)", () => {
       expect(pages.assertions[`categories:${c}`][1].minScore).toBe(1);
     expect(notFound.assertions["categories:seo"]).toBeUndefined();
     expect(notFound.assertions["categories:accessibility"][1].minScore).toBe(1);
+  });
+
+  it("puts /blog back in the SEO group once a post is published (it drops noindex then)", () => {
+    const dir = new URL("../src/content/blog/", import.meta.url);
+    const posts = readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("_"));
+    const published = posts.filter((f) => {
+      const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(new URL(f, dir), "utf8"))?.[1] ?? "";
+      return !/^draft:\s*true\s*$/m.test(front);
+    });
+    const [, notFound] = rc.ci.assert.assertMatrix;
+    const blogInNoSeo = new RegExp(notFound.matchingUrlPattern).test("http://localhost:8798/blog");
+    // a published post with /blog still in the group without SEO: move /blog back (lighthouserc.json and the test above)
+    expect(published.length > 0 && blogInNoSeo, published.join(", ")).toBe(false);
   });
 });

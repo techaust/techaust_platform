@@ -124,7 +124,7 @@ describe("organization and website nodes", () => {
     expect(first).not.toHaveProperty("streetAddress");
     // No locality: nothing is cut, no empty addressLocality, and an empty part (a doubled comma) isn't taken for it.
     const none = postalAddressNode({ ...SITE, locality: "", postalAddress: "1 Main Road, , Balurghat" });
-    expect(none).toMatchObject({ streetAddress: "1 Main Road, , Balurghat", addressCountry: "IN" });
+    expect(none).toMatchObject({ streetAddress: "1 Main Road, Balurghat", addressCountry: "IN" });
     expect(none).not.toHaveProperty("addressLocality");
   });
 
