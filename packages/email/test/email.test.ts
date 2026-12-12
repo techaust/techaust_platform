@@ -133,13 +133,14 @@ describe("templates (docs/07 §8)", () => {
       { ref: "L-7K3Q9", service_name: "S", name: "Asha", message, admin_url: "https://admin.example/" },
       OPTS,
     );
-    const [head, ...rest] = r.text.split("\n\n-- \n");
-    expect(rest).toHaveLength(1);
+    const parts = r.text.split("\n\n-- \n");
+    expect(parts).toHaveLength(2);
+    const [head = "", foot = ""] = parts;
     expect(head).toContain(`Message: ${message}`);
     expect(head.endsWith("Open in admin:\nhttps://admin.example/")).toBe(true);
-    expect(rest[0]).not.toMatch(/Asha|Sent from my phone/);
+    expect(foot).not.toMatch(/Asha|Sent from my phone/);
     expect(
-      rest[0].endsWith("TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n"),
+      foot.endsWith("TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n"),
     ).toBe(true);
   });
 
