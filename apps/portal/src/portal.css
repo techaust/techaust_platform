@@ -2300,6 +2300,75 @@ textarea[aria-invalid="true"] {
   color: var(--color-text-muted);
 }
 
+/* Q3 A: an export invoice's statutory band, as the PDF's: an ink bar, the endorsement in semibold (its capitals as sealed), then the LUT line and the
+   country of destination. Long words break anywhere so the capitals never push the page wider at 320 px. */
+.inv-band {
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--container-prose);
+  margin: 0 0 var(--space-6);
+  padding-inline-start: var(--space-4);
+  border-inline-start: 3px solid var(--color-text);
+}
+
+.inv-band p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inv-band__line {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.inv-band__sub {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Q3 A: "Value in INR" under the totals, at the totals' end, as on the PDF. */
+.inv-inr {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  text-align: end;
+}
+
+.inv-inr__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 600;
+}
+
+.inv-inr__rows {
+  margin: 0;
+}
+
+.inv-inr__rows div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-6);
+}
+
+.inv-inr .inv-inr__rows dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.inv-inr .inv-inr__rows dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .inv-doc > .notice {
   margin-bottom: var(--space-6);
 }

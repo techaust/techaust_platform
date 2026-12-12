@@ -1,6 +1,8 @@
 // DEV ONLY (sample-api.ts imports it; never in a build): sample invoices, payment requests and notes for the M5.4 screens, so the REAL routes can be seen
 // in every state without a database. SAMPLE DATA ONLY (the repo is public): made-up numbers, "(sample)" names, made-up bank details. The figures are
 // written out by hand as fixtures, each set consistent with itself (taxable + GST = total); nothing here is a real invoice.
+
+import { EXPORT_ENDORSEMENT } from "@techaust/core/invoices";
 import type { InvoiceItem, InvoiceLine, InvoiceSummary } from "../api.ts";
 import { moneyText } from "../lib/money.ts";
 
@@ -284,6 +286,13 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     type: "export_invoice",
     status: "issued",
     numberDisplay: "TH/EXP/2627/0001",
+    // Q3 A: the sealed facts of an LUT export (core's Rule 46 endorsement word for word; the ARN is a clearly fake sample)
+    exportFacts: {
+      mode: "lut",
+      endorsement: EXPORT_ENDORSEMENT.lut,
+      lut: { arn: "AD000000000000S", fyLabel: "2026-27" },
+      countryName: "United States (sample)",
+    },
     issueDate: day(-4),
     dueDate: day(10),
     currency: "USD",

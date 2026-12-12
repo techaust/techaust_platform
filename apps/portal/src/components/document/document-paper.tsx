@@ -5,7 +5,7 @@
 // under the masthead and the mark's 45° cut on its top-right corner. Every value arrives formatted; this file adds nothing up.
 // The fixed words are the PDF's (07-P §1, `@techaust/pdf/copy`) and 07-N §2.
 import { coverLines } from "@techaust/core/markdown";
-import { PDF_COPY as C } from "@techaust/pdf/copy";
+import { PDF_COPY as C, unitWord } from "@techaust/pdf/copy";
 import logoColor from "@techaust/ui/brand/logo-primary-color.svg?url";
 import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { Fragment, type ReactNode } from "react";
@@ -241,8 +241,15 @@ function LinesTable({ view }: { view: PdfView }) {
         </span>
       ),
     },
-    { key: "qty", label: L.qty, num: true, cell: (l) => l.qty, cardCell: (l) => `${l.qty} ${l.unit}` },
-    { key: "unit", label: L.unit, cell: (l) => l.unit, hideOnCard: true },
+    // P-C6 (P-V4): units in words as the PDF prints them (`unitWord`; the stored code never shows)
+    {
+      key: "qty",
+      label: L.qty,
+      num: true,
+      cell: (l) => l.qty,
+      cardCell: (l) => `${l.qty} ${unitWord(l.unit, l.qty)}`,
+    },
+    { key: "unit", label: L.unit, cell: (l) => unitWord(l.unit, l.qty), hideOnCard: true },
     { key: "rate", label: L.rate, num: true, cell: (l) => l.rate },
     ...(withDiscount
       ? [{ key: "disc", label: L.discount, num: true, cell: (l: Line) => l.discount ?? "" } as Column<Line>]

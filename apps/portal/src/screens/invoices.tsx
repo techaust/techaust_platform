@@ -2,6 +2,7 @@
 // home tile. Every figure is the server's, from the document's frozen row (amounts formatted through core); the full document is the PDF. Nothing here
 // pays or marks anything paid (M6, M7.1). Words: copy-invoices.ts (07-U §3, marked until approved; the PDF's own words for the lines and totals).
 import { PORTAL_RECEIPT_COPY } from "@techaust/core/copy-zo";
+import { EXPORT_PDF_COPY, unitWord } from "@techaust/pdf/copy";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { InvoiceItem, InvoiceSummary } from "../api.ts";
@@ -284,6 +285,9 @@ export function InvoicePage(props: {
           <div>{WITHDRAWN_ZF.banner(d.withdrawnOn ? dateText(d.withdrawnOn) : "")}</div>
         </div>
       )}
+      {/* Q3 A (owner 2026-12-12): an export invoice says what its PDF says under the title, word for word: the sealed endorsement, its LUT line and
+          the country of destination (labels from @techaust/pdf/copy; display only, the PDF stays the tax invoice) */}
+      {d.exportFacts && <ExportBand facts={d.exportFacts} />}
       {props.notices}
       {props.payStatus}
       {/* 07-ZA item 15's "A tax invoice will be issued when payment is received." would contradict 07-ZF 19 on a withdrawn request: not shown there. */}
@@ -463,10 +467,10 @@ export function InvoicePage(props: {
 
       <section className="block" aria-labelledby="inv-lines-h">
         <h2 id="inv-lines-h" className="visually-hidden">
-          {INV.pdf.lines.description}
+          {ZX_COPY.linesCaption}
         </h2>
         <RTable
-          caption={INV.pdf.lines.description}
+          caption={ZX_COPY.linesCaption}
           className="rtable--lines inv-lines"
           rowKey={(l) => String(l.position)}
           rows={d.lines}
@@ -487,7 +491,10 @@ export function InvoicePage(props: {
               key: "qty",
               label: INV.pdf.lines.qty,
               num: true,
-              cell: (l) => <span className="nowrap">{`${qtyText(l.qtyMilli)} ${l.unit}`}</span>,
+              // P-C6 (07-U): the unit as the PDF prints it ("1 lump sum", "2 days"), never the stored code
+              cell: (l) => (
+                <span className="nowrap">{`${qtyText(l.qtyMilli)} ${unitWord(l.unit, qtyText(l.qtyMilli))}`}</span>
+              ),
             },
             {
               key: "rate",
@@ -517,7 +524,42 @@ export function InvoicePage(props: {
           ]}
           foot={totalsRows(d)}
         />
+        {d.exportFacts && <InrValue doc={d} />}
       </section>
+    </div>
+  );
+}
+
+/** Q3 A: the export invoice's statutory band (the PDF's `inv-band`): the endorsement as sealed, the LUT line, the country of destination. */
+function ExportBand({ facts }: { facts: NonNullable<InvoiceSummary["exportFacts"]> }) {
+  return (
+    <section className="inv-band" aria-label={EXPORT_PDF_COPY.title}>
+      <p className="inv-band__line">{facts.endorsement}</p>
+      {facts.lut && <p className="inv-band__sub">{EXPORT_PDF_COPY.lut(facts.lut.arn, facts.lut.fyLabel)}</p>}
+      <p className="inv-band__sub">
+        {EXPORT_PDF_COPY.countryOfDestination}: {facts.countryName}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Q3 A: the value in INR, as the PDF's "Value in INR" block names it. On the LUT route the document carries no tax, so its INR total is its taxable value
+ * in INR (shown only when the server's own figures say so: taxable equals total and the IGST is nil). The IGST route's split and the rate's source and day
+ * aren't in the answer yet (a follow-up), so nothing is shown there rather than a figure the PDF doesn't print.
+ */
+function InrValue({ doc }: { doc: InvoiceSummary }) {
+  const t = doc.totals;
+  if (t.totalInrMinor === null || t.igstMinor !== 0 || t.taxableMinor !== t.totalMinor) return null;
+  return (
+    <div className="inv-inr">
+      <h3 className="inv-inr__title">{EXPORT_PDF_COPY.inr.heading}</h3>
+      <dl className="inv-inr__rows">
+        <div>
+          <dt>{EXPORT_PDF_COPY.inr.taxable}</dt>
+          <dd>{moneyText(t.totalInrMinor, "INR")}</dd>
+        </div>
+      </dl>
     </div>
   );
 }
