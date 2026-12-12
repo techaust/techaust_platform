@@ -14,10 +14,12 @@ import { Modal, useRefusalFocus } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { Alert, FileText, Info, Plus, Search, Wallet } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import { CARD_ZM } from "../lib/copy-zm.ts";
 import { ADVICE_KIND_LABELS, ZN, ZN_UI } from "../lib/copy-zn.ts";
@@ -323,11 +325,6 @@ function PaymentList(props: {
     ...(props.proof ? { proof: "awaited" as const } : {}),
   };
   const list = useLoad(() => paymentsApi.list(q), JSON.stringify(q));
-  const [more, setMore] = useState<PaymentView[]>([]);
-  // Re-check finding 6: whether a further page was read is its own fact (an empty page leaves `more` empty), so "Show more" never asks for the same page again.
-  const [paged, setPaged] = useState(false);
-  const [after, setAfter] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpenState] = useDialogState<{ id: string; act?: "confirm" | "reject" }>("main");
   const setOpen = setOpenState;
   // a bell's or the approvals queue's link opens that entry once the list is drawn
@@ -343,29 +340,23 @@ function PaymentList(props: {
   useEffect(() => {
     if (props.refresh === firstRefresh.current) return;
     firstRefresh.current = props.refresh;
-    setMore([]);
-    setPaged(false);
-    setAfter(null);
     reload(true);
   }, [props.refresh, reload]);
   const entryHref = (id: string) => `${paymentHref(id)}${props.linkSearch ? `?${props.linkSearch}` : ""}`;
-  const rows = [...(list.data?.payments ?? []), ...more];
-  const next = paged ? after : (list.data?.next ?? null);
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await paymentsApi.list({ ...q, after: next });
-      setMore((m) => [...m, ...r.payments.filter((x) => !m.some((y) => y.id === x.id))]);
-      setPaged(true);
-      // an empty page ends the list, whatever `next` it names
-      setAfter(r.payments.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", payErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  // admin-10 C16–C18: the shared pager; a new filter or a refresh starts the list again. Re-check finding 6 kept: an empty page ends the list, whatever
+  // `next` it names, so "Show more" never asks for the same page again.
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${JSON.stringify(q)}|${props.refresh}|${tick}`,
+    first: list.data ? { items: list.data.payments, next: list.data.next } : undefined,
+    load: (c) =>
+      paymentsApi
+        .list({ ...q, after: c })
+        .then((r) => ({ items: r.payments, next: r.payments.length > 0 ? r.next : null })),
+    idOf: (p: PaymentView) => p.id,
+    errorText: payErrorText,
+  });
+  const rows = pager.rows;
   const filtered =
     props.status !== null ||
     props.proof ||
@@ -531,17 +522,7 @@ function PaymentList(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : PAY_UI.showMore}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={PAY_UI.showMore} buttonClass="notes__more" />
       {open && (
         <EntryDialog
           id={open.id}
@@ -555,9 +536,7 @@ function PaymentList(props: {
             setOpen(null);
             props.onLinkedDone();
             toast("success", text);
-            setMore([]);
-            setPaged(false);
-            setAfter(null);
+            setTick((n) => n + 1);
             list.reload(true);
             props.onChanged();
           }}

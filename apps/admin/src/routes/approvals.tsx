@@ -13,10 +13,12 @@ import { Modal } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { Ban, CheckCircle, ClipboardCheck, Search } from "../components/icons.tsx";
+import { ShowMoreFoot } from "../components/keyset-foot.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
+import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
 import {
   APPROVAL_FILTERS,
@@ -233,8 +235,6 @@ function DiscountQueue(props: {
   const toast = useToast();
   const { owner, state, linked } = props;
   const [deciding, setDeciding] = useState<ApprovalRow | null>(null);
-  const [after, setAfter] = useState<string | null>(null);
-  const [more, setMore] = useState<ApprovalRow[]>([]);
   const key = `${state ?? "all"}`;
   const list = useLoad(() => documentsApi.approvals({ status: state ?? undefined }), key);
   // A bell's request older than the first page: read by its id and shown first.
@@ -242,20 +242,22 @@ function DiscountQueue(props: {
     () => (linked ? documentsApi.approvals({ id: linked }) : Promise.resolve(null)),
     linked ?? "",
   );
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line); a new filter starts again from the first page
+  const pager = useShowMore({
+    key,
+    first: list.data ? { items: list.data.approvals, next: list.data.next } : undefined,
+    load: (c) =>
+      documentsApi
+        .approvals({ status: state ?? undefined, after: c })
+        .then((r) => ({ items: r.approvals, next: r.next })),
+    idOf: (a: ApprovalRow) => a.id,
+    errorText: docErrorText,
+  });
   const extra =
     linkedRow.state === "ready" && list.state === "ready"
-      ? (linkedRow.data?.approvals ?? []).filter(
-          (a) => ![...list.data.approvals, ...more].some((r) => r.id === a.id),
-        )
+      ? (linkedRow.data?.approvals ?? []).filter((a) => !pager.rows.some((r) => r.id === a.id))
       : [];
-  const rows = [...extra, ...(list.data?.approvals ?? []), ...more];
-  const next = more.length ? after : (list.data?.next ?? null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new filter starts again from the first page
-  useEffect(() => {
-    setMore([]);
-    setAfter(null);
-  }, [key]);
+  const rows = [...extra, ...pager.rows];
 
   // After a decision (review fix 6): once the list has the answer, focus goes to the next request waiting for a decision, else to the
   // result line, so it never falls back to the page when the decided row's button leaves the list.
@@ -268,7 +270,7 @@ function DiscountQueue(props: {
   useEffect(() => {
     if (!result || result.focused || list.state !== "ready") return;
     if (list.data.approvals.some((a) => a.id === result.id && a.state === "pending")) return; // the old page, still
-    const nextRow = [...list.data.approvals, ...more].find(
+    const nextRow = pager.rows.find(
       (a) => a.id !== result.id && a.state === "pending" && a.document.status === "draft",
     );
     requestAnimationFrame(() => {
@@ -276,7 +278,7 @@ function DiscountQueue(props: {
       target?.focus();
     });
     setResult({ ...result, focused: true });
-  }, [result, list.state, list.data, more]);
+  }, [result, list.state, list.data, pager.rows]);
 
   // The bell's link: open that request (the owner decides it; anyone else sees it in the list).
   const linkedDone = useRef<string | null>(null);
@@ -398,19 +400,7 @@ function DiscountQueue(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={async () => {
-            const r = await documentsApi.approvals({ status: state ?? undefined, after: next });
-            setMore((m) => [...m, ...r.approvals]);
-            setAfter(r.next);
-          }}
-        >
-          {DOC_PENDING.showMoreRequests}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={DOC_PENDING.showMoreRequests} buttonClass="notes__more" />
       <DecisionDialog
         row={deciding}
         onClose={() => {
