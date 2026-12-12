@@ -15,3 +15,8 @@ export function problemText(e: unknown, o: { link: boolean } = { link: false }):
   }
   return COPY.server;
 }
+
+/** R-P3 (P-C8): a sign-out the server answered with a limit (429) or a fault (5xx) has already cleared the cookie (the logout route sets the clearing
+ * header before either can happen); any other answer (a refused request, e.g. CSRF's 403, comes before the route) leaves the cookie in place. */
+export const signOutCleared = (e: unknown): boolean =>
+  e instanceof RequestError && (e.status === 429 || e.status >= 500);

@@ -93,6 +93,14 @@ describe("remember, take, forget [ADM-PROP-07]", () => {
     expect(s.m.size).toBe(0);
   });
 
+  it("forgets an earlier deep link when a later link is asked for from a page it may not go to (R-P2)", () => {
+    const s = memory();
+    rememberReturn(s, "/invoices/x1", NOW);
+    rememberReturn(s, "/", NOW + 1000);
+    expect(s.m.has(RETURN_KEY)).toBe(false);
+    expect(takeReturn(s, NOW + 2000)).toBeNull();
+  });
+
   it("refuses and removes an entry that is expired, dated ahead, malformed or holds a bad path", () => {
     const cases: [string, number][] = [
       [JSON.stringify({ p: "/invoices", at: NOW - RETURN_TTL_MS - 1 }), NOW],
