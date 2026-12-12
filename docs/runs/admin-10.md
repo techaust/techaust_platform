@@ -1,4 +1,4 @@
-Status: PAUSED for usage (96 %, no new agent until the 16:40 IST reset); analyst early check of b1 and second live pass still running
+Status: PAUSED for usage (no new agent until the main session's reading after the 16:40 IST reset); b1 Tier A merged (early check: GO after one medium fix); second live pass running
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); analyst (b1 early check, S-M2 brief) running. 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -624,6 +624,8 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 | 2026-12-12 | The staff password change (S-M2) raises its alert as `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action: the 0079 retention scrub and its trigger cover only the three existing alert actions) | Lead | `apps/admin/worker/auth.ts`, `apps/jobs/src/staff-alerts.ts` (portal-10) |
 | 2026-12-12 | `/proposals` and `/estimates` each take the h1 of their menu item, the list filtered to that type; the Emails log's breadcrumb is "Emails" alone, like the menu | Lead | `apps/admin/src/routes/documents.tsx`, `routes/emails.tsx` |
 | 2026-12-12 | Each admin screen sets its own page title, "{screen} · TecHaust Admin" (L1, WCAG 2.4.2) | Lead | `apps/admin/src` shell |
+| 2026-12-12 | S-M2 design: a new browser-made salt with `DEFAULT_PARAMS`; `/auth/me` returns the signed-in member's `pw_salt` and `pw_params`; a wrong current password counts toward the sign-in lockout; this session is kept and the member's other sessions end; no Turnstile; the password rules stay in the browser (server sees only a client hash), recorded as a docs/08 §3.6 deviation | Lead (analyst's draft) | `apps/admin/worker/auth.ts`, `apps/admin/src/routes/account.tsx` |
+| 2026-12-12 | The admin's sign-out ends the session only on 200 (or a 401: already ended); a 429 can come only from the zone's edge rule, which revokes nothing, so the screen says sign-out didn't finish (07-ZW S2) | Lead (analyst's early check) | `apps/admin/src/api.ts` |
 | 2026-12-12 | Fix order for stream A: the builder takes the code read's logic and state findings and the security stream's admin items (Tier A first, analyst early check), then the designer takes the visual and accessibility findings with the live sweep's | Lead | [admin-10](runs/admin-10.md) |
 
 ## Proposed CLAUDE.md text
@@ -632,7 +634,11 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 
 ## Follow-ups (for 12)
 
-(none yet)
+- **docs/08 §3.6 (PC, security stream):** a deviation row for S-M2: the server can't check a new staff password's length, strength or breach (it sees only the Argon2id client hash, as at `/invite/finish`); compensating controls: TOTP step-up, the current-password check, the address limit and the account lockout; the rules run in the browser (`apps/admin/src/lib/password-policy.ts`).
+- **portal-10:** `password_changed` in `CHANGES` of `apps/jobs/src/staff-alerts.ts` with its email body (template in `packages/email`), so S-M2's alert is sent; until then it is acked as "ignored".
+- **Q1 (code stream):** the hand-written IST "today" sites listed under "Audit" move to core `istIsoDay` once it is on `main`.
+- **Optional (core schema, PC):** the refund id shape check of S-L1 also in `packages/core/src/schemas/payments.ts:179` (`text(255)` today).
+- **Commit 810c473** on `fix/admin-10-b1` cites ADM-PAY-09 (Receipts) but is a refunds fix (ADM-PAY-08); the squash message carries the right ID.
 
 ## Worker bytes
 
@@ -710,6 +716,42 @@ Startup differences on unchanged bytes are machine load (fastest of 7).
 3. **D10:** announcing the client search's result count needs words (e.g. "{n} clients found."); not done.
 4. **Commit 810c473** cites ADM-PAY-09 (Receipts); the right ID is ADM-PAY-08 (Refunds). It was already pushed, and force-push is not allowed, so it stays; the squash merge's message can carry the right ID.
 5. **D8** was done although b1's list didn't name it (the lead's S6 note implied it); D8 is otherwise unassigned in the brief.
+
+## Early check of b1 (analyst claude-opus-5-5/high, 2026-12-12, on `fix/admin-10-b1` 1938caf): CHANGE (one medium, four low)
+
+Skills: `security-review` invoked but its harness failed (it diffs against `origin/HEAD`, which this clone lacks), so the check is the analyst's own read; the Cloudflare skills aren't in this cloud session. The analyst is read-only, so the lead copied its reply here.
+
+1. **Medium, Tier A staff auth (C3).** `apps/admin/src/api.ts` `signOutEnded` treats a 429 as "signed out". The admin's `/auth/logout` is a `public` row (`guard.ts:55`, returns at `guard.ts:440` before `sessionLimit`), isn't in `ADDRESS_LIMITED` (`rate-limit.ts:30-38`) and always answers 200 and clears the cookie (`auth.ts:630-650`); the only possible 429 is the zone rule at Cloudflare's edge, which revokes nothing ("a 429 still clears the cookie" is the portal's `RL_SIGNOUT`). Fix: `signOutEnded = (e) => e instanceof RequestError && e.status === 401`; in `src/api.test.ts` move `429 rate_limited` to the not-ended list and expect the step-up kept on a 429; reword the comments and the C3 report line.
+2. **Low, S-L1 tests.** Add a case (if missing) showing a `chargeback` entry with a non-refund id (Stripe `dp_…`, PayPal `PP-D-…`) still goes through: the exemption at `worker/refunds.ts:~325` alone protects the lost-dispute flow.
+3. **Low, S-L1 wording.** Word `provider_refund_id_invalid` in the refund dialog's error map with 07-ZW S10 (approved), not the borrowed line.
+4. **Low, D3.** `proformaOnlineOf` (`src/lib/gateway.ts`) returns `unmatched` when any other review item is open (e.g. `refunded_outside` on a matched payment), so S5 would claim "It doesn't match this proforma". Use S5 only when `!proformaPending`; otherwise `GW_UI.paidOnline` plus `itemReason`, with the primary Confirm.
+5. **Low, D10 (not verified).** `ClientPick` keeps only a client picked inside the picker; a caller that opens with `props.value` set can still show a blank select. Seed `chosen` from `props.value` or build its option from it.
+6. **Info, D4.** The panel's quiet reload keyed on `updatedAt` holds only if the invoice page's `onChanged` reloads quietly (check `routes/invoices/read.tsx`, `types-parts.tsx`); the live re-check looks at it.
+
+Checked and sound: S-L3 (the test, not a derivation: a derived fake would need a D1 read on the unknown path); S-M1 (`APP_HEADERS` only adds rules; portal `{}`; web doesn't use this guard; `outsideRootBlock` catches a narrower path); S-L1 shapes (the clients' old regexes moved into one file, so nothing newly refused; the only new refusal is the 400 on an `outside` refund, which would have ended as `outside_not_at_gateway`; formats match the public docs: Razorpay `rfnd_` + ~14 alphanumerics, Stripe `re_…` (`pyr_…` in one docs example), PayPal 17 upper-case alphanumerics; stub, jobs and admin test ids all fit; `encodeURIComponent` is a no-op on a valid id); C9; C6; C7 and C8; C27; D1; D2; D5; D7 (same extension set and limits as the server's `uploadHead`); D8; D14; D16; D22 (bounded at 20 pages); D23 (bounded at 10 pages). D6 checked from the builder's report only.
+
+### Lead's triage (2026-12-12)
+All six taken into b1's continuation (items 1–5 fixed with tests; item 6 checked in the code and in the live re-check). Item 1 is the GO condition for C3; the rest of the Tier A diff is GO.
+
+## S-M2 brief (staff change their own password; Tier A staff auth; drafted by the analyst, final by the lead)
+
+Owner's decision 2026-12-12 16:05 IST (main session's message). Builder step **b2** (route and logic; stop for the analyst's early check), then the designer builds the screen.
+
+**Contract.** `POST /api/v1/auth/password` on the **front** Worker: `ROUTES` row `F("POST", "/auth/password", "account.own", { audit: "auth.password_change" })`, default JSON body, CSRF through the existing middleware, step-up through the existing mechanism (missing step-up → the existing `step_up_required`, nothing written). Body schema in `apps/admin/worker/` (zod/mini, namespace import; `packages/auth` is fenced and needs no change): `{ currentHash, newSalt, newHash }`, both hashes pass `isClientHash`, `newSalt` base64url decoding to exactly `SALT_BYTES` (16).
+
+**Salt and parameters.** The browser makes a new 16-byte salt (`crypto.getRandomValues`) and runs Argon2id on the new password with it and `DEFAULT_PARAMS` through `@techaust/auth/client` (the Web Worker, as sign-in and enrolment); `pw_params` is stored as `DEFAULT_PARAMS` (keeps S-L3's rule). The current password is hashed with the stored `pw_salt` and `pw_params`, which `GET /auth/me` returns to the signed-in member (lead: yes, signed-in only); never through the public `/auth/salt`.
+
+**Server order.** CSRF → address limit (`"/api/v1/auth/password": "RL_SIGNIN"` in `ADDRESS_LIMITED`, on top of `RL_SESSION`) → session and step-up → read the member (`status = 'active'`, `pw_hmac` and `pw_salt` set; otherwise 409 `password_not_set`) → the account lock: the login's `auth_attempts` reserve, refuse and lock under the member's `acct:` key, so a wrong current password counts toward `LOCK_AFTER` (lead: yes, the same counter; a thief needs the session **and** a fresh TOTP step-up first) → `verifyPassword(PASSWORD_PEPPER, pw_salt, currentHash, pw_hmac)` in constant time. Wrong: 400 `current_password_wrong`, counted, **never 401** (the SPA would sign the member out). Locked: the login's locked answer with `retryAfterS` and the lockout alert as at login.
+
+**One batch through `mutate`, every condition in SQL:** `UPDATE staff_users SET pw_salt, pw_hmac, pw_params, updated_at WHERE id = ? AND status = 'active' AND pw_hmac = <the value read>` (a raced second change writes nothing: 409 `stale_version`); the `auth.password_change` audit row guarded on `changes() > 0` (never `= 1`: D1 counts trigger writes); the alert audit row `alert.2fa_change` with `summary.change = "password_changed"` and the same summary keys as the other alerts (ua, city, country), guarded on the first audit row; `UPDATE staff_sessions SET revoked_at = ? WHERE user_id = ? AND id <> <this session> AND revoked_at IS NULL`, guarded the same way; the account's failure counter cleared as `startSession` does. After the batch, `{kind: "staff.alert", auditId}` on `EMAIL_QUEUE` as the existing alerts do (jobs acks it as "ignored" until portal-10's template is on main). **This session is kept** (lead: it has just passed a step-up and the current password; ASVS asks for the *other* sessions to end), with its step-up.
+
+**Password rules.** The rules live in the browser (`apps/admin/src/lib/password-policy.ts`: length, zxcvbn score ≥ 3, the HIBP range check; as `routes/invite.tsx`), and "not the same as the current one" is checked there on the plain text. The server sees only a client hash and can't check them, as `/invite/finish` today: a known deviation for docs/08 §3.6 (follow-up for the PC), defended by the step-up, the current-password check and the lockout. No Turnstile (signed in, step-up, address limit, lockout).
+
+**SPA logic (builder) and screen (designer).** A pure module in `src/lib` (validation order, same-as-current, confirm mismatch, error placement by code, no 401 handling on `current_password_wrong`) and the api client call; the screen is a "Password" section in `routes/account.tsx`: current (`autocomplete="current-password"`), new (`new-password`, invite's strength meter, zxcvbn and HIBP through the same lazy import), confirm (`new-password`); `FormField`, `ErrorSummary`, the shared step-up; browser checks first with focus on the first invalid field, then Argon2id twice with a busy state, double submits guarded, then the request; success clears the fields, a notice says other devices were signed out, the sessions list reloads; errors: wrong current password on its field with focus, locked with the wait, stale, network and 5xx with the existing lines, a cancelled step-up does nothing; the password text is never kept after use.
+
+**Tests (workerd):** wrong current password counted, the tenth locks and writes the lockout alert; a locked account refused before any check; no step-up → `step_up_required`, nothing written; bad salt or hash shape → 400; success: salt, hmac and params change, sign-in works with the new password and fails with the old, other sessions revoked and this one works; exactly one `auth.password_change` row, one `alert.2fa_change` with `password_changed`, one queued message; two changes at once: one wins, the other writes nothing; CSRF failure; the address limiter's 429; a non-active member. `split.test.ts` route ownership and parity. SPA pure-logic tests as above.
+
+**Budget:** the admin front is 123,612 of 150,000; the estimate is +2–4 KB; measure and report. **No migration.** Copy: 07-ZW S19 onwards (drafted by the lead; until approved, "[Placeholder]").
 
 ## Handover
 
