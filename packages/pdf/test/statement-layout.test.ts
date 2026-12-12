@@ -166,14 +166,33 @@ describe("portal-10 (statement-6)", () => {
     expect(STATEMENT_CSS).toMatch(/\.stm-in-credit \{ display: block;/);
   });
 
-  it("07-ZX X44: the amount due by age under the figures, in its words, only when the view has it", () => {
-    expect(C.ageing.heading).toBe("Amount due by age");
-    expect(C.ageing.columns).toEqual(["0–30 days", "31–60 days", "61–90 days", "Over 90 days"]);
+  it("07-ZX X46 to X51: the amount due by days overdue under the figures, in its words, word for word, only when the view has it", () => {
+    expect(C.ageing.heading).toBe("Amount due by days overdue");
+    expect(C.ageing.columns).toEqual([
+      "Not yet due",
+      "1–30 days overdue",
+      "31–60 days overdue",
+      "61–90 days overdue",
+      "Over 90 days overdue",
+    ]);
     expect(body(renderStatementHtml(base))).not.toContain('data-testid="ageing"');
     const html = body(
-      renderStatementHtml({ ...base, ageing: ["₹59,000.00", "₹59,000.00", "₹0.00", "₹0.00"] }),
+      renderStatementHtml({ ...base, ageing: ["₹1.00", "₹59,000.00", "₹59,000.00", "₹0.00", "₹2.00"] }),
     );
-    expect(html).toContain('<h2 class="stm-ageing__title" id="stm-ageing-title">Amount due by age</h2>');
+    expect(html).toContain(
+      '<h2 class="stm-ageing__title" id="stm-ageing-title">Amount due by days overdue</h2>',
+    );
+    // five figures in the columns' order
+    const cells = /stm-ageing__table"><thead>[\s\S]*?<tbody><tr>([\s\S]*?)<\/tr><\/tbody>/
+      .exec(html)?.[1]
+      ?.replace(/<[^>]+>/g, "|")
+      .split("|")
+      .filter((x) => x !== "")
+      .join("");
+    expect(cells).toBe("₹1.00₹59,000.00₹59,000.00₹0.00₹2.00");
+    expect(html.match(/stm-ageing__table[\s\S]*?<\/table>/)?.[0].match(/<td class="num">/g)).toHaveLength(5);
+    // a column word may wrap; a figure never does
+    expect(STATEMENT_CSS).toContain(".doc--statement .stm-ageing__table td { white-space: nowrap; }");
     for (const c of C.ageing.columns) expect(html).toContain(`<th scope="col" class="num">${c}</th>`);
     expect(html.indexOf('data-testid="ageing"')).toBeGreaterThan(html.indexOf('class="stm-band"'));
     expect(html.indexOf('data-testid="ageing"')).toBeLessThan(html.indexOf('class="grid stm-ledger"'));

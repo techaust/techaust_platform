@@ -1,7 +1,8 @@
 // The PDF of a client's statement of account (M5.5b stage B, LD79; JOB-PDF-01, ADM-CLI-04; Q19, Q57; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists, Q58). One `pdf.statement` message on `PDF_QUEUE`
 // per `statement_pdfs` row (the admin API inserts the row and awaits the send). The row is a CACHE, not a record: nothing here freezes or seals anything.
 //   (1) read the row, its client and the Settings "email" row; a row that is done, failed or gone is acknowledged; a client anonymised since the request makes the row failed (`client_anonymised`), no PDF, no bell;
-//   (2) read the lines in ONE batch: the balance before `from`, the entries (`LIMIT 201`: more than 200 is `statement_too_long`), the range totals;
+//   (2) read the lines in ONE batch: the balance before `from`, the entries (`LIMIT 201`: more than 200 is `statement_too_long`), the range totals, and (portal-10,
+//       owner's Q8 C) the open documents' balances by due date for the ageing summary (`STATEMENT_AGEING_SQL`, `statementAgeing`);
 //   (3) `statementEntries` (bigint sums) gives the running balances; `statementView` formats them; the CONTENT HASH is the canonical view WITH `generatedOn` (the IST day) and the layout id, so the same data made
 //       on one IST day is the same object and a later day renders afresh: `statements/<clientId>/<hash>.pdf`;
 //   (4) the object already there is ADOPTED; otherwise the HTML is rendered through the paced Browser Run client with the M4.4 error table (`failed`: rate and quota delay and re-send with `hop`, cap 30; anything
@@ -12,6 +13,7 @@
 
 import { todayIst } from "@techaust/core/offers";
 import { isPdfMessage, type PdfStatementMessage } from "@techaust/core/pdf-jobs";
+import { AGEING_BUCKETS, type AgeingBucket, ageingBucket } from "@techaust/core/reports";
 import { STATEMENT_PDF_MAX_ENTRIES, type StatementKind, statementEntries } from "@techaust/core/statement";
 import {
   STATEMENT_BALANCE_BEFORE_SQL,
@@ -57,6 +59,65 @@ export const STATEMENT_ROW_SQL = `SELECT s.id, s.client_id, s.currency, s.from_d
          c.code AS client_code, c.legal_name, c.gstin AS client_gstin, c.billing_address, c.anonymised_at
   FROM statement_pdfs s JOIN clients c ON c.id = s.client_id WHERE s.id = ?1`;
 const EMAIL_SETTINGS_SQL = "SELECT value FROM settings WHERE key = 'email'";
+
+/**
+ * portal-10 (owner's Q8 C, 2026-12-12; 07-ZX X46 to X51): what the statement's ageing summary ages, as the admin ageing report does (M7.3 C9, `OWED_ROW` in
+ * `@techaust/db/reports`). `?1` the client, `?2` the currency, `?3` the statement's last day. The amounts are the client's OPEN debit documents of the statement:
+ * tax invoices, export invoices and debit notes, issued (frozen), not voided, in the statement's currency, issued on or before its last day, status issued,
+ * partially paid or partially credited, each with its `balance_minor` above zero: its total less the payments allocated to it, the credit notes against it
+ * and the TDS on it (the ledger's own figure, M6.1). Proformas, credit notes, receipts and refunds are never aged (LD78). Summed per due date (NULL: no due
+ * date, which core reads as not due), so a client with many invoices on one due date is one row. Read through `documents_client_type_status` (the client's
+ * open debit documents only; rows read = those documents).
+ */
+export const STATEMENT_AGEING_SQL = `SELECT d.due_date AS due, sum(d.balance_minor) AS balance
+  FROM documents d INDEXED BY documents_client_type_status
+  WHERE d.client_id = ?1 AND d.type IN ('tax_invoice', 'export_invoice', 'debit_note') AND d.status IN ('issued', 'partially_paid', 'partially_credited')
+    AND d.frozen_at IS NOT NULL AND d.voided_at IS NULL AND d.balance_minor > 0 AND d.currency = ?2 AND d.issue_date <= ?3
+  GROUP BY d.due_date ORDER BY d.due_date`;
+
+export type AgeingRow = { due: string | null; balance: number };
+export type StatementAgeing = Readonly<Record<AgeingBucket, number>>;
+
+/**
+ * The five ageing figures (core `AGEING_BUCKETS`, by core `ageingBucket` as at `today`, the IST day the PDF is made, which is in the view hash) from
+ * `STATEMENT_AGEING_SQL`'s rows, or null when the summary is not printed: nothing due (`closingMinor` ≤ 0), or the five don't add up to the closing balance
+ * exactly. They differ when the client holds credit or an excess (credit is shown apart in the admin ageing report and never netted, RA-36; a statement
+ * nets it), while a refund is with the gateway, or when a payment, credit note or new document since the statement's last day moved a balance; a summary
+ * that doesn't add up to the "Amount due" above it is never printed. Bigint sums; an amount that is not a safe integer, or a malformed due date, is null.
+ */
+export function statementAgeing(
+  rows: readonly AgeingRow[],
+  today: string,
+  closingMinor: number,
+): { ageing: StatementAgeing | null; why: "none_due" | "invalid" | "not_closing" | null } {
+  if (!(closingMinor > 0)) return { ageing: null, why: "none_due" };
+  const sums = new Map<AgeingBucket, bigint>(AGEING_BUCKETS.map((b) => [b, 0n]));
+  let total = 0n;
+  for (const r of rows) {
+    if (!Number.isSafeInteger(r.balance) || r.balance <= 0) return { ageing: null, why: "invalid" };
+    let bucket: AgeingBucket;
+    try {
+      bucket = ageingBucket(r.due, today);
+    } catch {
+      return { ageing: null, why: "invalid" };
+    }
+    sums.set(bucket, (sums.get(bucket) ?? 0n) + BigInt(r.balance));
+    total += BigInt(r.balance);
+  }
+  if (total !== BigInt(closingMinor)) return { ageing: null, why: "not_closing" };
+  // every bucket is at most `total`, which equals a safe integer
+  const n = (b: AgeingBucket) => Number(sums.get(b) ?? 0n);
+  return {
+    ageing: {
+      not_due: n("not_due"),
+      d1_30: n("d1_30"),
+      d31_60: n("d31_60"),
+      d61_90: n("d61_90"),
+      d90_plus: n("d90_plus"),
+    },
+    why: null,
+  };
+}
 
 type StatementRow = {
   id: string;
@@ -181,7 +242,7 @@ export async function processStatementPdf(
   // Anonymised since the request: no PDF, no bell (nothing is left to try again; Researched 2026-10-28, DPDP Act s.8(7) and s.12(3) (08-C RB-11))
   if (row.anonymised_at !== null) return fail(env, row, "client_anonymised", now, false);
 
-  const [before, lines, totals] = await env.DB.batch([
+  const [before, lines, totals, open] = await env.DB.batch([
     env.DB.prepare(STATEMENT_BALANCE_BEFORE_SQL(false)).bind(
       ...statementBalanceBeforeBinds(row.client_id, row.currency, row.from_date),
     ),
@@ -191,6 +252,7 @@ export async function processStatementPdf(
     env.DB.prepare(STATEMENT_TOTALS_SQL).bind(
       ...statementTotalsBinds(row.client_id, row.currency, row.from_date, row.to_date),
     ),
+    env.DB.prepare(STATEMENT_AGEING_SQL).bind(row.client_id, row.currency, row.to_date),
   ]);
   const entries = (lines?.results ?? []) as LineRow[];
   if (entries.length > STATEMENT_PDF_MAX_ENTRIES) return fail(env, row, "statement_too_long", now, true);
@@ -218,6 +280,10 @@ export async function processStatementPdf(
   if (done.totals.debitMinor !== sums.debit || done.totals.creditMinor !== sums.credit)
     return fail(env, row, "totals_mismatch", now, true);
 
+  const today = todayIst(now);
+  const aged = statementAgeing((open?.results ?? []) as AgeingRow[], today, done.closingMinor);
+  if (aged.why === "invalid" || aged.why === "not_closing")
+    logEvent("pdf.statement_ageing_omitted", { why: aged.why });
   const address = json(row.billing_address);
   const view = statementView({
     company,
@@ -244,8 +310,9 @@ export async function processStatementPdf(
     debitMinor: done.totals.debitMinor,
     creditMinor: done.totals.creditMinor,
     closingMinor: done.closingMinor,
+    ageingMinor: aged.ageing,
     billingEmail: billingEmailOf((emailRes?.results[0] as { value: string } | undefined)?.value),
-    generatedOn: todayIst(now),
+    generatedOn: today,
   });
   const viewSha = await statementViewSha256(view);
   const key = `statements/${row.client_id}/${viewSha}.pdf`;

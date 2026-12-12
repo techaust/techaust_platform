@@ -247,10 +247,19 @@ export const STATEMENT_PDF_COPY = {
   to: "To",
   /** portal-10 (07-ZX X38, approved by the owner 2026-12-12): a balance the client is in credit by, printed without a minus sign. */
   inCredit: (amount: string) => `${amount} (in credit)`,
-  /** portal-10 (07-ZX X44, approved by the owner 2026-12-12; Q7 A): the ageing summary of the amount due. */
+  /**
+   * portal-10 (07-ZX X46 to X51, approved by the owner 2026-12-12 17:58 IST; Q8 C): the amount due by days past the due date, one column per core
+   * `AGEING_BUCKETS` entry in its order (`not_due`, `d1_30`, `d31_60`, `d61_90`, `d90_plus`; a test holds the two together).
+   */
   ageing: {
-    heading: "Amount due by age",
-    columns: ["0–30 days", "31–60 days", "61–90 days", "Over 90 days"],
+    heading: "Amount due by days overdue",
+    columns: [
+      "Not yet due",
+      "1–30 days overdue",
+      "31–60 days overdue",
+      "61–90 days overdue",
+      "Over 90 days overdue",
+    ],
   },
   questions: (email: string) => `Questions about this statement? Write to ${email}.`,
   generatedOn: (date: string) => `Generated on ${date}.`,

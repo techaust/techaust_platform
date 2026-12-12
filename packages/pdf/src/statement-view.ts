@@ -3,6 +3,7 @@
 import { returnedNoteFor } from "@techaust/core/copy-zu";
 import { formatMoney, money } from "@techaust/core/money";
 import { placeOfSupplyLabel } from "@techaust/core/pdf-jobs";
+import type { AgeingBucket } from "@techaust/core/reports";
 import type { StatementKind } from "@techaust/core/statement";
 import { footerLine } from "./footer.ts";
 import { countryName, shortIsoDate } from "./format.ts";
@@ -53,10 +54,10 @@ export type StatementViewInput = {
   creditMinor: number;
   closingMinor: number;
   /**
-   * portal-10 (07-ZX X44, Q7 A): the amount due split by age (0–30, 31–60, 61–90, over 90 days), in minor units, as the jobs Worker reads it; printed
-   * only while something is due. Absent or null: no ageing summary (the reader that fills it is the builder's).
+   * portal-10 (07-ZX X46 to X51, owner's Q8 C): the amount due by days past the due date, in minor units, one figure per core `AGEING_BUCKETS` entry
+   * (`ageingBucket` as at `generatedOn`; the jobs Worker's `statementAgeing`); printed only while something is due. Absent or null: no ageing summary.
    */
-  ageingMinor?: readonly [number, number, number, number] | null;
+  ageingMinor?: Readonly<Record<AgeingBucket, number>> | null;
   /** The address the footer sends questions to (Settings "Email" senders, billing). */
   billingEmail: string;
   /** The IST date the PDF was made, ISO. Part of the content hash: identical data is reused within one IST day only. */
@@ -72,7 +73,22 @@ export type StatementView = StatementLayoutView;
 // ---- the statement of account (M5.5b, LD79; ADM-CLI-04; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists, Q58) --------------------------------------------
 
 /** The layout the page is made by: part of the content hash (`statementViewSha256`), so a new layout makes a new PDF for the same data. The designer bumps it with the layout. */
-export const STATEMENT_LAYOUT_ID = "statement-6"; // portal-10 "statement-6": references wrap in the Document column, the four figures never run together (the "Amount due" box moves under them when they are wide), a balance in credit reads "(in credit)" (07-ZX X38), "To" over the client (X39) and the ageing summary (X44); // AU45 "statement-5": AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
+export const STATEMENT_LAYOUT_ID = "statement-6"; // portal-10 "statement-6": references wrap in the Document column, the four figures never run together (the "Amount due" box moves under them when they are wide), a balance in credit reads "(in credit)" (07-ZX X38), "To" over the client (X39) and the ageing summary by days overdue (X46 to X51, not issued before them); // AU45 "statement-5": AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
+
+/**
+ * The five ageing figures in core `AGEING_BUCKETS` order, the layout's column order (`STATEMENT_PDF_COPY.ageing.columns`; test/statement.test.ts holds the
+ * three together).
+ */
+const ageingOf = (
+  m: Readonly<Record<AgeingBucket, number>>,
+  fmt: (minor: number) => string,
+): readonly [string, string, string, string, string] => [
+  fmt(m.not_due),
+  fmt(m.d1_30),
+  fmt(m.d31_60),
+  fmt(m.d61_90),
+  fmt(m.d90_plus),
+];
 
 const addressLinesOf = (a: Partial<Address> | null | undefined): string[] => {
   if (!a) return [];
@@ -120,15 +136,7 @@ export function statementView(input: StatementViewInput): StatementView {
     credits: fmt(input.creditMinor),
     closing: balance(input.closingMinor),
     amountDue: input.closingMinor > 0 ? fmt(input.closingMinor) : null,
-    ageing:
-      input.closingMinor > 0 && input.ageingMinor
-        ? [
-            fmt(input.ageingMinor[0]),
-            fmt(input.ageingMinor[1]),
-            fmt(input.ageingMinor[2]),
-            fmt(input.ageingMinor[3]),
-          ]
-        : null,
+    ageing: input.closingMinor > 0 && input.ageingMinor ? ageingOf(input.ageingMinor, fmt) : null,
     entries: input.entries.map((e) => ({
       date: shortIsoDate(e.date),
       number: e.number,

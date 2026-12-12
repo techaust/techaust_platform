@@ -296,7 +296,7 @@ function statementView(entries: number, longNames = false): StatementLayoutView 
     credits: "₹23,600.00",
     closing: "₹1,18,000.00",
     amountDue: "₹1,18,000.00",
-    ageing: ["₹59,000.00", "₹59,000.00", "₹0.00", "₹0.00"],
+    ageing: ["₹0.00", "₹59,000.00", "₹59,000.00", "₹0.00", "₹0.00"],
     entries: rows,
     returnedNote: null,
     generatedOn: "28 Oct 26",
@@ -434,7 +434,7 @@ function statementCrore(): StatementLayoutView {
     debitMinor: 11_50_04_999_99,
     creditMinor: 1_50_00_000_00,
     closingMinor: 10_00_04_999_99,
-    ageingMinor: [1_50_03_999_99, 8_50_01_000_00, 0, 0],
+    ageingMinor: { not_due: 1_50_03_999_99, d1_30: 8_50_01_000_00, d31_60: 0, d61_90: 0, d90_plus: 0 },
   });
 }
 

@@ -54,10 +54,11 @@ export type StatementLayoutView = {
   /** The closing balance when it is above zero (07-V: "Amount due" only then), else null. */
   amountDue: string | null;
   /**
-   * portal-10 (07-ZX X44): the amount due by age (0–30, 31–60, 61–90, over 90 days), formatted; null or absent when nothing is due or the view has no
-   * ageing. Opening, closing and entry balances in credit already read "{amount} (in credit)" (X38).
+   * portal-10 (07-ZX X46 to X51, Q8 C): the amount due by days past the due date, five figures in core `AGEING_BUCKETS` order (not yet due, 1–30, 31–60,
+   * 61–90, over 90 days overdue), formatted; null or absent when nothing is due or the view has no ageing. Opening, closing and entry balances in credit
+   * already read "{amount} (in credit)" (X38).
    */
-  ageing?: readonly [string, string, string, string] | null;
+  ageing?: readonly [string, string, string, string, string] | null;
   entries: readonly {
     date: string;
     number: string;
@@ -131,7 +132,7 @@ function balances(view: StatementLayoutView): string {
   )}${fig(C.credits, view.credits, "", "credits")}${fig(C.closing, view.closing, "stm-fig--closing", "closing")}</dl>${due}</section>`;
 }
 
-/** The amount due by age (07-ZX X44), under the figures: a heading and one row of four amounts. Only when the view has it. */
+/** The amount due by days overdue (07-ZX X46 to X51), under the figures: a heading and one row of five amounts. Only when the view has it. */
 function ageing(view: StatementLayoutView): string {
   if (!view.ageing) return "";
   const A = C.ageing;
@@ -266,11 +267,13 @@ export const STATEMENT_CSS = `
 .doc--statement .stm-in-credit { display: block; font-size: var(--print-small); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; }
 .doc--statement .stm-fig .stm-in-credit { margin-top: 0.4mm; }
 
-/* the amount due by age (07-ZX X44): a heading and one row of four amounts, under the figures */
+/* the amount due by days overdue (07-ZX X46 to X51): a heading and one row of five amounts, under the figures; a long column word may wrap, a figure never */
 .doc--statement .stm-ageing { margin: 0 0 6mm; break-inside: avoid; }
 .doc--statement .stm-ageing__title { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; }
 .doc--statement .stm-ageing__table th,
-.doc--statement .stm-ageing__table td { width: 25%; white-space: nowrap; }
+.doc--statement .stm-ageing__table td { width: 20%; }
+.doc--statement .stm-ageing__table th { vertical-align: bottom; }
+.doc--statement .stm-ageing__table td { white-space: nowrap; }
 
 .doc--statement .stm-foot { margin-top: 6mm; font-size: var(--print-table); line-height: 1.4; break-inside: avoid; break-before: avoid; }
 .doc--statement .stm-foot p { margin: 0 0 1mm; }

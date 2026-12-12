@@ -1,7 +1,9 @@
 // The statement of account's view and content hash [ADM-CLI-04, JOB-PDF-01; M5.5b, LD79; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists]: pure formatting from integers into the designer's layout contract
 // (`StatementLayoutView`), a content hash that ignores the day it was made but not the data or the layout, and the page the designer's layout makes from it. All names, numbers and amounts are invented.
 import { STATEMENT_REFUND_RETURNED_NOTE } from "@techaust/core/copy-zu";
+import { AGEING_BUCKETS } from "@techaust/core/reports";
 import { describe, expect, it } from "vitest";
+import { STATEMENT_PDF_COPY } from "../src/layout/copy.ts";
 import { renderStatementHtml, statementViewSha256 } from "../src/render.ts";
 import {
   STATEMENT_LAYOUT_ID,
@@ -118,11 +120,21 @@ describe("statementView", () => {
     expect(statementView(input({ closingMinor: 0 })).closing).toBe("₹0.00");
   });
 
-  it("07-ZX X44: the ageing summary is formatted by core and printed only while something is due", () => {
-    const due = statementView(input({ closingMinor: 15_000_00, ageingMinor: [10_000_00, 5_000_00, 0, 0] }));
-    expect(due.ageing).toEqual(["₹10,000.00", "₹5,000.00", "₹0.00", "₹0.00"]);
-    expect(statementView(input({ closingMinor: 0, ageingMinor: [0, 0, 0, 0] })).ageing).toBeNull();
+  it("07-ZX X46 to X51 (Q8 C): the ageing summary is five figures in core AGEING_BUCKETS order, formatted by core, printed only while something is due", () => {
+    // the view's tuple, the layout's columns and core's buckets keep one order
+    expect(AGEING_BUCKETS).toEqual(["not_due", "d1_30", "d31_60", "d61_90", "d90_plus"]);
+    expect(STATEMENT_PDF_COPY.ageing.columns).toHaveLength(AGEING_BUCKETS.length);
+    const ageingMinor = { not_due: 1_00, d1_30: 10_000_00, d31_60: 5_000_00, d61_90: 2_00, d90_plus: 3_00 };
+    const due = statementView(input({ closingMinor: 15_006_00, ageingMinor }));
+    expect(due.ageing).toEqual(["₹1.00", "₹10,000.00", "₹5,000.00", "₹2.00", "₹3.00"]);
+    expect(statementView(input({ currency: "USD", closingMinor: 15_006_00, ageingMinor })).ageing?.[1]).toBe(
+      "$10,000.00",
+    );
+    const none = { not_due: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 };
+    expect(statementView(input({ closingMinor: 0, ageingMinor: none })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: -1_00, ageingMinor: none })).ageing).toBeNull();
     expect(statementView(input({ closingMinor: 15_000_00 })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: 15_000_00, ageingMinor: null })).ageing).toBeNull();
   });
 
   it("a company without a separate legal name, address or GSTIN prints only what it has; a client without an address prints none", () => {
