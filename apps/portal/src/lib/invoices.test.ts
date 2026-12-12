@@ -13,7 +13,6 @@ import {
   invoiceLinkOpened,
   markInvoiceLinkOpened,
   minusMoneyText,
-  moneyText,
   noteReasonLines,
   pdfFailure,
   qtyText,
@@ -22,6 +21,7 @@ import {
   totalsRows,
   typeLabel,
 } from "./invoices.ts";
+import { moneyText } from "./money.ts";
 
 describe("FX-4 review M1 (A5 5): a marked proforma's tax heads read as estimates, in the PDF's words [POR-06]", () => {
   const t = (o: Partial<Parameters<typeof totalsRows>[0]["totals"]>) => ({

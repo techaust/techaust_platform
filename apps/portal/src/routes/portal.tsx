@@ -1,19 +1,21 @@
 // The signed-in portal (M4.5; POR-02 to POR-05; M7.1: POR-04 to POR-11): the shell around six sections, the proposals-and-estimates list and one
 // document (Home, Receipts, Projects and Profile are lazy routes, screens/m71/). Everything a screen shows comes from the API with the session's organisation (POR-03); another organisation's document
 // is the same "Page not found" as one that doesn't exist. Signed out, every address shows the sign-in form.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router";
 import { api, type OfferItem, offersApi, RequestError } from "../api.ts";
 import { SignedDeedCard } from "../components/document/signed-deed.tsx";
 import { LoadProblemScreen } from "../components/load-problem.tsx";
+import { More } from "../components/more.tsx";
 import { type NavKey, PortalShell } from "../components/shell/portal-shell.tsx";
 import { Card, LoadingCard, Notice, Reference } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { WORDS } from "../copy-documents.ts";
-import { splitOffers } from "../lib/offers.ts";
+import { offerHref, splitOffers } from "../lib/offers.ts";
+import { usePaged } from "../lib/paged.ts";
 import { problemText } from "../lib/problem.ts";
 import { forgetReturn, localStore } from "../lib/return-to.ts";
-import { DocumentsScreen, MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
+import { DocumentsScreen, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { useMe, useSession } from "../session.tsx";
 import { Unreachable } from "./not-found.tsx";
 import { OfferScreen, type OfferSource } from "./offer.tsx";
@@ -28,7 +30,6 @@ export const HREF: Record<NavKey, string> = {
   profile: "/profile",
 };
 const hrefOf = (k: NavKey) => HREF[k];
-export const offerHref = (id: string) => `/proposals/${encodeURIComponent(id)}`;
 
 function currentOf(pathname: string): NavKey | null {
   if (pathname === "/") return "home";
@@ -115,42 +116,28 @@ function SignedIn() {
 }
 
 /** The organisation's offers, page by page (50 a page, newest sent first). */
-function useOffers() {
-  const [items, setItems] = useState<OfferItem[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const page = useCallback(async (after?: string) => {
-    setBusy(true);
-    try {
-      const r = await offersApi.list(after);
-      setItems((was) => (after && was ? [...was, ...r.offers] : r.offers));
-      setNext(r.next);
-      setError(null);
-    } catch (e) {
-      if (!(e instanceof RequestError && e.status === 401)) setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+const readOffers = async (after?: string) => {
+  const r = await offersApi.list(after);
+  return { rows: r.offers, next: r.next };
+};
+
+export function ProposalsRoute() {
+  const o = usePaged<OfferItem>(readOffers);
+  const { page } = o;
   useEffect(() => {
     page();
   }, [page]);
-  return { items, next, error, busy, more: () => next && page(next), retry: () => page() };
-}
-
-export function ProposalsRoute() {
-  const o = useOffers();
-  if (o.error && !o.items)
+  if (o.error && !o.rows)
     return <LoadProblemScreen title={WORDS.nav.documents} error={o.error} onRetry={o.retry} />;
-  if (!o.items) return <ScreenSkeleton label={COPY.loading} />;
-  const { awaiting, decided } = splitOffers(o.items);
+  if (!o.rows) return <ScreenSkeleton label={COPY.loading} />;
+  const { awaiting, decided } = splitOffers(o.rows);
   return (
     <DocumentsScreen
       awaiting={awaiting}
       decided={decided}
       hrefOf={(d) => offerHref(d.id)}
-      more={o.next ? <MoreButton onMore={() => o.more()} busy={o.busy} /> : null}
+      // P-C3: a failed later page now says so under the button
+      more={<More next={o.next} busy={o.busy} problem={o.moreProblem} onMore={o.more} />}
     />
   );
 }

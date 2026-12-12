@@ -5,7 +5,11 @@ import { isGatewayLinkUrl } from "@techaust/core/gateway-rpc";
 import { describe, expect, it } from "vitest";
 import ziPage from "../../../docs/07-content-appendix/ZI-m6.2-razorpay.md?raw";
 import { PAY_ZI } from "./copy-zi.ts";
-import { forgetPay, isRazorpayUrl, partAmount, recalledPay, receivedAfter, rememberPay } from "./lib/pay.ts";
+import { forgetPay, isGatewayUrl, partAmount, recalledPay, receivedAfter, rememberPay } from "./lib/pay.ts";
+
+/** Razorpay's host check, as the screens call it (`isGatewayUrl`; the dead `isRazorpayUrl` wrapper is gone, P-C21). */
+const isRazorpayUrl = (v: string) => isGatewayUrl("razorpay", v);
+
 import paySource from "./lib/pay.ts?raw";
 
 /** The quoted lines of 07-ZI's numbered client line `n` (before the staff section). */

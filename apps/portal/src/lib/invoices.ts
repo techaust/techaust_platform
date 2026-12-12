@@ -7,10 +7,7 @@ import { type InvoiceSummary, RequestError } from "../api.ts";
 import { INV } from "../copy-invoices.ts";
 import { WITHDRAWN_ZF } from "../copy-zf.ts";
 import { ZX_COPY } from "../copy-zx.ts";
-
-/** An amount of the document's currency, as core formats it (₹23,600.00, $1,200.00). */
-export const moneyText = (minor: number, currency: string) =>
-  formatMoney(money(minor, currency === "USD" ? "USD" : "INR"));
+import { moneyText } from "./money.ts";
 
 /** A deduction as the PDF prints it (core's `negate`, never a sum here): the discount line. */
 export const minusMoneyText = (minor: number, currency: string) =>

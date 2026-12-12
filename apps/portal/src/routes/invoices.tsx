@@ -17,6 +17,7 @@ import {
 } from "../api.ts";
 import { LogIn } from "../components/icons.tsx";
 import { LoadProblemScreen } from "../components/load-problem.tsx";
+import { More } from "../components/more.tsx";
 import { PaidNoticeButton } from "../components/pay/paid-notice.tsx";
 import { PayWays } from "../components/pay/pay-now.tsx";
 import { type PayPhase, PayStatus } from "../components/pay/pay-status.tsx";
@@ -35,6 +36,7 @@ import {
   sessionStore,
 } from "../lib/invoices.ts";
 import { saveDownload } from "../lib/offers.ts";
+import { usePaged } from "../lib/paged.ts";
 import {
   forgetPay,
   PAYPAL_POLL_FOR_MS,
@@ -56,7 +58,7 @@ import {
 } from "../lib/pay.ts";
 import { problemText } from "../lib/problem.ts";
 import { useRequestSeq } from "../lib/request-seq.ts";
-import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
+import { NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { InvoicePage, InvoicesScreen } from "../screens/invoices.tsx";
 import { useMe } from "../session.tsx";
 
@@ -479,37 +481,19 @@ function InvoiceDocument({ id }: { id: string }) {
   return <DocumentScreen source={source} loadKey={id} link={false} returned={returned} />;
 }
 
-/** The organisation's invoices, page by page (50 a page). */
+const readInvoices = async (after?: string) => {
+  const r = await invoicesApi.list(after);
+  return { rows: r.invoices, next: r.next };
+};
+
+/** The organisation's invoices, page by page (50 a page): the shared paging hook (P-C21), read only for a contact who can see finance. */
 export function useInvoices(enabled: boolean) {
-  const [items, setItems] = useState<InvoiceItem[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const page = useCallback(async (after?: string) => {
-    setBusy(true);
-    try {
-      const r = await invoicesApi.list(after);
-      setItems((was) => (after && was ? [...was, ...r.invoices] : r.invoices));
-      setNext(r.next);
-      setError(null);
-    } catch (e) {
-      if (!(e instanceof RequestError && e.status === 401)) setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const list = usePaged<InvoiceItem>(readInvoices);
+  const { page } = list;
   useEffect(() => {
     if (enabled) page();
   }, [page, enabled]);
-  return {
-    items,
-    next,
-    error,
-    busy,
-    problem: error ? problemText(error) : null,
-    more: () => next && page(next),
-    retry: () => page(),
-  };
+  return { ...list, items: list.rows };
 }
 
 /** `/invoices`. */
@@ -523,7 +507,8 @@ export function InvoicesRoute() {
   return (
     <InvoicesScreen
       items={list.items}
-      more={list.next ? <MoreButton onMore={() => list.more()} busy={list.busy} /> : null}
+      // P-C3: a failed later page now says so under the button
+      more={<More next={list.next} busy={list.busy} problem={list.moreProblem} onMore={list.more} />}
     />
   );
 }

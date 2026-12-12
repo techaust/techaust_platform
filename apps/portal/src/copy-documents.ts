@@ -18,7 +18,6 @@ export const WORDS = {
     projects: "Projects",
     profile: "Profile",
   },
-  comingSoon: "Coming soon",
   // The admin shell's skip link (M3.1).
   skip: "Skip to content",
   // copy.ts (M1.6).
@@ -85,9 +84,7 @@ export const N = {
   backToList: "All proposals and estimates",
   alsoTitle: "Also in your portal",
   soon: {
-    invoices: "Your invoices and payments will appear here.",
     projects: "Your projects and their milestones will appear here.",
-    profile: "Your contact details will appear here.",
   },
 
   // §2 The proposal page.

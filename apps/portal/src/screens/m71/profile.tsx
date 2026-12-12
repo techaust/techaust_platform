@@ -4,6 +4,7 @@
 // five kinds, one channel per DPDP s.11 to s.13 right; Researched 2026-10-29, 08-C RB-36; RB-13 for the reply within a month). A stale save says so (C17)
 // and offers to reload. Words: copy-zp.ts C16 to C24 (marked until approved), G2 to G5.
 import { NEW_KIND_LABELS, PORTAL_REQUEST_COPY } from "@techaust/core/copy-zr";
+import { REQUEST_KINDS } from "@techaust/core/dsr";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Profile, type ProfileMe, portalApi, RequestError, type RequestItem } from "../../api.ts";
 import { Modal } from "../../components/dialog.tsx";
@@ -27,17 +28,11 @@ import { MoreButton, ScreenSkeleton } from "../home.tsx";
 import { EmptyLine } from "./shared.tsx";
 import "./m71.css";
 
-// M7.4 (E, L9): the two kinds 07-A §6 promises, after M7.1's five; their labels are 07-ZR C5 and C6 (the owner's, "[Placeholder]" until approved)
-const KINDS = [
-  "contact_change",
-  "data_access",
-  "data_correction",
-  "data_erasure",
-  "grievance",
-  "consent_withdrawal",
-  "nomination",
-] as const;
-const kindLabel = (k: string): string => ZP.kinds[k] ?? (NEW_KIND_LABELS as Record<string, string>)[k] ?? k;
+// P-C21: the kinds are core's own list (`REQUEST_KINDS` of `@techaust/core/dsr`: M7.1's five, then the two 07-A §6 promises); the labels stay here
+// (07-ZP, and 07-ZR C5 and C6), and m71-kinds.test.ts proves every core kind has one.
+const KINDS = REQUEST_KINDS;
+export const kindLabel = (k: string): string =>
+  ZP.kinds[k] ?? (NEW_KIND_LABELS as Record<string, string>)[k] ?? k;
 
 /** `/profile`. */
 export function ProfileRoute() {

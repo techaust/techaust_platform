@@ -12,10 +12,10 @@ import { COPY } from "../../copy.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
 import { PAY_ZM } from "../../copy-zm.ts";
 import { PAY_ZN } from "../../copy-zn.ts";
+import { moneyText } from "../../lib/money.ts";
 import {
   currencyOf,
   isGatewayUrl,
-  moneyText,
   type PayGateway,
   partAmount,
   payFailureText,

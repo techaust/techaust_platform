@@ -8,7 +8,8 @@ import { PAY_ZI } from "../../copy-zi.ts";
 import { PAY_ZM } from "../../copy-zm.ts";
 import { PAY_ZN } from "../../copy-zn.ts";
 import { ZX_COPY } from "../../copy-zx.ts";
-import { currencyOf, moneyText, type PayGateway, payPalRetryOf } from "../../lib/pay.ts";
+import { moneyText } from "../../lib/money.ts";
+import { currencyOf, type PayGateway, payPalRetryOf } from "../../lib/pay.ts";
 import { AlertTriangle, CheckCircle, Clock, Info } from "../icons.tsx";
 
 export type PayPhase =

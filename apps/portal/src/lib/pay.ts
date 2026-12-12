@@ -3,7 +3,7 @@
 // trip and say it in 07-ZI's and 07-ZM's words. Amounts are minor units read and compared through core (`parseMoney`, `compare`); nothing here adds money up.
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { isGatewayLinkUrl, type LinkHostGateway } from "@techaust/core/gateway-rpc";
-import { compare, formatMoney, money, parseMoney } from "@techaust/core/money";
+import { compare, money, parseMoney } from "@techaust/core/money";
 import { RequestError } from "../api.ts";
 import type { PayPhase } from "../components/pay/pay-status.tsx";
 import { COPY, waitText } from "../copy.ts";
@@ -13,6 +13,7 @@ import { PAY_ZI } from "../copy-zi.ts";
 import { PAY_ZM } from "../copy-zm.ts";
 import { PAY_ZN } from "../copy-zn.ts";
 import { ZX_COPY } from "../copy-zx.ts";
+import { moneyText } from "./money.ts";
 
 /**
  * The gateways the portal's screens send a client to (M6.3: Stripe for USD documents, Razorpay for INR; M6.4: PayPal beside Stripe on a USD document, in the
@@ -37,9 +38,7 @@ export function payWaysOf(d: {
 }
 export type PayCurrency = "INR" | "USD";
 
-export const inr = (minor: number) => formatMoney(money(minor, "INR"));
 /** An amount in the document's own currency (en-IN rupees, en-US dollars), through core. */
-export const moneyText = (minor: number, currency: PayCurrency) => formatMoney(money(minor, currency));
 /** The gateway's currency (Stripe and PayPal take US dollars, Razorpay rupees; M6.4 L23: every gateway by name). */
 export const currencyOf = (gateway: LinkHostGateway): PayCurrency =>
   gateway === "stripe" || gateway === "paypal" ? "USD" : "INR";
@@ -89,7 +88,6 @@ export const upperOf = (balanceMinor: number, maximumMinor: number | null | unde
  * the portal's Worker, its screens and the finance Worker (`isGatewayLinkUrl` in `@techaust/core/gateway-rpc`; M6.2 review finding 12).
  */
 export const isGatewayUrl = (gateway: PayGateway, v: string): boolean => isGatewayLinkUrl(gateway, v);
-export const isRazorpayUrl = (v: string): boolean => isGatewayUrl("razorpay", v);
 
 // ---- back from the gateway's page -----------------------------------------------------------------------------------------------------------------------
 
@@ -182,10 +180,6 @@ export const payReturnPageKind = (): PayReturnKind => returnPage;
 /** M6.4: what PayPal's return to the signed-out page carried (null unless `via=paypal`). */
 export const payPalReturnPage = (): PayPalReturnPage | null => payPalPage;
 
-/** Test-only. */
-export const _setReturned = (id: string | null, kind: PayReturnKind = "return", checkoutId?: string) => {
-  returnedTo = id === null ? null : { id, ret: checkoutId ? { kind, checkoutId } : { kind } };
-};
 /** Test-only. */
 export const _resetPayReturnPage = () => {
   returnPage = "return";

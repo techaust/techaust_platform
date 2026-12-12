@@ -168,14 +168,12 @@ describe("P-C18: an ok answer the route never sends is our side's fault", () => 
   it("a 200 that isn't JSON (a captive portal's page) throws server, never an empty object", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response("<html>Sign in to the Wi-Fi</html>", {
-            status: 200,
-            headers: { "Content-Type": "text/html" },
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response("<html>Sign in to the Wi-Fi</html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        }),
+      ),
     );
     const e = await api.me().catch((x: unknown) => x);
     expect(e).toBeInstanceOf(RequestError);
@@ -190,14 +188,12 @@ describe("P-C18: an ok answer the route never sends is our side's fault", () => 
   it("a PDF download answered with HTML throws server; a PDF is saved with the server's name", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response("<html></html>", {
-            status: 200,
-            headers: { "Content-Type": "text/html; charset=utf-8" },
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response("<html></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+      ),
     );
     await expect(invoicesApi.pdf("d1")).rejects.toMatchObject({ code: "server" });
     vi.stubGlobal(

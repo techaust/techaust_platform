@@ -24,61 +24,19 @@ import {
   Receipt,
 } from "../../components/icons.tsx";
 import { LoadProblemScreen } from "../../components/load-problem.tsx";
+import { More } from "../../components/more.tsx";
 import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
 import { N, WORDS } from "../../copy-documents.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
-import { formatMoneyOf } from "../../lib/m71.ts";
+import { moneyText } from "../../lib/money.ts";
 import { dateText } from "../../lib/offers.ts";
+import { usePaged } from "../../lib/paged.ts";
 import { problemText } from "../../lib/problem.ts";
 import { useRequestSeq } from "../../lib/request-seq.ts";
-import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../home.tsx";
+import { NotFoundScreen, ScreenSkeleton } from "../home.tsx";
 import { invoiceHref } from "../invoices.tsx";
 import { EmptyLine, FilesTable, NoteCard, ProjectPill, projectHref, useDownloads } from "./shared.tsx";
-
-/** A list read page by page: the rows so far, the next cursor, a failed first read or a failed later page. */
-function usePaged<T>(read: (after?: string) => Promise<{ rows: T[]; next: string | null }>) {
-  const [rows, setRows] = useState<T[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [moreProblem, setMoreProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const page = useCallback(
-    async (after?: string) => {
-      setBusy(true);
-      setMoreProblem(null);
-      try {
-        const r = await read(after);
-        setRows((was) => (after && was ? [...was, ...r.rows] : r.rows));
-        setNext(r.next);
-        setError(null);
-      } catch (e) {
-        if (e instanceof RequestError && e.status === 401) return;
-        if (after) setMoreProblem(problemText(e));
-        else setError(e);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [read],
-  );
-  return { rows, next, error, busy, moreProblem, page };
-}
-
-/** "Show more" under a list with another page, and the line that says why a page didn't load. */
-function More(props: { next: string | null; busy: boolean; problem: string | null; onMore: () => void }) {
-  if (!props.next) return null;
-  return (
-    <>
-      <MoreButton onMore={props.onMore} busy={props.busy} />
-      {props.problem && (
-        <p className="m71-more-problem" role="status">
-          {props.problem}
-        </p>
-      )}
-    </>
-  );
-}
 
 const readProjects = async (after?: string) => {
   const r = await portalApi.projects(after);
@@ -87,7 +45,7 @@ const readProjects = async (after?: string) => {
 
 /** `/projects`. */
 export function ProjectsRoute() {
-  const list = usePaged(readProjects);
+  const list = usePaged<ProjectItem>(readProjects);
   const { page } = list;
   useEffect(() => {
     page();
@@ -98,14 +56,7 @@ export function ProjectsRoute() {
   return (
     <ProjectsScreen
       projects={list.rows}
-      more={
-        <More
-          next={list.next}
-          busy={list.busy}
-          problem={list.moreProblem}
-          onMore={() => list.next && page(list.next)}
-        />
-      }
+      more={<More next={list.next} busy={list.busy} problem={list.moreProblem} onMore={list.more} />}
     />
   );
 }
@@ -342,7 +293,7 @@ function MilestoneRow({ m }: { m: Milestone }) {
       {finance && (m.amountMinor != null || m.invoice) && (
         <div className="m71-ms__money">
           {m.amountMinor != null && m.currency && (
-            <span className="m71-ms__amount">{formatMoneyOf(m.amountMinor, m.currency)}</span>
+            <span className="m71-ms__amount">{moneyText(m.amountMinor, m.currency)}</span>
           )}
           {m.invoice && (
             <Link to={invoiceHref(m.invoice.id)} className="textlink">

@@ -78,3 +78,24 @@ describe("one problem text (P-C9)", () => {
     }
   });
 });
+
+describe("one paging hook and one More (P-C3, P-C21)", () => {
+  const files = import.meta.glob(
+    [
+      "./routes/invoices.tsx",
+      "./routes/portal.tsx",
+      "./screens/m71/receipts.tsx",
+      "./screens/m71/projects.tsx",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ) as Record<string, string>;
+  it("Invoices, Proposals, Receipts and Projects read through usePaged and show a failed later page under Show more", () => {
+    for (const [name, text] of Object.entries(files)) {
+      expect(text, name).toContain("usePaged<");
+      expect(text, name).toMatch(
+        /<More next=\{\w+\.next\} busy=\{\w+\.busy\} problem=\{\w+\.moreProblem\} onMore=\{\w+\.more\} \/>/,
+      );
+      expect(text, name).not.toMatch(/function usePaged|function More\(/);
+    }
+  });
+});

@@ -28,7 +28,6 @@ import {
   clientStatus,
   isWithdrawnDoc,
   minusMoneyText,
-  moneyText,
   noteReasonLines,
   qtyText,
   statusLabel,
@@ -36,6 +35,7 @@ import {
   totalsRows,
   typeLabel,
 } from "../lib/invoices.ts";
+import { moneyText } from "../lib/money.ts";
 import { dateText } from "../lib/offers.ts";
 import { paidRowOf, showsBankTransfer } from "../lib/pay.ts";
 
@@ -148,12 +148,6 @@ export function InvoicesScreen(props: { items: InvoiceItem[]; more?: ReactNode; 
     </div>
   );
 }
-
-/** Where a document comes from and how its PDF is fetched: the session's routes or the link's token. */
-export type InvoiceSource = {
-  load: () => Promise<{ document: InvoiceSummary }>;
-  pdf: () => Promise<void>;
-};
 
 /** One bank account, as the document prints it (07-R §6 and 07-S §1 labels). */
 function BankBlock({ bank }: { bank: NonNullable<InvoiceSummary["bank"]> }) {

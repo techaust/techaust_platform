@@ -67,6 +67,9 @@ export function errorText(e: unknown): string {
   return COPY.server;
 }
 
+/** The address of one proposal or estimate (P-C21: one copy, for the list, Home and the superseded move). */
+export const offerHref = (id: string) => `/proposals/${encodeURIComponent(id)}`;
+
 /** Hands a downloaded PDF to the browser as a file, under the server's name. */
 export function saveDownload(d: Download, fallbackName: string) {
   const url = URL.createObjectURL(d.blob);

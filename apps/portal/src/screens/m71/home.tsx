@@ -15,8 +15,8 @@ import { INV } from "../../copy-invoices.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
 import { ZP } from "../../copy-zp.ts";
 import { clientStatus, todayIst, typeLabel } from "../../lib/invoices.ts";
-import { formatMoneyOf } from "../../lib/m71.ts";
-import { dateText } from "../../lib/offers.ts";
+import { moneyText } from "../../lib/money.ts";
+import { dateText, offerHref } from "../../lib/offers.ts";
 import { useMe } from "../../session.tsx";
 import { Awaiting, ScreenSkeleton } from "../home.tsx";
 import { InvoiceStatusPill, invoiceHref } from "../invoices.tsx";
@@ -30,8 +30,6 @@ import {
   projectHref,
   useDownloads,
 } from "./shared.tsx";
-
-export const offerHref = (id: string) => `/proposals/${encodeURIComponent(id)}`;
 
 type State = { phase: "loading" } | { phase: "ready"; data: HomeData } | { phase: "failed"; error: unknown };
 
@@ -244,7 +242,7 @@ function RecentReceipts(props: { items: HomeReceipt[]; downloads: Downloads }) {
                 <span className="m71-row__meta">{r.issueDate ? dateText(r.issueDate) : ""}</span>
               </span>
               <span className="m71-row__figure">
-                <span className="m71-row__amount">{formatMoneyOf(r.amountMinor, r.currency)}</span>
+                <span className="m71-row__amount">{moneyText(r.amountMinor, r.currency)}</span>
               </span>
               <DownloadButton
                 id={r.id}

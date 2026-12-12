@@ -7,7 +7,7 @@
 import { noteReasonLabel } from "@techaust/core/invoice-email";
 import { PROFORMA_NOTICE } from "@techaust/core/invoices";
 import { EXPORT_PDF_COPY, INVOICE_PDF_COPY, NOTE_PDF_COPY, PROFORMA_PDF_COPY } from "@techaust/pdf/copy";
-import { N, PENDING, WORDS } from "./copy-documents.ts";
+import { N, WORDS } from "./copy-documents.ts";
 
 /** {document} in a sentence (07-U §1): "invoice", "payment request", "credit note", "debit note". */
 export function documentWord(type: string): string {
@@ -71,13 +71,10 @@ export const INV = {
   signInHint: "Sign in to your client portal to see all your invoices and payment requests in one place.",
   // Approved portal words.
   downloadPdf: WORDS.downloadPdf,
-  showMore: PENDING.showMore,
   signIn: N.signIn,
-  back: N.back,
   // The PDF's words (07-R §6 and the PDF view's totals rows).
   pdf: {
     lines: INVOICE_PDF_COPY.lines,
-    summary: INVOICE_PDF_COPY.summary,
     howToPay: INVOICE_PDF_COPY.payment.heading,
     bankLine: INVOICE_PDF_COPY.payment.bank,
     accountName: INVOICE_PDF_COPY.payment.accountName,
@@ -90,13 +87,11 @@ export const INV = {
     bankAddress: EXPORT_PDF_COPY.payment.bankAddress,
     intermediary: EXPORT_PDF_COPY.payment.intermediary,
     purposeCode: EXPORT_PDF_COPY.payment.purposeCode,
-    validUntil: PROFORMA_PDF_COPY.header.validUntil,
     /**
      * FX-4 review M1 (A5 5): a proforma sealed with the estimate marker names each tax head "CGST (estimate)", the PDF's own words (07-Y, pending;
      * unmarked like the PDF, docs/13). Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28).
      */
     estimateHead: PROFORMA_PDF_COPY.estimate,
-    noteTitles: { credit_note: NOTE_PDF_COPY.credit.title, debit_note: NOTE_PDF_COPY.debit.title },
     /** 07-T §1: a note's "Reason: {reason}", the reason's label from core's one map (07-T §3, `noteReasonLabel`), as the PDF prints it. */
     reason: NOTE_PDF_COPY.reason,
     reasonLabel: noteReasonLabel,

@@ -64,10 +64,6 @@ export const COPY = {
 
   home: {
     signedInAs: "Signed in as",
-    laterTitle: "More to come",
-    later: (org: string) =>
-      `Proposals, invoices and payments for ${org} will appear here in a later update of the portal.`,
-    sessionTitle: "Your sign-in",
     signOut: "Sign out",
     signingOut: "Signing out…",
     signOutFailed:

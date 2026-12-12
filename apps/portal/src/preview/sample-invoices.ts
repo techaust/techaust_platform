@@ -2,7 +2,7 @@
 // in every state without a database. SAMPLE DATA ONLY (the repo is public): made-up numbers, "(sample)" names, made-up bank details. The figures are
 // written out by hand as fixtures, each set consistent with itself (taxable + GST = total); nothing here is a real invoice.
 import type { InvoiceItem, InvoiceLine, InvoiceSummary } from "../api.ts";
-import { moneyText } from "../lib/invoices.ts";
+import { moneyText } from "../lib/money.ts";
 
 const DAY = 86_400_000;
 /** A day `n` days from today, as the API writes it (IST). */
