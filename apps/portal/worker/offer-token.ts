@@ -93,21 +93,23 @@ async function open(c: Ctx, token: string): Promise<Opened | Response> {
   }
   const link = found?.results[0] as LinkRow | undefined;
   if (!link) return failed(c, failKey);
+  // P-S2: the link row's client and contact, read live above; never the body's. Early check finding 5: the principal's contact, link and group are the
+  // issued scope's own, so every link statement binds what the scope holds.
+  const scope = issueLinkScope({
+    client_id: link.client_id,
+    contact_id: link.contact_id,
+    token_hash: link.token_hash,
+    group: link.version_group_id,
+  });
   return {
     link,
     failKey,
     principal: {
-      // P-S2: the link row's client and contact, read live above; never the body's.
-      scope: issueLinkScope({
-        client_id: link.client_id,
-        contact_id: link.contact_id,
-        token_hash: link.token_hash,
-        group: link.version_group_id,
-      }),
-      contactId: link.contact_id,
+      scope,
+      contactId: scope.contactId,
       sessionId: null,
-      link: link.token_hash,
-      group: link.version_group_id,
+      link: scope.tokenHash,
+      group: scope.group,
     },
   };
 }

@@ -201,7 +201,7 @@ export const docToken = new Hono<AppEnv>()
     // a void document), then the summary read again (`DOC_REREAD_SQL`), the frozen lines, the credit notes, the Pay now block, the audit row of the use and
     // the access row (both written only while the link is still live). The answer is served only from the re-read: a void, a revoke or a lost access
     // between `open()` and this batch answers the 404 (the link was valid when checked, so no `p:fail:` count) with one 404 access row.
-    const throttle = auditThrottle(doc.id, doc.link_contact_id, t);
+    const throttle = auditThrottle(doc.id, scope.contactId, t);
     const live = linkLiveGuard(doc.id, scope.clientId, hash, t);
     const [, again, lines, credits, online] = await db.batch([
       bound(db, scope, LINK_VIEW_SQL, [doc.id, t, hash]),
@@ -215,7 +215,7 @@ export const docToken = new Hono<AppEnv>()
         {
           ...requestInfo(c),
           actorType: "contact",
-          actorId: doc.link_contact_id,
+          actorId: scope.contactId,
           role: null,
           action: "doc_token.use",
           entityType: "document",
@@ -226,11 +226,11 @@ export const docToken = new Hono<AppEnv>()
           params: [...throttle.params, ...live.params],
         },
       ),
-      accessStmt(db, accessEntry(c, 200, doc.link_contact_id), live),
+      accessStmt(db, accessEntry(c, 200, scope.contactId), live),
     ]);
     const now = again?.results[0] as SummaryRow | undefined;
     if (!now) {
-      await db.batch([accessStmt(db, accessEntry(c, 404, doc.link_contact_id))]);
+      await db.batch([accessStmt(db, accessEntry(c, 404, scope.contactId))]);
       return err(c, NOT_FOUND, 404);
     }
     return c.json({
@@ -271,7 +271,7 @@ export const docToken = new Hono<AppEnv>()
     // ADM-INV-10 (Q3): a withdrawn proforma's link opens its summary, never its PDF (R2 is not read). A valid link, so no `p:fail:` count; the access row only.
     if (isWithdrawnRow(doc)) {
       c.set("accessDone", true);
-      await db.batch([accessStmt(db, accessEntry(c, 409, doc.link_contact_id))]);
+      await db.batch([accessStmt(db, accessEntry(c, 409, o.scope.contactId))]);
       return err(c, PDF_WITHDRAWN, 409);
     }
     c.set("accessDone", true);
@@ -281,12 +281,12 @@ export const docToken = new Hono<AppEnv>()
     // reading R2; the link was valid when checked, so nothing counts toward `p:fail:`), then R2, then the view's batch as before.
     const [pre] = await db.batch([bound(db, scope, PDF_STATE_SQL, [doc.id, hash, Date.now()])]);
     const before = pre?.results[0] as PdfState | undefined;
-    const notServed = await pdfStateRefusal(c, before, doc.link_contact_id);
+    const notServed = await pdfStateRefusal(c, before, o.scope.contactId);
     if (notServed || !before?.pdf_r2_key) return notServed ?? err(c, NOT_FOUND, 404);
     const object = await readPdf(c, before.pdf_r2_key);
     if (!object) {
       console.error(JSON.stringify({ level: "error", message: "pdf object missing", rid: c.var.rid }));
-      await db.batch([accessStmt(db, accessEntry(c, 404, doc.link_contact_id))]);
+      await db.batch([accessStmt(db, accessEntry(c, 404, o.scope.contactId))]);
       return err(c, NOT_FOUND, 404);
     }
     // Review L1: the state is read again in the batch that writes the view, and the access row of a served PDF is written only while the document is
@@ -296,7 +296,7 @@ export const docToken = new Hono<AppEnv>()
       bound(db, scope, PDF_STATE_SQL, [doc.id, hash, at]),
       bound(db, scope, LINK_VIEW_PDF_SQL, [doc.id, at, hash]),
       // The access row of a served PDF, written only while the document is open, its PDF stored and the link live; any other outcome writes its own below.
-      accessStmt(db, accessEntry(c, 200, doc.link_contact_id), {
+      accessStmt(db, accessEntry(c, 200, o.scope.contactId), {
         sql: (n) =>
           `EXISTS (SELECT 1 FROM documents d WHERE d.id = ?${n} AND d.client_id = ?${n + 1} AND ${openSql("d")} AND d.pdf_r2_key IS NOT NULL AND ${linkLiveSql(`?${n + 2}`, `?${n + 3}`)})`,
         params: [doc.id, scope.clientId, hash, at],
@@ -306,9 +306,7 @@ export const docToken = new Hono<AppEnv>()
     // `pdf_r2_key` is set once after freezing (`SET_ONCE_0001`), so a different key can't happen; if it ever did, the object read is not served.
     if (!now?.open || now.link_live !== 1 || now.pdf_r2_key !== before.pdf_r2_key) {
       await object.body.cancel();
-      return (
-        (await pdfStateRefusal(c, now, doc.link_contact_id)) ?? accessRefused(c, 404, doc.link_contact_id)
-      );
+      return (await pdfStateRefusal(c, now, o.scope.contactId)) ?? accessRefused(c, 404, o.scope.contactId);
     }
     return pdfResponse(object, pdfFileName(now.number_display, 1));
   });

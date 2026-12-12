@@ -240,14 +240,14 @@ export const tokenPaidNoticeRoutes = new Hono<AppEnv>().post(
     if (o instanceof Response) return o;
     return writeNotice(c, {
       scope: o.scope,
-      contactId: o.doc.link_contact_id,
+      contactId: o.scope.contactId,
       documentId: o.doc.id,
       via: "link",
       amountMinor: b.amountMinor,
       paidOn: b.paidOn,
       reference: b.reference,
       note: b.note,
-      tokenHash: o.hash,
+      tokenHash: o.scope.tokenHash,
     });
   },
 );
