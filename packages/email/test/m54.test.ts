@@ -163,6 +163,8 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
         ...doc,
         number: "TH/DN/2627/0001",
         total: "₹1,180.00",
+        // nothing paid on the note yet: its balance is its total (X55 asks for the balance only once part is paid)
+        balance: "₹1,180.00",
         parent_number: "TH/INV/2627/0007",
         attached: "",
         reason: "Price correction",
@@ -424,6 +426,32 @@ describe("every M5.4 template, with exactly the data the jobs Worker queues", ()
   it("a subject never carries a line break from the data", () => {
     const r = renderEmail("invoice.sent", { ...doc, number: "TH/INV\r\nBcc: x@example.test" }, opts);
     expect(r.subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("part paid (07-ZX X54, X55; approved by the owner 2026-12-12)", () => {
+  it("X54: a part-paid invoice resend names the balance still due in its subject and heading; an unpaid one keeps today's subject", () => {
+    const part = renderEmail("invoice.sent", { ...doc, balance: "₹10,000.00" }, opts);
+    expect(part.subject).toBe(
+      "Invoice TH/INV/2627/0007 from TecHaust Technologies: ₹10,000.00 still due by 12 Nov 2026",
+    );
+    expect(part.html).toMatch(
+      /<h1[^>]*>Invoice TH\/INV\/2627\/0007 from TecHaust Technologies: ₹10,000.00 still due by 12 Nov 2026<\/h1>/,
+    );
+    expect(part.subject).not.toContain("₹23,600.00");
+    const unpaid = renderEmail("invoice.sent", doc, opts);
+    expect(unpaid.subject).toBe(
+      "Invoice TH/INV/2627/0007 from TecHaust Technologies: ₹23,600.00 due 12 Nov 2026",
+    );
+  });
+
+  it("X55: a part-paid debit note asks for its balance; while nothing is paid it asks for the full amount", () => {
+    const note = { ...doc, number: "TH/DN/2627/0002", parent_number: "TH/INV/2627/0001" };
+    const part = renderEmail("debit_note.sent", { ...note, balance: "₹1,000.00" }, opts);
+    expect(part.text).toContain("Please pay ₹1,000.00 by 12 Nov 2026.");
+    expect(part.text).not.toContain("Please pay ₹23,600.00");
+    const unpaid = renderEmail("debit_note.sent", note, opts);
+    expect(unpaid.text).toContain("Please pay ₹23,600.00 by 12 Nov 2026.");
   });
 });
 

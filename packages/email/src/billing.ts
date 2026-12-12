@@ -131,7 +131,10 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
           ],
         };
       return {
-        subject: `Invoice ${d.number} from TecHaust Technologies: ${d.total} due ${d.due_date}`,
+        // 07-ZX X54 (approved 2026-12-12): a part-paid resend names what is still due in its subject (and heading), never the total
+        subject: isPartPaid(d)
+          ? `Invoice ${d.number} from TecHaust Technologies: ${d.balance.trim()} still due by ${d.due_date}`
+          : `Invoice ${d.number} from TecHaust Technologies: ${d.total} due ${d.due_date}`,
         body: [
           // 07-ZX X27 ("here is"), X28 (part paid: the balance still due), X30 (how to pay, by the sealed bank details)
           isPartPaid(d)
@@ -202,10 +205,12 @@ function documentBody(kind: DocumentKind, d: DocumentEmailData): { subject: stri
             B(d.parent_number),
             ", because the invoice amount needed correcting upwards.",
           ],
-          // a settled debit note asks for nothing
+          // a settled debit note asks for nothing; 07-ZX X55 (approved 2026-12-12): a part-paid one asks for its balance, an unpaid one for the total
           ...noteFollowUp(
             d.reason,
-            isOne(d.settled) ? [] : ["Please pay ", B(d.total), ` by ${d.due_date}.`],
+            isOne(d.settled)
+              ? []
+              : ["Please pay ", B(isPartPaid(d) ? d.balance.trim() : d.total), ` by ${d.due_date}.`],
           ),
         ],
       };
