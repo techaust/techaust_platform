@@ -68,24 +68,29 @@ for (const { script, name, font } of NAMES) {
       expect(fonts.some((f) => (f.postScriptName ?? "").startsWith(font))).toBe(true);
     });
 
-    test("prints a PDF that embeds the Noto subset; nothing but the monospaced fingerprints falls back to a system font", async ({
+    test("prints a PDF that embeds the Noto subset, and no font but Archivo, Noto and IBM Plex Mono", async ({
       page,
     }) => {
       await open(page, name);
       const bytes = await page.pdf({ preferCSSPageSize: true, tagged: true, printBackground: true });
       const pdf = await PDFDocument.load(bytes);
-      const names: string[] = [];
+      // each embedded font once, by name: a subset's "ABCDEF+" prefix and the leading slash removed (one font is named in several dictionaries)
+      const names = new Set<string>();
       for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
         if (obj instanceof PDFDict) {
           const b = obj.get(PDFName.of("BaseFont")) ?? obj.get(PDFName.of("FontName"));
-          if (b) names.push(String(b));
+          if (b)
+            names.add(
+              String(b)
+                .replace(/^\//, "")
+                .replace(/^[A-Z]{6}\+/, ""),
+            );
         }
       }
-      expect(names.some((n) => n.includes(font))).toBe(true);
-      // Known gap, found here (FX-5 builder report, follow-up): the certificate's `.mono` fingerprints ask for IBM Plex Mono, which the PDF
-      // fonts don't embed (TECHAUST_PDF_FONT_DATA holds Archivo only), so they print in the machine's monospace font. One such font at most.
-      const others = names.filter((n) => !n.includes("Archivo") && !n.includes("NotoSans"));
-      expect(others.length).toBeLessThanOrEqual(1);
+      expect([...names].some((n) => n.includes(font))).toBe(true);
+      // portal-10 D-C12, D-V9: the fingerprints print in the embedded IBM Plex Mono, so nothing falls back to a machine's own font
+      expect([...names].some((n) => n.startsWith("IBMPlexMono"))).toBe(true);
+      expect([...names].filter((n) => !/^(Archivo|NotoSans|IBMPlexMono)/.test(n))).toEqual([]);
       // the size this adds, for the report (A4 3 asked for it)
       console.log(`certificate PDF with a ${script} name: ${bytes.length} bytes`);
     });

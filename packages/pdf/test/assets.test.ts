@@ -22,7 +22,7 @@ describe("generated assets", () => {
 
   it("embed each UI font file exactly", () => {
     const uris = [...TECHAUST_PDF_FONT_DATA.matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)];
-    // FX-5: the Archivo files, then the Bengali and Devanagari fallbacks
+    // FX-5: the Archivo files, IBM Plex Mono (portal-10 D-C12), then the Bengali and Devanagari fallbacks
     const files = [...FONT_FILES, ...PDF_FALLBACK_FONTS.map(pdfFallbackFileName)];
     expect(uris).toHaveLength(files.length);
     files.forEach((name, i) => {
