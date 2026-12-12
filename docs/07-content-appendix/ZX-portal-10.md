@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23–X24 WAITING ON OWNER. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S2 await the main session's approval under the owner's delegation. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -44,10 +44,16 @@ Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-
 ### For screen readers only (not shown on screen)
 - **X22.** **Recommended:** the name of the portal's menu (now "Portal"): "Portal sections"; the name of an invoice's lines table (now "Description"): "Items on this invoice".
 
-## New lines for the owner (2026-12-12, after the answers)
-- **X23.** The button on an emailed "View & pay" link, pressed once before the document shows (owner's answer to Q1, 2026-12-12). It is the same link for invoices, proformas, credit notes and debit notes, and the page can't tell which it is before the press. **Recommended:** "Open invoice" (the owner's own words in the answer; alternative: "Open document", which also fits a credit note).
-- **X24.** The line above that button. **Recommended:** "Your document from TecHaust Technologies is ready. Press the button to see it on this device." (Like sign-in's "Continue to open the client portal on this device.")
+## New lines after the answers (X23 and X24 approved by the owner, 2026-12-12, 16:15 IST)
+- **X23.** The button on an emailed "View & pay" link, pressed once before the document shows (owner's answer to Q1, 2026-12-12). It is the same link for invoices, proformas, credit notes and debit notes, and the page can't tell which it is before the press. **Owner (2026-12-12, 16:15 IST): "Open document"** (the alternative, since it fits every kind of document).
+- **X24.** The line above that button. **Approved as written (owner, 2026-12-12):** "Your document from TecHaust Technologies is ready. Press the button to see it on this device."
 - The theme switch (Q2) uses admin's words unchanged: "Theme", "System", "Light", "Dark" (owner, 2026-12-12).
+
+## Staff lines (for the main session's approval under the owner's delegation)
+The owner decided on 2026-12-12 that staff can change their own password in admin (admin-10 builds the route; its run file proposes the audit row `alert.2fa_change` with `summary.change = "password_changed"`). The email goes out through the existing staff alert ("Security change on your account", 07 §8; the 07-G "Not you?" line by role stays as it is).
+- **ZX-S1.** The email's body, to the member. **Recommended:** "Hi {first name}, the password for your TecHaust admin account was changed on {time}, and you were signed out on your other devices."
+- **ZX-S2.** The next line. **Recommended:** "If you made this change, you don't need to do anything."
+- (Then the existing "Not you?" line for the member's role, unchanged.)
 
 ## Changes that use lines already approved (no answer needed)
 - The pay dialog's raw server texts ("Not found", "Too many requests. Please try again later.", "Request refused", "Something went wrong") are replaced by approved lines: 07-ZI line 14 / 07-ZN line 13, the link-ended line, and the rate-limit line with its wait time.
