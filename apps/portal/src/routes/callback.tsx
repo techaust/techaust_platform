@@ -7,6 +7,7 @@ import { ArrowRight } from "../components/icons.tsx";
 import { Card, Notice, Reference } from "../components/ui.tsx";
 import { COPY, waitText } from "../copy.ts";
 import { type ContinueResult, capturedToken, createContinue, forgetToken } from "../lib/link.ts";
+import { localStore, takeReturn } from "../lib/return-to.ts";
 
 type View = "ready" | "busy" | Exclude<ContinueResult, { kind: "signed_in" }>;
 
@@ -30,7 +31,8 @@ export function Callback() {
     const r = await press();
     if (r.kind === "signed_in") {
       forgetToken();
-      navigate("/", { replace: true });
+      // P-V17 (ADM-PROP-07): back to the page the link was asked for from (validated again, read once), else Home.
+      navigate(takeReturn(localStore(), Date.now()) ?? "/", { replace: true });
       return;
     }
     setView(r);

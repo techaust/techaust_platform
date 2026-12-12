@@ -14,6 +14,15 @@ const ITEM = /^\/(proposals|invoices|projects)\/[A-Za-z0-9-]{1,64}$/;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+/** The browser's `localStorage`, or null where reading it throws (some privacy modes). */
+export function localStore(): Store | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** The path if it is a section or one item of a section, else null (never `/`: Home is the callback's default anyway). */
 export function returnPathOf(path: unknown): string | null {
   if (typeof path !== "string") return null;

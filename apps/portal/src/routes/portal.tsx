@@ -11,6 +11,7 @@ import { LoadingCard } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { WORDS } from "../copy-documents.ts";
 import { splitOffers } from "../lib/offers.ts";
+import { forgetReturn, localStore } from "../lib/return-to.ts";
 import { DocumentsScreen, MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { useMe, useSession } from "../session.tsx";
 import { Unreachable } from "./not-found.tsx";
@@ -58,6 +59,8 @@ function SignedIn() {
     org: me.organisation.displayName,
     contact: me.contact,
     onSignOut: async () => {
+      // P-V17: a signed-out browser keeps no page to return to.
+      forgetReturn(localStore());
       try {
         await api.logout();
         signedOut(COPY.signedOut);
@@ -69,6 +72,7 @@ function SignedIn() {
       }
     },
     onSignOutAll: async () => {
+      forgetReturn(localStore());
       try {
         await api.revokeAll();
         signedOut(COPY.signedOutEverywhere);

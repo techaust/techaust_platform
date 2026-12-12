@@ -132,3 +132,26 @@ describe("remember, take, forget [ADM-PROP-07]", () => {
     expect(takeReturn(s, NOW)).toBeNull();
   });
 });
+
+describe("P-V17 wiring [ADM-PROP-07]", () => {
+  const sources = import.meta.glob(
+    ["../routes/sign-in.tsx", "../routes/callback.tsx", "../routes/portal.tsx"],
+    {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    },
+  ) as Record<string, string>;
+  const src = (name: string) => Object.entries(sources).find(([k]) => k.endsWith(name))?.[1] ?? "";
+
+  it("sign-in remembers the page only after the link was requested; the callback goes there or Home; sign-out forgets it", () => {
+    const signIn = src("sign-in.tsx");
+    expect(signIn.indexOf("rememberReturn(localStore(), window.location.pathname")).toBeGreaterThan(
+      signIn.indexOf("await api.requestLink("),
+    );
+    expect(src("callback.tsx")).toContain(
+      'navigate(takeReturn(localStore(), Date.now()) ?? "/", { replace: true })',
+    );
+    expect(src("portal.tsx").match(/forgetReturn\(localStore\(\)\)/g)).toHaveLength(2);
+  });
+});
