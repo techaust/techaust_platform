@@ -24,7 +24,7 @@ import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
 import { refundIdInvalidLine } from "../../lib/copy-zw.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, MODE_LABELS, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
+import { MODE_LABELS, moneyText, payErrorText, plainAmount, todayIst } from "../../lib/payments.ts";
 import { defaultRefundMode, type RefundIn, refundAvailableMinor, refundsApi } from "../../lib/refunds-api.ts";
 import { moneyFrom } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
@@ -139,7 +139,7 @@ export function RefundDialog(props: RefundDialogProps) {
                     {ZO_UI.pickPaymentOption(
                       day(x.receivedOn),
                       // admin-10 D14: each payment's own currency, and from an invoice what its excess source can give too
-                      amountText(refundAvailableMinor(x, props.document?.excessMinor), x.currency),
+                      moneyText(refundAvailableMinor(x, props.document?.excessMinor), x.currency),
                     )}
                   </option>
                 ))}
@@ -283,7 +283,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
     if (!m.ok) e.amount = m.error;
     else if (m.minor <= 0) e.amount = "Enter an amount above zero.";
     else if (!chargeback && m.minor > most && source !== "pending")
-      e.amount = ZO_UI.amountMost(amountText(most, cur));
+      e.amount = ZO_UI.amountMost(moneyText(most, cur));
     if (outside) {
       if (!gwRef.trim()) e.gwRef = ZO_UI.requiredText;
       const d = dateError(dates.unread.settledOn) ?? (settledOn ? undefined : ZO_UI.requiredText);
@@ -406,7 +406,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
         <dl className="inv-facts rf-facts">
           <div>
             <dt>{ZO_UI.paymentReceived}</dt>
-            <dd className="tnum">{ZO_UI.paymentFact(amountText(p.amountMinor, cur), day(p.receivedOn))}</dd>
+            <dd className="tnum">{ZO_UI.paymentFact(moneyText(p.amountMinor, cur), day(p.receivedOn))}</dd>
           </div>
           {props.document?.number && (
             <div>
@@ -440,9 +440,9 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
                   </span>
                   <span className="rf-pick__hint">
                     {s === "credit"
-                      ? ZO_UI.sourceCreditHint(amountText(p.freeMinor, cur))
+                      ? ZO_UI.sourceCreditHint(moneyText(p.freeMinor, cur))
                       : s === "document"
-                        ? ZO_UI.sourceDocumentHint(amountText(props.document?.excessMinor ?? 0, cur))
+                        ? ZO_UI.sourceDocumentHint(moneyText(props.document?.excessMinor ?? 0, cur))
                         : ZO_UI.sourcePendingHint}
                   </span>
                 </span>
@@ -466,7 +466,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
               <p>{ZO_UI.creditNoteFirstBody}</p>
             )}
             {props.document && (
-              <p className="tnum">{ZO_UI.excessNow(amountText(props.document.excessMinor, cur))}</p>
+              <p className="tnum">{ZO_UI.excessNow(moneyText(props.document.excessMinor, cur))}</p>
             )}
             {needNote?.advance && <p>{ZO_UI.creditNoteAdvance}</p>}
             {!isDebitNote &&
@@ -515,7 +515,7 @@ function RefundForm(props: RefundDialogProps & { payment: ResolvedPayment; onBus
             <FormField
               id="rf-amount"
               label={chargeback ? ZO_UI.disputeAmountLabel : ZO_UI.amountLabel}
-              hint={source !== "pending" && !chargeback ? ZO_UI.amountMost(amountText(most, cur)) : undefined}
+              hint={source !== "pending" && !chargeback ? ZO_UI.amountMost(moneyText(most, cur)) : undefined}
               error={errors.amount}
             >
               {(a) => (

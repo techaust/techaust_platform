@@ -11,11 +11,11 @@ import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { loadOpenDocs, OPEN_DOCS_CAP } from "../../lib/open-docs.ts";
 import {
-  amountText,
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
   isStaleVersion,
+  moneyText,
   type OpenDoc,
   PAY_ERRORS,
   PAY_UI,
@@ -149,7 +149,7 @@ export function ClientCreditDialog(props: {
           {creditFailed !== null ? (
             <LoadFailed error={creditFailed} onRetry={() => setCreditTry((n) => n + 1)} headingLevel={3} />
           ) : heldMinor !== null ? (
-            <p className="pay-credit__held">{creditHeldLine(amountText(heldMinor, currency))}</p>
+            <p className="pay-credit__held">{creditHeldLine(moneyText(heldMinor, currency))}</p>
           ) : (
             <span className="skeleton" style={{ width: "40%" }} />
           )}
@@ -158,7 +158,7 @@ export function ClientCreditDialog(props: {
               {credit.sources.map((s) => (
                 <li key={s.paymentId}>
                   <span>{PAY_UI.fromPayment(day(s.receivedOn))}</span>
-                  <span className="tnum">{amountText(s.availableMinor, currency)}</span>
+                  <span className="tnum">{moneyText(s.availableMinor, currency)}</span>
                 </li>
               ))}
             </ul>
@@ -177,7 +177,7 @@ export function ClientCreditDialog(props: {
                   <option value="">{docs === null ? "Loading…" : ""}</option>
                   {(docs ?? []).map((d) => (
                     <option key={d.id} value={d.id}>
-                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${amountText(d.balanceMinor, d.currency)}`}
+                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${moneyText(d.balanceMinor, d.currency)}`}
                     </option>
                   ))}
                 </select>

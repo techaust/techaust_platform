@@ -23,7 +23,7 @@ import { ZP_UI } from "../../lib/copy-zp.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import { type NoticeStatus, type NoticeView, noticesApi } from "../../lib/m71-api.ts";
 import { m71ErrorText } from "../../lib/m71-errors.ts";
-import { amountText, STATUS_LABELS } from "../../lib/payments.ts";
+import { moneyText, STATUS_LABELS } from "../../lib/payments.ts";
 import { paymentHref } from "./panel.tsx";
 import { day } from "./parts.tsx";
 import { RecordPaymentDialog } from "./record-dialog.tsx";
@@ -37,7 +37,7 @@ const LOOK = {
 
 /** Tells two rows apart for a screen reader: the amount and the document. */
 const rowName = (n: NoticeView) =>
-  `${amountText(n.amountMinor, n.currency)} ${n.document.numberDisplay ?? typeLabel(n.document.type as never)}`;
+  `${moneyText(n.amountMinor, n.currency)} ${n.document.numberDisplay ?? typeLabel(n.document.type as never)}`;
 
 export function NoticesTab(props: { role: Role; onChanged: () => void }) {
   const [status, setStatus] = useState<NoticeStatus>("open");
@@ -124,7 +124,7 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
       // the day they say they paid sits under the amount (one column, so the row keeps its width for the actions)
       cell: (n) => (
         <span className="pay-notice__money">
-          <span className="tnum pay-lines__nowrap">{amountText(n.amountMinor, n.currency)}</span>
+          <span className="tnum pay-lines__nowrap">{moneyText(n.amountMinor, n.currency)}</span>
           {/* re-check 2: "Paid on" may go above the date in a narrow column; the date itself never breaks */}
           <span className="pay-lines__meta">
             {ZP_UI.colPaidOn} <span className="when--keep">{day(n.paidOn)}</span>

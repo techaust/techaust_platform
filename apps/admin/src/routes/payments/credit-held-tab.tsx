@@ -16,7 +16,7 @@ import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useShowMore } from "../../components/use-show-more.ts";
 import { periodText, ZO_UI } from "../../lib/copy-zo.ts";
 import { readPastEmptyPages } from "../../lib/keyset-pages.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import { type CreditHeldRow, periodsFrom, refundsApi } from "../../lib/refunds-api.ts";
 import { day } from "./parts.tsx";
 
@@ -103,7 +103,7 @@ export function CreditHeldTab(_props: { role: Role }) {
       key: "credit",
       header: ZO_UI.creditHeldColCredit,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.creditMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.creditMinor, r.currency)}</span>,
     },
   ];
 

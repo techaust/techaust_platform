@@ -8,7 +8,7 @@
 //
 // No value import of `@techaust/core/gst` here (the gst core is fetched only by the reports screens: ./reports-build.ts); types only. Money is formatted
 // through core (`moneyText`); nothing here adds up an amount.
-import { compareDocNumbers, formatMoney, money } from "@techaust/core";
+import { compareDocNumbers } from "@techaust/core";
 import { STATEMENT_REFUND_WORD } from "@techaust/core/copy-zo";
 import { returnedNoteFor, STATEMENT_REFUND_RETURNED_WORD } from "@techaust/core/copy-zu";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
@@ -18,9 +18,10 @@ import type { StatementKind } from "@techaust/core/statement";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { Y } from "./copy-y.ts";
+import { moneyText } from "./format.ts";
 
 /** An INR amount in words for a line (core formats it; nothing here adds up). */
-const inr = (minor: number): string => formatMoney(money(minor, "INR"));
+const inr = (minor: number): string => moneyText(minor, "INR");
 
 /** "1 document" / "3 documents": the count words 07-V's lines use ({count} documents). */
 const docs = (n: number) => `${n} ${n === 1 ? "document" : "documents"}`;

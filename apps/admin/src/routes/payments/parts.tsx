@@ -15,8 +15,8 @@ import { dayText } from "../../lib/documents.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import {
   type AllocRow,
-  amountText,
   earlierMonthLine,
+  moneyText,
   type OpenDoc,
   PAY_COPY,
   PAY_ERRORS,
@@ -283,7 +283,7 @@ export function AllocationTable(props: {
                 </span>
               </th>
               <td className="num tnum" data-label={PAY_COPY.balance}>
-                {amountText(d.balanceMinor, d.currency)}
+                {moneyText(d.balanceMinor, d.currency)}
               </td>
               <td className="num alloc__cell" data-label={PAY_UI.allocAmount}>
                 <label className="visually-hidden" htmlFor={id}>

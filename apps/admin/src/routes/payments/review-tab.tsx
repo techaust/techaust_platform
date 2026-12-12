@@ -30,13 +30,13 @@ import {
   RESOLUTION_LABELS,
 } from "../../lib/gateway.ts";
 import { INV_COPY, typeLabel } from "../../lib/invoices.ts";
-import { amountText } from "../../lib/payments.ts";
+import { moneyText } from "../../lib/payments.ts";
 import { ReviewRefund } from "./refunds-tab.tsx";
 
 /** What tells two rows apart for a screen reader: the amount and the document (or the client). */
 const rowName = (r: ReviewItem) =>
   [
-    r.amount_minor !== null ? amountText(r.amount_minor, r.currency ?? "INR") : null,
+    r.amount_minor !== null ? moneyText(r.amount_minor, r.currency ?? "INR") : null,
     r.document_number ?? r.client_name,
   ]
     .filter(Boolean)
@@ -105,7 +105,7 @@ export function ReviewList(props: {
           onClick={() => setOpen(r.payment_id)}
         >
           {GW.openPayment}
-          <span className="visually-hidden">{` ${amountText(r.amount_minor ?? 0, r.currency ?? "INR")}`}</span>
+          <span className="visually-hidden">{` ${moneyText(r.amount_minor ?? 0, r.currency ?? "INR")}`}</span>
         </button>
       )}
     </span>
@@ -154,7 +154,7 @@ export function ReviewList(props: {
       align: "end",
       cell: (r) =>
         r.amount_minor !== null ? (
-          <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency ?? "INR")}</span>
+          <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency ?? "INR")}</span>
         ) : (
           <span className="pay-lines__meta">–</span>
         ),
@@ -295,7 +295,7 @@ function ResolveDialog(props: { item: ReviewItem; onClose: () => void; onDone: (
             <p>{itemReason(it)}</p>
             {it.amount_minor !== null && (
               <p className="tnum">
-                {amountText(it.amount_minor, it.currency ?? "INR")}
+                {moneyText(it.amount_minor, it.currency ?? "INR")}
                 {it.document_number && <span className="pay-lines__meta">{` ${it.document_number}`}</span>}
               </p>
             )}

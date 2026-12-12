@@ -9,7 +9,7 @@ import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useShowMore } from "../../components/use-show-more.ts";
 import {
-  amountText,
+  moneyText,
   PAY_COPY,
   PAY_UI,
   payErrorText,
@@ -58,7 +58,7 @@ export function PaymentApprovals(props: { owner: boolean; state: string | null }
       key: "amount",
       header: PAY_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum">{amountText(r.payment.amountMinor, r.payment.currency)}</span>,
+      cell: (r) => <span className="tnum">{moneyText(r.payment.amountMinor, r.payment.currency)}</span>,
     },
     { key: "by", header: PAY_UI.recordedBy, cell: (r) => <span>{r.requesterName ?? ""}</span> },
     { key: "at", header: PAY_UI.colStatus, cell: (r) => <PaymentPill status={r.payment.status} /> },

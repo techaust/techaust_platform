@@ -59,7 +59,7 @@ import {
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
-import { amountText, isStaleVersion, PAY_UI, plainAmount } from "../../lib/payments.ts";
+import { isStaleVersion, moneyText, PAY_UI, plainAmount } from "../../lib/payments.ts";
 import { moneyFrom } from "../../lib/settings-form.ts";
 import { day, PaymentPill } from "./parts.tsx";
 
@@ -136,7 +136,7 @@ export function OnlineMode({ row }: { row: GatewayPaymentRow }) {
       {/* Razorpay's fee, in rupees (Stripe's and PayPal's are among their facts below) */}
       {row.provider !== "stripe" && row.provider !== "paypal" && row.feeMinor > 0 && (
         <span className="pay-lines__meta">
-          {GW.feeAbsorbed(amountText(row.feeMinor, feeCurrencyOf(row.provider)))}
+          {GW.feeAbsorbed(moneyText(row.feeMinor, feeCurrencyOf(row.provider)))}
         </span>
       )}
       {facts.map((f) => (
@@ -252,11 +252,11 @@ export function OnlineWaiting({
                 {gatewayLine(w.provider, w.mode, w.providerPaymentId)}
               </span>
             </span>
-            <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, currency)}</span>
+            <span className="tnum pay-waiting__amount">{moneyText(w.amountMinor, currency)}</span>
             <PaymentPill status={w.status} />
             <Link to={paymentHref(w.paymentId)} className="btn btn--secondary pay-waiting__go">
               {GW.openPayment}
-              <span className="visually-hidden">{` ${day(w.receivedOn)} ${amountText(w.amountMinor, currency)}`}</span>
+              <span className="visually-hidden">{` ${day(w.receivedOn)} ${moneyText(w.amountMinor, currency)}`}</span>
             </Link>
           </li>
         ))}
@@ -305,7 +305,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
       {live ? (
         <>
           <div className="pay-link__ask">
-            <span className="pay-link__amount tnum">{amountText(live.amountMinor, "INR")}</span>
+            <span className="pay-link__amount tnum">{moneyText(live.amountMinor, "INR")}</span>
             <span className="pay-lines__meta">{expiresText(live.expiresAt)}</span>
           </div>
           <div className="pay-link__perf" aria-hidden="true" />
@@ -341,7 +341,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
           </div>
         </>
       ) : making ? (
-        <p className="pay-lines__meta">{amountText(making.amountMinor, "INR")}</p>
+        <p className="pay-lines__meta">{moneyText(making.amountMinor, "INR")}</p>
       ) : earlier.length > 0 && !canCreate ? null : (
         <div className="pay-link__none">
           {earlier.length === 0 && <p className="pay-lines__meta">{GW_UI.noLink}</p>}
@@ -361,7 +361,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
           <ul className="pay-link__list">
             {earlier.map((l) => (
               <li key={l.checkoutId}>
-                <span className="tnum">{amountText(l.amountMinor, "INR")}</span>
+                <span className="tnum">{moneyText(l.amountMinor, "INR")}</span>
                 <span className="pay-lines__meta tnum">{formatIstMoment(l.createdAt)}</span>
                 <LinkChip status={l.status} />
               </li>
@@ -401,7 +401,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         >
           <p>{GW_UI.cancelBody}</p>
           <p className="tnum">
-            {amountText(live.amountMinor, "INR")}{" "}
+            {moneyText(live.amountMinor, "INR")}{" "}
             <span className="pay-lines__meta">{expiresText(live.expiresAt)}</span>
           </p>
         </ConfirmDialog>
@@ -459,7 +459,7 @@ export function CardPayments(props: { view: InvoiceView; panel: Panel }) {
       {last && (
         <div className="pay-link__ask">
           <span className="pay-link__amount pay-link__amount--sm tnum">
-            {amountText(last.amountMinor, "USD")}
+            {moneyText(last.amountMinor, "USD")}
           </span>
           <span className="pay-lines__meta tnum">
             {last.status === "live" ? expiresText(last.expiresAt) : formatIstMoment(last.createdAt)}
@@ -535,7 +535,7 @@ export function PayPalPayments(props: {
       <p className="pay-link__body">{ZN_UI.payPalBody}</p>
       <div className="pay-link__ask">
         <span className="pay-link__amount pay-link__amount--sm tnum">
-          {amountText(last.amountMinor, "USD")}
+          {moneyText(last.amountMinor, "USD")}
         </span>
         <span className="pay-lines__meta tnum">
           {last.status === "live" ? expiresText(last.expiresAt) : formatIstMoment(last.createdAt)}
@@ -575,7 +575,7 @@ export function PayPalPayments(props: {
           <ul className="pay-link__list">
             {earlier.map((l) => (
               <li key={l.checkoutId}>
-                <span className="tnum">{amountText(l.amountMinor, "USD")}</span>
+                <span className="tnum">{moneyText(l.amountMinor, "USD")}</span>
                 <span className="pay-lines__meta tnum">{formatIstMoment(l.createdAt)}</span>
                 <PayPalChip status={l.status} />
               </li>
@@ -601,7 +601,7 @@ export function PayPalPayments(props: {
         >
           <p>{ZN_UI.cancelBody}</p>
           <p className="tnum">
-            {amountText(last.amountMinor, "USD")}{" "}
+            {moneyText(last.amountMinor, "USD")}{" "}
             <span className="pay-lines__meta">{expiresText(last.expiresAt)}</span>
           </p>
         </ConfirmDialog>

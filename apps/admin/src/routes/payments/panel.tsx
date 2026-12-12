@@ -49,12 +49,12 @@ import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
 import {
-  amountText,
   creditHeldLine,
   earlierMonthLine,
   earlierMonthOf,
   isStaleVersion,
   MODE_LABELS,
+  moneyText,
   moveExcessLine,
   PAY_COPY,
   PAY_ERRORS,
@@ -280,30 +280,30 @@ function LedgerPanel(props: {
       <dl className="pay-figures">
         <div className="pay-figures__row">
           <dt>{INV_COPY.colTotal}</dt>
-          <dd>{amountText(p.totalMinor, cur)}</dd>
+          <dd>{moneyText(p.totalMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row">
           <dt>{PAY_COPY.paid}</dt>
-          <dd>{amountText(p.paidMinor, cur)}</dd>
+          <dd>{moneyText(p.paidMinor, cur)}</dd>
         </div>
         {(p.tdsMinor > 0 || cur === "INR") && (
           <div className="pay-figures__row">
             <dt>{PAY_COPY.tds}</dt>
-            <dd>{amountText(p.tdsMinor, cur)}</dd>
+            <dd>{moneyText(p.tdsMinor, cur)}</dd>
           </div>
         )}
         <div className="pay-figures__row">
           <dt>{PAY_COPY.credited}</dt>
-          <dd>{amountText(p.creditedMinor, cur)}</dd>
+          <dd>{moneyText(p.creditedMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row pay-figures__total">
           <dt>{PAY_COPY.balance}</dt>
-          <dd>{amountText(p.balanceMinor, cur)}</dd>
+          <dd>{moneyText(p.balanceMinor, cur)}</dd>
         </div>
         {p.excessMinor > 0 && (
           <div className="pay-figures__row pay-figures__excess">
             <dt>{PAY_COPY.excess}</dt>
-            <dd>{amountText(p.excessMinor, cur)}</dd>
+            <dd>{moneyText(p.excessMinor, cur)}</dd>
           </div>
         )}
       </dl>
@@ -317,7 +317,7 @@ function LedgerPanel(props: {
           {credit > 0 && (
             <p className="pay-credit__held">
               <Wallet size={16} />
-              <span>{creditHeldLine(amountText(credit, cur))}</span>
+              <span>{creditHeldLine(moneyText(credit, cur))}</span>
             </p>
           )}
           <div className="pay-credit__actions">
@@ -606,9 +606,9 @@ function Entries(props: {
                 )}
               </td>
               <td className="num tnum" data-label={PAY_UI.colAmount}>
-                {amountText(r.heldMinor, r.currency)}
+                {moneyText(r.heldMinor, r.currency)}
                 {r.heldMinor !== r.amountMinor && (
-                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${amountText(r.amountMinor, r.currency)}`}</span>
+                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${moneyText(r.amountMinor, r.currency)}`}</span>
                 )}
               </td>
               <td data-label={PAY_UI.colStatus}>
@@ -678,12 +678,12 @@ function Waiting({ rows, role }: { rows: Panel["pending"]; role: Role }) {
                 {[w.mode ? MODE_LABELS[w.mode] : PAY_UI.kindTds, w.reference].filter(Boolean).join(" · ")}
               </span>
             </span>
-            <span className="tnum pay-waiting__amount">{amountText(w.askedMinor, w.currency)}</span>
+            <span className="tnum pay-waiting__amount">{moneyText(w.askedMinor, w.currency)}</span>
             <PaymentPill status="pending_verification" />
             {owner && (
               <Link to={paymentHref(w.paymentId)} className="btn btn--secondary pay-waiting__go">
                 {PAY_COPY.confirm}
-                <span className="visually-hidden">{` ${day(w.receivedOn)} ${amountText(w.askedMinor, w.currency)}`}</span>
+                <span className="visually-hidden">{` ${day(w.receivedOn)} ${moneyText(w.askedMinor, w.currency)}`}</span>
               </Link>
             )}
           </li>
@@ -791,7 +791,7 @@ function ProformaPayments(props: {
                     </span>
                   )}
                 </span>
-                <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
+                <span className="tnum pay-waiting__amount">{moneyText(w.amountMinor, w.currency)}</span>
                 {(!online || isBlocked || unmatched || inReview || refund) && (
                   <PaymentPill status="pending_verification" />
                 )}
@@ -1002,7 +1002,7 @@ function CreditDialog(props: {
   return (
     <AmountDialog
       title={PAY_COPY.useCredit}
-      lede={creditHeldLine(amountText(props.credit, p.currency))}
+      lede={creditHeldLine(moneyText(props.credit, p.currency))}
       extra={<EarlierMonthWarning month={month} />}
       label={PAY_UI.amountToUse}
       initialMinor={most}
@@ -1031,7 +1031,7 @@ function ExcessDialog(props: { panel: Panel; onClose: () => void; onStale: () =>
   return (
     <AmountDialog
       title={PAY_UI.moveExcess}
-      lede={moveExcessLine(amountText(p.releasableMinor, p.currency))}
+      lede={moveExcessLine(moneyText(p.releasableMinor, p.currency))}
       label={PAY_UI.amountToMove}
       initialMinor={p.releasableMinor}
       maxMinor={p.releasableMinor}

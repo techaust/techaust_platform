@@ -18,7 +18,7 @@ import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { DISPUTE_KINDS, ZO_UI } from "../../lib/copy-zo.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import { type RefundView, refundsApi } from "../../lib/refunds-api.ts";
 import { day } from "./parts.tsx";
 import { RefundDialog } from "./refund-dialog.tsx";
@@ -79,7 +79,7 @@ export function RefundsTab(props: { role: Role }) {
       key: "amount",
       header: ZO_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amountMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amountMinor, r.currency)}</span>,
     },
     { key: "status", header: ZO_UI.colStatus, cell: (r) => <RefundState row={r} /> },
   ];

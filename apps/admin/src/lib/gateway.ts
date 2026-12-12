@@ -13,7 +13,7 @@ import type { PillTone } from "../components/display.tsx";
 import { CARD_ZM, ZM } from "./copy-zm.ts";
 import { ZN_UI } from "./copy-zn.ts";
 import { blockerLine } from "./invoices.ts";
-import { amountText, MODE_LABELS, payErrorText } from "./payments.ts";
+import { MODE_LABELS, moneyText, payErrorText } from "./payments.ts";
 import { PORTAL_ORIGIN } from "./portal-origin.ts";
 
 export type { NotPayableReason };
@@ -137,13 +137,13 @@ export function stripeFacts(r: {
   const out: string[] = [];
   if (typeof r.inrReceivedMinor === "number") {
     const rate = inrPerUsdText(r.inrReceivedMinor, r.amountMinor);
-    if (rate) out.push(CARD_ZM.inrCredited(amountText(r.inrReceivedMinor, "INR"), rate));
+    if (rate) out.push(CARD_ZM.inrCredited(moneyText(r.inrReceivedMinor, "INR"), rate));
   }
   if (typeof r.gatewayFeeInrMinor === "number")
     out.push(
       typeof r.gatewayFeeTaxInrMinor === "number"
-        ? CARD_ZM.fee(amountText(r.gatewayFeeInrMinor, "INR"), amountText(r.gatewayFeeTaxInrMinor, "INR"))
-        : GW.feeAbsorbed(amountText(r.gatewayFeeInrMinor, "INR")),
+        ? CARD_ZM.fee(moneyText(r.gatewayFeeInrMinor, "INR"), moneyText(r.gatewayFeeTaxInrMinor, "INR"))
+        : GW.feeAbsorbed(moneyText(r.gatewayFeeInrMinor, "INR")),
     );
   return out;
 }
@@ -164,11 +164,11 @@ export function payPalFacts(r: {
   const out: string[] = [];
   if (typeof r.inrReceivedMinor === "number") {
     const rate = inrPerUsdText(r.inrReceivedMinor, r.amountMinor);
-    if (rate) out.push(ZN_UI.inrCredited(amountText(r.inrReceivedMinor, "INR"), rate));
+    if (rate) out.push(ZN_UI.inrCredited(moneyText(r.inrReceivedMinor, "INR"), rate));
   }
-  if (r.feeMinor > 0) out.push(GW.feeAbsorbed(amountText(r.feeMinor, "USD")));
+  if (r.feeMinor > 0) out.push(GW.feeAbsorbed(moneyText(r.feeMinor, "USD")));
   if (typeof r.gatewayFeeInrMinor === "number" && r.gatewayFeeInrMinor > 0)
-    out.push(GW.feeAbsorbed(amountText(r.gatewayFeeInrMinor, "INR")));
+    out.push(GW.feeAbsorbed(moneyText(r.gatewayFeeInrMinor, "INR")));
   return out;
 }
 
@@ -374,11 +374,11 @@ export function itemReason(
 
 /** The amount hint under "Amount of the link": the minimum (when the screen knows the part-payment floor) and the balance. */
 export function linkHint(balanceMinor: number, floorMinor: number | null, proforma: boolean): string {
-  const balance = amountText(balanceMinor, "INR");
+  const balance = moneyText(balanceMinor, "INR");
   const range =
     floorMinor === null
       ? GW_UI.atMost(balance)
-      : GW_UI.between(amountText(onlineMinimumOf(floorMinor, balanceMinor), "INR"), balance);
+      : GW_UI.between(moneyText(onlineMinimumOf(floorMinor, balanceMinor), "INR"), balance);
   return proforma ? `${range} ${GW_UI.wholeRupees}` : range;
 }
 

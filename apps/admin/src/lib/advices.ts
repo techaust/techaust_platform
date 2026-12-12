@@ -1,6 +1,6 @@
 // M6.4 remittance advices on the admin screens [ADM-INV-17; run file G5, L12, L30]: the pure rules of the "Add advice" form, "Link payments" and the refusals'
 // words, so they are tested without a browser. The server holds every rule again (advices.ts, the 0068 triggers); these only stop what can be told before a
-// request. Money is parsed and formatted only through core (`moneyFrom`, `amountText`); nothing here adds up an amount.
+// request. Money is parsed and formatted only through core (`moneyFrom`, `moneyText`); nothing here adds up an amount.
 
 import type { AdviceKind, AdviceProvider, NewAdvice, WithoutAdviceProvider } from "../api.ts";
 import { RequestError } from "../api.ts";

@@ -7,7 +7,7 @@ import { type PaymentsRegisterRow, paymentsApi } from "../../api.ts";
 import { EmptyState } from "../../components/display.tsx";
 import { CheckCircle, Download, FileText } from "../../components/icons.tsx";
 import { Notice } from "../../components/ui.tsx";
-import { amountText, fyChoices, PAY_COPY, PAY_UI, payErrorText, registerCsv } from "../../lib/payments.ts";
+import { fyChoices, moneyText, PAY_COPY, PAY_UI, payErrorText, registerCsv } from "../../lib/payments.ts";
 import { csvBlob, saveFile } from "../../lib/reports-api.ts";
 import { bpToPercent } from "../../lib/settings-form.ts";
 import { paymentHref } from "../payments/panel.tsx";
@@ -168,7 +168,7 @@ function Results({ rows, fy }: { rows: PaymentsRegisterRow[]; fy: string }) {
                     <td className="num tnum">
                       {r.tds?.rateBp != null ? `${bpToPercent(r.tds.rateBp)} %` : ""}
                     </td>
-                    <td className="num tnum">{amountText(r.amountMinor, r.currency)}</td>
+                    <td className="num tnum">{moneyText(r.amountMinor, r.currency)}</td>
                   </tr>
                 ))}
               </tbody>

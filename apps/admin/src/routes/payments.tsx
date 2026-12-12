@@ -33,13 +33,13 @@ import { noticesApi } from "../lib/m71-api.ts";
 import { confirmDocsOf, OPEN_DOCS_CAP } from "../lib/open-docs.ts";
 import {
   type AllocRow,
-  amountText,
   blockingRefusals,
   earlierMonthLine,
   earlierMonthOf,
   keptOnPaymentLine,
   leftoverLine,
   MODE_LABELS,
+  moneyText,
   PAY_COPY,
   PAY_ERRORS,
   PAY_UI,
@@ -416,7 +416,7 @@ function PaymentList(props: {
       key: "amount",
       header: PAY_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amountMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amountMinor, r.currency)}</span>,
     },
     ...(props.tab === "check"
       ? [
@@ -788,7 +788,7 @@ function EntryView(props: {
     <>
       <div className="dialog__body pay-entry">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, cur)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, cur)}</span>
           <PaymentPill status={p.status} />
         </div>
         <dl className="inv-facts pay-entry__facts">
@@ -835,18 +835,18 @@ function EntryView(props: {
                 (online ? (
                   <div>
                     <dt>{PAY_COPY.charges}</dt>
-                    <dd className="tnum">{GW.feeAbsorbed(amountText(p.chargesMinor, cur))}</dd>
+                    <dd className="tnum">{GW.feeAbsorbed(moneyText(p.chargesMinor, cur))}</dd>
                   </div>
                 ) : (
                   <div>
                     <dt>{PAY_COPY.charges}</dt>
-                    <dd className="tnum">{amountText(p.chargesMinor, cur)}</dd>
+                    <dd className="tnum">{moneyText(p.chargesMinor, cur)}</dd>
                   </div>
                 ))}
               {p.inrReceivedMinor !== null && (
                 <div>
                   <dt>{PAY_UI.inrReceived}</dt>
-                  <dd className="tnum">{amountText(p.inrReceivedMinor, "INR")}</dd>
+                  <dd className="tnum">{moneyText(p.inrReceivedMinor, "INR")}</dd>
                 </div>
               )}
             </>
@@ -1067,7 +1067,7 @@ function PutOn(props: {
                 {r.number ?? (r.type ? typeLabel(r.type as never) : "…")}
               </Link>
               <span className="pay-lines__meta">{r.kind === "release" ? PAY_UI.movedToCredit : ""}</span>
-              <span className="tnum">{amountText(r.amountMinor, props.currency)}</span>
+              <span className="tnum">{moneyText(r.amountMinor, props.currency)}</span>
             </li>
           ))}
         </ul>
@@ -1200,7 +1200,7 @@ function ConfirmStep(props: { payment: PaymentView; onBack: () => void; onDone: 
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, cur)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, cur)}</span>
           <span className="pay-lines__meta">
             {p.clientName} · {day(p.receivedOn)} · <span className="docno">{p.reference}</span>
           </span>
@@ -1318,7 +1318,7 @@ function ReasonStep(props: {
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amountMinor, p.currency)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amountMinor, p.currency)}</span>
           <span className="pay-lines__meta">
             {p.clientName} · {day(p.receivedOn)}
           </span>

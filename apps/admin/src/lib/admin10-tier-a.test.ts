@@ -145,7 +145,7 @@ describe("D14: the refund picker's amounts", () => {
 
   it("each option is in its own payment's currency", () => {
     expect(refundDialog).toContain(
-      "amountText(refundAvailableMinor(x, props.document?.excessMinor), x.currency)",
+      "moneyText(refundAvailableMinor(x, props.document?.excessMinor), x.currency)",
     );
   });
 });

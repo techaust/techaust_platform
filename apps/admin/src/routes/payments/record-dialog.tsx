@@ -35,13 +35,13 @@ import { recordRefusalOf } from "../../lib/m71-errors.ts";
 import { loadOpenDocs, noticeDocsOf, OPEN_DOCS_CAP } from "../../lib/open-docs.ts";
 import {
   type AllocRow,
-  amountText,
   autoFill,
   earlierMonthLine,
   earlierMonthOf,
   leftoverLine,
   MODE_LABELS,
   MODES,
+  moneyText,
   type OpenDoc,
   PAY_COPY,
   PAY_ERRORS,
@@ -492,7 +492,7 @@ function RecordBody(props: {
                   <option value="">{docs === null && docsFailed === null && client ? "Loading…" : ""}</option>
                   {tdsDocs.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${amountText(d.balanceMinor, d.currency)}`}
+                      {`${d.number ?? ""} · ${INV_COPY.colBalance} ${moneyText(d.balanceMinor, d.currency)}`}
                     </option>
                   ))}
                 </select>

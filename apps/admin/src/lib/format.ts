@@ -1,6 +1,10 @@
 // Display helpers. Times are stored as UTC ms and shown in IST (CLAUDE.md conventions). A date-only moment (a lead's next action, stored as the last
 // millisecond of its IST day) prints as the day alone, never "23:59 IST" (FX-3, A3 10: core `formatIstMoment`).
 import { daysBetween, formatIstMoment, isIstDayEnd, istDate } from "@techaust/core/dates";
+import { type Currency, formatMoney, money } from "@techaust/core/money";
+
+/** An amount in its currency's words (₹1,23,456.00, $1,234.00): integer minor units through core, never floats. admin-10 C24: the one name for it. */
+export const moneyText = (minor: number, currency: Currency): string => formatMoney(money(minor, currency));
 
 export const when = (utcMs: number | null | undefined) => (utcMs ? formatIstMoment(utcMs) : "Never");
 

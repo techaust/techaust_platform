@@ -22,12 +22,12 @@ import { useToast } from "../../components/toast.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
 import { ZP_UI } from "../../lib/copy-zp.ts";
 import { dateError } from "../../lib/date-field.ts";
+import { moneyText } from "../../lib/format.ts";
 import { advanceBlockerLine, gatewayLine } from "../../lib/gateway.ts";
 import {
   type AdvanceErrors,
   advanceFocus,
   advanceLine,
-  amount,
   arrivedEarlierMonth,
   checkAdvance,
   checkFx,
@@ -216,12 +216,12 @@ export function FxPanel(props: { view: InvoiceView; canWrite: boolean; busy: boo
             <dl className="inv-facts">
               <div>
                 <dt>{INVT_COPY.taxableInInr}</dt>
-                <dd className="tnum">{amount(fx.inr.taxableMinor, "INR")}</dd>
+                <dd className="tnum">{moneyText(fx.inr.taxableMinor, "INR")}</dd>
               </div>
               {props.view.supply?.type === "export_igst" && (
                 <div>
                   <dt>{INVT_COPY.igstInInr}</dt>
-                  <dd className="tnum">{amount(fx.inr.igstMinor, "INR")}</dd>
+                  <dd className="tnum">{moneyText(fx.inr.igstMinor, "INR")}</dd>
                 </div>
               )}
             </dl>
@@ -526,13 +526,13 @@ export function ExportFacts({ view }: { view: InvoiceView }) {
         {fx?.inr && (
           <div>
             <dt>{INVT_COPY.taxableInInr}</dt>
-            <dd className="tnum">{amount(fx.inr.taxableMinor, "INR")}</dd>
+            <dd className="tnum">{moneyText(fx.inr.taxableMinor, "INR")}</dd>
           </div>
         )}
         {fx?.inr && view.supply?.type === "export_igst" && (
           <div>
             <dt>{INVT_COPY.igstInInr}</dt>
-            <dd className="tnum">{amount(fx.inr.igstMinor, "INR")}</dd>
+            <dd className="tnum">{moneyText(fx.inr.igstMinor, "INR")}</dd>
           </div>
         )}
       </dl>
@@ -664,7 +664,11 @@ export function ProformaPanel(props: { view: InvoiceView; onIssued: () => void; 
               <Receipt size={16} />
               <span>
                 {(() => {
-                  const line = childLine(c.number ?? "", amount(c.totalMinor, c.currency), day(c.issueDate));
+                  const line = childLine(
+                    c.number ?? "",
+                    moneyText(c.totalMinor, c.currency),
+                    day(c.issueDate),
+                  );
                   const n = c.number ?? "";
                   const at = n ? line.indexOf(n) : -1;
                   return at < 0 ? (
@@ -1060,7 +1064,7 @@ function AdvanceBody(props: {
         <dl className="inv-facts">
           <div>
             <dt>{INV_COPY.colBalance}</dt>
-            <dd className="tnum">{amount(p.balanceMinor, v.currency)}</dd>
+            <dd className="tnum">{moneyText(p.balanceMinor, v.currency)}</dd>
           </div>
         </dl>
         <div className="form-grid">

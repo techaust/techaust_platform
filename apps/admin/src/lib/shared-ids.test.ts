@@ -8,8 +8,7 @@ describe("admin-10 C14, C15", () => {
   it("no fixed ids left in ErrorSummary, Pager and FilterBar", () => {
     expect(formSource).not.toContain('"error-summary-title"');
     expect(formSource).toContain("aria-labelledby={titleId}");
-    for (const fixed of ['"page-size"', '"filter-q"', "`chips-"])
-      expect(tableSource).not.toContain(fixed);
+    for (const fixed of ['"page-size"', '"filter-q"', "`chips-"]) expect(tableSource).not.toContain(fixed);
     expect(tableSource).toContain("const sizeId = useId();");
     expect(tableSource).toContain("const baseId = useId();");
   });

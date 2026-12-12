@@ -9,7 +9,7 @@ import { Modal } from "../../components/dialog.tsx";
 import { RotateCcw } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { amountText } from "../../lib/payments.ts";
+import { moneyText } from "../../lib/payments.ts";
 import { type RefundView, refundsApi } from "../../lib/refunds-api.ts";
 import { RefundDialog } from "./refund-dialog.tsx";
 
@@ -57,7 +57,7 @@ export function RefundsInProgress(props: { rows: readonly RefundView[] }) {
               to={`/payments/${encodeURIComponent(r.paymentId)}`}
               className="acct__amount rf-inflight__amount"
             >
-              {amountText(r.amountMinor, r.currency)}
+              {moneyText(r.amountMinor, r.currency)}
             </Link>
           </dd>
         </div>

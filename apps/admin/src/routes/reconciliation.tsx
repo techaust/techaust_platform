@@ -31,7 +31,7 @@ import { dateError } from "../lib/date-field.ts";
 import { GW_UI } from "../lib/gateway.ts";
 import { INV_COPY } from "../lib/invoices.ts";
 import { readPastEmptyPages } from "../lib/keyset-pages.ts";
-import { amountText, PAY_COPY, payErrorText, todayIst } from "../lib/payments.ts";
+import { moneyText, PAY_COPY, payErrorText, todayIst } from "../lib/payments.ts";
 import {
   refundsApi,
   type SettlementItemRow,
@@ -240,7 +240,7 @@ function Settlements({ owner }: { owner: boolean }) {
       header: ZO_UI.colNet,
       align: "end",
       cell: (r) => (
-        <span className="tnum pay-lines__nowrap rcn-net">{amountText(r.amount_minor, r.currency)}</span>
+        <span className="tnum pay-lines__nowrap rcn-net">{moneyText(r.amount_minor, r.currency)}</span>
       ),
     },
     {
@@ -249,8 +249,8 @@ function Settlements({ owner }: { owner: boolean }) {
       align: "end",
       cell: (r) => (
         <span className="tnum pay-lines__nowrap">
-          {amountText(r.fees_minor, r.currency)}
-          <span className="pay-lines__meta">{`GST ${amountText(r.tax_minor, r.currency)}`}</span>
+          {moneyText(r.fees_minor, r.currency)}
+          <span className="pay-lines__meta">{`GST ${moneyText(r.tax_minor, r.currency)}`}</span>
         </span>
       ),
     },
@@ -370,7 +370,7 @@ function SettlementDialog(props: { row: SettlementRow; onClose: () => void }) {
           </div>
           <div>
             <dt>{ZO_UI.colNet}</dt>
-            <dd className="tnum">{amountText(r.amount_minor, r.currency)}</dd>
+            <dd className="tnum">{moneyText(r.amount_minor, r.currency)}</dd>
           </div>
         </dl>
         {one.state === "loading" ? (
@@ -434,12 +434,12 @@ function ItemLines(props: { rows: readonly SettlementItemRow[]; currency: "INR" 
               {i.fee_mismatch === 1 && <span className="pay-lines__meta rcn-short">{ZO_UI.feeMismatch}</span>}
             </td>
             <td className="num tnum" data-label={ZO_UI.colAmount}>
-              {amountText(i.amount_minor, props.currency)}
+              {moneyText(i.amount_minor, props.currency)}
             </td>
             <td className="num tnum" data-label={ZO_UI.colFees}>
-              {i.fee_minor !== null ? amountText(i.fee_minor, props.currency) : "–"}
+              {i.fee_minor !== null ? moneyText(i.fee_minor, props.currency) : "–"}
               {i.tax_minor !== null && (
-                <span className="pay-lines__meta">{`GST ${amountText(i.tax_minor, props.currency)}`}</span>
+                <span className="pay-lines__meta">{`GST ${moneyText(i.tax_minor, props.currency)}`}</span>
               )}
             </td>
           </tr>
@@ -486,7 +486,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             key: "amount",
             header: ZO_UI.colAmount,
             align: "end",
-            cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, "INR")}</span>,
+            cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, "INR")}</span>,
           },
           {
             key: "fee",
@@ -494,7 +494,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             align: "end",
             cell: (r) => (
               <span className="tnum pay-lines__nowrap">
-                {r.fee_minor !== null ? amountText(r.fee_minor, "INR") : "–"}
+                {r.fee_minor !== null ? moneyText(r.fee_minor, "INR") : "–"}
               </span>
             ),
           },
@@ -522,7 +522,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
             header: ZO_UI.colAmount,
             align: "end",
             cell: (r) => (
-              <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>
+              <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>
             ),
           },
         ];
@@ -565,7 +565,7 @@ function Unmatched(props: { which: UnmatchedTab; owner: boolean; onWhich: (w: Un
                       onClick={() => setTicking({ kind: "payment", id: r.id, label: day(r.received_on) })}
                     >
                       {ZO_UI.tickSeen}
-                      <span className="visually-hidden">{` ${day(r.received_on)} ${amountText(r.amount_minor, r.currency)}`}</span>
+                      <span className="visually-hidden">{` ${day(r.received_on)} ${moneyText(r.amount_minor, r.currency)}`}</span>
                     </button>
                   )
                 : undefined

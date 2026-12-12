@@ -56,7 +56,7 @@ import {
   ZN_UI,
 } from "../lib/copy-zn.ts";
 import { INV_COPY } from "../lib/invoices.ts";
-import { amountText, PAY_COPY, PAY_UI } from "../lib/payments.ts";
+import { moneyText, PAY_COPY, PAY_UI } from "../lib/payments.ts";
 import { useUser } from "../session.tsx";
 import { day, FilePick } from "./payments/parts.tsx";
 
@@ -319,7 +319,7 @@ function WithoutList(props: {
       key: "amount",
       header: ZN_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>,
     },
   ];
   return (
@@ -695,7 +695,7 @@ function AdviceView(props: {
           {a.inr_total_minor !== null && (
             <div>
               <dt>{ZN_UI.inrTotal}</dt>
-              <dd className="tnum">{amountText(a.inr_total_minor, "INR")}</dd>
+              <dd className="tnum">{moneyText(a.inr_total_minor, "INR")}</dd>
             </div>
           )}
           <div>
@@ -748,7 +748,7 @@ function AdviceView(props: {
                       </span>
                     )}
                   </span>
-                  <span className="tnum adv-pay__amount">{amountText(r.amount_minor, r.currency)}</span>
+                  <span className="tnum adv-pay__amount">{moneyText(r.amount_minor, r.currency)}</span>
                   {r.removed_at === null && owner ? (
                     <button
                       type="button"
@@ -756,7 +756,7 @@ function AdviceView(props: {
                       onClick={() => props.onStep({ kind: "remove", payment: r })}
                     >
                       {ZN.removeLink}
-                      <span className="visually-hidden">{` ${day(r.received_on)} ${amountText(r.amount_minor, r.currency)}`}</span>
+                      <span className="visually-hidden">{` ${day(r.received_on)} ${moneyText(r.amount_minor, r.currency)}`}</span>
                     </button>
                   ) : r.removed_at !== null ? (
                     <span className="pay-badge adv-pay__tag">{ZN_UI.removedTag}</span>
@@ -901,7 +901,7 @@ function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone:
             disabled={busy}
           />
           <span className="tnum">{day(r.received_on)}</span>
-          <span className="visually-hidden">{` ${clientText(r.client_name)} ${amountText(r.amount_minor, r.currency)}`}</span>
+          <span className="visually-hidden">{` ${clientText(r.client_name)} ${moneyText(r.amount_minor, r.currency)}`}</span>
         </label>
       ),
     },
@@ -911,7 +911,7 @@ function LinkStep(props: { advice: RemittanceAdvice; onBack: () => void; onDone:
       key: "amount",
       header: ZN_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency)}</span>,
     },
   ];
   const shown = pages.rows.map((r) => r.id);
@@ -1055,7 +1055,7 @@ function RemoveStep(props: {
     >
       <div className="dialog__body pay-form">
         <div className="pay-entry__head">
-          <span className="pay-entry__amount tnum">{amountText(p.amount_minor, p.currency)}</span>
+          <span className="pay-entry__amount tnum">{moneyText(p.amount_minor, p.currency)}</span>
           <span className="pay-lines__meta">
             {clientText(p.client_name)} · {day(p.received_on)}
           </span>

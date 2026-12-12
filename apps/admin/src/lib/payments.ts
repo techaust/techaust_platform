@@ -20,7 +20,11 @@ import { bpToPercent, moneyFrom } from "./settings-form.ts";
 
 export { APPROVED_07ZH_NEW, PAY_AUDIT, PLACEHOLDER_MARK, ZH } from "./copy-zh.ts";
 
-export const amountText = (minor: number, currency: Currency) => formatMoney(money(minor, currency));
+// admin-10 C24: one money formatter, lib/format.ts `moneyText` (this module's `moneyText` was the same thing under another name).
+import { moneyText } from "./format.ts";
+
+export { moneyText };
+
 const day = (iso: string | null | undefined) => (iso ? (dayText(iso) ?? iso) : "");
 
 // ---- 07-ZH lines 1–22 (approved) ------------------------------------------------------------------------------------------------------------------------
@@ -567,7 +571,7 @@ export function leftoverLine(
     docs.filter((d) => d.currency === currency).map((d) => money(d.balanceMinor, currency)),
     currency,
   );
-  const amount = amountText(leftMinor, currency);
+  const amount = moneyText(leftMinor, currency);
   return compare(money(amountMinor, currency), owed) > 0
     ? { kind: "over", text: overpaymentLine(amount, client) }
     : { kind: "kept", text: keptAsCreditLine(amount, client) };
@@ -593,7 +597,7 @@ export function keptOnPaymentLine(
   // every allocation row's amount is positive (CHECK `payment_allocations_amount`): an allocate takes from the payment, a release gives back
   const kept = add(subtract(money(p.amountMinor, p.currency), of("allocate")), of("release"));
   if (compare(kept, money(0, p.currency)) <= 0) return null;
-  return keptAsCreditLine(amountText(kept.amount, p.currency), client);
+  return keptAsCreditLine(moneyText(kept.amount, p.currency), client);
 }
 
 /**
