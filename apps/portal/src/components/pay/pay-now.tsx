@@ -6,7 +6,7 @@
 // (ADR 0008). M6.4: a USD document offers two ways, in the server's `providers` order: "Pay by card" (Stripe) then "Pay with PayPal" (07-ZN lines 1 to 3; the
 // same amount dialog, the shared floor and 07-ZM line 6's maximum); a press the server refuses because a payment already waits says the line of the gateway
 // holding it (early check 2 finding 5), as information, and "Continue" steps back.
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { type PayLink, RequestError } from "../../api.ts";
 import { COPY } from "../../copy.ts";
 import { PAY_ZI } from "../../copy-zi.ts";
@@ -155,8 +155,11 @@ function AmountForm(
   // M6.4: a payment already waits (409 `payment_processing`): its gateway's line is information, not an error, and there is nothing to continue to.
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { onBusy } = props;
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const input = useRef<HTMLInputElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
   const full = show(props.balanceMinor);
@@ -181,7 +184,7 @@ function AmountForm(
       amountMinor = r.minor;
     }
     setError(null);
-    setBusy(true);
+    hold(true);
     try {
       const link = await props.pay(amountMinor, props.provider);
       // The server checked the address; the browser checks again before it leaves (a wrong answer never sends a client elsewhere).
@@ -195,7 +198,7 @@ function AmountForm(
       (props.leave ?? ((u: string) => window.location.assign(u)))(link.url);
       // the page is leaving: the button stays busy
     } catch (e) {
-      setBusy(false);
+      hold(false);
       // The amount's own refusals (07-ZI lines 6 and 7, 07-ZM line 6, in the server's words) go under the field; everything else is line 14 (or the server's
       // own line, 07-ZM line 4 for a payment still being confirmed).
       if (

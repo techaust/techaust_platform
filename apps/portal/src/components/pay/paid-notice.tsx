@@ -5,7 +5,7 @@
 // (ADM-PAY-12; Researched 2026-10-28, 08-C RB-07: a UTR is a reference, not a credential), and the hint says not to type them. Every refusal is worded from
 // its code (C15). The same dialog on the signed-in page and on the emailed "View & pay" link (the token goes in the body only).
 import { NOTICE_NOTE_MAX } from "@techaust/core/portal";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { PaidNotice, PaidNoticeInput } from "../../api.ts";
 import { ZP } from "../../copy-zp.ts";
 import { ZX_COPY } from "../../copy-zx.ts";
@@ -67,8 +67,11 @@ function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolea
   const [form, setForm] = useState({ amount: "", paidOn: "", reference: "", note: "" });
   const [errors, setErrors] = useState<NoticeErrors>({});
   const [busy, setBusy] = useState(false);
-  const { onBusy } = props;
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const dates = useUnreadDates<"paidOn">();
   const failureRef = useRef<HTMLDivElement>(null);
   const sign = props.currency === "USD" ? "$" : "₹";
@@ -98,7 +101,7 @@ function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolea
       return;
     }
     setErrors({});
-    setBusy(true);
+    hold(true);
     try {
       const note = form.note.trim();
       await props.send({
@@ -109,7 +112,7 @@ function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolea
       });
       props.onSent();
     } catch (e) {
-      setBusy(false);
+      hold(false);
       const r = noticeRefusal(e, props.currency, { link: props.link === true });
       setErrors(r);
       focusFirst(r);

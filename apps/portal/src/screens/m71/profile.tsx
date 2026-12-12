@@ -388,8 +388,11 @@ function RequestForm(props: {
   const [errors, setErrors] = useState<{ kind?: string; details?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { onBusy } = props;
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const firstRadio = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLTextAreaElement>(null);
   const failureRef = useRef<HTMLDivElement>(null);
@@ -410,12 +413,12 @@ function RequestForm(props: {
       detailsRef.current?.focus();
       return;
     }
-    setBusy(true);
+    hold(true);
     try {
       const r = await portalApi.request(kind as string, text || null);
       props.onSent(r.request);
     } catch (err) {
-      setBusy(false);
+      hold(false);
       setFailure(requestRefusal(err, { kind: kind as string, details: text || null }));
       requestAnimationFrame(() => failureRef.current?.focus());
     }

@@ -27,8 +27,8 @@ test("home shows the money, the projects and what is shared", async ({ page }) =
   await expect(page.getByRole("heading", { name: `${P}Recent receipts` })).toBeVisible();
   await expect(page.getByRole("heading", { name: `${P}Your projects` })).toBeVisible();
   await expect(page.getByRole("heading", { name: `${P}Shared with you` })).toBeVisible();
-  // a Pay link per invoice to pay, each named by its number
-  await expect(page.getByRole("link", { name: "Pay now TH/INV/2627/0007" })).toBeVisible();
+  // a "View and pay" link per invoice to pay, each named by its number (07-ZX X1)
+  await expect(page.getByRole("link", { name: "View and pay TH/INV/2627/0007" })).toBeVisible();
   // Receipts is in the navigation for a finance contact
   await expect(
     page.getByRole("navigation", { name: "Portal sections" }).getByRole("link", { name: `${P}Receipts` }),
@@ -118,7 +118,10 @@ test("profile: save, a stale save, and a new request", async ({ page }) => {
     .getByRole("textbox", { name: `${P}Details` })
     .fill("My phone number on your records is old (sample).");
   await dialog.getByRole("button", { name: `${P}Send` }).click();
-  await expect(page.getByText(`${P}Request sent. We'll reply by email within 30 days.`)).toBeVisible();
+  // 07-ZX X7: the notice names the reply date the server gave the request
+  await expect(
+    page.getByText(/^Request sent\. We'll reply by email by \d{2} [A-Z][a-z]{2} \d{4}\.$/),
+  ).toBeVisible();
   await expect(page.locator(".m71-req").first()).toContainText(`${P}Correct my personal data`);
 
   // M7.4 (E): an open request says the day we reply by (07-ZR C1, "[Placeholder]" until the owner approves it)
@@ -247,3 +250,69 @@ for (const scheme of ["light", "dark"] as const)
       await page.getByRole("button", { name: `${P}I've paid` }).click();
       expect(await axe(page), "I've paid").toEqual([]);
     });
+
+// portal-10 P-V2 (WCAG 1.4.10, 1.4.12): at 320 px, and with wider text spacing at 375 and 768 px, no fact of an offer card or the offer's paper runs into
+// its neighbour or past its box, and nothing scrolls sideways.
+const TEXT_SPACING =
+  "*{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}p{margin-bottom:2em!important}";
+
+async function factsClash(page: Page, selector: string) {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    for (const grid of document.querySelectorAll(sel)) {
+      const box = grid.getBoundingClientRect();
+      const cells = [...grid.querySelectorAll(":scope > div")].map((d) => d.getBoundingClientRect());
+      cells.forEach((a, i) => {
+        if (a.right > box.right + 1 || a.left < box.left - 1) out.push(`${sel} cell ${i} past its box`);
+        cells.slice(i + 1).forEach((b, j) => {
+          const overlap =
+            a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          if (overlap) out.push(`${sel} cells ${i} and ${i + j + 1} overlap`);
+        });
+      });
+      for (const dd of grid.querySelectorAll("dd"))
+        if (dd.scrollWidth > dd.clientWidth + 1) out.push(`${sel} dd overflows`);
+    }
+    return out;
+  }, selector);
+}
+
+for (const [width, spacing] of [
+  [320, false],
+  [375, true],
+  [768, true],
+] as const)
+  test(`offer facts never collide at ${width} px${spacing ? " with wider text spacing" : ""} [P-V2]`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/?sample=on", "/proposals?sample=on", "/proposals/sample-sent?sample=on"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      if (spacing) await page.addStyleTag({ content: TEXT_SPACING });
+      expect(await factsClash(page, ".dcard__facts"), path).toEqual([]);
+      expect(await factsClash(page, ".cover__facts"), path).toEqual([]);
+      expect(await noSideways(page), path).toBe(true);
+    }
+  });
+
+test("every list and document screen fits 320 px with no sideways scroll [P-V2]", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of [
+    "/?sample=on",
+    "/proposals?sample=on",
+    "/proposals/sample-long?sample=on",
+    "/invoices?sample=on",
+    "/invoices/exp-usd?sample=on",
+    "/invoices/inv-long?sample=on",
+    "/receipts?sample=on",
+    "/projects?sample=on",
+    "/profile?sample=on",
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("main h1")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await noSideways(page), path).toBe(true);
+  }
+});
