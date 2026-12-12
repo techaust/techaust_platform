@@ -14,9 +14,21 @@
 // country are printed because they ARE the evidence (docs/08 L-11).
 import { esc } from "../escape.ts";
 import { footerLine } from "../footer.ts";
+import { countryName } from "../format.ts";
 import { PDF_LOGOS } from "../generated/assets.ts";
 import { PDF_COPY } from "./copy.ts";
 import { pageFooterCss } from "./parts.ts";
+
+/**
+ * The country the acceptance came from, as recorded (a two-letter code), with its name in front: "India (IN)" (07-ZX X41, approved by the owner
+ * 2026-12-12). A code with no name (Cloudflare's "XX" unknown, "T1" Tor, ZZ) prints as recorded: the evidence is never reworded.
+ */
+export function countryWithName(code: string): string {
+  const c = code.trim();
+  if (!/^[A-Z]{2}$/.test(c) || c === "ZZ") return code;
+  const name = countryName(c);
+  return name && name !== c ? `${name} (${c})` : code;
+}
 
 /** What the certificate prints, as text already formatted by the jobs Worker (`buildCertificateView`). */
 export type CertificateView = {
@@ -157,7 +169,7 @@ ${row(C.email, v.email)}
 <section class="cert__block" aria-label="${esc(C.evidence)}">
 <p class="cert__label">${esc(C.evidence)}</p>
 <table>
-${row(C.how, v.via === "link" ? C.viaLink : C.viaSession)}${row(C.ip, v.ip)}${row(C.country, v.country)}${row(C.browser, v.userAgent)}
+${row(C.how, v.via === "link" ? C.viaLink : C.viaSession)}${row(C.ip, v.ip)}${row(C.country, countryWithName(v.country))}${row(C.browser, v.userAgent)}
 </table>
 <table data-testid="sha">
 ${row(C.pdfSha, v.pdfSha256, "mono")}${row(C.snapshotSha, v.snapshotSha256, "mono")}${row(C.termsVersion, v.termsVersion)}${row(C.termsSha, v.termsSha256, "mono")}

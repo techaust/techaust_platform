@@ -199,6 +199,16 @@ export const NOTE_PDF_COPY = {
  * 2026-12-12) adds "To" over the client's block (`to`). Before statement-6 07-V had no label for the client's block, so the block printed the client's name and address without one (nothing
  * is invented; listed in the M5.5b run file).
  */
+/**
+ * portal-10: the receipt's lines that 07-ZO lacked (07-ZX X40, X42, X43, approved by the owner 2026-12-12; Q7 A): "From" over our block, the balance
+ * still due on an invoice the payment went on, and the closing thanks. The rest of the receipt's words are 07-ZO's (`RECEIPT_COPY`, core).
+ */
+export const RECEIPT_PDF_COPY = {
+  from: "From",
+  balanceRemaining: (invoice: string, amount: string) => `Balance remaining on ${invoice}: ${amount}`,
+  thankYou: "Thank you for your payment.",
+} as const;
+
 export const STATEMENT_PDF_COPY = {
   title: "Statement of account",
   from: "From",

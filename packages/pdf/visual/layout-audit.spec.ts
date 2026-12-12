@@ -72,6 +72,12 @@ const PAGES: Record<string, number> = {
   // portal-10 (statement-6): 22/27-character references and ₹10 crore figures with the ageing summary; a client in credit throughout
   "statement-long-references-crore-amounts-ageing": 1,
   "statement-in-credit": 1,
+  // portal-10 (receipt-page-2): the receipts, here as well as in page-count.spec.ts, and one with what is still due on two invoices (07-ZX X43)
+  "receipt-inr-one": 1,
+  "receipt-usd-credit": 1,
+  "receipt-long-ten": 1,
+  "receipt-longest": 3,
+  "receipt-balance-remaining": 1,
   "deed-short-inr": 2,
   "deed-long-inr": 2,
   "deed-usd": 2,
@@ -89,9 +95,10 @@ const WHOLE = [
   ".stm-foot",
   ".deed .sign",
   ".cert__who",
+  ".rct-close",
 ];
 /** The ones the sweep checks at every step (the blocks nearest the end of a document, where a page break lands). */
-const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign"];
+const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign", ".rct-close"];
 
 async function print(page: Page, html: string, css = ""): Promise<{ pdf: PDFDocument; bytes: Buffer }> {
   await page.emulateMedia({ media: "print" });

@@ -7,6 +7,7 @@ import { footerLine } from "../../src/footer.ts";
 import type { InvoiceEnvelope, VerifiedSignature } from "../../src/invoice-types.ts";
 import { toInvoiceView } from "../../src/invoice-view.ts";
 import type { CertificateView } from "../../src/layout/certificate-skeleton.ts";
+import { renderReceiptHtml } from "../../src/layout/receipt.ts";
 import type { StatementLayoutView } from "../../src/layout/statement.ts";
 import {
   renderCertificateHtml,
@@ -26,6 +27,7 @@ import {
   SAMPLE_SIGNATURE_PNG,
 } from "./invoice-layout.ts";
 import { buildNoteFixture, buildNoteSpec, type NoteFixtureName, type NoteSpec } from "./notes.ts";
+import { type ReceiptFixtureName, receiptFixture } from "./receipt.ts";
 
 /** One case of the audit: the PDF kind, the case, the closing line's selector, and its HTML. */
 export type AuditCase = {
@@ -675,6 +677,28 @@ export const AUDIT_CASES: AuditCase[] = [
     case: "in credit",
     closing: ".stm-foot",
     html: async () => renderStatementHtml(statementInCredit()),
+  },
+  // the receipt (receipt-page-2): each fixture, and one with what is still due on two invoices (07-ZX X43)
+  ...(["inr-one", "usd-credit", "long-ten", "longest"] as ReceiptFixtureName[]).map(
+    (name): AuditCase => ({
+      kind: "receipt",
+      case: name,
+      closing: "[data-testid=receipt-notice]",
+      html: async () => renderReceiptHtml(receiptFixture(name)),
+    }),
+  ),
+  {
+    kind: "receipt",
+    case: "balance remaining",
+    closing: "[data-testid=receipt-notice]",
+    html: async () =>
+      renderReceiptHtml({
+        ...receiptFixture("long-ten"),
+        remaining: [
+          { number: "TH/INV/2627/0007", amount: "₹5,900.00" },
+          { number: "TH/INV/2627/0009", amount: "₹1,18,000.00" },
+        ],
+      }),
   },
   {
     kind: "deed",
