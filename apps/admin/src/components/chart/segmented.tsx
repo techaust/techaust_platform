@@ -8,6 +8,42 @@ import { ChartTip, type Tone, tipAt, useRoving, useTip, useWidth } from "./core.
 
 export type Segment = { key: string; label: string; tone: Tone; value: number; valueText: string };
 
+/** The smallest pointer target, in CSS px (WCAG 2.2 2.5.8). */
+export const HIT_MIN = 24;
+
+/**
+ * admin-10 R14: each part's pointer target along the bar, at least `HIT_MIN` wide and never overlapping its neighbours, as near its painted span as the bar
+ * allows. A part wider than the minimum is hit across its own paint; a narrow one (a 2 px bucket) is widened about its centre, pushed right past the target
+ * before it and, at the bar's end, back left. When the bar can't hold every part at the minimum (it never happens at the widths we draw: five parts need
+ * 120 px), the targets are the painted spans.
+ */
+export function hitSpans(
+  spans: readonly { left: number; width: number }[],
+  barWidth: number,
+): { start: number; end: number }[] {
+  const want = spans.map((s) => Math.max(s.width, HIT_MIN));
+  if (want.reduce((n, w) => n + w, 0) > barWidth)
+    return spans.map((s) => ({ start: s.left, end: s.left + s.width }));
+  const out: { start: number; end: number }[] = [];
+  let prevEnd = 0;
+  spans.forEach((s, i) => {
+    const w = want[i] ?? HIT_MIN;
+    const start = Math.max(s.left + s.width / 2 - w / 2, prevEnd);
+    out.push({ start, end: start + w });
+    prevEnd = start + w;
+  });
+  let nextStart = barWidth;
+  for (let i = out.length - 1; i >= 0; i--) {
+    const h = out[i];
+    if (!h) continue;
+    const w = h.end - h.start;
+    const end = Math.min(h.end, nextStart);
+    out[i] = { start: end - w, end };
+    nextStart = end - w;
+  }
+  return out;
+}
+
 export function SegmentedBar(props: {
   parts: readonly Segment[];
   size: "thin" | "tall";
@@ -22,6 +58,15 @@ export function SegmentedBar(props: {
   const gaps = Math.max(0, parts.length - 1) * 2;
   const room = Math.max(0, width - gaps);
   const shareBp = (v: number) => (whole > 0 ? Math.round((v / whole) * 10_000) : 0);
+  // the painted spans (as drawn below: each part at least 2 px, a 2 px gap after each), then their pointer targets
+  const spans: { left: number; width: number }[] = [];
+  let at = 0;
+  for (const p of parts) {
+    const w = whole > 0 ? (p.value / whole) * room : 0;
+    spans.push({ left: at, width: Math.max(w, 2) });
+    at += w + 2;
+  }
+  const hits = hitSpans(spans, width);
   let x = 0;
   return (
     <div className={`chart-plot chart-seg chart-seg--${props.size}`} ref={box} onPointerLeave={hide}>
@@ -41,7 +86,13 @@ export function SegmentedBar(props: {
                 className={`chart-seg__part chart-hit chart-tone--${p.tone}`}
                 role="img"
                 aria-label={`${p.label}: ${p.valueText}, ${share}`}
-                style={{ left: `${left}px`, width: `${Math.max(w, 2)}px` }}
+                style={{
+                  left: `${left}px`,
+                  width: `${Math.max(w, 2)}px`,
+                  // the part's pointer target (its ::before), R14: from its own left edge, at least 24 px wide
+                  ["--hit-start" as string]: `${(hits[i]?.start ?? left) - left}px`,
+                  ["--hit-end" as string]: `${left + Math.max(w, 2) - (hits[i]?.end ?? left + Math.max(w, 2))}px`,
+                }}
                 {...roving.props(i)}
                 onFocus={(e) => {
                   roving.setCurrent(i);
