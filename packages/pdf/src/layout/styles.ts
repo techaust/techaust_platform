@@ -201,6 +201,7 @@ table.grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-s
 .totals__table .due th, .totals__table .due td { padding-top: 1.5mm; color: var(--color-text); font-weight: 600; }
 
 .block { margin-top: 6mm; break-inside: avoid; }
+.block h2,
 .block h3 { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; break-after: avoid; }
 .summary .c-rate { width: 16mm; }
 .summary .c-amt { width: 30mm; }

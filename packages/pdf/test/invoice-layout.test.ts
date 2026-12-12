@@ -160,7 +160,7 @@ describe("the tax invoice layout prints every Rule 46 field the view carries", (
     const sig = sampleSignatureOf("signed");
     expect(sig).not.toBeNull();
     expect(withSig).toContain(
-      '<img data-testid="signature" class="inv-sign__img" alt="" src="data:image/png;base64,',
+      '<img data-testid="signature" class="inv-sign__img" alt="Signature" src="data:image/png;base64,',
     );
     expect(withSig).toContain(sig?.base64.slice(0, 40));
     const without = body(await htmlOf("signed", false));
@@ -359,4 +359,39 @@ describe("the page around the layout", () => {
       if (name === "signed") expect(h).toContain('data-testid="signature"');
     },
   );
+});
+
+/** The heading levels of a page's body, in order. */
+const headingLevels = (h: string) => [...body(h).matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+
+describe("portal-10 R-D4 (D-C11): the headings run in order, for screen readers and the PDF outline", () => {
+  it.each(INVOICE_LAYOUT_FIXTURES)(
+    "%s: one h1 (the document's name), then every heading is an h2, never an h3",
+    async (name) => {
+      const levels = headingLevels(await htmlOf(name));
+      expect(levels[0]).toBe(1);
+      expect(levels.filter((l) => l === 1)).toHaveLength(1);
+      expect(levels.slice(1).length).toBeGreaterThan(0);
+      for (const l of levels.slice(1)) expect(l).toBe(2);
+    },
+  );
+
+  it("the summary, How to pay, Value in INR and Notes are h2s with the words they had", async () => {
+    const lut = body(await htmlOf("export-lut"));
+    expect(lut).toContain(`<h2>${INVOICE_PDF_COPY.payment.heading}</h2>`);
+    expect(lut).toMatch(/<div class="inv-inr" data-testid="inr"><h2>[^<]+<\/h2>/);
+    const intra = body(await htmlOf("intra"));
+    expect(intra).toMatch(/<div class="block inv-summary-block"><h2>[^<]+<\/h2>/);
+    expect(intra).toMatch(/<div class="block inv-notes"><h2>[^<]+<\/h2>/);
+    expect(intra).not.toContain("<h3");
+    // the h2s keep the look the h3s had: the same rules, now naming h2
+    for (const rule of [".inv-inr h2 {", ".inv-pay h2 {", ".inv-notes h2 {"])
+      expect(TAX_INVOICE_CSS).toContain(rule);
+    expect(TAX_INVOICE_CSS).not.toMatch(/\.inv-(inr|pay|notes) h3\b/);
+  });
+
+  it('07-ZX X56: the signature image is described as "Signature"', async () => {
+    expect(INVOICE_PDF_COPY.signatureAlt).toBe("Signature");
+    expect(body(await htmlOf("signed"))).toMatch(/<img data-testid="signature"[^>]* alt="Signature"/);
+  });
 });

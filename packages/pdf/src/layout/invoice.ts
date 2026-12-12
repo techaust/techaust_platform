@@ -346,7 +346,7 @@ function inrBlock(view: InvoiceView): string {
   const rateHtml = `${esc(rate.slice(0, at))}<span data-testid="rupee">${RUPEE}</span>${esc(rate.slice(at + 1))}`;
   const row = (label: string, value: string) =>
     `<tr><th scope="row">${esc(label)}</th><td class="num">${esc(value)}</td></tr>`;
-  return `<div class="inv-inr" data-testid="inr"><h3>${E.inr.heading}</h3><p class="inv-inr__rate">${rateHtml}</p><table class="totals__table inv-inr__table">${row(
+  return `<div class="inv-inr" data-testid="inr"><h2>${E.inr.heading}</h2><p class="inv-inr__rate">${rateHtml}</p><table class="totals__table inv-inr__table">${row(
     E.inr.taxable,
     i.taxable,
   )}${i.igst !== null ? row(E.inr.igst, i.igst) : ""}</table></div>`;
@@ -374,7 +374,7 @@ function summaryTable(view: InvoiceView): string {
     )
     .join("");
   const cols = `<colgroup><col class="c-sac"><col class="c-staxable">${keys.map(() => '<col class="c-hrate"><col class="c-hamt">').join("")}</colgroup>`;
-  return `<div class="block inv-summary-block"><h3>${S.heading}</h3><table class="grid summary inv-summary inv-summary--${
+  return `<div class="block inv-summary-block"><h2>${S.heading}</h2><table class="grid summary inv-summary inv-summary--${
     intra(view) ? "intra" : "inter"
   }">${cols}<thead><tr class="inv-group"><th scope="col" rowspan="2" class="c-sac">${S.sac}</th><th scope="col" rowspan="2" class="num">${
     S.taxable
@@ -437,7 +437,7 @@ function payBox(view: InvoiceView): string {
     bank = `${p("inv-pay__intro", B.bank)}${rowsDl(bankRows(view.bank))}`;
   // A USD document prints bank details only from its sealed SWIFT block: without one, no bank rows (never the INR account; main session's email contract,
   // 2026-12-12). The reference and the portal line stay.
-  return `<div class="accept inv-pay"><h3>${B.heading}</h3>${bank}${p("inv-pay__ref", B.reference(view.numberDisplay))}${
+  return `<div class="accept inv-pay"><h2>${B.heading}</h2>${bank}${p("inv-pay__ref", B.reference(view.numberDisplay))}${
     portal
       ? `<p class="inv-pay__portal">${esc(B.portal(""))}<span class="accept__link">${esc(portal)}</span></p>`
       : ""
@@ -450,7 +450,7 @@ function signatory(view: InvoiceView): string {
   const legal = view.supplier.legalName;
   const name = legal && legal.trim() !== "" ? legal : view.supplier.name;
   const image = view.signature
-    ? `<img data-testid="signature" class="inv-sign__img" alt="" src="${esc(view.signature.dataUri)}">`
+    ? `<img data-testid="signature" class="inv-sign__img" alt="${C.signatureAlt}" src="${esc(view.signature.dataUri)}">`
     : `<div class="inv-sign__space"></div>`;
   return `<div class="inv-sign">${p("inv-sign__for", S.for(name))}${image}${p("inv-sign__role", S.signatory, ' data-testid="signatory"')}</div>`;
 }
@@ -458,7 +458,7 @@ function signatory(view: InvoiceView): string {
 /** The notes pinned at issue; `last` (the integrity line) is set as the last block of the notes' text (see `taxInvoiceBody`). */
 function notesBlock(view: InvoiceView, last: string): string {
   if (!view.notes) return "";
-  return `<div class="block inv-notes"><h3>${esc(view.notes.title)}</h3><div class="terms">${markdownBlocks(view.notes.bodyMd).join("")}${last}</div></div>`;
+  return `<div class="block inv-notes"><h2>${esc(view.notes.title)}</h2><div class="terms">${markdownBlocks(view.notes.bodyMd).join("")}${last}</div></div>`;
 }
 
 /** The modifier class of the document (the base class `doc--tax-invoice` carries the whole designed invoice system). */
@@ -598,13 +598,13 @@ export const TAX_INVOICE_CSS = `
 /* a USD invoice's INR values, under its total: a thin rule, the heading, the rate line, then the figures */
 .doc--tax-invoice .inv-inr { margin-top: -1mm; padding-top: 2mm; border-top: 0.2mm solid var(--color-border); font-size: var(--print-table); line-height: 1.4; }
 .doc--tax-invoice .totals__notes .inv-inr { margin-top: 4mm; }
-.doc--tax-invoice .inv-inr h3 { font-size: var(--print-table); line-height: 1.4; font-weight: 600; margin: 0 0 0.6mm; }
+.doc--tax-invoice .inv-inr h2 { font-size: var(--print-table); line-height: 1.4; font-weight: 600; margin: 0 0 0.6mm; }
 .doc--tax-invoice .inv-inr__rate { margin: 0 0 0.8mm; color: var(--color-text-muted); font-variant-numeric: tabular-nums lining-nums; text-wrap: balance; }
 .doc--tax-invoice .inv-inr__table { width: 100%; }
 
 /* paying: the call-to-action box under the words, beside the totals */
 .doc--tax-invoice .inv-pay { margin: 4mm 0 0; padding-right: calc(9mm + 1px); font-size: var(--print-table); line-height: 1.4; }
-.doc--tax-invoice .inv-pay h3 { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; }
+.doc--tax-invoice .inv-pay h2 { font-size: var(--print-body); line-height: var(--print-body-leading); font-weight: 600; margin: 0 0 1.6mm; }
 .doc--tax-invoice .inv-pay p { text-wrap: wrap; }
 .doc--tax-invoice .inv-pay__intro { margin: 0 0 1mm; }
 .doc--tax-invoice .inv-bank { margin: 0 0 2.4mm; display: grid; grid-template-columns: auto 1fr; column-gap: 4mm; row-gap: 0.4mm; }
@@ -623,7 +623,7 @@ export const TAX_INVOICE_CSS = `
    and a long one never leaves one item (with the integrity line) on a page of its own */
 .doc--tax-invoice .inv-notes .terms > :nth-last-child(2),
 .doc--tax-invoice .inv-notes li:last-child { break-before: avoid; }
-.doc--tax-invoice .inv-notes h3 { margin: 0 0 1.6mm; }
+.doc--tax-invoice .inv-notes h2 { margin: 0 0 1.6mm; }
 .doc--tax-invoice .inv-notes .terms { max-width: 132mm; }
 /* the integrity line ends the notes' text but runs the full text width (178 mm), as everywhere else */
 .doc--tax-invoice .inv-notes .terms > .integrity { width: 178mm; }

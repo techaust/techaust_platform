@@ -19,7 +19,7 @@
 import { esc } from "../escape.ts";
 import type { InvoiceView, InvoiceViewLine } from "../invoice-types.ts";
 import { markdownBlocks } from "../markdown-html.ts";
-import { unitWord } from "./copy.ts";
+import { INVOICE_PDF_COPY, unitWord } from "./copy.ts";
 import { DESIGNED_INVOICE_TYPES, supplierLinesHtml, TAX_INVOICE_CSS, taxInvoiceBody } from "./invoice.ts";
 import { amountHtml, logoHtml, pageFooterCss } from "./parts.ts";
 
@@ -165,7 +165,7 @@ function summaryTable(view: InvoiceView): string {
         }</tr>`,
     )
     .join("");
-  return `<div class="block"><h3>${S.heading}</h3><table class="grid summary"><thead><tr>${th("c-sac", S.sac)}${th("num c-amt", S.taxable)}${heads.join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="block"><h2>${S.heading}</h2><table class="grid summary"><thead><tr>${th("c-sac", S.sac)}${th("num c-amt", S.taxable)}${heads.join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function paymentBlock(view: InvoiceView): string {
@@ -175,20 +175,20 @@ function paymentBlock(view: InvoiceView): string {
     view.bank && view.currency === "INR"
       ? `<dl class="facts">${view.bank.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`
       : "";
-  return `<div class="block"><h3>${P.heading}</h3>${p("party__line", `${P.dueDate}: ${view.dueDate}`)}${bank}</div>`;
+  return `<div class="block"><h2>${P.heading}</h2>${p("party__line", `${P.dueDate}: ${view.dueDate}`)}${bank}</div>`;
 }
 
 function signatoryBlock(view: InvoiceView): string {
   if (!view.showSignatory) return "";
   const image = view.signature
-    ? `<img data-testid="signature" alt="" src="${esc(view.signature.dataUri)}" style="display:block;max-height:18mm;max-width:60mm;margin:2mm 0">`
+    ? `<img data-testid="signature" alt="${INVOICE_PDF_COPY.signatureAlt}" src="${esc(view.signature.dataUri)}" style="display:block;max-height:18mm;max-width:60mm;margin:2mm 0">`
     : `<div style="height:14mm"></div>`;
   return `<div class="block" style="text-align:right"><p class="party__line">${esc(INVOICE_COPY.forSupplier(view.supplier.name))}</p>${image}<p class="party__line" data-testid="signatory">${INVOICE_COPY.signatory}</p></div>`;
 }
 
 function notesBlock(view: InvoiceView): string {
   if (!view.notes) return "";
-  return `<div class="block"><h3>${esc(view.notes.title)}</h3><div class="terms">${markdownBlocks(view.notes.bodyMd).join("")}</div></div>`;
+  return `<div class="block"><h2>${esc(view.notes.title)}</h2><div class="terms">${markdownBlocks(view.notes.bodyMd).join("")}</div></div>`;
 }
 
 /** The body of an invoice (inside `<body>`): every invoice-family type in the designed layout (./invoice.ts: tax and export invoices, proformas,

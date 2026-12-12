@@ -150,7 +150,7 @@ export function certificateBody(v: CertificateView): string {
 <p class="cert__statement" data-testid="record-note">${esc(C.recordNote)}</p>
 
 <section class="cert__block" aria-label="${esc(C.document)}">
-<p class="cert__label">${esc(C.document)}</p>
+<h2 class="cert__label">${esc(C.document)}</h2>
 <p class="cert__doc-title">${esc(v.kind)}: ${esc(v.title)}</p>
 <table>
 ${row(C.numberAndVersion, `${v.number} v${v.version}`)}${row(C.total, v.total)}${row(C.preparedFor, v.clientLegalName)}
@@ -158,7 +158,7 @@ ${row(C.numberAndVersion, `${v.number} v${v.version}`)}${row(C.total, v.total)}$
 </section>
 
 <section class="cert__block cert__who" aria-label="${esc(C.acceptedBy)}">
-<p class="cert__label">${esc(C.acceptedBy)}</p>
+<h2 class="cert__label">${esc(C.acceptedBy)}</h2>
 <p class="cert__name" data-testid="typed-name">${esc(v.typedName)}</p>
 <table>
 ${row(C.email, v.email)}
@@ -167,7 +167,7 @@ ${row(C.email, v.email)}
 </section>
 
 <section class="cert__block" aria-label="${esc(C.evidence)}">
-<p class="cert__label">${esc(C.evidence)}</p>
+<h2 class="cert__label">${esc(C.evidence)}</h2>
 <table>
 ${row(C.how, v.via === "link" ? C.viaLink : C.viaSession)}${row(C.ip, v.ip)}${row(C.country, countryWithName(v.country))}${row(C.browser, v.userAgent)}
 </table>

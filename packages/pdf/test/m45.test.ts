@@ -109,6 +109,14 @@ describe("the acceptance certificate page", () => {
     for (const id of ["typed-name", "time", "sha"]) expect(html).toContain(`data-testid="${id}"`);
   });
 
+  it("portal-10 R-D4 (D-C11): the title is the h1 and the three section labels are h2s under it, in reading order", () => {
+    const html = renderCertificateHtml(view);
+    const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+    expect(levels).toEqual([1, 2, 2, 2]);
+    expect(html).not.toContain('<p class="cert__label">');
+    expect(html.match(/<h2 class="cert__label">/g)).toHaveLength(3);
+  });
+
   it("07-ZX X41: the country prints as its name and code, 'India (IN)'; a code with no name prints as recorded", () => {
     expect(renderCertificateHtml(view)).toContain("<td>India (IN)</td>");
     expect(countryWithName("US")).toBe("United States (US)");

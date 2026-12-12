@@ -121,6 +121,8 @@ export const INVOICE_PDF_COPY = {
     portal: (address: string) => `Or pay in the client portal: ${address}`,
   },
   signature: { for: (legalName: string) => `For ${legalName}`, signatory: "Authorised signatory" },
+  /** The signature image's description for screen readers (07-ZX X56, owner 2026-12-12). */
+  signatureAlt: "Signature",
   page: { word: "Page", of: "of" },
 } as const;
 
