@@ -90,6 +90,7 @@
   - **Company:** About · How we work · How we build AI · Work · Blog · Pricing
   - **Help:** Contact · Get a quote · Security · Cookie settings
 - **Contact block:** contact@techaust.com · the phone **+91 98830 23931** (a `tel:` link; "Phone" for screen readers, owner 2026-11-01) with the hours under it · WhatsApp (the chat link, number 919883023931) with the hours under it · Balurghat, West Bengal, India. The hours show in the visitor's own clock (§1 "Times").
+- **Lines under the contact items** (owner, 2026-12-12; the same style as the hours): email "We reply within one business day" · LinkedIn "Company news and updates" · the address "We work remotely, and visit clients in India when it helps".
 - **Phone, written form** (owner, 2026-11-01): always **"+91 98830 23931"** wherever it is shown or printed (footer, contact page, business card, letterhead); dialled as `+919883023931` (`tel:` links and the organisation's structured data).
 - **Social:** LinkedIn (company) ✅ `https://www.linkedin.com/company/techaust-technologies` (2026-11-04). The footer shows company links only (owner, 2026-10-23); the founder's LinkedIn is on About only
 - **Legal row:** © {{year}} TecHaust Technologies · Privacy · Terms · Refunds and cancellations · Delivery policy · Cookies · Accessibility
@@ -483,11 +484,12 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Lede:** "Tell us a little about what you need. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **Form labels:** Your name · Work email · Company (optional) · Phone or WhatsApp (optional) · How can we help? (hint: "A few sentences is plenty.") · Submit: "Send message"
 - **Side panel:**
-  - Email contact@techaust.com
+  - Email contact@techaust.com, with "We reply within one business day" under it (owner, 2026-12-12)
   - **Phone** (label: owner, 2026-11-01) +91 98830 23931 (a `tel:` link), the hours under it
   - WhatsApp {{whatsapp}} ("Chat on WhatsApp"), the hours under it
   - "Prefer a call? Book a time" → Cal.com 🟧 OWNER URL
   - Address: **{{postal_address}}** 🟧 OWNER provides the exact postal address for this page and the legal pages
+    - under it (owner, 2026-12-12): "We work remotely, and visit clients in India when it helps"
 - **Consent notice** (beside submit): "We use these details only to reply to your enquiry and, if you go ahead, to prepare a proposal. See our [privacy notice](/privacy). You can ask us to delete them at any time." Optional checkbox (unticked): "Also send me occasional updates (about one email a month). You can unsubscribe at any time."
 
 ### 5.9 Get a quote (`/get-a-quote`)
