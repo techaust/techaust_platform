@@ -139,6 +139,7 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 | 22:15 | PC | core re-check APPROVE (1 medium, 5 low follow-ups); lead fixed the medium and lows 4 and 6 (60e2c31d); [#231](https://github.com/techaust/techaust_platform/pull/231) opened, auto-merge squash, Auto-fix on; web re-check running | portal-10 sent items 2 and 3 | SKILL.md step 8 |
 | 22:45 | PC | [#231](https://github.com/techaust/techaust_platform/pull/231) merged (b1389bd3); web re-check APPROVE (1 medium, 3 low; lead fixed all after taking main in, 3b4c3ecc); [#232](https://github.com/techaust/techaust_platform/pull/232) opened, auto-merge squash, Auto-fix on | admin-10 and portal-10 told to take main in | SKILL.md step 8 |
 | 22:51 | PC | [#232](https://github.com/techaust/techaust_platform/pull/232) merged; stream F audit (reviewer) running ([perf-10](perf-10.md)); portal-10 Q10 answered A (13 row) | sessions told; usage 46 % | SKILL.md step 8 |
+| 23:22 | PC | perf-10 audit SEND BACK (2 high): findings sent to admin-10 (NFR-3 shell import, signed-out loads, theme-boot, zxcvbn, warm routes) and portal-10 (sign-in CSS, chunk name, font preload); PC builder on findings 4 and 7 (`fix/perf-10`); portal-10 X54–X56 approved by the owner (13 row); stream D review APPROVE (2 medium, 7 low) | usage 64 %, the 85 % stop expected ~23:55, reset 02:40 IST | SKILL.md steps 5–7 |
 
 ## PR reviews (main session)
 
