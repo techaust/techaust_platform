@@ -139,6 +139,9 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - Proposed: "No invoices waiting for your approval to be issued."
   - Recommendation: approve.
 - **Batch 7 (S47) APPROVED as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-13 04:00 IST.**
+- **S48** (b5 question 1; batch 8) The audit log's line for a two-step change where a recovery code was used to sign in (today the general "changed two-step sign-in").
+  - Proposed: "{name} signed in with a recovery code"
+  - Recommendation: approve.
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
