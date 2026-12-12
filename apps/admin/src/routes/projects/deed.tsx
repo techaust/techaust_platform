@@ -435,7 +435,18 @@ function SchedulesPanel(props: {
 
   const summary = [
     ...Object.entries(errors).map(([k, text]) => ({ id: `deed-${k}`, text: text as string })),
-    ...(dateErr ? [{ id: "deed-date-0", text: dateErr }] : []),
+    // admin-10 D21: the summary links to the first date that can't be read, not always the first date
+    ...(dateErr
+      ? [
+          {
+            id: `deed-date-${Math.max(
+              0,
+              form.dates.findIndex((_, i) => dates.unread[`date-${i}` as DateKey] === true),
+            )}`,
+            text: dateErr,
+          },
+        ]
+      : []),
   ];
 
   const none = (field: "tools" | "thirdParty") => (
@@ -644,12 +655,15 @@ function ReadTheDeed({ deed }: { deed: DeedRecord }) {
   );
   return (
     <section className="lead-panel deed-read" aria-labelledby="deed-read-h">
+      {/* admin-10 D25: the section's heading sits outside the summary (a summary's children are presentational, so heading navigation would miss
+          it); the summary shows the same words as its button name */}
+      <h2 id="deed-read-h" className="visually-hidden">
+        {C.read.heading}
+      </h2>
       <details className="deed-read__details" open={open || undefined}>
         <summary className="deed-read__summary">
           <FileText size={20} />
-          <h2 id="deed-read-h" className="deed-read__title">
-            {C.read.heading}
-          </h2>
+          <span className="deed-read__title">{C.read.heading}</span>
         </summary>
         {deed.status === "draft" && <p className="hint deed-read__note">{C.read.draftNote}</p>}
         {deed.text ? (
@@ -825,12 +839,15 @@ function DraftActions(props: { page: DeedPage; deed: DeedRecord; reload: () => v
     return undefined;
   }
 
+  // admin-10 D21: one error, on the field (thrown from the action, the dialog said it a second time in its own notice and took the focus from the field)
+  function reasonGiven() {
+    if (reason.trim() !== "") return true;
+    setReasonError(C.cancel.noReason);
+    document.getElementById("deed-cancel-reason")?.focus();
+    return false;
+  }
+
   async function cancel() {
-    if (reason.trim() === "") {
-      setReasonError(C.cancel.noReason);
-      document.getElementById("deed-cancel-reason")?.focus();
-      throw new Error(C.cancel.noReason);
-    }
     try {
       await deedsApi.cancel(deed.id, deed.updatedAt, reason.trim());
       toast("success", C.cancel.done);
@@ -899,6 +916,7 @@ function DraftActions(props: { page: DeedPage; deed: DeedRecord; reload: () => v
           setReasonError(null);
         }}
         onConfirm={cancel}
+        validate={reasonGiven}
       >
         <p>{C.cancel.body}</p>
         <FormField id="deed-cancel-reason" label={C.cancel.reason} error={reasonError}>
