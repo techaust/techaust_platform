@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (Q10 for the main session: three admin preview mirror lines after #231); designer D2 running
+Status: designer D2 running (the last stream D layout items); then the reviewer's re-check of stream D; every question answered
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (P re-check) claude-opus-5-5/high, code-review, security-review (failed on origin/HEAD), frontend-design, 5-h 0 → ~31 %; builder D claude-opus-5-5/high, Cloudflare skills failed to load, 5-h 0 → ~31 %; designer P claude-opus-5-5/high, frontend-design, 5-h 44 → 85 %; analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -332,7 +332,7 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - B: admin-10 makes them after portal-10 merges (portal-10's CI fails until then).
   I tried A without asking first; it was refused, so nothing in admin has changed beyond Q9 and the X53 test line.
 
-**Answer (main session, lead's decision, 2026-12-12 22:55 IST): A**, exactly those three edits as one commit. The session's own permission check refused the edit earlier; it waits for the person's yes on that check before it is made.
+**Answer (main session, lead's decision, 2026-12-12 22:55 IST): A**, exactly those three edits as one commit. Done (one commit, the three lines only); admin preview tests 50 passed.
 
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
