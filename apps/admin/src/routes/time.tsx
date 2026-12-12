@@ -204,7 +204,7 @@ function TimeScreen() {
               onClick={() => set({ week: previousWeek(week) })}
             >
               <ChevronLeft size={20} />
-              <span>
+              <span className="week-nav__label">
                 Previous<span className="week-nav__word"> week</span>
               </span>
             </button>
@@ -222,7 +222,7 @@ function TimeScreen() {
               disabled={week >= weekOf(today).start}
               onClick={() => set({ week: nextWeek(week) })}
             >
-              <span>
+              <span className="week-nav__label">
                 Next<span className="week-nav__word"> week</span>
               </span>
               <ChevronRight size={20} />
