@@ -57,6 +57,16 @@
   gap: var(--space-3);
 }
 
+/* A row of two or more buttons stacks on phones, full width, one per row (perf-10). A row that only just fits on one
+   line wraps differently in the fallback face than in Archivo, and everything under it moves when Archivo arrives
+   (home at 412 px: CLS 0.08). Stacked, the row wraps the same way under every font. From 480 px the widest of these
+   rows (a hero's, 393 px in the Arial Bold fallback) has at least 55 px to spare. The CTA band has its own rule. */
+@media (max-width: 29.99rem) {
+  .actions:has(> .btn + .btn) {
+    flex-direction: column;
+  }
+}
+
 /* A section's one statement (the service pages' "problem" size): lede on phones, h3 size from 1024 px. */
 .statement {
   font-size: var(--text-lede);

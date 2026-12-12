@@ -40,4 +40,14 @@ const nf = shell.notFound;
     gap: var(--space-2) var(--space-8);
     margin-block-start: var(--space-2);
   }
+
+  /* One link per row below 768 px (perf-10): the four links need about 440 px on one line in the fallback face, so
+     on phones and small tablets the row would wrap differently in the fallback than in Archivo, and the footer under
+     it would move when Archivo arrives. From 768 px the row has 720 px. */
+  @media (max-width: 47.99rem) {
+    .not-found__links {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
 </style>
