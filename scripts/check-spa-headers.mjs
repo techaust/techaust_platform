@@ -45,6 +45,18 @@ const REQUIRED_HEADERS = [
 ];
 
 /**
+ * Headers one app must also set (P-S1, portal-10; security stream row M1): the portal sends `X-Frame-Options: DENY` beside the CSP's
+ * `frame-ancestors 'none'`, for older browsers and the header scanners. Admin joins it in its own task (admin-10).
+ */
+export const REQUIRED_BY_APP = {
+  admin: [],
+  portal: ["x-frame-options"],
+};
+
+/** Every header that is set once, on `/*`: the shared set and each app's own. */
+const ROOT_ONLY_HEADERS = [...REQUIRED_HEADERS, "x-frame-options"];
+
+/**
  * A required header set or detached (`! Name`) anywhere but the `/*` block: Cloudflare applies every matching block, so a narrower
  * path with a weaker value, or a `! Content-Security-Policy` on `/index.html`, would serve the SPA without the policy the guard checked.
  */
@@ -60,7 +72,7 @@ function outsideRootBlock(text) {
     const line = raw.trim();
     const detached = line.startsWith("!");
     const name = (detached ? line.slice(1) : (line.split(":")[0] ?? "")).trim().toLowerCase();
-    if (!REQUIRED_HEADERS.includes(name)) continue;
+    if (!ROOT_ONLY_HEADERS.includes(name)) continue;
     if (detached) out.push(`${block ?? "(no path)"} detaches ${name}`);
     else if (block !== "/*") out.push(`${block ?? "(no path)"} sets ${name} outside the /* block`);
   }
@@ -94,6 +106,13 @@ export function checkSpaHeaders(app, text) {
     problems.push(p("Cross-Origin-Resource-Policy must be same-site (or same-origin)"));
   if (!/\bnoindex\b/i.test(h["x-robots-tag"] ?? ""))
     problems.push(p("X-Robots-Tag must say noindex (the admin and the portal are never indexed)"));
+  if (
+    (REQUIRED_BY_APP[app] ?? []).includes("x-frame-options") &&
+    (h["x-frame-options"] ?? "").toUpperCase() !== "DENY"
+  )
+    problems.push(
+      p("X-Frame-Options must be DENY (no site may frame it; beside CSP frame-ancestors 'none')"),
+    );
 
   const raw = h["content-security-policy"];
   if (!raw) return [...problems, p("no Content-Security-Policy")];

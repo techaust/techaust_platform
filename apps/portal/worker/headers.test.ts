@@ -83,6 +83,8 @@ describe("the other security headers [A1-1, A1-2]", () => {
     expect(all["cross-origin-opener-policy"]).toEqual(["same-origin"]);
     expect(all["cross-origin-resource-policy"]).toEqual(["same-site"]);
     expect(all["x-robots-tag"]).toEqual(["noindex, nofollow"]);
+    // P-S1: frame-ancestors 'none' said again for older browsers and header scanners
+    expect(all["x-frame-options"]).toEqual(["DENY"]);
   });
 });
 
