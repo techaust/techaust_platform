@@ -441,6 +441,31 @@ describe("requests [POR-09, POR-11, L8, L9]", () => {
     expect(await countOf("client_requests", `contact_id = '${who.id}'`)).toBe(1);
   });
 
+  it("P-C12: a refused request names its fields: control characters in the details are `details`, an unknown key names none; access row, nothing written", async () => {
+    const f = await fixtures();
+    const who = await extraContact(f.a.id);
+    const s = await sessionFor(who);
+    let n = 0;
+    for (const [body, fields] of [
+      [{ kind: "grievance", details: "a\u0007b" }, ["details"]],
+      [{ kind: "data_access", details: "\u0007" }, ["details"]],
+      [{ kind: "grievance" }, ["details"]],
+      [{ kind: "data_access", clientId: f.b.id }, []],
+    ] as const) {
+      const rid = `ray-c12-${++n}`;
+      const res = await call("/requests", { cookie: s.cookie, body, headers: { "cf-ray": rid } });
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(await bodyOf(res), JSON.stringify(body)).toEqual({
+        error: { code: "bad_request", message: "Check the form and try again" },
+        fields,
+      });
+      expect(await rows("SELECT status FROM access_log WHERE request_id = ?1", rid)).toEqual([
+        { status: 400 },
+      ]);
+    }
+    expect(await countOf("client_requests", `contact_id = '${who.id}'`)).toBe(0);
+  });
+
   it(`the ${REQUESTS_PER_DAY + 1}th request of an IST day is 429 too_many_requests`, async () => {
     const f = await fixtures();
     const who = await extraContact(f.a.id);

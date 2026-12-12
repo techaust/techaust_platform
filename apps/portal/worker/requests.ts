@@ -19,7 +19,7 @@ import { Hono } from "hono/tiny";
 import { type AppEnv, accessEntry, type Ctx, err, NOT_FOUND, requestInfo } from "./context.ts";
 import { type RequestRow, requestOf } from "./profile.ts";
 import { bound, scope } from "./scope.ts";
-import { json } from "./validate.ts";
+import { jsonFields } from "./validate.ts";
 
 /** An open request of this kind by this contact (?2 contact, ?4 kind). */
 const OPEN_OF_KIND =
@@ -75,7 +75,8 @@ export function alertStaff(c: Ctx, auditId: string): void {
   );
 }
 
-export const requests = new Hono<AppEnv>().post("/", json(clientRequest), async (c) => {
+// P-C12: a refused body names its fields (`details` for a missing or unacceptable details text), so the SPA words the two apart; never a value.
+export const requests = new Hono<AppEnv>().post("/", jsonFields(clientRequest), async (c) => {
   const s = scope(c);
   const body = c.req.valid("json");
   const details = requestDetailsOf(body);
