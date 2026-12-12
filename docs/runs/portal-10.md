@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: designer P running; builder D briefed, held until the 21:40 IST reset (usage 69 %); every question answered
+Status: designer P running; builder D held until the 21:40 IST reset (usage 83 %); every question answered
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -316,6 +316,7 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
 - Q4 A: "Processing" and "Balance due after we confirm: {amount}" (X13).
 - 07-ZX X1–X22: all approved as recommended, word for word (X21 and X22 included).
 - 2026-12-12: USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST): no new agent unless needed to finish one already running; builder D held until the reset; designer P carries on, pushing after each item.
+- 2026-12-12: USAGE 83 at 2026-12-12T18:15+05:30: no new agent until the 21:40 IST reset. The PC's `fix/pc-10-core` (head ff9b5d36) carries the final email contract (`paid`, `settled`, `bank`; USD bank only from SWIFT) and names the print status colours `--color-<status>-700`; it merges after its re-check after the reset. Its overlap with portal-10: `apps/jobs/src/invoice-mail.ts`, `warm.ts` and three jobs tests (none edited here); the token additions in `packages/ui` are checked against `packages/pdf` and the portal when it is on main.
 - 2026-12-12 18:05 IST: Q8 answered (C). X46–X51 approved as written (owner, 17:58 IST).
 - 2026-12-12 17:45 IST: X45 approved as written (owner), for `settled` "1" with `paid` "".
 - 2026-12-12: USAGE 44 at 2026-12-12T17:21+05:30 (resets 21:40 IST); usage climbing fast: a new agent starts only once a running one has finished (no third at once).
