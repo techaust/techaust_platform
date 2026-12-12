@@ -212,3 +212,13 @@ export function KeepDates({ text }: { text: string }) {
 export function Skeleton({ width }: { width?: string }) {
   return <span className="skeleton" style={width ? { width } : undefined} />;
 }
+
+/** One label and value of a fact list (`<dl>`), shared by the client, project and care plan pages. */
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

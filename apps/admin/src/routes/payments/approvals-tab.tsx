@@ -8,6 +8,7 @@ import { ClipboardCheck, Search } from "../../components/icons.tsx";
 import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useShowMore } from "../../components/use-show-more.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import {
   moneyText,
   PAY_COPY,
@@ -16,7 +17,6 @@ import {
   pendingDecisionOf,
   WAITS_REFUND_LINE,
 } from "../../lib/payments.ts";
-import { paymentHref } from "./panel.tsx";
 import { day, PaymentPill } from "./parts.tsx";
 
 export function PaymentApprovals(props: {

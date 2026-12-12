@@ -7,9 +7,10 @@
 // come first in the page (first on one column, heading the side column from 64rem); the side column: the primary contact and the source lead.
 // GST treatment: Researched 2026-10-28, s.12 IGST and Rule 46 CGST (08-C RA-12, RA-05).
 
-import { type Dispatch, type FormEvent, type ReactNode, useState } from "react";
+import { type Dispatch, type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type ClientPage, errorText, RequestError } from "../../api.ts";
+import { Fact } from "../../components/display.tsx";
 import { FormField, NumberUnit, Switch, VerifyNote } from "../../components/form.tsx";
 import { Inbox, Lock, Pencil, User } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
@@ -152,14 +153,8 @@ export function Overview(props: {
   );
 }
 
-export function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
+// admin-10 b3: `Fact` lives in components/display.tsx (screens that show a fact list no longer load the client overview).
+export { Fact };
 
 const none = (text = "Not given") => <span className="muted">{text}</span>;
 

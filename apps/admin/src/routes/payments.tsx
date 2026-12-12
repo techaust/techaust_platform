@@ -15,6 +15,7 @@ import { EmptyState, PageHeader, When } from "../components/display.tsx";
 import { FormField } from "../components/form.tsx";
 import { Alert, FileText, Info, Plus, Search, Wallet } from "../components/icons.tsx";
 import { ShowMoreFoot } from "../components/keyset-foot.tsx";
+import { LazyPart, lazyNamed } from "../components/lazy.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { Tabs } from "../components/tabs.tsx";
 import { useToast } from "../components/toast.tsx";
@@ -31,6 +32,7 @@ import { INV_COPY, typeLabel } from "../lib/invoices.ts";
 import { invoicesApi } from "../lib/invoices-api.ts";
 import { noticesApi } from "../lib/m71-api.ts";
 import { confirmDocsOf, OPEN_DOCS_CAP } from "../lib/open-docs.ts";
+import { paymentHref } from "../lib/payment-href.ts";
 import {
   type AllocRow,
   blockingRefusals,
@@ -56,9 +58,6 @@ import {
 import { bpToPercent } from "../lib/settings-form.ts";
 import { withCode } from "../lib/step-up.ts";
 import { useUser } from "../session.tsx";
-import { CreditHeldTab } from "./payments/credit-held-tab.tsx";
-import { NoticesTab } from "./payments/notices-tab.tsx";
-import { CertificateDialog, paymentHref } from "./payments/panel.tsx";
 import {
   AllocationTable,
   day,
@@ -68,12 +67,17 @@ import {
   useDialogState,
 } from "./payments/parts.tsx";
 import { ProofForm } from "./payments/proof-form.tsx";
-import { ReceiptSendDialog } from "./payments/receipt-send.tsx";
-import { RecordPaymentDialog } from "./payments/record-dialog.tsx";
-import { RefundDialog } from "./payments/refund-dialog.tsx";
 import { PaymentReceiptAndRefunds } from "./payments/refund-parts.tsx";
-import { RefundsTab } from "./payments/refunds-tab.tsx";
-import { ReviewList } from "./payments/review-tab.tsx";
+
+// admin-10 b3 (NFR-3): the tabs other than the list, and the dialogs, load when they are first opened.
+const CreditHeldTab = lazyNamed(() => import("./payments/credit-held-tab.tsx"), "CreditHeldTab");
+const NoticesTab = lazyNamed(() => import("./payments/notices-tab.tsx"), "NoticesTab");
+const ReceiptSendDialog = lazyNamed(() => import("./payments/receipt-send.tsx"), "ReceiptSendDialog");
+const RecordPaymentDialog = lazyNamed(() => import("./payments/record-dialog.tsx"), "RecordPaymentDialog");
+const RefundDialog = lazyNamed(() => import("./payments/refund-dialog.tsx"), "RefundDialog");
+const RefundsTab = lazyNamed(() => import("./payments/refunds-tab.tsx"), "RefundsTab");
+const ReviewList = lazyNamed(() => import("./payments/review-tab.tsx"), "ReviewList");
+const CertificateDialog = lazyNamed(() => import("./payments/panel.tsx"), "CertificateDialog");
 
 export function Component() {
   const user = useUser();
@@ -258,21 +262,23 @@ function Payments({ role }: { role: Role }) {
           })
         }
       >
-        {list}
+        <LazyPart>{list}</LazyPart>
       </Tabs>
       {recording && (
-        <RecordPaymentDialog
-          open
-          kind={recording}
-          role={role}
-          client={null}
-          onClose={() => setRecording(null)}
-          onDone={() => {
-            setRecording(null);
-            waiting.reload(true);
-            setRefresh((n) => n + 1);
-          }}
-        />
+        <LazyPart fallback={null}>
+          <RecordPaymentDialog
+            open
+            kind={recording}
+            role={role}
+            client={null}
+            onClose={() => setRecording(null)}
+            onDone={() => {
+              setRecording(null);
+              waiting.reload(true);
+              setRefresh((n) => n + 1);
+            }}
+          />
+        </LazyPart>
       )}
     </>
   );
@@ -619,45 +625,51 @@ function EntryDialog(props: {
   if (step === "refund" && entry.state === "ready") {
     const p = entry.data.payment;
     return (
-      <RefundDialog
-        mode="refund"
-        // Code re-check of M6.5, finding 2 (L6): the payment view carries no GST status; money that came in dollars or by SWIFT is a client outside India's
-        // (USD documents are only theirs, M6.3), so "Paid by" starts on SWIFT and the RB-43 tick shows (the safe side)
-        clientOverseas={p.currency !== "INR" || p.mode === "swift"}
-        payments={[
-          {
-            id: p.id,
-            receivedOn: p.receivedOn,
-            currency: p.currency,
-            freeMinor: refundFree,
-            provider: p.provider,
-            status: p.status,
-            amountMinor: p.amountMinor,
-          },
-        ]}
-        onClose={() => setStep("view")}
-        onDone={props.onChanged}
-      />
+      <LazyPart fallback={null}>
+        <RefundDialog
+          mode="refund"
+          // Code re-check of M6.5, finding 2 (L6): the payment view carries no GST status; money that came in dollars or by SWIFT is a client outside India's
+          // (USD documents are only theirs, M6.3), so "Paid by" starts on SWIFT and the RB-43 tick shows (the safe side)
+          clientOverseas={p.currency !== "INR" || p.mode === "swift"}
+          payments={[
+            {
+              id: p.id,
+              receivedOn: p.receivedOn,
+              currency: p.currency,
+              freeMinor: refundFree,
+              provider: p.provider,
+              status: p.status,
+              amountMinor: p.amountMinor,
+            },
+          ]}
+          onClose={() => setStep("view")}
+          onDone={props.onChanged}
+        />
+      </LazyPart>
     );
   }
   // M7.2 (G7): "Send receipt again" opens its picker in place of the entry (the certificate dialog's pattern); Cancel comes back to the entry.
   if (receiptSend && entry.state === "ready")
     return (
-      <ReceiptSendDialog
-        receiptId={receiptSend.id}
-        number={receiptSend.number}
-        clientId={entry.data.payment.clientId}
-        onClose={() => setReceiptSend(null)}
-        onDone={props.onChanged}
-      />
+      <LazyPart fallback={null}>
+        <ReceiptSendDialog
+          receiptId={receiptSend.id}
+          number={receiptSend.number}
+          clientId={entry.data.payment.clientId}
+          onClose={() => setReceiptSend(null)}
+          onDone={props.onChanged}
+        />
+      </LazyPart>
     );
   if (step === "certificate")
     return (
-      <CertificateDialog
-        paymentId={props.id}
-        onClose={() => setStep("view")}
-        onDone={() => props.onChanged(PAY_UI.certificateSaved)}
-      />
+      <LazyPart fallback={null}>
+        <CertificateDialog
+          paymentId={props.id}
+          onClose={() => setStep("view")}
+          onDone={() => props.onChanged(PAY_UI.certificateSaved)}
+        />
+      </LazyPart>
     );
   return (
     <Modal

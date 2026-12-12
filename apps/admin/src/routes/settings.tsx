@@ -20,19 +20,22 @@ import {
   Percent,
   Users,
 } from "../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../components/lazy.tsx";
 import { LoadFailed, NoAccess, NotFound, useLoad } from "../components/states.tsx";
 import { allowed, canManageUsers, type SettingsGroupKey, settingsFor, settingsPage } from "../lib/access.ts";
 import { useUser } from "../session.tsx";
-import { BankDetails } from "./settings/bank.tsx";
-import { CompanyProfile } from "./settings/company.tsx";
-import { EmailSettings } from "./settings/email.tsx";
-import { FeatureFlags } from "./settings/flags.tsx";
-import { Gateways } from "./settings/gateways.tsx";
-import { NumberingSettings } from "./settings/numbering.tsx";
-import { PaymentTerms } from "./settings/payment-terms.tsx";
-import { Retention } from "./settings/retention.tsx";
-import { TaxSettings } from "./settings/tax.tsx";
-import { DocumentTerms } from "./settings/terms.tsx";
+
+// admin-10 b3 (NFR-3): each group's form loads when its page is opened.
+const BankDetails = lazyNamed(() => import("./settings/bank.tsx"), "BankDetails");
+const CompanyProfile = lazyNamed(() => import("./settings/company.tsx"), "CompanyProfile");
+const EmailSettings = lazyNamed(() => import("./settings/email.tsx"), "EmailSettings");
+const FeatureFlags = lazyNamed(() => import("./settings/flags.tsx"), "FeatureFlags");
+const Gateways = lazyNamed(() => import("./settings/gateways.tsx"), "Gateways");
+const NumberingSettings = lazyNamed(() => import("./settings/numbering.tsx"), "NumberingSettings");
+const PaymentTerms = lazyNamed(() => import("./settings/payment-terms.tsx"), "PaymentTerms");
+const Retention = lazyNamed(() => import("./settings/retention.tsx"), "Retention");
+const TaxSettings = lazyNamed(() => import("./settings/tax.tsx"), "TaxSettings");
+const DocumentTerms = lazyNamed(() => import("./settings/terms.tsx"), "DocumentTerms");
 
 const ABOUT: Record<SettingsGroupKey, { label: string; icon: ReactNode; desc: string }> = {
   company: {
@@ -228,7 +231,7 @@ export function SettingsGroup() {
           All settings
         </Link>
         <PageHeader title={about.label} crumbs={CRUMBS} lede={about.desc} />
-        {body[page.group]}
+        <LazyPart>{body[page.group]}</LazyPart>
       </div>
     </div>
   );

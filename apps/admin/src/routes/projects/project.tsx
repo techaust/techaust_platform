@@ -9,6 +9,7 @@ import { api, type ProjectPage, type ProjectStatus, RequestError } from "../../a
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { PageHeader, Skeleton } from "../../components/display.tsx";
 import { ChevronDown } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { LoadFailed, NotFound, StaleNotice, useLoad } from "../../components/states.tsx";
 import { type TabItem, Tabs } from "../../components/tabs.tsx";
@@ -31,12 +32,14 @@ import {
   projectMoves,
 } from "../../lib/projects.ts";
 import { useUser } from "../../session.tsx";
-import { DeedTab } from "./deed.tsx";
-import { FilesPanel } from "./files.tsx";
-import { Milestones } from "./milestones.tsx";
-import { NotesPanel } from "./notes.tsx";
 import { Overview } from "./overview.tsx";
 import { CRUMBS, Day, ProjectPill, ProjectsGate } from "./parts.tsx";
+
+// admin-10 b3 (NFR-3): the tabs other than Overview load when first opened.
+const DeedTab = lazyNamed(() => import("./deed.tsx"), "DeedTab");
+const FilesPanel = lazyNamed(() => import("./files.tsx"), "FilesPanel");
+const Milestones = lazyNamed(() => import("./milestones.tsx"), "Milestones");
+const NotesPanel = lazyNamed(() => import("./notes.tsx"), "NotesPanel");
 
 export function Component() {
   const { id = "" } = useParams();
@@ -169,34 +172,36 @@ function ProjectView(props: {
           />
         ))}
       <Tabs label="Project sections" tabs={tabs} selected={tab} onSelect={select}>
-        {tab === "overview" ? (
-          <Overview
-            data={props.data}
-            drafts={props.drafts}
-            draft={props.draft}
-            reload={props.reload}
-            onStale={() => setSaveStale(true)}
-            onTab={select}
-            onUnreadDates={setUnreadDates}
-          />
-        ) : tab === "milestones" ? (
-          <Milestones data={props.data} reload={props.reload} />
-        ) : tab === "notes" ? (
-          <NotesPanel
-            scope={scope}
-            clientName={project.clientName}
-            readOnly={props.data.clientAnonymised}
-            held={props.data.clientLegalHold === true}
-          />
-        ) : tab === "deed" ? (
-          <DeedTab projectId={project.id} />
-        ) : (
-          <FilesPanel
-            scope={scope}
-            readOnly={props.data.clientAnonymised}
-            held={props.data.clientLegalHold === true}
-          />
-        )}
+        <LazyPart>
+          {tab === "overview" ? (
+            <Overview
+              data={props.data}
+              drafts={props.drafts}
+              draft={props.draft}
+              reload={props.reload}
+              onStale={() => setSaveStale(true)}
+              onTab={select}
+              onUnreadDates={setUnreadDates}
+            />
+          ) : tab === "milestones" ? (
+            <Milestones data={props.data} reload={props.reload} />
+          ) : tab === "notes" ? (
+            <NotesPanel
+              scope={scope}
+              clientName={project.clientName}
+              readOnly={props.data.clientAnonymised}
+              held={props.data.clientLegalHold === true}
+            />
+          ) : tab === "deed" ? (
+            <DeedTab projectId={project.id} />
+          ) : (
+            <FilesPanel
+              scope={scope}
+              readOnly={props.data.clientAnonymised}
+              held={props.data.clientLegalHold === true}
+            />
+          )}
+        </LazyPart>
       </Tabs>
     </>
   );

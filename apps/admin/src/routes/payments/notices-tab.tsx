@@ -25,8 +25,8 @@ import { ZP_UI } from "../../lib/copy-zp.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import { type NoticeStatus, type NoticeView, noticesApi } from "../../lib/m71-api.ts";
 import { m71ErrorText } from "../../lib/m71-errors.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import { moneyText, STATUS_LABELS } from "../../lib/payments.ts";
-import { paymentHref } from "./panel.tsx";
 import { day } from "./parts.tsx";
 import { RecordPaymentDialog } from "./record-dialog.tsx";
 

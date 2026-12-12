@@ -40,6 +40,7 @@ import {
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import {
   creditHeldLine,
   earlierMonthLine,
@@ -100,7 +101,7 @@ const PAYABLE: readonly string[] = PAYABLE_TYPES;
 /** 07-V §5's title (approved), kept here so the panel doesn't load the reports' words. */
 const REALISATION_TITLE = "Export realisation";
 
-export const paymentHref = (id: string) => `/payments/${encodeURIComponent(id)}`;
+export { paymentHref };
 
 /** The panel, for an issued tax invoice, export invoice or debit note (and a proforma's waiting entries). Reloads the invoice after every change. */
 export function PaymentsPanel(props: {

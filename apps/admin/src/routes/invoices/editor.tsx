@@ -62,9 +62,10 @@ import { useUser } from "../../session.tsx";
 import { LinesPanel } from "../documents/lines.tsx";
 import { TaxPreview } from "../documents/money.tsx";
 import { BlockerList, DeleteDraftDialog, IssueDialog, RequestIssueDialog } from "./dialogs.tsx";
+import { ExportPanel, FxDialog, FxPanel } from "./fx-parts.tsx";
 import { INVOICES_CRUMB, InvoiceBadge, MilestoneOrigin, NumberMark } from "./parts.tsx";
 import { CareOrigin, type SendableView } from "./send-parts.tsx";
-import { ExportPanel, FxDialog, FxPanel, SERVICE_DATE_LABEL, StatutoryBand } from "./types-parts.tsx";
+import { SERVICE_DATE_LABEL, StatutoryBand } from "./types-parts.tsx";
 
 /** 07-R's stale_version sentence: its first sentence as the notice's title, the rest as its body. */
 const STALE = ((t: string) => {
