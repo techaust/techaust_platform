@@ -295,7 +295,7 @@ export function leadAcknowledgement(d: AcknowledgementData, opts: LayoutOptions)
       ref,
     opts,
   );
-  return { subject, html, text: finishText(`${body}\n\n${FOOTER}\n`, opts.why) };
+  return { subject, html, text: finishText(body, opts.why) };
 }
 
 /** Internal lead alert (to LEAD_ALERT_TO). */
@@ -325,7 +325,7 @@ export function leadAlert(d: AlertData, opts: LayoutOptions): Rendered {
   ];
   const rows = all.filter((l): l is [string, string] => !!l[1]);
   const text = finishText(
-    `${failedLine ? `${failedLine}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nOpen in admin: ${d.admin_url}\n\n${FOOTER}\n`,
+    `${failedLine ? `${failedLine}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nOpen in admin: ${d.admin_url}`,
     opts.why,
   );
   const table = rowsTable(
@@ -363,10 +363,7 @@ export function dlqAlert(d: DlqAlertData, layoutOpts: LayoutOptions): Rendered {
         button("Open in admin", d.admin_url),
       opts,
     ),
-    text: finishText(
-      `${line}\n${what.length ? `${what.join("\n")}\n` : ""}${d.admin_url}\n\n${FOOTER}\n`,
-      opts.why,
-    ),
+    text: finishText(`${line}\n${what.length ? `${what.join("\n")}\n` : ""}${d.admin_url}`, opts.why),
   };
 }
 
@@ -519,34 +516,24 @@ export const footerLink = (lead: string, label: string, url: string): Para => ({
   html: `${e(lead)}${lead ? " " : ""}<a href="${e(url)}" class="lk" style="color:${C.textAccent};text-decoration:underline;">${e(label)}</a>`,
 });
 
-/** Text: the paragraphs, a blank line apart, then the footer. */
-const textOf = (parts: string[], why?: string) =>
-  finishText(`${parts.filter(Boolean).join("\n\n")}\n\n${FOOTER}\n`, why);
+/** Text: the paragraphs, a blank line apart, then the footer (the reader's "why" line and the template's own footer lines). */
+const textOf = (parts: string[], why?: string, footer: readonly string[] = []) =>
+  finishText(parts.filter(Boolean).join("\n\n"), why, footer);
 
 /** The footer's separator in the plain text: the usual signature mark, dash dash space (portal-10 D-V17). */
 export const TEXT_SEPARATOR = "-- ";
 
 /**
- * The plain text as sent (portal-10 D-V17, X36): every "Label: https://…" line puts its URL on a line of its own (mail apps link a bare URL line
- * reliably, and a long one never wraps into the label); then the separator, the reader's "why" line and the email's own footer lines, then the 07 §8
- * line. A text that already ends that way is unchanged (idempotent).
+ * The plain text as sent (portal-10 D-V17, X36): the message, with every "Label: https://…" line's URL on a line of its own (mail apps
+ * link a bare URL line reliably, and a long one never wraps into the label); then the separator, the reader's "why" line and the
+ * template's own footer lines, then the 07 §8 line. The footer lines are handed in by the template (portal-10 R-D3): the message is
+ * never searched for a separator, so a "--" line someone typed (a staff reply's signature, a lead's message) stays where they put it.
  */
-export function finishText(text: string, why?: string): string {
-  const end = `${FOOTER}\n`;
-  let body = (text.endsWith(end) ? text.slice(0, -end.length) : text).replace(/\s+$/, "");
-  let footer: string[] = [];
-  const sep = /(?:^|\n\n)--[ ]?(?:\n|$)/.exec(body);
-  if (sep) {
-    footer = body
-      .slice(sep.index + sep[0].length)
-      .split("\n")
-      .filter((l) => l !== "");
-    body = body.slice(0, sep.index);
-  }
-  if (why && !footer.includes(why)) footer = [why, ...footer];
+export function finishText(body: string, why?: string, footer: readonly string[] = []): string {
+  const lines = why ? [why, ...footer.filter((l) => l !== why)] : [...footer];
   const urlOwnLine = (t: string) => t.replace(/^(.*\S):[ ](https?:\/\/\S+)$/gm, "$1:\n$2");
-  const foot = urlOwnLine(footer.join("\n"));
-  return `${urlOwnLine(body)}\n\n${TEXT_SEPARATOR}\n${foot ? `${foot}\n` : ""}${FOOTER}\n`;
+  const foot = urlOwnLine(lines.join("\n"));
+  return `${urlOwnLine(body.replace(/\s+$/, ""))}\n\n${TEXT_SEPARATOR}\n${foot ? `${foot}\n` : ""}${FOOTER}\n`;
 }
 
 /**
@@ -618,10 +605,10 @@ export function securityEmail(
       ...after.map((p) => p.text),
       first ? "" : actionText,
       parts.notYou ?? "",
-      // The footer lines sit above the 07 §8 line in the text too, a rule of dashes apart from the message.
-      footer.length ? `${TEXT_SEPARATOR}\n${footer.map((p) => p.text).join("\n")}` : "",
     ],
     opts.why,
+    // The footer lines sit above the 07 §8 line in the text too, under the separator.
+    footer.map((p) => p.text),
   );
   return { subject, html, text };
 }
@@ -785,7 +772,7 @@ export function leadReply(d: LeadReplyData, opts: LayoutOptions): Rendered {
     .filter(Boolean);
   // M7.2 (the M3.2 follow-up): in the M4 set, the subject as the email's one heading (06 §6 "real headings"), then the sender's paragraphs.
   const html = layout(subject, heading(e(subject)) + paragraphs.map((p) => bodyP(lines(p))).join(""), opts);
-  return { subject, html, text: finishText(`${d.body.trim()}\n\n${FOOTER}\n`, opts.why) };
+  return { subject, html, text: finishText(d.body.trim(), opts.why) };
 }
 
 /**

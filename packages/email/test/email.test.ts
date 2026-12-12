@@ -126,6 +126,23 @@ describe("templates (docs/07 §8)", () => {
     expect(r.text).toContain("Open in admin:\nhttps://admin.example/");
   });
 
+  it("portal-10 R-D3: a \"--\" line in the lead's message stays in the message; the footer follows the template's own separator", () => {
+    const message = "Hello there, a long enough message.\n\n--\nAsha\nSent from my phone";
+    const r = renderEmail(
+      "lead.alert",
+      { ref: "L-7K3Q9", service_name: "S", name: "Asha", message, admin_url: "https://admin.example/" },
+      OPTS,
+    );
+    const [head, ...rest] = r.text.split("\n\n-- \n");
+    expect(rest).toHaveLength(1);
+    expect(head).toContain(`Message: ${message}`);
+    expect(head.endsWith("Open in admin:\nhttps://admin.example/")).toBe(true);
+    expect(rest[0]).not.toMatch(/Asha|Sent from my phone/);
+    expect(
+      rest[0].endsWith("TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n"),
+    ).toBe(true);
+  });
+
   it("renderEmail picks hello@ with Reply-To hello@ and rejects unknown templates", () => {
     const r = renderEmail(
       "lead.acknowledgement",

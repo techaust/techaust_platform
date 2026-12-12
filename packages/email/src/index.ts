@@ -36,7 +36,6 @@ import { receiptSent } from "./receipts.ts";
 import { edfReminder, realisationAlert } from "./reports.ts";
 import { REQUEST_RECEIVED_KEYS, requestReceived } from "./requests.ts";
 import {
-  finishText,
   type LayoutOptions,
   leadAcknowledgement,
   leadAlert,
@@ -171,8 +170,8 @@ export function renderEmail(
 ): Rendered & { from: { name: string; address: string }; replyTo: string; nonTransactional: boolean } {
   const why = whyLineFor(template, data);
   const opts: LayoutOptions = why ? { ...layoutOpts, why } : layoutOpts;
-  const rendered = renderTemplate(template, data, opts);
-  const r = { ...rendered, text: finishText(rendered.text, why) };
+  // Every template finishes its own text with `opts.why` and its own footer lines (`finishText`, portal-10 R-D3).
+  const r = renderTemplate(template, data, opts);
   const testName = data.test_name;
   // M7.2 (C.4, L16): whether the email is non-transactional (the weekly digest only): the consumer then adds the one-click headers and its configuration set.
   const nonTransactional = isNonTransactional(template);

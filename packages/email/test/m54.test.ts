@@ -195,7 +195,7 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     );
     const full = renderEmail("invoice.sent", { ...doc, balance: doc.total }, opts);
     expect(full.text).toContain("issued on 5 Nov 2026 and due on 12 Nov 2026.");
-    // a paid invoice waits for X29's own words (the core `paid` flag): never "₹0.00 is still due"
+    // a zero or empty balance never reads "₹0.00 is still due"; a paid or settled invoice has its own words (the `paid` and `settled` flags: X29, X45)
     expect(renderEmail("invoice.sent", { ...doc, balance: "₹0.00" }, opts).text).not.toContain(
       "is still due",
     );
