@@ -32,8 +32,8 @@ export type ShowMore<T> = {
 };
 
 export function useShowMore<T>(o: {
-  /** What the list is (its filters, a tick after a change): a new key starts it again. */
-  key: string;
+  /** What the list is (its filters, a tick after a change, or the first page itself when every reload starts it again): a new key (`!==`) starts it again. */
+  key: unknown;
   /** The first page, once read (useLoad's data). */
   first: KeysetPage<T> | null | undefined;
   /** Reads the page at a cursor, in the shared page shape. */
@@ -57,7 +57,7 @@ export function useShowMore<T>(o: {
   const [pager] = useState(() =>
     morePager<T>({ get: () => ref.current, set, load: (c) => load.current(c), readOn: o.readOn }),
   );
-  const [seen, setSeen] = useState(o.key);
+  const [seen, setSeen] = useState<unknown>(o.key);
   if (seen !== o.key) {
     setSeen(o.key);
     pager.reset();
