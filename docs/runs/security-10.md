@@ -62,4 +62,4 @@ Status: audit done (reviewer, 2026-12-12, on origin/main e4902fcb). Fixes are ro
 - **admin-10:** M1 (admin `_headers` and `check-spa-headers.mjs` for admin), L1, L3. M2 waits for the owner.
 - **portal-10:** M1 (portal `_headers`), L2.
 - **PC:** M1 (web), M3, L4 (after the owner's yes for workflows), L5, L6, L7, L10.
-- **Owner:** M2, M4, L8, L9.
+- **Owner (answered 2026-12-12):** M2 build it (admin-10, Tier A); M4 a free uptime monitor plus Workers Logs error alerts (owner's sign-up, PC steps); L9 DMARC quarantine once reports show real mail passing, HSTS preload deferred; L8 (S3 Object Lock) still to ask.
