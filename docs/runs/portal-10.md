@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: WAITING ON OWNER (staff lines ZX-S1–S2 for the main session; the change name from admin-10); analyst drafting P's builder brief, code audit of stream D running
+Status: WAITING ON OWNER (staff lines ZX-S1–S3 for the main session; the change name from admin-10); analyst drafting P's builder brief, code audit of stream D running
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -78,7 +78,7 @@ Baseline: `pnpm --filter @techaust/portal test` 46 files, 966 tests passed. Skil
 - **D-Q3 (low):** hand-written capped body readers in `apps/jobs/src/hooks/shared.ts:49` and `apps/jobs/src/usage.ts:49`: use `@techaust/core/body`.
 
 ### New item for stream D (owner's decision 2026-12-12, main session's message 16:15 IST)
-- **D-N1 (Tier B, staff auth email):** the "password changed" staff alert. Admin-10's run file proposes `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action). That needs no core change: the change list lives only in `apps/jobs/src/staff-alerts.ts` (`CHANGES`), `packages/email/src/templates.ts` (`TwoFaChange`, `staffTwoFaChange`, subject "Security change on your account") and admin's own `worker/alerts.ts`. Portal-10 adds the jobs `CHANGES` value, the template branch (ZX-S1, ZX-S2, then the role's "Not you?" line), the fixture and tests. Waits for admin-10's final change name (asked through the main session).
+- **D-N1 (Tier B, staff auth email):** the "password changed" staff alert. Admin-10's run file proposes `alert.2fa_change` with `summary.change = "password_changed"` (no new audit action). That needs no core change: the change list lives only in `apps/jobs/src/staff-alerts.ts` (`CHANGES`), `packages/email/src/templates.ts` (`TwoFaChange`, `staffTwoFaChange`, subject "Security change on your account") and admin's own `worker/alerts.ts`. Portal-10 adds the jobs `CHANGES` value, the template branch (ZX-S1, ZX-S2, then the member's existing "Not you?" line or, for an owner, ZX-S3), the fixture and tests. Waits for admin-10's final change name (asked through the main session).
 
 ### Live sweep (reviewer with browser, 2026-12-12; verdict SEND BACK: 3 high)
 Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12 px, targets < 44 px, clipping, h1, title, console), 320 px on every route with axe, text spacing 1.4.12 at 375/1440 and a spill detector at 320/640/375/768/1440, forced colours on 15 screens, 1920 on 10, a Tab pass on 13, Escape/focus return on 6 menus and dialogs, 20 interactive states, 13 form refusal/success paths, the real local path (`portal:sample` → `portal:link` → callback → every section empty → 404 → account → sign out), offline/500/expired/slow by interception, sign-in sent/429/500 by stubbing. Scripts and JSON results: `.logs/portal-10-audit/`; 907 screenshots: `.logs/shots/portal-10-audit/` (crops in `crops/`). **Skills:** `frontend-design` did not load in the cloud session ("plugin did not load: load error"; docs/06 applied by hand); the Playwright MCP browser can't run here (its `chrome-for-testing` build isn't installed), so every check ran as scripts on Playwright 1.64.1 + `@axe-core/playwright`.
@@ -120,7 +120,7 @@ Ran: 79 routes × 1440/768/375 × light/dark (474 runs: axe, overflow, text < 12
 - 2026-12-12 15:40 IST: the portal's limits are a 200,000-byte ceiling and a 180,000 plan line (owner 2026-11-07, M7.5 L47, no split); the 150,000 in the prompt was out of date, so the follow-up is dropped. A fix that would pass 180,000 stops and asks. USAGE 31 at 2026-12-12T15:40+05:30.
 - 2026-12-12 15:55 IST: two security-stream findings in the portal (S rows M1, L2), added as P-S1 and P-S2 under "Audit P". USAGE 33 at 2026-12-12T15:55+05:30.
 - 2026-12-12: USAGE 61 at 2026-12-12T15:52+05:30 (the window resets at 16:40 IST).
-- 2026-12-12 16:15 IST: the owner approved X23 as "Open document" and X24 as written. New stream D item **D-N1**: the staff email for the owner's 2026-12-12 "Change my password" (admin-10 builds the route and writes the audit row and the `staff.alert` message); portal-10 adds it to `apps/jobs/src/staff-alerts.ts` and `packages/email`; staff lines ZX-S1–S2 in 07-ZX.
+- 2026-12-12 16:15 IST: the owner approved X23 as "Open document" and X24 as written. New stream D item **D-N1**: the staff email for the owner's 2026-12-12 "Change my password" (admin-10 builds the route and writes the audit row and the `staff.alert` message); portal-10 adds it to `apps/jobs/src/staff-alerts.ts` and `packages/email`; staff lines ZX-S1–S3 in 07-ZX.
 - 2026-12-12 16:05 IST: the owner's answers (Q1–Q4 all A; X1–X22 approved); stream Q's items in the area (P-Q1–P-Q4, D-Q1–D-Q3). USAGE about 70 at 2026-12-12T16:05+05:30.
 
 ## Questions for the owner

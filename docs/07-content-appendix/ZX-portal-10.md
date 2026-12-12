@@ -1,6 +1,6 @@
 # 07-ZX: portal-10 (project-10 streams P and D)
 
-Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S2 await the main session's approval under the owner's delegation. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
+Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-12, 16:05 IST; relayed by the main session). X23 ("Open document") and X24 APPROVED by the owner (2026-12-12, 16:15 IST). Staff lines ZX-S1–S3 await the main session's approval under the owner's delegation. The PDF and email lines follow after audit D.** Every client-facing line the portal audit (run file [portal-10](../runs/portal-10.md), findings P-C*, P-V*) found missing, wrong or unclear, with the lead's recommendation. Until approved, a new line shows "[Placeholder]" in code. English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3). Answer each line with "as recommended", "keep the current words", or your own words.
 
 ## Portal lines (X1–X22 approved by the owner, 2026-12-12)
 
@@ -53,7 +53,7 @@ Status: **X1–X22 APPROVED by the owner as recommended, word for word (2026-12-
 The owner decided on 2026-12-12 that staff can change their own password in admin (admin-10 builds the route; its run file proposes the audit row `alert.2fa_change` with `summary.change = "password_changed"`). The email goes out through the existing staff alert ("Security change on your account", 07 §8; the 07-G "Not you?" line by role stays as it is).
 - **ZX-S1.** The email's body, to the member. **Recommended:** "Hi {first name}, the password for your TecHaust admin account was changed on {time}, and you were signed out on your other devices."
 - **ZX-S2.** The next line. **Recommended:** "If you made this change, you don't need to do anything."
-- (Then the existing "Not you?" line for the member's role, unchanged.)
+- **ZX-S3.** The "Not you?" line for an owner in this one email. The existing owner line ("Not you? Sign in now, choose Sign out everywhere under Account, and create new recovery codes.") doesn't fit here: if someone else changed the owner's password, the owner can't sign in with it. **Recommended:** "Not you? Your old password no longer works. Follow the incident runbook at once to reset your password and two-step sign-in." A member keeps the existing "Not you? Contact the owner immediately."
 
 ## Changes that use lines already approved (no answer needed)
 - The pay dialog's raw server texts ("Not found", "Too many requests. Please try again later.", "Request refused", "Something went wrong") are replaced by approved lines: 07-ZI line 14 / 07-ZN line 13, the link-ended line, and the rate-limit line with its wait time.
