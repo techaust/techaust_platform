@@ -56,7 +56,10 @@ function contactParts(line: string): { name: string; email: string | null } {
   return email.includes("@") ? { name: line.slice(0, at), email } : { name: line, email: null };
 }
 
-/** A line such as "GSTIN … · State …" wraps only between its parts (as on the PDF). */
+/**
+ * A line such as "GSTIN … · State …": on the screen each part has a line of its own, as an address block (P-V18: wrapped between parts, a narrow
+ * column left a dangling "·" at a line's end). The middle dots are kept for a screen reader only, so it still reads one line.
+ */
 function PartsLine({ text, className }: { text: string; className?: string }) {
   const parts = text.split(" · ");
   if (parts.length < 2) return <p className={className}>{text}</p>;
@@ -64,8 +67,8 @@ function PartsLine({ text, className }: { text: string; className?: string }) {
     <p className={className}>
       {parts.map((p, i) => (
         <Fragment key={p}>
-          <span className="keep">{p}</span>
-          {i < parts.length - 1 ? " · " : ""}
+          <span className="keep parts__part">{p}</span>
+          {i < parts.length - 1 ? <span className="visually-hidden"> · </span> : null}
         </Fragment>
       ))}
     </p>

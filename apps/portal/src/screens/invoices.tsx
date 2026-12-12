@@ -332,7 +332,8 @@ export function InvoicePage(props: {
             )}
             {/* Q4 A (07-ZX X13): while money on the way is checked, the balance steps down to one quiet line under the figures */}
             {!credit && !withdrawn && d.balance !== null && status !== "processing" && (
-              <div className="inv-slip__balance">
+              // P-V18: nothing left to pay is not the page's headline: a settled balance takes the other figures' size
+              <div className={d.balanceMinor === 0 ? undefined : "inv-slip__balance"}>
                 <dt>{INV.balanceDue}</dt>
                 <dd>{d.balance}</dd>
               </div>

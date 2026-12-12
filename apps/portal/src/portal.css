@@ -642,9 +642,10 @@ html:has(.mmenu[open]) {
   color: var(--color-warning);
 }
 
+/* P-V18: the icon on the first line, as every other notice has it */
 .notice--action {
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .notice--action > div {
@@ -1480,6 +1481,12 @@ html:has(.mmenu[open]) {
   white-space: nowrap;
 }
 
+/* PartsLine: one part a line; a part longer than its column may still wrap inside itself. */
+.parts__part {
+  display: block;
+  white-space: normal;
+}
+
 .pfacts {
   display: grid;
   gap: var(--space-1);
@@ -1649,9 +1656,11 @@ html:has(.mmenu[open]) {
   margin: 0;
 }
 
+/* P-V18: label and value share a baseline (the label's smaller type no longer rides 2 to 3 px high). */
 .rcard :where(dl) > div,
 .rcard-foot > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
 }
@@ -1659,6 +1668,7 @@ html:has(.mmenu[open]) {
 .rcard dt {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 .rcard dd {

@@ -355,6 +355,12 @@
   }
 }
 
+/* P-V18: a file's row centres on its Download button, so the name, size and day sit level with it. */
+.m71-files td,
+.m71-files tbody th {
+  vertical-align: middle;
+}
+
 .m71-files__name {
   display: inline-flex;
   align-items: flex-start;
@@ -373,6 +379,11 @@
 @media (min-width: 48rem) {
   .m71-plist__row {
     grid-template-columns: minmax(0, 1fr) 11rem 16rem;
+  }
+
+  /* three columns from md here (the shared decided row waits for lg) */
+  .m71-plist__row .drow__main {
+    grid-column: auto;
   }
 }
 

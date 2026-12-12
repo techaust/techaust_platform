@@ -128,8 +128,10 @@ body {
   display: contents;
 }
 
+/* P-V18: no last word left alone on a line ("it." under a notice). */
 p {
   margin: 0 0 var(--space-4);
+  text-wrap: pretty;
 }
 
 a {
