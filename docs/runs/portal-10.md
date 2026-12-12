@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: builder fixing the early check, then stage 2; designer D1 (PDF and email layout) running; every question answered
+Status: builder done (merged at 00c1ebe6); designer P starting (no browser until D1 is done); designer D1 (PDF and email layout) running
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -87,11 +87,26 @@ Lead, 2026-12-12. Branch `fix/portal-10-d1` from `origin/design/portal-10`, own 
 **Commands** (each through `bash tools/heavy.sh --log <name> …`, one at a time): `pnpm --filter @techaust/pdf test`, `pnpm --filter @techaust/email test`, the pdf visual specs (`layout-audit`, `page-count`, `certificate-scripts`), `pnpm --filter @techaust/jobs test` if a jobs file changes, typecheck of each touched package, and once at the end `pnpm lint`.
 **Done:** every item committed (or kept with a reason), tests and the three specs green, page counts pinned, screenshots under `.logs/shots/portal-10-d1/` looked at, a "Designer report D1" in the run file on your branch (files, commands and results, page counts changed, PDF sizes, screenshots, skills, follow-ups in exact text), branch pushed, no dev server left.
 
+### Designer brief P (stream P screens; after the builder, merged at 00c1ebe6)
+Lead, 2026-12-12. Branch `fix/portal-10-p` from `origin/design/portal-10`, own worktree. Tier B (screens on top of the reviewed logic). **Starts without the browser:** designer D1 holds the session's only browser slot; do the code first and take screenshots and run the e2e specs only once the lead messages that the slot is free (`TECHAUST_PORT_OFFSET=0` then).
+**Skills first:** `frontend-design:frontend-design`.
+**Fence:** never edit `packages/{ui,core,db,auth}`, `apps/web`, `apps/admin`, `.github`; no migrations; Worker logic only where a screen needs it (report it). Portal Worker 167,944 bytes: stop and ask before 180,000.
+**Copy:** every 07-ZX line X1–X26 is approved and goes in unmarked, word for word, through `apps/portal/src/copy-zx.ts` (the builder's file; add your keys there, with `copy-zx.test.ts` pinning them). Admin's theme words ("Theme", "System", "Light", "Dark") are approved for the portal.
+**Items** (findings in "Audit P"):
+1. **Shared parts first:** P-V1 one busy-button pattern (`aria-disabled="true"` + a busy guard, styled as `.btn:disabled`; focus stays on the button or moves to the result) on every busy button (`screens/invoices.tsx`, `components/document/document-paper.tsx`, `signed-deed.tsx`, `screens/m71/shared.tsx`, `profile.tsx`, `routes/sign-in.tsx`, receipts); P-C16 a dialog closed on success doesn't pull focus back over a moved focus (`components/dialog.tsx`); P-V22 status pills with icons; P-V5/P-C5 `.spill--danger` and Overdue as danger + alert-triangle; Processing pill tone (Q4).
+2. **Q2 theme:** the account menu's theme pick (as admin's `components/shell/top-menus.tsx:171-190`, using the builder's `lib/theme.ts`); every bare `prefers-color-scheme: dark` rule guarded so the in-app choice wins (`:root:not([data-theme="light"])` / `:root[data-theme="dark"]`), the band and footer logos follow `data-theme`; P-V3 the forced-colours light logo.
+3. **Reflow and text spacing:** P-V2 (offer cards and document facts: numbers break only after "/", fact grids one column when narrow, money `min-width: 0`), P-V10 (`/proposals` decided rows), P-V13 (Home empty states full width), P-V15 ("I've paid" fields aligned, the ₹ prefix inside the field), P-V18 (the polish list), P-Q1 (the 4 Biome `noDescendingSpecificity` warnings); 320 px and text-spacing assertions in `e2e/portal.spec.ts`.
+4. **Words and headings:** P-V6/X11, X14 page headings and `<title>` per outcome; P-V8/X4 "Starts {date}"; P-V9/X17 the Turnstile error state with Reload; P-C7/P-V14/X5, X6 the forms' intro and optional label; X1, X2, X3, X7–X10, X15, X16, X20 (mailto), X21, X22 (incl. P-V21 the table caption, P-C23 the nav name), P-V20 (legends), P-V23/X10, P-V19 (`<Reference id>` on load problems), P-C6/P-V4 unit words through `unitWord` from `@techaust/pdf/copy`; the X13 balance line; Q3 the export invoice screen shows `exportFacts` (the endorsement, LUT line) and the INR amount (`totals.totalInrMinor`) word for word as the PDF prints them (labels from `@techaust/pdf/copy`); the "Open document" page (X23/X24) styled as the sign-in callback; P-C22 stale comments; P-V24.
+5. **Preview data gaps** (dev-only `src/preview/*`): an INR `payOnline` sample (Razorpay), `?sample=many` (60 rows, a cursor, a 500 on page 2), dates relative to today, the list sorted as the server sorts, distinct awaiting cards.
+6. **Once the browser slot is free:** the e2e specs (`pnpm --filter @techaust/portal e2e` through `tools/heavy.sh`: `portal-10-logic.spec.ts` and `view-pay.spec.ts` first, then the rest); fix what's yours, report logic failures; screenshots at 320/375/768/1440/1920 in light, dark, in-app vs OS theme, forced colours, text spacing, under `.logs/shots/portal-10-p/`, looked at; axe 0 at 1440/768/375 both themes.
+**Commands:** portal test, typecheck, build (move `apps/portal/.dev.vars` aside and back), `check-spa-headers --source`, e2e, and once at the end `pnpm lint`; each through `bash tools/heavy.sh --log <name> …`.
+**Done:** every item committed (or kept with a reason), green runs with counts, bytes, screenshots looked at, a "Designer report P" in the run file on your branch, branch pushed, no dev server left.
+
 ## Worker bytes
 
 | Worker | main (e4902fc) | this branch |
 |---|---|---|
-| portal | 165,670 bytes, startup 28.9 ms (ceiling 200,000, plan line 180,000; owner 2026-11-07, M7.5 L47) | builder stage 1 tip 8a21f54c: 167,742 bytes, 34.2 ms |
+| portal | 165,670 bytes, startup 28.9 ms (ceiling 200,000, plan line 180,000; owner 2026-11-07, M7.5 L47) | builder stage 1 tip 8a21f54c: 167,742 bytes, 34.2 ms; builder done 00c1ebe6: 167,944 bytes, 30.4 ms |
 | jobs | 892,032 bytes, startup 83.9 ms (limit 1,000,000) | builder stage 1: 891,335 bytes, 87.1 ms |
 
 ## Audit P (findings)
@@ -535,6 +550,7 @@ Builder (stream P), 2026-12-12, branch `fix/portal-10-builder`. `origin/design/p
 ## Review
 
 ## Integration notes
+- 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
 
 ## Lead decisions (for 13)
 - 2026-12-12: portal-10's builder brief: Processing (Q4) also on the Invoices list and Home (its own commit; stop on a bare `SCAN`); the `check-spa-headers` unit cases stay a follow-up (fenced `apps/web/test`); the emailed offer link `/o` scanner question is a follow-up for the owner, not this run. (Lead)
