@@ -167,7 +167,7 @@ All through `tools/heavy.sh` unless noted; logs in `.logs/`.
 - `node scripts/css-collisions.mjs`: ok (29 stylesheets, 4 apps). `node scripts/web-content-lint.mjs`: ok.
 - Biome on the 44 changed files: clean. Repo-wide `pnpm lint` (`pc10-lint2`): 0 errors (the first run, `pc10-lint`, found 4 formatting errors in my files; fixed). 14 warnings and 8 infos are in files this branch doesn't touch.
 - `pnpm check` (`pc10fix-check2`): passes. The first run (`pc10fix-check`) failed web's typecheck: `scroll-box.ts` had no import or export, so TypeScript read it as a global script whose `sync` clashed with `currency.ts`'s; fixed with `export {}`.
-- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): see the line below.
+- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): 0 errors; its 14 warnings and 8 infos are in files this branch doesn't touch.
 - axe (WCAG 2.0/2.1/2.2 A and AA), 37 pages × 1440/768/375 × light/dark: 222 runs, 0 violations.
 - Width sweep 320–1920 (every 40 px plus 479/480, 767/768, 1023/1024, 1279/1280, 1535/1536), 37 pages: 1,887 checks, 0 sideways scroll.
 - Text spacing (1.4.12) at 320: 0 px document overflow on refund-policy, privacy, cookies, delivery-policy and home; the only element flagged is the /cookies header cell "Duration", which is visually hidden (clipped on purpose) in the stacked layout; nothing visible overflows.
@@ -230,7 +230,7 @@ Checks (logs in `.logs/`):
 - Web build (`pc10fix-web-build`, and `pc10fix-web-build2` after `scroll-box.ts` became a module): exit 0, the dist checks and the page-dates guard pass.
 - Web tests (`pc10fix-web-test`): 53 files, 1,271 passed, 3 skipped (the backup workflow's shell cases).
 - `pnpm check` (`pc10fix-check2`): passes. The first run (`pc10fix-check`) failed web's typecheck: `scroll-box.ts` had no import or export, so TypeScript read it as a global script whose `sync` clashed with `currency.ts`'s; fixed with `export {}`.
-- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): see the line below.
+- Biome on the 17 changed files: clean. Repo-wide `pnpm lint` (`pc10fix-lint`): 0 errors; its 14 warnings and 8 infos are in files this branch doesn't touch.
 - axe (WCAG 2.0/2.1/2.2 A and AA) on /privacy, /cookies, /terms at 375 and 1280, both themes: 12 runs, 0 violations. Console errors: none.
 
 Not verified: `pnpm --filter @techaust/web e2e` and `lhci` in full (Playwright's Chromium isn't installed here; CI runs both); a real offline Turnstile refresh (covered by the unit test of the branch only); NVDA. No placeholder text was added and no copy changed. No open questions.
