@@ -7,10 +7,11 @@ import { api, type OfferItem, offersApi, RequestError } from "../api.ts";
 import { SignedDeedCard } from "../components/document/signed-deed.tsx";
 import { LoadProblemScreen } from "../components/load-problem.tsx";
 import { type NavKey, PortalShell } from "../components/shell/portal-shell.tsx";
-import { LoadingCard } from "../components/ui.tsx";
+import { Card, LoadingCard, Notice, Reference } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { WORDS } from "../copy-documents.ts";
 import { splitOffers } from "../lib/offers.ts";
+import { problemText } from "../lib/problem.ts";
 import { forgetReturn, localStore } from "../lib/return-to.ts";
 import { DocumentsScreen, MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { useMe, useSession } from "../session.tsx";
@@ -48,7 +49,22 @@ export function PortalLayout() {
   if (me === undefined) return <LoadingCard />;
   if (me === "unreachable") return <Unreachable />;
   if (!me) return <SignIn />;
+  if ("failed" in me) return <MeFailed error={me.failed} />;
   return <SignedIn />;
+}
+
+/** P-C4: /me answered with an error (our side, or too many requests): said in the shared words, with the request's reference, and a reload. */
+function MeFailed({ error }: { error: RequestError }) {
+  return (
+    <Card title={COPY.failed.title}>
+      <Notice tone="error" more={error.requestId ? <Reference id={error.requestId} /> : undefined}>
+        {problemText(error)}
+      </Notice>
+      <button type="button" className="btn btn--primary btn--block" onClick={() => location.reload()}>
+        {COPY.reload}
+      </button>
+    </Card>
+  );
 }
 
 function SignedIn() {
@@ -65,10 +81,13 @@ function SignedIn() {
         await api.logout();
         signedOut(COPY.signedOut);
       } catch (e) {
-        // Sign-out answers 204 whatever the cookie, so only a network or server failure lands here: still signed in.
-        throw new Error(
-          e instanceof RequestError && e.code !== "network" ? COPY.server : COPY.home.signOutFailed,
-        );
+        // P-C8: any answer from the server (a 429, a 500) still cleared the cookie (the Worker sets the clearing header on every answer), so the browser is
+        // signed out: say so. Only a request that got no answer leaves the person signed in.
+        if (e instanceof RequestError && e.code !== "network") {
+          signedOut(COPY.signedOut);
+          return;
+        }
+        throw new Error(COPY.home.signOutFailed);
       }
     },
     onSignOutAll: async () => {

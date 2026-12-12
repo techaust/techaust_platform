@@ -18,8 +18,9 @@ import {
 } from "../../components/icons.tsx";
 import { INV } from "../../copy-invoices.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
-import { istDayText, plainProblem, sizeText } from "../../lib/m71.ts";
+import { istDayText, sizeText } from "../../lib/m71.ts";
 import { saveDownload } from "../../lib/offers.ts";
+import { problemText } from "../../lib/problem.ts";
 
 /** One download at a time on a screen: which row is busy, and a row's own message (its file is gone, or its PDF isn't ready). */
 export function useDownloads() {
@@ -37,7 +38,7 @@ export function useDownloads() {
             ? INV.pdfNotReady
             : e instanceof RequestError && e.status === 404
               ? gone
-              : plainProblem(e);
+              : problemText(e);
         setProblem({ id, text });
       } finally {
         setBusy(null);

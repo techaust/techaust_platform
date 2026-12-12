@@ -209,10 +209,16 @@ export const invoicePdfName = (numberDisplay: string | null) =>
  * while the page was open (ADM-INV-10, 07-ZF 20): the page reloads so it shows the withdrawn view (no balance, no bank details, no PDF button)
  * under that line (review L3). `otherwise` words any other failure (the load-problem text).
  */
-export function pdfFailure(e: unknown, otherwise: (e: unknown) => string): { text: string; reload: boolean } {
+export function pdfFailure(
+  e: unknown,
+  otherwise: (e: unknown) => string,
+  link: boolean,
+): { text: string; reload: boolean } {
   if (e instanceof RequestError && e.code === "pdf_pending") return { text: INV.pdfNotReady, reload: false };
   if (e instanceof RequestError && e.code === "withdrawn")
     return { text: WITHDRAWN_ZF.pdfRefused, reload: true };
-  if (e instanceof RequestError && e.status === 404) return { text: INV.linkEnded, reload: false };
+  // P-C11: on the emailed link a 404 is the link that ended; signed in, the person used no link: the PDF isn't available (07-ZX X18).
+  if (e instanceof RequestError && e.status === 404)
+    return { text: link ? INV.linkEnded : ZX_COPY.pdfMissing, reload: false };
   return { text: otherwise(e), reload: false };
 }

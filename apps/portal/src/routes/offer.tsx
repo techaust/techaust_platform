@@ -15,9 +15,12 @@ import type { DecisionModel } from "../components/decision/decision-panel.tsx";
 import type { DeclineReason } from "../components/decision/decline-dialog.tsx";
 import { Alert } from "../components/icons.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
+import { Reference } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { errorText, FINAL, pdfName, saveDownload } from "../lib/offers.ts";
+import { problemText } from "../lib/problem.ts";
 import { useRequestSeq } from "../lib/request-seq.ts";
 import { DocumentPage } from "../screens/document-page.tsx";
 import { NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
@@ -102,10 +105,23 @@ export function OfferScreen(props: {
   if (state.phase === "missing") return props.missing ?? <NotFoundScreen homeHref={props.homeHref} />;
   if (state.phase === "failed") {
     const e = state.error;
-    if (e instanceof RequestError && e.status === 429)
-      return <ProblemScreen title={COPY.failed.title} text={errorText(e)} onRetry={() => load(false)} />;
+    // P-C4: "couldn't reach the portal" only when no answer came; a server answer (a 500, a 429) says what it was, with its reference. A link page's 429
+    // says to open the link again; a signed-in one 07-ZX X25.
+    if (!(e instanceof RequestError) || e.code === "network")
+      return (
+        <ProblemScreen
+          title={COPY.unreachableTitle}
+          text={COPY.unreachableBody}
+          onRetry={() => load(false)}
+        />
+      );
     return (
-      <ProblemScreen title={COPY.unreachableTitle} text={COPY.unreachableBody} onRetry={() => load(false)} />
+      <ProblemScreen
+        title={COPY.failed.title}
+        text={problemText(e, { link: props.me === null })}
+        requestId={e.requestId}
+        onRetry={() => load(false)}
+      />
     );
   }
 
@@ -193,7 +209,13 @@ export function OfferScreen(props: {
     } catch (e) {
       setAlert({
         at,
-        text: e instanceof RequestError && e.code === "pdf_pending" ? N.pdfPreparing : errorText(e),
+        text:
+          e instanceof RequestError && e.code === "pdf_pending"
+            ? N.pdfPreparing
+            : // P-C11 (07-ZX X19): a PDF or certificate that can't be found, never "There's nothing at this address"
+              e instanceof RequestError && e.status === 404
+              ? ZX_COPY.offerDocGone
+              : errorText(e),
       });
     } finally {
       setDownloading(null);
@@ -235,7 +257,12 @@ function AlertLine({ text }: { text: string }) {
 }
 
 /** The document didn't load: the server couldn't be reached, or the link view is refused for a while (429). */
-function ProblemScreen(props: { title: string; text: string; onRetry: () => void }) {
+function ProblemScreen(props: {
+  title: string;
+  text: string;
+  requestId?: string | null;
+  onRetry: () => void;
+}) {
   return (
     <div className="screen screen--narrow">
       <header className="screen__head">
@@ -244,6 +271,11 @@ function ProblemScreen(props: { title: string; text: string; onRetry: () => void
         </PageTitle>
       </header>
       <p>{props.text}</p>
+      {props.requestId ? (
+        <p className="hint">
+          <Reference id={props.requestId} />
+        </p>
+      ) : null}
       <button type="button" className="btn btn--secondary" onClick={props.onRetry}>
         {COPY.reload}
       </button>

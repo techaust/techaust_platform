@@ -17,11 +17,11 @@ import {
   DETAILS_MAX,
   DETAILS_REQUIRED,
   istDayText,
-  plainProblem,
   profileRefusal,
   requestRefusal,
   requestState,
 } from "../../lib/m71.ts";
+import { problemText } from "../../lib/problem.ts";
 import { useMe } from "../../session.tsx";
 import { MoreButton, ScreenSkeleton } from "../home.tsx";
 import { EmptyLine } from "./shared.tsx";
@@ -262,7 +262,7 @@ function Requests(props: { first: RequestItem[]; next: string | null }) {
       setItems((was) => [...was, ...r.requests.filter((x) => !was.some((w) => w.id === x.id))]);
       setNext(r.requestsNext);
     } catch (e) {
-      setMoreProblem(plainProblem(e));
+      setMoreProblem(problemText(e));
     } finally {
       setBusy(false);
     }

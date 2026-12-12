@@ -16,7 +16,7 @@ import {
   RequestError,
 } from "../api.ts";
 import { LogIn } from "../components/icons.tsx";
-import { LoadProblemScreen, problemText } from "../components/load-problem.tsx";
+import { LoadProblemScreen } from "../components/load-problem.tsx";
 import { PaidNoticeButton } from "../components/pay/paid-notice.tsx";
 import { PayWays } from "../components/pay/pay-now.tsx";
 import { type PayPhase, PayStatus } from "../components/pay/pay-status.tsx";
@@ -54,6 +54,7 @@ import {
   takePayReturn,
   waitingGatewayOf,
 } from "../lib/pay.ts";
+import { problemText } from "../lib/problem.ts";
 import { useRequestSeq } from "../lib/request-seq.ts";
 import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 import { InvoicePage, InvoicesScreen } from "../screens/invoices.tsx";
@@ -252,7 +253,7 @@ function DocumentScreen(props: {
   if (state.phase === "missing") return props.link ? <LinkEnded /> : <NotFoundScreen homeHref="/" />;
   // The number is unknown until the invoice loads, so the failed page keeps the section's title (final sweep P1).
   if (state.phase === "failed")
-    return <LoadProblemScreen title={INV.title} error={state.error} onRetry={load} />;
+    return <LoadProblemScreen title={INV.title} error={state.error} onRetry={load} link={props.link} />;
   const doc = state.doc;
   // M6.3: the gateway of the document's currency (an older API sends none: rupees through Razorpay). M6.4: a USD document has two ways, in the server's order.
   const provider: PayGateway = doc.provider ?? (doc.currency === "USD" ? "stripe" : "razorpay");
@@ -341,7 +342,7 @@ function DocumentScreen(props: {
               try {
                 saveDownload(await get(receiptId), `${numberDisplay.replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`);
               } catch (e) {
-                setReceiptProblem({ id: receiptId, text: pdfFailure(e, problemText).text });
+                setReceiptProblem({ id: receiptId, text: pdfFailure(e, problemText, false).text });
               } finally {
                 setReceiptBusy(null);
               }
@@ -356,7 +357,7 @@ function DocumentScreen(props: {
           saveDownload(await source.pdf(), invoicePdfName(doc.numberDisplay));
         } catch (e) {
           // ADM-INV-10: withdrawn while the page was open: 07-ZF 20, then the withdrawn view (review L3)
-          const failed = pdfFailure(e, problemText);
+          const failed = pdfFailure(e, (x) => problemText(x, { link: props.link }), props.link);
           setPdfProblem(failed.text);
           reload = failed.reload;
         } finally {

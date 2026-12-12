@@ -195,24 +195,29 @@ describe("the invoice link's token (POR-06)", () => {
 describe("a PDF download that fails (ADM-INV-10, review L3) [POR-06]", () => {
   const otherwise = () => "OTHER";
   it("409 withdrawn: 07-ZF 20, word for word, and the page loads the document again (its withdrawn view)", () => {
-    const r = pdfFailure(new RequestError(409, "withdrawn", "withdrawn"), otherwise);
+    const r = pdfFailure(new RequestError(409, "withdrawn", "withdrawn"), otherwise, true);
     expect(r).toEqual({ text: WITHDRAWN_ZF.pdfRefused, reload: true });
     expect(r.text).toBe("The PDF isn't available because this payment request was withdrawn.");
   });
   it("every other answer keeps the page as it is", () => {
-    expect(pdfFailure(new RequestError(409, "pdf_pending", "x"), otherwise)).toEqual({
+    expect(pdfFailure(new RequestError(409, "pdf_pending", "x"), otherwise, false)).toEqual({
       text: INV.pdfNotReady,
       reload: false,
     });
-    expect(pdfFailure(new RequestError(404, "not_found", "x"), otherwise)).toEqual({
+    // P-C11: a 404 is the ended link only on the emailed link; signed in it is 07-ZX X18
+    expect(pdfFailure(new RequestError(404, "not_found", "x"), otherwise, true)).toEqual({
       text: INV.linkEnded,
       reload: false,
     });
-    expect(pdfFailure(new RequestError(500, "server", "x"), otherwise)).toEqual({
+    expect(pdfFailure(new RequestError(404, "not_found", "x"), otherwise, false)).toEqual({
+      text: ZX_COPY.pdfMissing,
+      reload: false,
+    });
+    expect(pdfFailure(new RequestError(500, "server", "x"), otherwise, false)).toEqual({
       text: "OTHER",
       reload: false,
     });
-    expect(pdfFailure(new TypeError("offline"), otherwise)).toEqual({ text: "OTHER", reload: false });
+    expect(pdfFailure(new TypeError("offline"), otherwise, true)).toEqual({ text: "OTHER", reload: false });
   });
 });
 

@@ -1,6 +1,6 @@
-// P-C4 and P-C9: the words of a failed request, in one place (replaces `problemText` in components/load-problem.tsx and `plainProblem` in lib/m71.ts once the
-// screens are wired, stage 2). The network is the network only for a request that never got an answer; a 429 says how long to wait; anything else that the
-// server answered is our side.
+// P-C4 and P-C9: the words of a failed request, in one place for every screen (the load-problem screen, the M7.1 screens' lines, the offer and invoice
+// pages). The network is the network only for a request that never got an answer; a 429 says how long to wait; anything else that the server answered is
+// our side.
 import { RequestError } from "../api.ts";
 import { COPY, waitText } from "../copy.ts";
 import { PENDING } from "../copy-documents.ts";

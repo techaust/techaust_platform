@@ -13,8 +13,9 @@ import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
 import { INV } from "../../copy-invoices.ts";
 import { ZP } from "../../copy-zp.ts";
-import { formatMoneyOf, forText, plainProblem } from "../../lib/m71.ts";
+import { formatMoneyOf, forText } from "../../lib/m71.ts";
 import { dateText } from "../../lib/offers.ts";
+import { problemText } from "../../lib/problem.ts";
 import { useMe } from "../../session.tsx";
 import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../home.tsx";
 import { invoiceHref } from "../invoices.tsx";
@@ -40,7 +41,7 @@ export function ReceiptsRoute() {
       setError(null);
     } catch (e) {
       if (e instanceof RequestError && e.status === 401) return;
-      if (after) setMoreProblem(plainProblem(e));
+      if (after) setMoreProblem(problemText(e));
       else setError(e);
     } finally {
       setBusy(false);

@@ -143,10 +143,14 @@ export function capturePayReturn(loc: Pick<Location, "pathname" | "search" | "ha
   if (invoice && kind) {
     // A PayPal return without our checkout id can't name what to capture: the page opens as usual (its waiting state still shows from the server's facts).
     if (kind === "paypal" && !checkoutId) return;
-    returnedTo = {
-      id: decodeURIComponent(invoice[1] as string),
-      ret: kind === "paypal" && checkoutId ? { kind, checkoutId } : { kind },
-    };
+    // P-C10: a malformed percent escape in the path is no return (never a blank page: this runs before the app renders).
+    let id: string;
+    try {
+      id = decodeURIComponent(invoice[1] as string);
+    } catch {
+      return;
+    }
+    returnedTo = { id, ret: kind === "paypal" && checkoutId ? { kind, checkoutId } : { kind } };
   }
   if (loc.pathname === PAY_RETURN_PATH) {
     if (q.get("via") === "paypal") {

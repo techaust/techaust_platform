@@ -28,8 +28,9 @@ import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
 import { N, WORDS } from "../../copy-documents.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
-import { formatMoneyOf, plainProblem } from "../../lib/m71.ts";
+import { formatMoneyOf } from "../../lib/m71.ts";
 import { dateText } from "../../lib/offers.ts";
+import { problemText } from "../../lib/problem.ts";
 import { useRequestSeq } from "../../lib/request-seq.ts";
 import { MoreButton, NotFoundScreen, ScreenSkeleton } from "../home.tsx";
 import { invoiceHref } from "../invoices.tsx";
@@ -53,7 +54,7 @@ function usePaged<T>(read: (after?: string) => Promise<{ rows: T[]; next: string
         setError(null);
       } catch (e) {
         if (e instanceof RequestError && e.status === 401) return;
-        if (after) setMoreProblem(plainProblem(e));
+        if (after) setMoreProblem(problemText(e));
         else setError(e);
       } finally {
         setBusy(false);
@@ -209,7 +210,7 @@ export function ProjectScreen(props: { page: ProjectPage }) {
         setFilesNext(r.next);
       }
     } catch (e) {
-      setProblem({ part, text: plainProblem(e) });
+      setProblem({ part, text: problemText(e) });
     } finally {
       setBusy(null);
     }

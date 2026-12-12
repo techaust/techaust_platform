@@ -7,6 +7,7 @@
 import { PAY_ZI } from "../../copy-zi.ts";
 import { PAY_ZM } from "../../copy-zm.ts";
 import { PAY_ZN } from "../../copy-zn.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { currencyOf, moneyText, type PayGateway, payPalRetryOf } from "../../lib/pay.ts";
 import { AlertTriangle, CheckCircle, Clock, Info } from "../icons.tsx";
 
@@ -59,8 +60,22 @@ function Mark({ phase }: { phase: PayPhase["phase"] }) {
   );
 }
 
+/**
+ * P-V7 (07-ZX X12): on the signed-out return page the action 07-ZN lines 9 and 13 point to isn't there, so their last sentence becomes X12's "open the link
+ * in our email again" (the signed-in page keeps 07-ZN's line, where the action is). `ending` must be the line's own last sentence (copy-zx.test.ts pins it).
+ */
+export const PAYPAL_EXPIRED_ENDING = "Start again to pay.";
+export const PAYPAL_UNAVAILABLE_ENDING = "You can pay another way shown on this page.";
+export function swapEnding(line: string, ending: string, instead: string): string {
+  return line.endsWith(ending) ? `${line.slice(0, line.length - ending.length)}${instead}` : line;
+}
+
 /** The words of one phase (07-ZI, 07-ZM or 07-ZN by the gateway), as a title line and a body line. */
-function wordsOf(state: PayPhase, provider: PayGateway): { title?: string; body?: string } {
+export function wordsOf(
+  state: PayPhase,
+  provider: PayGateway,
+  signedOut = false,
+): { title?: string; body?: string } {
   const amount = (m: number) => moneyText(m, currencyOf(provider));
   switch (state.phase) {
     case "checking":
@@ -85,11 +100,19 @@ function wordsOf(state: PayPhase, provider: PayGateway): { title?: string; body?
     case "declined":
       return { body: PAY_ZN.declined };
     case "expired":
-      return { body: PAY_ZN.expired };
+      return {
+        body: signedOut
+          ? swapEnding(PAY_ZN.expired, PAYPAL_EXPIRED_ENDING, ZX_COPY.payReturn.paypalStartAgain)
+          : PAY_ZN.expired,
+      };
     case "changed":
       return { body: PAY_ZN.changed };
     case "unavailable":
-      return { body: PAY_ZN.unavailable };
+      return {
+        body: signedOut
+          ? swapEnding(PAY_ZN.unavailable, PAYPAL_UNAVAILABLE_ENDING, ZX_COPY.payReturn.paypalOtherWay)
+          : PAY_ZN.unavailable,
+      };
     case "limited":
       return { body: state.text };
     case "returned":
@@ -97,8 +120,17 @@ function wordsOf(state: PayPhase, provider: PayGateway): { title?: string; body?
   }
 }
 
-export function PayStatus({ state, provider = "razorpay" }: { state: PayPhase; provider?: PayGateway }) {
-  const w = wordsOf(state, provider);
+export function PayStatus({
+  state,
+  provider = "razorpay",
+  signedOut = false,
+}: {
+  state: PayPhase;
+  provider?: PayGateway;
+  /** The signed-out return page (`/pay/return`): 07-ZX X12 in place of actions it doesn't have. */
+  signedOut?: boolean;
+}) {
+  const w = wordsOf(state, provider, signedOut);
   // The button back to PayPal is drawn only for PayPal's own page (the server checked it; the browser checks again before offering it).
   const retry = payPalRetryOf(state);
   return (

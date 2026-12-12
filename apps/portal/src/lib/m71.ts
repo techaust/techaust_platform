@@ -26,10 +26,6 @@ export function sizeText(bytes: number): string {
   return `${mb} MB`;
 }
 
-/** The words of a failed request that has no line of its own: the network, or our side. */
-export const plainProblem = (e: unknown) =>
-  e instanceof RequestError && e.code !== "network" ? COPY.server : COPY.network;
-
 /** The receipt list's "For" cell: the invoice numbers, and how many more were left out (G1, marked until the owner gives the words). */
 export function forText(f: { numbers: readonly string[]; more: number }): string {
   const list = f.numbers.join(", ");

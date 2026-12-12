@@ -106,7 +106,7 @@ function PayPalReturn({ page }: { page: PayPalReturnPage }) {
       if (timer) clearTimeout(timer);
     };
   }, [page]);
-  return <PayStatus state={view} provider="paypal" />;
+  return <PayStatus state={view} provider="paypal" signedOut />;
 }
 
 export function PayReturnRoute() {
