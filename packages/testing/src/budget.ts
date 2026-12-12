@@ -126,7 +126,7 @@ export const SCAN_ALLOWED: { table: string; sql?: RegExp; index?: string; reason
     table: "payments",
     index: "payments_proof_awaited",
     reason:
-      "the partial index holds only card and PayPal payments still without a proof (RA-38; the advice archive keeps it near empty, realisation.ts)",
+      "the partial index holds every card or PayPal payment without a proof file, those proven only by a remittance advice included (linking an advice sets no proof_r2_key); the export reads' arm 2 (reports.ts PROOF_AWAITED_DOCUMENTS) reads about 3 rows for each and goes on only for the unproven (RA-38; perf-10 F1)",
   },
   {
     table: "payments",

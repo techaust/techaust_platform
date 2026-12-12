@@ -22,6 +22,7 @@ import {
   istDayEndMsSql,
   istDayOfMsSql,
   paymentFreeSql,
+  paymentHasAdviceSql,
   refundOutAtSql,
   refundReturnedSql,
   refundsOutSql,
@@ -48,12 +49,14 @@ const ISSUED_EXPORT = "d.frozen_at IS NOT NULL AND d.type = 'export_invoice'";
 const OPEN_EXPORT = `${ISSUED_EXPORT} AND d.voided_at IS NULL AND (d.balance_minor > 0 OR d.paid_minor < d.total_minor)`;
 /**
  * The documents a confirmed card or PayPal payment still without its proof holds money on (RA-38): the payments of `payments_proof_awaited` (its own predicate,
- * written as the index is, then confirmed payments only, as `proofMissingSql`), each seeking its allocations through `payment_allocations_payment`. A short list,
- * the advice archive keeps it near empty; `DISTINCT` makes each document one row however many such payments it has.
+ * written as the index is, then confirmed payments with no active remittance advice, as `proofMissingSql`), each seeking its allocations through
+ * `payment_allocations_payment`. The index keeps every card or PayPal payment without a proof file, those proven by an advice alone included (linking an advice
+ * sets no `proof_r2_key`), so the walk reads about three rows for each of them (the index entry, the payment, its advice seek) and goes on only for the
+ * unproven; `DISTINCT` makes each document one row however many such payments it has.
  */
 const PROOF_AWAITED_DOCUMENTS = `SELECT DISTINCT pa.document_id FROM payments rp INDEXED BY payments_proof_awaited JOIN payment_allocations pa INDEXED BY payment_allocations_payment ON pa.payment_id = rp.id
      WHERE rp.provider IN ('stripe', 'paypal') AND rp.proof_r2_key IS NULL AND rp.status IN ('pending_verification', 'confirmed')
-       AND rp.status = 'confirmed' AND rp.kind = 'payment' AND pa.kind = 'allocate'`;
+       AND rp.status = 'confirmed' AND rp.kind = 'payment' AND NOT ${paymentHasAdviceSql("rp")} AND pa.kind = 'allocate'`;
 
 /**
  * perf-10: the exports a stage reader (the dashboard's counts and next five) or the realisation list's "open" page must look at, as two disjoint arms joined by

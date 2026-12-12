@@ -9,6 +9,7 @@ import { defaultFormat, sqlPrintfPattern, uuidv7 } from "@techaust/core";
 import { describe, expect, it } from "vitest";
 import { invoiceIssueStatements } from "../src/issue.ts";
 import { allocationStatements, recomputeStatement, verifyPaymentStatement } from "../src/ledger.ts";
+import { proofMissingSql, proofMissingWalkSql } from "../src/realisation.ts";
 import {
   AGEING_PAGE_SQL,
   AGEING_PAGE_WALK_SQL,
@@ -22,10 +23,12 @@ import {
   REALISATION_OPEN_FULL_SQL,
   REALISATION_PAGE_SQL,
 } from "../src/reports.ts";
+import { paymentHasAdviceSql } from "../src/sql-rules.ts";
 import { mkMember } from "./billing-helpers.ts";
 import { all, first, run } from "./helpers.ts";
 import {
   allocate,
+  bulkCardPaidExports,
   bulkClients,
   bulkExports,
   bulkInvoices,
@@ -117,6 +120,11 @@ async function twins(): Promise<{ stages: number; next: number; open: number; ag
     expect(a, today).toEqual(await ageingPages(AGEING_PAGE_WALK_SQL, today));
     ageing += a.flat().length;
   }
+  // F1: the allocation-driven proof test equals the walk of `payments_proof_awaited` it replaced, on every export
+  const pm = await all<{ id: string; a: number; b: number }>(
+    `SELECT d.id, ${proofMissingSql("d")} AS a, ${proofMissingWalkSql("d")} AS b FROM documents d WHERE d.type = 'export_invoice'`,
+  );
+  for (const r of pm) expect(r.a, r.id).toBe(r.b);
   const o = await openPages((after) => REALISATION_PAGE_SQL("open", after));
   expect(o).toEqual(await openPages(REALISATION_OPEN_FULL_SQL));
   return { stages, next, open: o.flat().length, ageing };
@@ -273,6 +281,71 @@ describe("rows read: the export reads follow the open exports, never the export 
     // the open page computes the full columns of up to 51 rows per arm (the plan's choice, so arm 1 stops at 51): below the twin, and flat
     expect(b.open, JSON.stringify(b)).toBeLessThan(b.openTwin);
   });
+
+  it("F1: card payments proven by a remittance advice alone (they stay in `payments_proof_awaited`): each one added costs at most 4 rows a read", {
+    timeout: 120_000,
+  }, async () => {
+    await bulkClients("fc", 30, "USD");
+    // 300 settled LUT exports, each paid by its own Stripe payment with no proof file and an active advice; 5 more without an advice (unproven: arm 2)
+    await bulkCardPaidExports({
+      prefix: "fa",
+      count: 300,
+      clientPrefix: "fc",
+      clients: 30,
+      firstDay: "2025-04-01",
+      advised: true,
+    });
+    await bulkCardPaidExports({
+      prefix: "fu",
+      count: 5,
+      clientPrefix: "fc",
+      clients: 30,
+      firstDay: "2025-06-01",
+      advised: false,
+    });
+    // the text before perf-10 (the walk of `payments_proof_awaited` per export; `documents_export_issued`) and part 1's (the walk, no advice test in arm 2)
+    const walk = (sql: string) => {
+      expect(sql).toContain(proofMissingSql("d"));
+      return sql.replaceAll(proofMissingSql("d"), proofMissingWalkSql("d"));
+    };
+    const advisedArm = ` AND NOT ${paymentHasAdviceSql("rp")} AND pa.kind = 'allocate'`;
+    const part1 = (sql: string) => {
+      expect(sql).toContain(advisedArm);
+      return walk(sql).replaceAll(advisedArm, " AND pa.kind = 'allocate'");
+    };
+    const measure = async () => ({
+      counts: await rowsRead(EXPORT_STAGE_COUNTS_SQL, TODAY),
+      next: await rowsRead(EXPORT_NEXT_SQL, TODAY),
+      open: await rowsRead(REALISATION_PAGE_SQL("open", false)),
+      countsPart1: await rowsRead(part1(EXPORT_STAGE_COUNTS_SQL), TODAY),
+      nextPart1: await rowsRead(part1(EXPORT_NEXT_SQL), TODAY),
+      openPart1: await rowsRead(part1(REALISATION_PAGE_SQL("open", false))),
+      countsBefore: await rowsRead(walk(EXPORT_STAGE_COUNTS_GROUPED_SQL), TODAY),
+      nextBefore: await rowsRead(walk(EXPORT_NEXT_FULL_SQL), TODAY),
+      openBefore: await rowsRead(walk(REALISATION_OPEN_FULL_SQL(false))),
+    });
+    const a = await measure();
+    // the same answers from all three texts
+    expect(await all(EXPORT_STAGE_COUNTS_SQL, TODAY)).toEqual(
+      await all(part1(EXPORT_STAGE_COUNTS_SQL), TODAY),
+    );
+    expect(await all(EXPORT_NEXT_SQL, TODAY)).toEqual(await all(walk(EXPORT_NEXT_FULL_SQL), TODAY));
+    expect(await all(REALISATION_PAGE_SQL("open", false))).toEqual(
+      await all(walk(REALISATION_OPEN_FULL_SQL(false))),
+    );
+    await bulkCardPaidExports({
+      prefix: "fb",
+      count: 300,
+      clientPrefix: "fc",
+      clients: 30,
+      firstDay: "2025-04-01",
+      advised: true,
+    });
+    const b = await measure();
+    console.log(`perf-10 F1 advised card payments: 300 ${JSON.stringify(a)}; 600 ${JSON.stringify(b)}`);
+    for (const k of ["counts", "next", "open"] as const)
+      expect(b[k] - a[k], `${k}: ${JSON.stringify({ a, b })}`).toBeLessThanOrEqual(4 * 300);
+  });
 });
 
 describe("the new reads equal today's text (the reference twins) on every case of the plan", () => {
@@ -312,8 +385,8 @@ describe("the new reads equal today's text (the reference twins) on every case o
     );
     await allocate(relPay, released.id, relTotal, "release");
     await recomputeStatement(env.DB, { documentIds: [released.id] }, Date.now()).run();
-    // 4b. a settled LUT export whose card payment has no proof file but a remittance advice linked: in arm 2 (the payment is in `payments_proof_awaited`), yet
-    //     realised (the advice is its proof), so in no output
+    // 4b. a settled LUT export whose card payment has no proof file but a remittance advice linked: still in `payments_proof_awaited` (linking an advice sets
+    //     no proof file), yet realised (the advice is its proof), so in no arm and no output (early check F1: arm 2 skips an advised payment)
     const advised = await exportDoc(usd2, "2025-08-15");
     const advPay = await proofAwaitedPayment(advised.id, usd2, advised.computed.totalMinor);
     const advice = uuidv7();
@@ -327,6 +400,50 @@ describe("the new reads equal today's text (the reference twins) on every case o
       uuidv7(),
       advice,
       advPay,
+      owner,
+    );
+    // 4c. the same, then the advice link taken off by the Owner: the payment is unproven again, so the export comes back (arm 2, a GST stage)
+    const unlinked = await exportDoc(usd2, "2025-08-20");
+    const unlinkedPay = await proofAwaitedPayment(unlinked.id, usd2, unlinked.computed.totalMinor);
+    const advice2 = uuidv7();
+    await run(
+      "INSERT INTO realisation_advices (id, provider, kind, advice_ref, issued_on, recorded_by) VALUES (?1, 'stripe', 'efira', 'R-2', '2025-09-03', ?2)",
+      advice2,
+      owner,
+    );
+    const link2 = uuidv7();
+    await run(
+      "INSERT INTO realisation_advice_payments (id, advice_id, payment_id, created_by) VALUES (?1, ?2, ?3, ?4)",
+      link2,
+      advice2,
+      unlinkedPay,
+      owner,
+    );
+    const unlinkedOpen = async () =>
+      (await all<{ id: string }>(REALISATION_PAGE_SQL("open", false))).some((r) => r.id === unlinked.id);
+    expect(await unlinkedOpen()).toBe(false);
+    await run(
+      "UPDATE realisation_advice_payments SET removed_by = ?2, removed_at = ?3, remove_reason = 'Linked to the wrong advice' WHERE id = ?1",
+      link2,
+      owner,
+      Date.now(),
+    );
+    expect(await unlinkedOpen()).toBe(true);
+    // 4d. one export paid half by an advised card payment and half by one without its proof: still unproven (arm 2)
+    const both = await exportDoc(usd2, "2025-08-25");
+    const half = Math.floor(both.computed.totalMinor / 2);
+    const bothAdvised = await proofAwaitedPayment(both.id, usd2, half);
+    // (one open checkout per document: the first one ends before the second starts)
+    await run(
+      "UPDATE checkout_sessions SET status = 'failed' WHERE document_id = ?1 AND status = 'creating'",
+      both.id,
+    );
+    await proofAwaitedPayment(both.id, usd2, both.computed.totalMinor - half);
+    await run(
+      "INSERT INTO realisation_advice_payments (id, advice_id, payment_id, created_by) VALUES (?1, ?2, ?3, ?4)",
+      uuidv7(),
+      advice,
+      bothAdvised,
       owner,
     );
     // 5. a credited export short of its total (paid 60 %, credited 40 %): nothing outstanding, paid short (arm 1, reduction pending); an LUT one with an unproven
@@ -402,12 +519,15 @@ describe("the new reads equal today's text (the reference twins) on every case o
 
     // the facts the cases are about
     const stageOf = async (id: string, today: string) =>
-      (await all<{ id: string; stage: string }>(EXPORT_NEXT_FULL_SQL, today)).find((r) => r.id === id)?.stage;
+      (await all<{ id: string; stage: string }>(unlimited(EXPORT_NEXT_FULL_SQL), today)).find(
+        (r) => r.id === id,
+      )?.stage;
     const openIds = async () =>
       (await all<{ id: string }>(REALISATION_PAGE_SQL("open", false))).map((r) => r.id);
     const ids = await openIds();
     expect(ids).toEqual(expect.arrayContaining([awaited.id, released.id, short.id, refunded.id]));
     for (const gone of [proven.id, reduced.id, advised.id]) expect(ids).not.toContain(gone);
+    expect(ids).toEqual(expect.arrayContaining([unlinked.id, both.id]));
     expect(await stageOf(awaited.id, "2026-08-01")).toMatch(/^gst_/);
     // the extension: FEMA due 2026-03-01 by the standard date, 2026-09-30 by the bank's letter (the new statement reads the extension of its own row)
     const igstNext = (await all<{ id: string; due: string }>(unlimited(EXPORT_NEXT_SQL), "2026-09-15")).find(
@@ -426,7 +546,10 @@ describe("the new reads equal today's text (the reference twins) on every case o
     for (const id of [released.id, short.id, reduced.id, refunded.id])
       expect(await armOf(id), id).toEqual([1]);
     expect(await armOf(proven.id)).toEqual([]);
-    expect(await armOf(advised.id)).toEqual([2]);
+    expect(await armOf(advised.id)).toEqual([]);
+    expect(await armOf(unlinked.id)).toEqual([2]);
+    expect(await armOf(both.id)).toEqual([2]);
+    expect(await stageOf(both.id, "2026-09-15")).toMatch(/^gst_/);
     const r = await twins();
     expect(r.stages).toBeGreaterThan(0);
     expect(r.next).toBeGreaterThan(0);
@@ -531,6 +654,30 @@ describe("how the new reads read (EXPLAIN QUERY PLAN)", () => {
     const nx = await plan(EXPORT_NEXT_SQL, TODAY);
     expect(nx, nx).toMatch(/(CO-ROUTINE|MATERIALIZE) nx\b/);
     expect(nx, nx).toMatch(/SEARCH c USING INDEX sqlite_autoindex_clients_1 \(id=\?\)/);
+  });
+
+  it("F1: the proof test of an export seeks its own allocations, then each payment by its key; no walk of the payments in a correlated subquery", async () => {
+    const p = await plan(`SELECT d.id, ${proofMissingSql("d")} AS m FROM documents d WHERE d.id = ?1`, "x");
+    expect(p, p).toMatch(
+      /SEARCH pma USING (?:COVERING )?INDEX payment_allocations_document \(document_id=\?\)/,
+    );
+    expect(p, p).toMatch(/SEARCH rp USING INDEX sqlite_autoindex_payments_1 \(id=\?\)/);
+    expect(p, p).not.toMatch(/SCAN rp\b/);
+    // and in every export read, the only walk of `payments_proof_awaited` is arm 2's, outside any correlated subquery
+    for (const [sql, binds] of [
+      [EXPORT_STAGE_COUNTS_SQL, [TODAY]],
+      [EXPORT_NEXT_SQL, [TODAY]],
+      [REALISATION_PAGE_SQL("open", false), []],
+    ] as const) {
+      const q = await plan(sql, ...binds);
+      const lines = q.split("\n");
+      lines.forEach((l, i) => {
+        if (/SCAN rp\b/.test(l)) expect(lines[i - 1], q).toBe("CO-ROUTINE pd");
+      });
+      expect(q, q).toMatch(
+        /SEARCH pma USING (?:COVERING )?INDEX payment_allocations_document \(document_id=\?\)/,
+      );
+    }
   });
 
   it("the ageing walk: `documents_owed_client` gives the page's clients, each read from `clients` by its key; no client is scanned", async () => {

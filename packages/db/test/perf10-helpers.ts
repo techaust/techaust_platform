@@ -205,3 +205,69 @@ export const proofOnFile = (p: string) =>
     p,
     "a".repeat(64),
   );
+
+/**
+ * perf-10 F1: `count` settled LUT exports `<prefix>NNNNN` (for the clients `<clientPrefix>00001..clients`), each paid in full by its own confirmed Stripe
+ * payment with no proof file (so in `payments_proof_awaited`), through the real rows in bulk: a checkout per export, the payment recorded pending then
+ * confirmed, its allocation, the recompute. `advised`: each payment is then linked to one remittance advice (active), which proves it (RA-38) without
+ * setting a proof file. Returns the payment ids.
+ */
+export async function bulkCardPaidExports(o: {
+  prefix: string;
+  count: number;
+  clientPrefix: string;
+  clients: number;
+  firstDay: string;
+  advised: boolean;
+}): Promise<string[]> {
+  await bulkExports({ ...o, settled: false, lut: "all" });
+  const owner = await mkMember("owner");
+  const docs = `SELECT d.id, d.client_id, d.total_minor, substr(d.id, length(?1) + 1) AS k FROM documents d WHERE d.id LIKE ?1 || '%' AND length(d.id) = length(?1) + 5`;
+  await run(
+    `INSERT INTO checkout_sessions (id, provider, document_id, client_id, created_by, source, currency, amount_minor, status, expires_at, created_at, updated_at)
+     SELECT 'co' || x.id, 'stripe', x.id, x.client_id, ?2, 'staff', 'USD', x.total_minor, 'creating', ?3, ?4, ?4 FROM (${docs}) x`,
+    o.prefix,
+    owner,
+    T + 86_400_000,
+    T,
+  );
+  await run(
+    `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, charges_minor, received_on, mode, reference_norm, recorded_at, provider_payment_id, checkout_id, refetched_at)
+     SELECT 'py' || x.id, x.client_id, 'payment', 'stripe', 'pending_verification', 'USD', x.total_minor, 0, '2025-06-02', 'card', 'pi_' || x.id, ?2, 'pi_' || x.id, 'co' || x.id, ?2
+     FROM (${docs}) x`,
+    o.prefix,
+    T,
+  );
+  await run(
+    "UPDATE payments SET status = 'confirmed', verified_by = ?2, verified_at = ?3 WHERE id LIKE 'py' || ?1 || '%' AND status = 'pending_verification'",
+    o.prefix,
+    owner,
+    T + 9,
+  );
+  await run(
+    `INSERT INTO payment_allocations (id, payment_id, document_id, amount_minor, kind, created_at)
+     SELECT 'pal' || x.id, 'py' || x.id, x.id, x.total_minor, 'allocate', ?2 FROM (${docs}) x`,
+    o.prefix,
+    T,
+  );
+  const ids = (
+    await env.DB.prepare(`SELECT x.id FROM (${docs}) x`).bind(o.prefix).all<{ id: string }>()
+  ).results.map((r) => r.id);
+  await recomputeStatement(env.DB, { documentIds: ids }, T + 10).run();
+  if (o.advised) {
+    const advice = `adv-${o.prefix}`;
+    await run(
+      "INSERT INTO realisation_advices (id, provider, kind, advice_ref, issued_on, recorded_by) VALUES (?1, 'stripe', 'efira', ?2, '2025-07-01', ?3)",
+      advice,
+      `R-${o.prefix}`,
+      owner,
+    );
+    await run(
+      `INSERT INTO realisation_advice_payments (id, advice_id, payment_id, created_by) SELECT 'rap' || x.id, ?2, 'py' || x.id, ?3 FROM (${docs}) x`,
+      o.prefix,
+      advice,
+      owner,
+    );
+  }
+  return ids.map((id) => `py${id}`);
+}
