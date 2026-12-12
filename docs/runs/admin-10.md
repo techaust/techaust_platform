@@ -1065,3 +1065,36 @@ Items 1, 3, 4, 5, 7, 8, 9 go to builder step **b4** (after designer d1, on its r
 ## Handover
 
 2026-12-12 15:20 IST: run file created; audit agents starting.
+
+## Builder report b4a (builder claude-opus-5-5/high, 2026-12-12, on `fix/admin-10-b4a` from `origin/design/admin-10` df80efe9)
+
+Scope: early-check items 3, 4, 5 (a)–(f) and 7 (worker side only; nothing under `apps/admin/src` touched).
+
+**Skills:** `cloudflare:workers-best-practices` and `cloudflare:wrangler` (docs/14 §9's row for Worker code) aren't in this cloud session's skill list, so neither could load; no other listed skill fits a worker test and comment step (`code-review`/`security-review` are reviewer skills). Context7 failed to connect (proxy); not needed, no library API was used that the existing tests don't already use.
+
+### What each item became (commit)
+- **7** (8cd86e48): `rate-limit.ts` comments on `ADDRESS_LIMITED` and `addressLimit` now say `/auth/password` is the one signed-in row: the guard (the per-session limit, then the session read) runs before its address limit; the body and every other D1 statement still come after.
+- **3** (960e5ca5): the success test asserts `attemptsRow(acct:)` is null right after the 200 and before any `/auth/login` call (the seeded counter had 2 failures, so a missing clear would leave a row), and this session's `step_up_until` equal to its value before the change.
+- **4** (fcc0a7e1): the race now runs from **two** step-up sessions of the same member (so a loser that wrote its side statements would end the winner's session): one 200 and one 409 `stale_version`; the winner's `newSalt` stored; one `auth.password_change`, one `alert.2fa_change`, exactly one queued `staff.alert` with that id; revoked sessions are exactly the loser's and a third session, the winner's session has `revoked_at` null. Ran 3 extra times in isolation: stable.
+- **5** (d5543112), a new describe block: (a) a past `step_up_until` → 403 `step_up_required`, user row unchanged, no `acct:` row, no audit; (b) `PASSWORD_CHANGE_SQL` run directly → `changes` 0 with a past step-up, 0 with a revoked session (step-up live), user row unchanged; control with a live step-up session → > 0 (the `changes() > 0` rule); (c) with a captured queue and a `User-Agent`, tries 1–9 queue nothing, the tenth queues exactly `{kind: "staff.alert", auditId: <the alert.lockout row>}`, whose summary keys are exactly `city`, `country`, `ua` (ua = the header; no `cf` in tests, so country and city are null); (d) a wrong current password from `CF-Connecting-IP` writes the `ip:` row with 1 failure; a right change from the same address adds none; (e) GET for a member with no password → 409 `password_not_set`; (f) a deactivated member's POST → 401, user row unchanged, no `acct:` row, no `auth.password_change` or `alert.2fa_change` rows, no session revoked.
+- **No defect found** in `auth.ts` or `password-change.ts`; no production code changed except the two comments.
+
+### Files changed
+- `apps/admin/worker/password-change.test.ts` (+170 lines; imports `PASSWORD_CHANGE_SQL` from `auth.ts`, `ipKey`/`passwordHmac` from `@techaust/auth`, `extraSession` from the helpers)
+- `apps/admin/worker/rate-limit.ts` (two comments)
+- `docs/runs/admin-10.md` (this report)
+
+### Commands and results
+- `pnpm install --frozen-lockfile --offline`: done (links were missing in the new worktree).
+- While working: `pnpm --filter @techaust/admin exec vitest run worker/password-change.test.ts`: 11 → 17 passed; `-t "two changes"` three times: 1 passed each.
+- `pnpm exec biome check` on both changed files: clean.
+- `bash tools/heavy.sh --log b4a-admin-tests pnpm --filter @techaust/admin exec vitest run worker/password-change.test.ts worker/split.test.ts`: exit 0, 2 files, **539 passed**.
+- `bash tools/heavy.sh --log b4a-admin-typecheck pnpm --filter @techaust/admin typecheck`: exit 0, 0 `error TS` (wrangler types + both tsconfigs; the proxy refused wrangler's call to workers.cloudflare.com, which doesn't affect the generated types).
+- `bash tools/heavy.sh --log b4a-lint pnpm lint`: exit 0 (14 warnings, 6 infos, all in files this step didn't touch: portal CSS, `packages/core/src/public-text.ts`, `packages/pdf/test/*`, `apps/web/src/lib/catalogue.ts`).
+
+### Not verified
+- The full admin suite and `pnpm check` weren't run (brief: the one file, split, typecheck). No Worker bytes change (tests and comments only).
+- (c) checks the summary keys with `cf` absent (tests have no `request.cf`); real country and city values aren't exercised.
+
+### Open questions
+None.
