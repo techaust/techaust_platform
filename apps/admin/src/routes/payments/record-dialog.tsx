@@ -30,7 +30,7 @@ import { ZP_UI } from "../../lib/copy-zp.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { m71ErrorText } from "../../lib/m71-errors.ts";
+import { recordRefusalOf } from "../../lib/m71-errors.ts";
 import { loadOpenDocs, noticeDocsOf, OPEN_DOCS_CAP } from "../../lib/open-docs.ts";
 import {
   type AllocRow,
@@ -434,16 +434,21 @@ function RecordBody(props: {
         refusal.show();
         return;
       }
-      // A refusal that names one invoice (`details.documentId`: over its balance, a proforma that must take the whole payment) is that row's error.
-      const rowId = e instanceof RequestError ? e.extra.details?.documentId : undefined;
-      if (typeof rowId === "string" && docs?.some((d) => d.id === rowId)) {
-        // review M2: worded by its code (S8 for the notice's invoice), never the server's English
-        setAllocErrors({ [rowId]: m71ErrorText(e, { onRow: true }) });
-        requestAnimationFrame(() => document.getElementById(`pay-alloc-${rowId}`)?.focus());
+      // A refusal that names one invoice (`details.documentId`: over its balance, a proforma that must take the whole payment) is that row's error; in TDS
+      // mode (no allocation table) the invoice field's (admin-10 D1: it was drawn nowhere). Review M2: worded by its code (S8 for the notice's invoice).
+      const at = recordRefusalOf(e, { tds, rows: (docs ?? []).map((d) => d.id) });
+      if (at.at === "invoice") {
+        setErrors((x) => ({ ...x, invoice: at.text }));
+        requestAnimationFrame(() => document.getElementById("pay-invoice")?.focus());
+        return;
+      }
+      if (at.at === "row") {
+        setAllocErrors({ [at.id]: at.text });
+        requestAnimationFrame(() => document.getElementById(`pay-alloc-${at.id}`)?.focus());
         return;
       }
       // re-check 5: no row to point at (the notice's invoice can no longer take money), so S8 ("this invoice") never shows; S1's generic line does
-      setFailure(m71ErrorText(e));
+      setFailure(at.text);
       refusal.show();
     } finally {
       setBusy(false);
