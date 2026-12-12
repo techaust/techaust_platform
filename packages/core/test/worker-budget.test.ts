@@ -5,10 +5,14 @@ import { NO_NETWORK, refuseNetwork, underGlobalScopeRules } from "../../../scrip
 import {
   BUDGETS,
   checkBundle,
+  checkSpa,
   measureStartup,
   planNote,
   SETTLE_LIMIT_MS,
+  SPA_INITIAL_GZIP_MAX,
   STARTUP_PROBE,
+  spaInitialFiles,
+  spaInitialGzip,
   startupDate,
 } from "../../../scripts/worker-budget.mjs";
 
@@ -43,6 +47,60 @@ describe("the portal budget (M7.1 L3)", () => {
     expect(checkBundle({ ...ok, size: 200_001 }, portal)).toHaveLength(1);
     expect(planNote(180_000, portal)).toBeNull();
     expect(planNote(180_001, portal)).toMatch(/past its plan line of 180000/);
+  });
+});
+
+describe("the SPAs' initial JavaScript [NFR-3: admin and portal ≤ 250 KB gzipped]", () => {
+  const site: Record<string, string> = {
+    "/theme-boot.js": "document.documentElement.dataset.theme = 'light';",
+    "/assets/index-a.js":
+      'import{r as x}from"./rt-b.js";import"./side-c.js";const lazy=()=>import("./route-d.js");export*from"./re-e.js";',
+    "/assets/rt-b.js": "export const r=1;",
+    "/assets/side-c.js": 'import"./rt-b.js";',
+    "/assets/route-d.js": 'import"./never-f.js";',
+    "/assets/re-e.js": "export const e=2;",
+    "/assets/pre-g.js": "export const g=3;",
+  };
+  const html =
+    '<script src="/theme-boot.js"></script><script type="module" crossorigin src="/assets/index-a.js"></script>' +
+    '<link rel="modulepreload" crossorigin href="/assets/pre-g.js"><link rel="stylesheet" href="/assets/index.css">';
+  const read = (p: string) => {
+    const text = site[p];
+    if (text === undefined) throw new Error(`no ${p}`);
+    return text;
+  };
+
+  it("counts the scripts and preloads of index.html and their static imports, never a route's import() chunk", () => {
+    expect(spaInitialFiles(html, read).sort()).toEqual(
+      [
+        "/theme-boot.js",
+        "/assets/index-a.js",
+        "/assets/rt-b.js",
+        "/assets/side-c.js",
+        "/assets/re-e.js",
+        "/assets/pre-g.js",
+      ].sort(),
+    );
+  });
+
+  it("sums the gzipped sizes and fails above the line; an index.html with no script fails too", () => {
+    const measured = spaInitialGzip(html, (p: string) => Buffer.from(read(p)));
+    expect(measured.files).toHaveLength(6);
+    expect(measured.gzipBytes).toBeGreaterThan(0);
+    const spa = { dir: "x", maxGzipBytes: 1000 };
+    expect(checkSpa({ files: ["/a.js"], gzipBytes: 1000 }, spa)).toEqual([]);
+    expect(checkSpa({ files: ["/a.js"], gzipBytes: 1001 }, spa)[0]).toMatch(
+      /1001 bytes gzipped .*limit is 1000/,
+    );
+    expect(checkSpa({ files: [], gzipBytes: 0 }, spa)[0]).toMatch(/names no script/);
+  });
+
+  it("the admin and portal entries both hold their SPA to 250,000 bytes; no Worker-only entry has a SPA", () => {
+    expect(SPA_INITIAL_GZIP_MAX).toBe(250_000);
+    expect(BUDGETS.admin.spa).toEqual({ dir: "apps/admin/dist/client", maxGzipBytes: 250_000 });
+    expect(BUDGETS.portal.spa).toEqual({ dir: "apps/portal/dist/client", maxGzipBytes: 250_000 });
+    for (const name of ["adminApi", "adminFinance", "adminInvoices", "jobs"] as const)
+      expect((BUDGETS[name] as { spa?: unknown }).spa, name).toBeUndefined();
   });
 });
 

@@ -9,12 +9,18 @@ export type Budget = {
   /** L9: the build's metafile, whose input paths are checked against `forbiddenInputs` (minify drops path comments). */
   metafile?: string;
   forbiddenInputs?: Forbidden[];
+  /** NFR-3: the SPA built beside the Worker (admin front, portal), whose initial JavaScript is held to `maxGzipBytes` gzipped. */
+  spa?: SpaBudget;
 };
+export type SpaBudget = { dir: string; maxGzipBytes: number };
+/** NFR-3: 250 KB gzipped, counted as 250,000 bytes. */
+export const SPA_INITIAL_GZIP_MAX: number;
 export const INVOICE_CODE: Forbidden;
 export const BUDGETS: {
   admin: Budget;
   adminApi: Budget;
   adminFinance: Budget;
+  adminInvoices: Budget;
   portal: Budget;
   jobs: Budget;
 };
@@ -31,3 +37,12 @@ export function checkBundle(
   bundle: { size: number; text: string; startupMs: number; inputs?: string[] },
   budget: Budget,
 ): string[];
+/** The site paths of the JavaScript a first visit loads: index.html's scripts and module preloads, and their static imports (never `import()` chunks). */
+export function spaInitialFiles(html: string, read: (path: string) => string): string[];
+/** The initial files and their gzipped size in bytes. */
+export function spaInitialGzip(
+  html: string,
+  readBytes: (path: string) => Uint8Array,
+): { files: string[]; gzipBytes: number };
+/** NFR-3 problems (empty when it passes). */
+export function checkSpa(measured: { files: string[]; gzipBytes: number }, spa: SpaBudget): string[];

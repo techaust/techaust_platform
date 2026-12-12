@@ -6,11 +6,15 @@
 //   - a startup budget: the fastest of compile + top-level evaluation + the start-up work an entry hands to the probe, in a fresh `node:vm` context
 //     under workerd's global-scope rules (a local proxy, not workerd),
 //   - forbidden modules: classic zod (~150 KB), and PDF code that belongs only in the jobs Worker.
+// The admin and portal entries also hold their SPA to NFR-3 (code-10 finding 16): the JavaScript a first visit loads (the scripts index.html names,
+// its module preloads and everything they import statically; route chunks loaded later by `import()` are not counted) is at most 250 KB gzipped.
 // The real gate stays the staging cold reading per milestone (docs/runbooks/cpu-baseline.md). Pure helpers are exported for
 // packages/core/test/worker-budget.test.ts; `node scripts/worker-budget.mjs <app>` runs the check after `vite build`.
 import { readFileSync, statSync } from "node:fs";
+import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { gzipSync } from "node:zlib";
 
 // Names only classic zod registers. zod/mini's shared core registers the same classes with a leading "$" (`$ZodNumber`), so a
 // marker counts only when the quoted name has no "$" before it.
@@ -66,6 +70,9 @@ export const ADVANCE_CODE = {
   re: /invoice\.advance_issue_auto/,
 };
 
+/** NFR-3 (docs/04): a SPA's initial JavaScript, gzipped, in bytes (250 KB, counted as 250,000 so the line never rounds in our favour). */
+export const SPA_INITIAL_GZIP_MAX = 250_000;
+
 export const BUDGETS = {
   // M5.0 (docs/13, 2026-10-27): the admin Worker is split in two. The front serves the SPA, sign-in, the member's account and staff
   // management and forwards every other route; measured 2026-10-27 at about 97 KB (esbuild), ceiling 150,000. The API Worker answers
@@ -76,6 +83,8 @@ export const BUDGETS = {
     maxBytes: 150_000,
     maxStartupMs: 200,
     forbidden: [CLASSIC_ZOD, PDF_LIB, PUPPETEER, PDF_FONTS, GST_CORE, GATEWAY_CODE],
+    // NFR-3: measured 2026-12-12 at 119,804 bytes gzipped (theme-boot.js and the entry chunk; every route is its own chunk).
+    spa: { dir: "apps/admin/dist/client", maxGzipBytes: SPA_INITIAL_GZIP_MAX },
   },
   // M6.1 stage A: the invoice, statement, report, approval-queue and dashboard routes moved to the finance Worker (the invoices Worker since the fourth
   // admin Worker), so the API bundle must not hold the invoice code (INVOICE_CODE), nor the gateway clients (GATEWAY_CODE).
@@ -134,6 +143,8 @@ export const BUDGETS = {
     planBytes: 180_000,
     maxStartupMs: 200,
     forbidden: [CLASSIC_ZOD, PDF_LIB, PUPPETEER, PDF_FONTS, GST_CORE],
+    // NFR-3: measured 2026-12-12 at 143,046 bytes gzipped (the entry chunk, the runtime and the markdown chunk it imports statically).
+    spa: { dir: "apps/portal/dist/client", maxGzipBytes: SPA_INITIAL_GZIP_MAX },
   },
   // M4.4: the jobs Worker is the one that renders PDFs, so it carries the inline fonts (TECHAUST_PDF_FONT_DATA is allowed here and only
   // here). Measured 2026-10-26 after the PDF consumers: 572,455 bytes (the base64 fonts are most of the growth), startup 43 ms in the
@@ -314,6 +325,47 @@ export function planNote(size, budget) {
   return `the Worker bundle is ${size} bytes, past its plan line of ${budget.planBytes}: plan the next split (docs/runbooks/cpu-baseline.md)`;
 }
 
+/**
+ * The JavaScript files a first visit to the SPA loads (NFR-3), as site paths ("/assets/index-abc.js"): every `<script src>` and `<link rel="modulepreload">` of
+ * `index.html`, then every file those import statically (`import "./x.js"`, `import{a}from"./x.js"`, `export*from"./x.js"`), followed to the end. `import()`
+ * chunks are left out: they load when their route opens. `read` gives a file's text by its site path.
+ */
+export function spaInitialFiles(html, read) {
+  const start = [
+    ...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g),
+    ...html.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="([^"]+)"/g),
+  ].map((m) => posix.normalize(m[1]));
+  const seen = new Set();
+  const queue = [...start];
+  while (queue.length > 0) {
+    const path = queue.shift();
+    if (seen.has(path)) continue;
+    seen.add(path);
+    if (!path.endsWith(".js")) continue;
+    for (const m of read(path).matchAll(/(?:\bimport|\bfrom)\s*["'](\.{1,2}\/[^"']+)["']/g))
+      queue.push(posix.join(posix.dirname(path), m[1]));
+  }
+  return [...seen];
+}
+
+/** The gzipped size (zlib's default level, as a server would send it) of a SPA's initial JavaScript; `readBytes` gives a file's bytes by its site path. */
+export function spaInitialGzip(html, readBytes) {
+  const files = spaInitialFiles(html, (p) => new TextDecoder().decode(readBytes(p)));
+  const gzipBytes = files.reduce((n, p) => n + gzipSync(readBytes(p)).length, 0);
+  return { files, gzipBytes };
+}
+
+/** NFR-3 problems with a SPA's initial JavaScript (empty when it passes). */
+export function checkSpa({ gzipBytes, files }, spa) {
+  if (files.length === 0)
+    return ["index.html names no script: the SPA's initial JavaScript could not be measured"];
+  return gzipBytes > spa.maxGzipBytes
+    ? [
+        `the SPA's initial JavaScript is ${gzipBytes} bytes gzipped (${files.length} files); NFR-3's limit is ${spa.maxGzipBytes}`,
+      ]
+    : [];
+}
+
 /** Problems with a measured bundle against its budget (empty when it passes). */
 export function checkBundle({ size, text, startupMs, inputs = [] }, budget) {
   const problems = [];
@@ -372,6 +424,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
   }
   const problems = checkBundle({ size, text, startupMs, inputs }, budget);
+  let spaLine = "";
+  if (budget.spa) {
+    const root = fileURLToPath(new URL(`../${budget.spa.dir}/`, import.meta.url));
+    const readBytes = (p) => readFileSync(`${root}${p.replace(/^\/+/, "")}`);
+    const spa = spaInitialGzip(readBytes("index.html").toString("utf8"), readBytes);
+    problems.push(...checkSpa(spa, budget.spa));
+    spaLine = `; SPA initial JS ${spa.gzipBytes} bytes gzipped in ${spa.files.length} files (NFR-3 limit ${budget.spa.maxGzipBytes})`;
+  }
   if (problems.length) {
     console.error(`${app} bundle check failed:\n- ${problems.join("\n- ")}`);
     process.exit(1);
@@ -379,6 +439,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const note = planNote(size, budget);
   if (note) console.warn(`${app} bundle note: ${note}`);
   console.log(
-    `${app} bundle ok: ${size} bytes (limit ${budget.maxBytes}), startup ${startupMs.toFixed(1)} ms fastest of 7, start-up work included (limit ${budget.maxStartupMs}), no forbidden modules`,
+    `${app} bundle ok: ${size} bytes (limit ${budget.maxBytes}), startup ${startupMs.toFixed(1)} ms fastest of 7, start-up work included (limit ${budget.maxStartupMs}), no forbidden modules${spaLine}`,
   );
 }
