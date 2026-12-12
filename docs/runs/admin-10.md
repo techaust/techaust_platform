@@ -1,6 +1,6 @@
-Status: WAITING ON OWNER (07-ZW S1–S8: staff lines for the main session to approve under the delegation); builder b1 running; live sweep running
+Status: builder b1 running (Tier A part); live sweep running
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
-Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
+Usage: (filled from `node tools/model-audit.mjs` after each agent run). Readings: USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
 # Run: admin-10, project-10 stream A (every admin screen at 10/10)
 
@@ -41,7 +41,9 @@ Sub-branch `fix/admin-10-b1` from `origin/design/admin-10`, own worktree. The li
 
 ## Questions for the owner
 
-(none for the owner yet; the staff lines 07-ZW S1–S8 wait for the main session's approval under the owner's delegation)
+(none for the owner yet)
+
+**Answers:** 2026-12-12 16:00 IST, the main session's lead approved 07-ZW S1–S8 as written under the owner's delegation for staff-only lines: S5 dropped if an approved 07-ZI/07-ZM line already says it; S6's `{reason}` must end with a full stop; C20 reuses the approved optional-fields sentence.
 
 ## Audit
 
