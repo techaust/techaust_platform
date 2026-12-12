@@ -170,9 +170,11 @@ function summaryTable(view: InvoiceView): string {
 
 function paymentBlock(view: InvoiceView): string {
   const P = INVOICE_COPY.payment;
-  const bank = view.bank
-    ? `<dl class="facts">${view.bank.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`
-    : "";
+  // the INR account only on an INR document (a USD one prints bank details only from its SWIFT block)
+  const bank =
+    view.bank && view.currency === "INR"
+      ? `<dl class="facts">${view.bank.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`
+      : "";
   return `<div class="block"><h3>${P.heading}</h3>${p("party__line", `${P.dueDate}: ${view.dueDate}`)}${bank}</div>`;
 }
 

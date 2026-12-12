@@ -433,7 +433,10 @@ function payBox(view: InvoiceView): string {
     bank = `${p("inv-pay__intro", E.payment.swift)}${rowsDl(swiftRows(view.swift))}${
       view.swift.purposeCode ? p("inv-pay__purpose", E.payment.purposeCode(view.swift.purposeCode)) : ""
     }`;
-  } else if (view.bank) bank = `${p("inv-pay__intro", B.bank)}${rowsDl(bankRows(view.bank))}`;
+  } else if (view.bank && view.currency === "INR")
+    bank = `${p("inv-pay__intro", B.bank)}${rowsDl(bankRows(view.bank))}`;
+  // A USD document prints bank details only from its sealed SWIFT block: without one, no bank rows (never the INR account; main session's email contract,
+  // 2026-12-12). The reference and the portal line stay.
   return `<div class="accept inv-pay"><h3>${B.heading}</h3>${bank}${p("inv-pay__ref", B.reference(view.numberDisplay))}${
     portal
       ? `<p class="inv-pay__portal">${esc(B.portal(""))}<span class="accept__link">${esc(portal)}</span></p>`

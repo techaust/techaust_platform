@@ -32,6 +32,40 @@ async function built(name: InvoiceLayoutFixture) {
   return { envelope, view, html: renderDocumentHtml(view) };
 }
 
+describe("bank details by currency (main session's email contract, 2026-12-12)", () => {
+  const INR_BANK = "Bank transfer (NEFT, RTGS or IMPS) to:";
+  const SWIFT = "International wire (SWIFT) to:";
+
+  it("a USD document with a SWIFT block prints the SWIFT details", async () => {
+    const h = body((await built("export-lut")).html);
+    expect(h).toContain(SWIFT);
+    expect(h).not.toContain(INR_BANK);
+  });
+
+  it("a USD document whose sealed block has only an INR account prints no bank rows, and keeps the rest of How to pay", async () => {
+    const { envelope, signature } = await buildInvoiceLayoutFixture("export-lut");
+    const inr = (await buildInvoiceLayoutFixture("short")).envelope.snapshot.header.issuer.bank.inr;
+    expect(inr).not.toBeNull();
+    const e = clone(envelope);
+    e.snapshot.header.issuer.bank = { ...e.snapshot.header.issuer.bank, inr, swift: null };
+    const view = toInvoiceView(e, DEFAULT_VIEW_CONFIG, { signature, portalLink: "portal.example.test" });
+    expect(view.currency).toBe("USD");
+    const h = body(renderDocumentHtml(view));
+    expect(h).toContain("How to pay");
+    expect(h).not.toContain(INR_BANK);
+    expect(h).not.toContain(SWIFT);
+    expect(h).not.toContain('class="inv-bank"');
+    expect(h).toContain("as the payment reference");
+  });
+
+  it("an INR document keeps its INR block", async () => {
+    const h = body((await built("short")).html);
+    expect(h).toContain(INR_BANK);
+    expect(h).toContain('class="inv-bank"');
+    expect(h).not.toContain(SWIFT);
+  });
+});
+
 describe("the export invoice (07-S §1)", () => {
   it("under LUT: the title and copy mark, the frozen endorsement as one text node, the LUT line, the country, the place of supply, the delivery address", async () => {
     const { html, view } = await built("export-lut");
