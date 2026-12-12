@@ -218,7 +218,12 @@ describe("what a converted estimate became (review 9)", () => {
     const res = await call(`/documents/${made.id}/convert`, { cookie: o.cookie, body: { to: "invoice" } });
     expect(res.status, await res.clone().text()).toBe(201);
     const invoice = await json(res);
-    expect((await getDoc(o, made.id)).convertedTo).toEqual({ kind: "invoice", id: invoice.id });
+    // admin-10 M12: with the draft's own type (the default advance mode makes a proforma)
+    expect((await getDoc(o, made.id)).convertedTo).toEqual({
+      kind: "invoice",
+      id: invoice.id,
+      type: "proforma",
+    });
     // another estimate and a proposal are not affected
     const other = await mkDraft(o, { type: "estimate" });
     expect((await getDoc(o, other.id)).convertedTo).toBeNull();

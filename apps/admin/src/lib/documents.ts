@@ -216,6 +216,9 @@ export const reviseBody = (version: number) =>
   `v${version} stays acceptable until the new version is sent; then it shows as Revised.`;
 export const invoiceTitle = (number: string, version: number) =>
   `Create an invoice draft from ${number} v${version}?`;
+/** 07-ZW S34 (admin-10 M12): the convert dialog's question names what it will make (`convertsTo` from the read; a proforma in the advance mode `proforma`). */
+export const convertTitle = (type: string | null | undefined, number: string, version: number) =>
+  type === "proforma" ? `Create a proforma draft from ${number} v${version}?` : invoiceTitle(number, version);
 export const careTitle = (number: string, version: number) =>
   `Create a care plan from ${number} v${version}?`;
 export const careDone = (client: string, tier: string) => `Care plan for ${client} (${tier}) created.`;

@@ -264,10 +264,13 @@ describe("estimate -> care plan: defaults by tier and the result on the estimate
   it("GET of the estimate names the care plan it became", async () => {
     const e = await estimate([care("Growth")]);
     expect((await getDoc(e.o, e.id)).convertedTo).toBeNull();
+    // admin-10 M12: until it is converted, "Convert to invoice" would make a proforma draft (the default advance mode)
+    expect((await getDoc(e.o, e.id)).convertsTo).toBe("proforma");
     const res = await toPlan(e.o.cookie, e.id);
     expect(res.status, await res.clone().text()).toBe(201);
     const plan = await json(res);
-    expect((await getDoc(e.o, e.id)).convertedTo).toEqual({ kind: "care_plan", id: plan.id });
+    expect((await getDoc(e.o, e.id)).convertedTo).toEqual({ kind: "care_plan", id: plan.id, type: null });
+    expect((await getDoc(e.o, e.id)).convertsTo).toBeNull();
   });
 });
 

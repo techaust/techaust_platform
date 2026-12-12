@@ -7,6 +7,9 @@ import type { Currency } from "../api.ts";
 import { qs, request } from "../api.ts";
 import type { OfferSection, StartResult } from "./offers.ts";
 
+/** The invoice-family type an estimate's conversion makes (admin-10 M12; the worker's `invoiceTypeFor`). */
+export type ConvertType = "proforma" | "tax_invoice" | "export_invoice";
+
 export type QuoteType = "proposal" | "estimate";
 export type QuoteStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired" | "revised";
 export type ApprovalState = "none" | "pending" | "approved" | "rejected" | "expired";
@@ -233,8 +236,10 @@ export type DocumentViewBase = {
   /** A frozen version: the recipient and issuer as frozen (drafts read the live client and contact). */
   recipient?: RecipientView | null;
   issuer?: IssuerView | null;
-  /** An accepted estimate that was converted: what it became. */
-  convertedTo?: { kind: "invoice" | "care_plan"; id: string } | null;
+  /** An accepted estimate that was converted: what it became (admin-10 M12: an invoice draft's own type; null for a care plan). */
+  convertedTo?: { kind: "invoice" | "care_plan"; id: string; type?: ConvertType | null } | null;
+  /** admin-10 M12: what "Convert to invoice" makes now (the advance mode in Settings › Tax), for an estimate that can still be converted; else null. */
+  convertsTo?: ConvertType | null;
   /** The PDF of this version (M4.4): none for a draft, pending once sent until the jobs Worker has made it, then ready; erased (T7) once deleted. */
   pdf?: PdfState;
   /**
