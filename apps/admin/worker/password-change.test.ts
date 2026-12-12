@@ -12,6 +12,7 @@ import {
   bodyOf,
   call,
   captureQueue,
+  extraSession,
   one,
   rows,
   sessionFor,
@@ -196,11 +197,47 @@ describe("S-M2: a change", () => {
     expect(isSalt(`${"A".repeat(21)}B`)).toBe(false); // 22 characters with stray bits in the last one
   });
 
-  it("two changes at once: one wins, the other writes nothing (409 stale_version)", async () => {
+  it("two changes at once from two sessions: one wins, the other writes nothing (409 stale_version): no alert, no message, no revocation", async () => {
     const s = await member();
-    const [a, b] = await Promise.all([change(s, bodyFor(s)), change(s, bodyFor(s))]);
+    // a second session of the same member, also with a step-up: the loser's batch, if it wrote anything, would end the winner's session
+    const t = await extraSession(s);
+    await env.DB.prepare("UPDATE staff_sessions SET step_up_until = ?1 WHERE id = ?2")
+      .bind(Date.now() + 10 * 60_000, t.sessionId)
+      .run();
+    const third = await extraSession(s);
+    const q = captureQueue();
+    const bodies = [bodyFor(s), bodyFor(s)] as const;
+    const [a, b] = await Promise.all([
+      change(s, bodies[0], q.env),
+      change({ ...s, cookie: t.cookie }, bodies[1], q.env),
+    ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect((await errorOf(loser)).code).toBe("stale_version");
+    const wonFirst = a.status === 200;
+    const [winnerBody, winnerSession, loserSession] = wonFirst
+      ? [bodies[0], s.sessionId, t.sessionId]
+      : [bodies[1], t.sessionId, s.sessionId];
+    // the winner's salt is the one stored
+    expect((await user(s.id))?.pw_salt).toBe(winnerBody.newSalt);
     expect(await audits(s.id, "auth.password_change")).toHaveLength(1);
+    const alerts = await audits(s.id, "alert.2fa_change");
+    expect(alerts).toHaveLength(1);
+    expect(q.sent).toEqual([{ kind: "staff.alert", auditId: alerts[0]?.id }]);
+    // the winner ended the loser's session and the third one; the loser ended nothing (the winner's session is live)
+    const revoked = await rows<{ id: string }>(
+      "SELECT id FROM staff_sessions WHERE user_id = ?1 AND revoked_at IS NOT NULL ORDER BY id",
+      s.id,
+    );
+    expect(revoked.map((r) => r.id)).toEqual([loserSession, third.sessionId].sort());
+    expect(
+      (
+        await one<{ revoked_at: number | null }>(
+          "SELECT revoked_at FROM staff_sessions WHERE id = ?",
+          winnerSession,
+        )
+      )?.revoked_at,
+    ).toBeNull();
   });
 
   it("CSRF: another origin is refused before anything", async () => {
