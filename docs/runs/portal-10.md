@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: every question answered; builder D held until the 21:40 IST reset (usage 93 %), then the reviewer's re-check
+Status: WAITING ON OWNER (Q9 for the main session: four admin preview lines that mirror the approved emails); builder D held until the 21:40 IST reset, then the reviewer's re-check
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -307,6 +307,13 @@ Asked 2026-12-12. The copy lines are on one page in [07-ZX](../07-content-append
   - C: by days past the due date, with a new "Not yet due" column (new words for the owner).
 
 **Answer (owner, 2026-12-12 18:05 IST, relayed): C.** Days past the due date, as the admin ageing report: core `ageingBucket` and `AGEING_BUCKETS` (`not_due`, `d1_30`, `d31_60`, `d61_90`, `d90_plus`; a null due date is not due), no second rule; "today" is the IST day already in the statement's view hash. New words X46–X51 in 07-ZX, approved by the owner as written (2026-12-12 17:58 IST).
+
+- **Q9 (to the main session, 2026-12-12 ~19:15 IST): four lines in `apps/admin` (fenced; admin-10's) must follow stream D's approved email changes, or our PR fails CI.** The full `pnpm test` on `design/portal-10` passes everywhere except 12 admin tests that check the admin dialogs' email previews word for word against `packages/email`:
+  - `apps/admin/src/lib/invoice-send.ts:411` (payment request preview): "please find payment request …" → "here is payment request …" (X27) and "A tax invoice will be issued when payment is received." → "A tax invoice will follow once payment is received or the work is delivered." (X31);
+  - `apps/admin/src/lib/invoice-send.ts:430` (invoice preview): "please find invoice …" → "here is invoice …" (X27);
+  - `apps/admin/src/lib/invoice-send.test.ts:385` and `apps/admin/src/lib/offers.test.ts:182`: the plain text now puts the URL on its own line after the button label (D-V17), so `${label}: ${url}` → `${label}:\n${url}`.
+  - A **(Recommended):** portal-10 makes exactly these four edits on its branch (mechanical mirrors of approved words; admin-10 doesn't touch these lines, or takes them from main afterwards).
+  - B: admin-10 makes them; then admin-10's branch fails until portal-10's email changes are on main, and portal-10 merges after admin-10, so this needs both PRs merged together.
 
 **Main session's answers (2026-12-12, 16:25 IST):** Q5: `alert.2fa_change` with `summary.change = "password_changed"` (not a new action: the 0079 retention scrub and its trigger cover only the three existing alert actions; admin-10's run file). Q6: ZX-S1–S3 approved as written by the lead under the owner's delegation for staff-only lines; a member keeps "Not you? Contact the owner immediately."
 
@@ -835,6 +842,7 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 ## Review
 
 ## Integration notes
+- 2026-12-12: full `pnpm test` on `design/portal-10` (after rebuilding the portal's stale `dist`, which failed web's `spa-headers` check on the first run): testing 4, ui 471 (2 skipped), core 2,745, auth 156, email 212, db 1,134, pdf 435, web 1,217 (24 skipped), portal 1,056, jobs 822 passed; admin 5,472 passed and **12 failed** (the email-preview mirrors, Q9); pnpm stopped there.
 - 2026-12-12: X52 (owner, 19:00 IST) done by the lead directly (a one-screen copy change): `copy-zx.ts` `linkEndedBody` and `offerLinkEndedBody` under the X14 heading in `routes/invoices.tsx` and `routes/offer-link.tsx`; the now-unused `OFFER_LINK` line removed from `copy-documents.ts`; `copy-zx.test.ts` and `components/ui.test.ts` pin the words; the pay dialog keeps the full line.
 - 2026-12-12: `fix/portal-10-p` (52b1f281) merged into `design/portal-10` (designer P: portal test 58 files 1,055 passed, typecheck 0, `pnpm lint` 0 errors 0 warnings, build ok, 167,944 bytes, 30.4 ms; e2e `portal-10-logic` 9/9 three times, full e2e 47/48 then the axe-during-fade failure fixed and `view-pay` + `portal.spec` 23/23; axe 0 in 492 + 164 + 20 + 76 runs). Its screenshots and scripts are in `.logs/shots/portal-10-p/` and `.logs/portal-10-p/`. Open from P: the forced-colours axe flags (188 contrast nodes under emulation, likely false positives: the reviewer checks), the FX block on the export summary (added to builder D), X52 (owner).
 - 2026-12-12: `pnpm check` on `design/portal-10` after both merges (19bdfe4d): exit 0 (lint, typecheck of every package, web binding guard, content lint, Worker config guard, `check-spa-headers` admin and portal, migration guard 90, CSS collisions ok).
