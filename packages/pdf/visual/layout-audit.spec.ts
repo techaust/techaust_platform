@@ -133,7 +133,6 @@ function faults(pdf: PDFDocument, alone: number): string[] {
   return out;
 }
 
-/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 /**
  * The table cells whose text runs out of the cell (print media at the 178 mm text width): a unit word wider than its column, an amount over its
  * neighbour. Cells whose text may wrap never overflow; this catches the ones held on one line.
@@ -156,6 +155,7 @@ async function overflowingCells(page: Page, html: string): Promise<string[]> {
   })()`)) as string[];
 }
 
+/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 async function splitBlocks(page: Page, html: string, selectors: string[], css = ""): Promise<string[]> {
   await page.setContent(html, { waitUntil: "load" });
   const present: string[] = [];

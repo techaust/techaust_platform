@@ -12,26 +12,10 @@
 //
 // Presentation only, never new words: the document's number and the amounts are bold in HTML (kept on one line); every variable is escaped.
 import { escapeHtml, headerValue } from "./headers.ts";
+import { B, capital, hi, line, type Piece } from "./pieces.ts";
 import { type LayoutOptions, type Para, para, type Rendered, securityEmail } from "./templates.ts";
 
-/** One piece of a sentence: plain text, or a value set in bold (a number or an amount) in HTML. */
-type Piece = string | { b: string };
-const B = (v: string): Piece => ({ b: v });
-
 const esc = escapeHtml;
-
-/** A 07-U sentence from its pieces: the values bold in HTML; the text twin says the same words. */
-function line(pieces: Piece[]): Para {
-  const text = pieces.map((p) => (typeof p === "string" ? p : p.b)).join("");
-  const html = pieces
-    .map((p) =>
-      typeof p === "string"
-        ? esc(p)
-        : `<strong style="font-weight:600;white-space:nowrap;">${esc(p.b)}</strong>`,
-    )
-    .join("");
-  return { text, html };
-}
 
 // ---- 1. Document emails (client-facing, from billing@) ------------------------------------------------------------------------------------------
 
@@ -86,8 +70,6 @@ export const isPartPaid = (d: Pick<DocumentEmailData, "total" | "balance">): boo
   return balance !== "" && balance !== d.total.trim() && !isZeroAmount(balance);
 };
 
-/** "Hi {first name}, " (a missing first name reads "Hi, ", as the M5.1 emails do). */
-const hi = (first: string) => (first.trim() ? `Hi ${first.trim()}, ` : "Hi, ");
 const isAttached = (v: string) => v === "1";
 
 /** "Reason: {reason}." (07-U §1): a typed reason may end with its own full stop, so none is doubled. Empty when there is no reason. */
@@ -226,8 +208,6 @@ export function reminderStage(when: string, offsetDays: number): ReminderStage {
 
 /** "3 days" (and "1 day"): the number of days, as the table writes it. */
 const days = (n: string) => (n === "1" ? "1 day" : `${n} days`);
-/** "Invoice" at the start of a subject. */
-const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
 /** 07-U §2: the subject and the body of a reminder, by stage and document (the payment-request and debit-note variants). */
 function reminderBody(d: ReminderEmailData): { subject: string; body: Piece[][] } {

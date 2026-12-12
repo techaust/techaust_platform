@@ -2,12 +2,13 @@
 // layout of the M2.4 and M2.4b emails (the verdigris rule under the logo, the subject as the heading, label and value rows, the 48 px
 // verdigris button with the plain address under it, light and dark), each with its plain-text twin.
 // Words: 07 §8 (subjects and core sentences, "Review and accept" per docs/13), 07-O (approval emails name the document by title and
-// version) and 07-N §4 (the fact labels, the PDF note, `next_step` and the TecHaust-side body; PENDING the owner's approval). A line that
+// version) and 07-N §4 (the fact labels, the PDF note, `next_step` and the TecHaust-side body; approved with 07-Q, all M3.4 to M4.5 copy). A line that
 // 07-N doesn't have is in 07-Q (approved 2026-10-26). Every variable is escaped before it reaches HTML. T6 (07-ZE lines 1, 3 and 4, approved
 // 2026-10-31): the validity date says "(IST)", version 2 onwards says which version it replaces, and the closing line says how to accept; the
 // words come from @techaust/core/offers, shared with the PDF, the portal and the admin preview.
 import { OFFER_EMAIL_CLOSING, offerReplacesLine, validityDateIst } from "@techaust/core/offers";
 import { headerValue } from "./headers.ts";
+import { hi, sentence } from "./pieces.ts";
 import { type LayoutOptions, type Para, para, type Rendered, securityEmail } from "./templates.ts";
 
 export type OfferSentData = {
@@ -29,9 +30,6 @@ export type OfferSentData = {
 };
 
 const isEstimate = (kind: string) => kind === "estimate";
-
-/** "Hi {first name}, " (portal-10 D-C20: a missing first name reads "Hi, ", as the billing emails do). */
-const hi = (first: string) => (first.trim() ? `Hi ${first.trim()}, ` : "Hi, ");
 
 /**
  * "{title} ({number} v{version})" in a subject; with no title, "{number} v{version}" alone (portal-10 D-C20: never "Proposal:  (…)").
@@ -137,10 +135,6 @@ export type OfferDeclinedData = {
   note: string;
   url: string;
 };
-
-/** A typed note as a sentence: the full stop is added only when the note does not already end in one. */
-const sentence = (text: string): string =>
-  /[.!?]$/.test(text.trimEnd()) ? text.trimEnd() : `${text.trimEnd()}.`;
 
 /** The decline to TecHaust (the sender and the active owners): 07 §8 style subject, 07-N §4 "Declined email, TecHaust side". */
 export function offerDeclinedStaff(d: OfferDeclinedData, opts: LayoutOptions): Rendered {

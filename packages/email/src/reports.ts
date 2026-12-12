@@ -9,8 +9,9 @@
 // dates already formatted by the jobs Worker (nothing is added up or worked out here). An unknown stage is never guessed: the subject is just
 // and the number, and the stage sentence is left out. Presentation only: the number, the amounts and the dates are bold in HTML (kept on one line); every
 // variable is escaped.
-import { escapeHtml, headerValue } from "./headers.ts";
-import { type LayoutOptions, type Para, type Rendered, securityEmail } from "./templates.ts";
+import { headerValue } from "./headers.ts";
+import { B, line, type Piece } from "./pieces.ts";
+import { type LayoutOptions, type Rendered, securityEmail } from "./templates.ts";
 
 export type EdfReminderData = {
   owner_first_name: string;
@@ -30,22 +31,6 @@ export type RealisationAlertData = {
   due_date: string;
   link: string;
 };
-
-type Piece = string | { b: string };
-const B = (v: string): Piece => ({ b: v });
-
-/** A 07-V sentence from its pieces: the values bold in HTML; the text twin says the same words. */
-function line(pieces: Piece[]): Para {
-  const text = pieces.map((p) => (typeof p === "string" ? p : p.b)).join("");
-  const html = pieces
-    .map((p) =>
-      typeof p === "string"
-        ? escapeHtml(p)
-        : `<strong style="font-weight:600;white-space:nowrap;">${escapeHtml(p.b)}</strong>`,
-    )
-    .join("");
-  return { text, html };
-}
 
 // ---- EDF reminder (07-V §10) ---------------------------------------------------------------------------------------------------------------------
 
