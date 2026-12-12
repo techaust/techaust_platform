@@ -350,8 +350,10 @@ export function spaInitialFiles(html, read) {
 
 /** The gzipped size (zlib's default level, as a server would send it) of a SPA's initial JavaScript; `readBytes` gives a file's bytes by its site path. */
 export function spaInitialGzip(html, readBytes) {
-  const files = spaInitialFiles(html, (p) => new TextDecoder().decode(readBytes(p)));
-  const gzipBytes = files.reduce((n, p) => n + gzipSync(readBytes(p)).length, 0);
+  const bytes = new Map();
+  const bytesOf = (p) => bytes.get(p) ?? bytes.set(p, readBytes(p)).get(p);
+  const files = spaInitialFiles(html, (p) => new TextDecoder().decode(bytesOf(p)));
+  const gzipBytes = files.reduce((n, p) => n + gzipSync(bytesOf(p)).length, 0);
   return { files, gzipBytes };
 }
 
