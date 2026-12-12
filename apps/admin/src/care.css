@@ -931,16 +931,16 @@
   gap: 0 var(--space-3);
 }
 
-.tile--care .mini-facts--row > div {
-  align-content: end;
-}
-
 .mini-facts--row > div {
   display: grid;
   justify-content: start;
   gap: 0;
   border-top: 0;
   padding: 0;
+}
+
+.tile--care .mini-facts--row > div {
+  align-content: end;
 }
 
 .mini-facts--row dd {

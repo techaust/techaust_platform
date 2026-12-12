@@ -1037,16 +1037,17 @@
 }
 
 /* admin-10 M2: the fold says it is a control: a chevron that turns when it opens (inline-flex drops the browser's own triangle) */
-.pay-link__earlier > summary > .icon {
+.pay-link__chevron {
+  display: inline-grid;
   transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.pay-link__earlier[open] > summary > .icon {
+.pay-link__earlier[open] .pay-link__chevron {
   transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pay-link__earlier > summary > .icon {
+  .pay-link__chevron {
     transition: none;
   }
 }

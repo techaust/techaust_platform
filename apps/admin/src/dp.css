@@ -302,16 +302,16 @@
   background: var(--color-surface-raised);
 }
 
-.dp-step:not(.dp-step--done) .dp-step__mark {
-  width: 0.875rem;
-  height: 0.875rem;
-  margin: 0.3125rem;
-}
-
 .dp-step--done .dp-step__mark {
   border-color: var(--color-btn-primary-bg);
   background: var(--color-btn-primary-bg);
   color: var(--color-btn-primary-fg);
+}
+
+.dp-step:not(.dp-step--done) .dp-step__mark {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0.3125rem;
 }
 
 .dp-step__body {
