@@ -1065,3 +1065,17 @@ Items 1, 3, 4, 5, 7, 8, 9 go to builder step **b4** (after designer d1, on its r
 ## Handover
 
 2026-12-12 15:20 IST: run file created; audit agents starting.
+
+## Designer report d1
+
+Designer claude-opus-5-5/high, 2026-12-12, branch `fix/admin-10-d1` (from `origin/design/admin-10` 71141dd; `origin/design/admin-10` merged in once, df80efe). Progress lines first, as items finish; the full report follows at the end.
+
+### Progress
+- Skills loaded: `frontend-design:frontend-design`, `dataviz` (see the end).
+- Shared focus rule [ecf9e9b]: `components/focus-rescue.ts` (installed in `main.tsx`): a busy (disabled) button gets the focus back when it is usable again; a control removed by its own action hands the focus to the nearest heading around it (dialog title, list or section heading, else the h1). L3, L11, C25, D11. Tests `focus-rescue.test.ts`.
+- Toasts move to the top edge while the focused control is under their bottom place (L10, M9); after a dialog ends, the control that took the focus back is kept in view while its panel grows (M9).
+- L2 (search folded open on a phone: the covered top-bar controls are `inert`), L5 (the rail's list and "Collapse menu" scroll together, with an edge fade), L7 (tab rows fade at the edge that hides more tabs), L9/C5 (forced colours: current rail item, open tab, rail wordmark, deed rail, hours bars, chart segments), L6/D24 (44 px row links: Emails, Requests, dashboard lists, Refunds dates), L26 (search placeholder ends with an ellipsis), M11/M12 (convert: "Open the proforma draft"/"Open the invoice draft" button; done title and the record's line by the draft's type).
+- Lazy parts (analyst's b3 items 1 and 9) [e1c...]: `LazyPart` has its own error boundary (the app's "Reload the page…" line and Reload, in the part's box); the loading rows say "Loading…" to screen readers. Test `components/lazy.test.ts`.
+- C1 (07-ZW S8): `NumberUnit` and every money field (`CurrencyMark`, 18 fields) say the unit or currency in words; test `form-units.test.ts`.
+- C12/D26 (`LiveRegion`), C17 (lead stage, board move, test email, audit export, deed PDF, PayPal Check now, review Try again, receipt PDF: the reason stays in place), M8 (07-ZW S31: gateway ids on review items and in Mark as resolved; an info toast when an item still needs review), S37, S38.
+- D13 (Send receipt again: failure notice with focus, first enabled contact focused, contacts read with Try again), C20 (the optional-fields line in 14 more forms, one form of it), C26 (lines tables a Tab stop only while they scroll), L19/D12/L3 (sign-in and invite: first field focused, field errors focused, refusals focused), D21, D25 (deed).
