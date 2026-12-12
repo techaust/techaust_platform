@@ -23,7 +23,7 @@ import {
   showingFirst,
   TILE_TITLES,
 } from "../lib/dashboard.ts";
-import { STAGE_LABELS, STAGES } from "../lib/leads.ts";
+import { STAGE_LABELS, STAGES } from "../lib/lead-stages.ts";
 import { DASH_M73, M73_TITLES } from "../lib/m73-reports.ts";
 import { isoDayText, REPORTS_COPY } from "../lib/reports.ts";
 import { useUser } from "../session.tsx";

@@ -6,7 +6,7 @@
 // - Invoices (M5.1) and Statement (M5.5b, ./statement.tsx) only for roles with clients.finance.read (never Sales: the API denies them
 //   too).
 // What a person has typed and not saved (the details and billing drafts) lives above every reload, as on the lead page.
-import { countryName } from "@techaust/core/form-labels";
+
 import { type ReactNode, useReducer, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { api, type ClientPage, RequestError } from "../../api.ts";
@@ -28,6 +28,7 @@ import {
   TYPE_LABELS,
 } from "../../lib/clients.ts";
 import { ZP_UI } from "../../lib/copy-zp.ts";
+import { countryName } from "../../lib/countries.ts";
 import { COPY, PENDING } from "../../lib/projects.ts";
 import { useUser } from "../../session.tsx";
 import { LegalHoldBanner } from "./legal-hold.tsx";

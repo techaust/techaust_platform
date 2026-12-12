@@ -6,7 +6,7 @@
 // ADM-CLI-03: outstanding, overdue, billed to date and credit notes from GET /clients/:id/finance, for the finance roles; ./figures.tsx)
 // come first in the page (first on one column, heading the side column from 64rem); the side column: the primary contact and the source lead.
 // GST treatment: Researched 2026-10-28, s.12 IGST and Rule 46 CGST (08-C RA-12, RA-05).
-import { countryName } from "@techaust/core/form-labels";
+
 import { type Dispatch, type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { api, type ClientPage, errorText, RequestError } from "../../api.ts";
@@ -37,6 +37,7 @@ import {
   TYPE_LABELS,
   termsDays,
 } from "../../lib/clients.ts";
+import { countryName } from "../../lib/countries.ts";
 import { sentence } from "../../lib/format.ts";
 import { CARE_COPY } from "../../lib/invoice-send.ts";
 import { useUser } from "../../session.tsx";

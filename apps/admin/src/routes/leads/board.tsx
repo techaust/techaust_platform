@@ -21,7 +21,7 @@ import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
 import { answerGuard } from "../../lib/keyset-pages.ts";
-import { STAGE_LABELS, STAGES } from "../../lib/leads.ts";
+import { STAGE_LABELS, STAGES } from "../../lib/lead-stages.ts";
 import { useUser } from "../../session.tsx";
 import { LostDialog, MoveMenu, NextAction } from "./parts.tsx";
 

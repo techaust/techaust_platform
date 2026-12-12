@@ -2,57 +2,33 @@
 // (docs/04 ADM-LEAD-02); the enquiry field names are the internal lead alert's (packages/email leadAlert). Pure: no I/O,
 // so the helpers are tested in lib/leads.test.ts.
 import { istDate, istDayEnd, parseIsoDate, toIsoDate } from "@techaust/core/dates";
-import {
-  BAND_BOUNDS,
-  budgetBandLabel,
-  COUNTRY_CODES,
-  countryName,
-  labelOf,
-  TIMELINE_LABELS,
-} from "@techaust/core/form-labels";
-import { LEAD_STAGES } from "@techaust/core/lead-lifecycle";
+import { BAND_BOUNDS, budgetBandLabel, labelOf, TIMELINE_LABELS } from "@techaust/core/form-labels";
 import { REPLY_GAPS } from "@techaust/core/reply-templates";
 import { CATALOGUE } from "@techaust/db/catalogue";
 import type { LeadActivity, LeadStage, LostReason } from "../api.ts";
-import type { PillTone } from "../components/display.tsx";
 
-export const STAGES: readonly LeadStage[] = LEAD_STAGES;
+import { countryOptions } from "./countries.ts";
+import {
+  isStage,
+  LOST_REASON_LABELS,
+  LOST_REASONS,
+  SOURCE_LABELS,
+  STAGE_LABELS,
+  STAGE_PILL,
+  STAGES,
+} from "./lead-stages.ts";
 
-/** docs/04 ADM-LEAD-02: New, Qualified, Proposal sent, Won, Lost. */
-export const STAGE_LABELS: Record<LeadStage, string> = {
-  new: "New",
-  qualified: "Qualified",
-  proposal_sent: "Proposal sent",
-  won: "Won",
-  lost: "Lost",
+// admin-10 b3: the stage words and the country picker live in their own small modules; re-exported here for the lead screens
+export {
+  countryOptions,
+  isStage,
+  LOST_REASON_LABELS,
+  LOST_REASONS,
+  SOURCE_LABELS,
+  STAGE_LABELS,
+  STAGE_PILL,
+  STAGES,
 };
-
-/** docs/04 ADM-LEAD-02: price, timing, scope fit, no response, chose competitor, other. */
-export const LOST_REASON_LABELS: Record<LostReason, string> = {
-  price: "Price",
-  timing: "Timing",
-  scope_fit: "Scope fit",
-  no_response: "No response",
-  competitor: "Chose competitor",
-  other: "Other",
-};
-export const LOST_REASONS = Object.keys(LOST_REASON_LABELS) as LostReason[];
-
-export const SOURCE_LABELS = { web: "Website", manual: "Added by hand" } as const;
-
-/** Each stage's pill: icon + text + colour, never colour alone (docs/06 §5.5). */
-export const STAGE_PILL: Record<
-  LeadStage,
-  { tone: PillTone; icon: "inbox" | "flag" | "send" | "check" | "ban" }
-> = {
-  new: { tone: "neutral", icon: "inbox" },
-  qualified: { tone: "info", icon: "flag" },
-  proposal_sent: { tone: "info", icon: "send" },
-  won: { tone: "success", icon: "check" },
-  lost: { tone: "muted", icon: "ban" },
-};
-
-export const isStage = (v: string | null): v is LeadStage => STAGES.includes(v as LeadStage);
 
 /** Text the reader sees says "and", never "&" (docs/07 §1); the same rule as the API's service names. */
 const plain = (s: string) => s.replaceAll(" & ", " and ");
@@ -62,16 +38,6 @@ export const SERVICE_OPTIONS: readonly { value: string; label: string }[] = [
   ...CATALOGUE.map((s) => ({ value: s.code, label: plain(s.name) })),
   { value: "not-sure", label: "Not sure yet" },
 ];
-
-/** Every assigned ISO country, India first, then by English name (ICU data, as the API checks them). */
-let countries: { value: string; label: string }[] | undefined;
-export function countryOptions(): { value: string; label: string }[] {
-  if (countries) return countries;
-  const all = COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code) }));
-  all.sort((a, b) => (a.value === "IN" ? -1 : b.value === "IN" ? 1 : a.label.localeCompare(b.label)));
-  countries = all;
-  return all;
-}
 
 // ---- the next-action date -------------------------------------------------------------------------------------------
 // The API keeps a moment (UTC ms); the screens ask for a day. A day is stored as its last moment in IST, so an action
