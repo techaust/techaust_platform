@@ -31,6 +31,7 @@ import { ZX_COPY } from "../copy-zx.ts";
 import {
   type ClientInvoiceStatus,
   clientStatus,
+  inrValueText,
   isWithdrawnDoc,
   minusMoneyText,
   noteReasonLines,
@@ -527,7 +528,7 @@ export function InvoicePage(props: {
           ]}
           foot={totalsRows(d)}
         />
-        {d.exportFacts && <InrValue doc={d} />}
+        {d.inr && <InrValue doc={d} inr={d.inr} />}
       </section>
     </div>
   );
@@ -546,22 +547,20 @@ function ExportBand({ facts }: { facts: NonNullable<InvoiceSummary["exportFacts"
   );
 }
 
-/**
- * Q3 A: the value in INR, as the PDF's "Value in INR" block names it. On the LUT route the document carries no tax, so its INR total is its taxable value
- * in INR (shown only when the server's own figures say so: taxable equals total and the IGST is nil). The IGST route's split and the rate's source and day
- * aren't in the answer yet (a follow-up), so nothing is shown there rather than a figure the PDF doesn't print.
- */
-function InrValue({ doc }: { doc: InvoiceSummary }) {
-  const t = doc.totals;
-  if (t.totalInrMinor === null || t.igstMinor !== 0 || t.taxableMinor !== t.totalMinor) return null;
+/** The value in INR, word for word as the PDF's "Value in INR" block (`inrValueText`): the heading, the rate line, then the figures. */
+function InrValue({ doc, inr }: { doc: InvoiceSummary; inr: NonNullable<InvoiceSummary["inr"]> }) {
+  const t = inrValueText(doc, inr);
   return (
     <div className="inv-inr">
-      <h3 className="inv-inr__title">{EXPORT_PDF_COPY.inr.heading}</h3>
+      <h3 className="inv-inr__title">{t.heading}</h3>
+      <p className="inv-inr__rate">{t.rate}</p>
       <dl className="inv-inr__rows">
-        <div>
-          <dt>{EXPORT_PDF_COPY.inr.taxable}</dt>
-          <dd>{moneyText(t.totalInrMinor, "INR")}</dd>
-        </div>
+        {t.rows.map((r) => (
+          <div key={r.label}>
+            <dt>{r.label}</dt>
+            <dd>{r.value}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );

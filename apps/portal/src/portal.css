@@ -2359,7 +2359,8 @@ textarea[aria-invalid="true"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Q3 A: "Value in INR" under the totals, at the totals' end, as on the PDF. */
+/* Q3 A: "Value in INR" under the totals, at the totals' end: the heading, the rate line as the PDF prints it, then the figures (the IGST row on the IGST
+   route only). */
 .inv-inr {
   display: grid;
   justify-items: end;
@@ -2375,8 +2376,20 @@ textarea[aria-invalid="true"] {
   font-weight: 600;
 }
 
-.inv-inr__rows {
+.inv-inr__rate {
   margin: 0;
+  max-width: 44ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.inv-inr__rows {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
 }
 
 .inv-inr__rows div {
