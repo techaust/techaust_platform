@@ -1026,6 +1026,103 @@ No horizontal overflow at any width or theme, and no console errors. Keyboard pa
 
 **Open questions:** D-V5, (b), (c) or a redesign of the totals row (above).
 
+### Designer report D3
+Designer (cloud session, 2026-12-12), branch `fix/portal-10-d3` from `origin/design/portal-10` (199abb49), browser slot `TECHAUST_PORT_OFFSET=0`.
+
+**Skills:** `frontend-design:frontend-design` loaded first. It kept every change inside the existing system: the h2s keep the h3s' exact look, the X54 heading is the subject as in every client email, and nothing decorative was added. It also set the bar for the first-paint check: no unstyled frame, no jump, one calm loading card. `dataviz`: not applicable (no chart). `code-review`/`security-review`: not loaded (they are the reviewer's; no review was asked of the designer).
+
+**Items**
+1. **P-F1 visual check: done, one fix.** Checked on the dev server and on the built portal (`vite preview` of `dist`, the local D1, sample client A signed in through `pnpm portal:link` and "Continue"):
+   - **Fix (portal-10 D3):** the gate in `components/portal-styles.tsx` called `use()` only while its flag was false, so the render after its suspension skipped it. React logged "This library called use() to suspend in a previous render but did not call use() when it finished" on 70 of 82 sample routes (every signed-in screen, `/pay/return` and the PayPal returns). The load promise now carries React's `status`/`value`/`reason` once settled, and the gate always calls `use()`. A gate mounted after the load (the link pages, whose load starts at boot) still reads it at once. After the fix: 0 console errors in 492 runs.
+   - **No unstyled flash, no jump from the stylesheet:** `portal-styles-*.css` was held back 2.5 s (cold cache) on every gated page: home, proposals, invoices, projects, receipts, profile, not-found, `/o`, `/i` and `/pay/return` ×2 (58 runs, 1440/768/375, both themes). Each drew only the loading card until the stylesheet was applied (a MutationObserver checked every DOM change), then the screen.
+     - Layout shift was 0 on every page except Home and Profile. There the only shift is the footer pushed below the fold when the sections' data arrives: 0.021/0.052/0.081 at 1440/768/375 on Home, 0.006–0.037 on Profile. It is identical with the stylesheet held back or not, so it comes from the data, not P-F1.
+     - The sign-in page loads only `index-*.css` and one font file (the preloaded `archivo-latin`). Its 0.046 shift at 375 is the card growing from the loading skeleton to the form (pre-existing, not P-F1).
+   - **The CSS order changes nothing visible:** the same 72 screens (7 signed-in sections and 5 signed-out pages × 3 widths × 2 themes) were taken on the dev server and on the built preview with the same data. **70 are pixel-identical.** The other 2 are `/o` at 768 and 375 dark, where the built preview answered the rate limiter's 429 (expected after many fake-token tries; the page was styled). Against `.logs/shots/portal-10-review/sweep/`, 421 of 492 are identical. The rest differ only in sample data that has moved since: relative timestamps, the IGST export sample row and D2's INR block.
+   - **axe:** 0 violations in:
+     - 492 sample-route runs on dev (1440/768/375 × light/dark), with no sideways scroll, no text under 12 px, no target under 44 px, one h1 each, and only Home's deliberate 4-line clamp;
+     - 72 built-preview runs;
+     - 36 runs of `/i` before and after "Open document" for the six link samples.
+   - **Keyboard:** 13 routes at 1440 and 4 at 375. Every stop has a visible focus ring, and Tab cycles back to the first stop (no trap).
+   - **Portal e2e suite, run once:** 48 passed.
+2. **R-D3:**
+   - `finishText(body, why, footer)` takes the template's own footer lines and never searches the message for a separator. `securityEmail` passes its footer lines, and `renderEmail` no longer re-finishes the text (each template finishes its own with `opts.why`).
+   - Every email snapshot is unchanged.
+   - Tests: a "--" and a "-- " signature line in a staff reply (`lead.reply`), and a "--" line in a lead's message (`lead.alert`).
+3. **R-D4:**
+   - **Invoice family:** the Tax summary, How to pay, Value in INR and Notes headings are now h2 under the h1, in `layout/invoice.ts` and the skeleton's three in `layout/invoice-skeleton.ts`. Their look is unchanged (`.block h2, .block h3` in `styles.ts`, and the three `.doc--tax-invoice … h2` rules).
+   - **Certificate:** its three labels are `<h2 class="cert__label">`, with the same CSS.
+   - **Signature:** the image's alt is X56's "Signature" (`INVOICE_PDF_COPY.signatureAlt`, in both layouts).
+   - **Tests:**
+     - all 14 invoice layout fixtures have one h1, then only h2s;
+     - the four headings keep their words;
+     - the CSS rules and the alt;
+     - the certificate's heading order is `[1, 2, 2, 2]`.
+   - **PDFs looked at:** a tax invoice with notes, an export LUT invoice and the certificate (look unchanged).
+4. **R-D5:**
+   - **Receipt:** names the supplier by its trade name, then "Proprietor: {legal name}" when the legal name differs; a blank legal name prints no such line.
+   - **Statement:** its legal-name line reads "Proprietor: {legal name}" under the trade name.
+   - **Where:** `receipt-view.ts` and `statement-view.ts`, inside the unreleased `receipt-page-2` and `statement-6`. No new words.
+   - **Tests:** updated, and one added. Receipt PDF looked at.
+5. **R-D8:** `m54.test.ts`'s stale X29 comment now says what the test checks.
+6. **X54, X55, X56** (owner, 2026-12-12, 23:25 IST, word for word):
+   - **X54:** a part-paid invoice resend (`isPartPaid`) has the subject and h1 "Invoice {number} from TecHaust Technologies: {balance} still due by {due date}". The unpaid subject is unchanged.
+   - **X55:** a part-paid debit note says "Please pay {balance} by {due date}."; while nothing is paid it keeps the total.
+   - **X56:** see item 3.
+   - **Tests:** they pin the words. One debit-note fixture gained its own balance (it had inherited the invoice's).
+   - **Emails looked at** at 600 and 375 px, both themes: axe 0, no overflow. The X54 heading wraps to 4 lines at 375 and stays readable.
+   - The committed snapshots did not move (their fixtures are unpaid).
+
+**Files:**
+- `apps/portal/src/components/portal-styles.tsx`
+- `packages/email/src/{index,templates,billing}.ts`
+- `packages/email/test/{email,m32-replies,m54}.test.ts`
+- `packages/pdf/src/layout/{invoice,invoice-skeleton,certificate-skeleton,styles,copy}.ts`
+- `packages/pdf/src/{receipt-view,statement-view}.ts`
+- `packages/pdf/test/{invoice-layout,m45,receipt-view,statement}.test.ts`
+- this report
+
+**Screenshots** (`/home/user/techaust_platform/.claude/worktrees/agent-ae94f97f0ceca4603/.logs/shots/portal-10-d3/`):
+- `sweep/<route>-<width>-<scheme>.png`: the 492-run dev sweep with the fix (same names as the review's sweep).
+- `first-paint/<page>-<width>-<scheme>-waiting.png` and `-done.png`: the built portal while the screens' stylesheet is held back (the loading card), and after.
+- `cmp/dev-*.png`, `cmp/built-*.png`: the same screens on dev and built.
+- `diff/*.png`: the pixels that differ from the review's sweep (sample data only).
+- `cmp-proposals.png`, `cmp-invmany.png`, `cmp-oacc.png`: side-by-side crops of those differences.
+- `i-<kind>-opened-<width>-<scheme>.png`: `/i` after "Open document" for the six link samples.
+- `email-x54-*.png`, `email-x55-*.png`: the X54 and X55 emails at 600 and 375, light and dark.
+- `pdf/*.png`: page 1 of the tax invoice with notes, the export LUT invoice, the certificate, the receipt and the statement.
+
+Scripts (reusable) are in `/home/user/techaust_platform/.claude/worktrees/agent-ae94f97f0ceca4603/.logs/d3/`: `sweep.mjs`, `fp.mjs` (first paint), `cls.mjs` (shift sources), `cmp.mjs` (dev against built), `iopen.mjs`, `keys.mjs`, `mail.mjs` and `diff.py`.
+
+**Commands** (each through `bash tools/heavy.sh --log <name>`):
+- **Portal build** (`pnpm --filter @techaust/portal build`): exit 0 as `d3-portal-build`, and again after the fix as `d3-portal-build2` (`.dev.vars` moved aside). The `first-paint` check passed.
+  - Portal Worker: 168,830 bytes, start-up 37.6 ms (31.1 ms on the first build; the difference is noise).
+  - First visit: entry 147,853; landing home 151,184; heaviest profile 152,260 (+34 B for the status fields).
+- **e2e** (`d3-portal-e2e`): 48 passed.
+- **PDF visual specs** (`d3-pdf-visual`: `layout-audit`, `page-count`, `certificate-scripts`): 148 passed, 16 skipped by design. No page count moved, none re-pinned.
+- **Tests:**
+  - portal: 59 files, 1,074 passed
+  - jobs: 54 files, 841 passed
+  - email: 17 files, 226 passed
+  - pdf: 27 files, 453 passed
+- **Typecheck:** email, pdf and portal exit 0. Email first failed on one strict-index error in my new test, which I fixed.
+- **Lint:** `pnpm exec biome check` on every changed file; `d3-lint` (`pnpm lint`) exit 0. Its 3 infos are not mine (`apps/admin/worker/reports.test.ts`, `apps/web/src/lib/catalogue.ts`).
+
+**Not verified:**
+- a real throttled network trace (the hold-back was a route delay, not a slow line)
+- the real Turnstile widget (its host is blocked here)
+- real mail clients
+- the PDFs in Browser Run's Chromium, and how a PDF screen reader reads the new h2s
+- the jobs Worker build bytes (no jobs file changed; the email and pdf packages it bundles grew by a few bytes)
+- staging
+
+**For the lead (fenced, not changed):** the admin send dialog's email preview doesn't know the balance:
+- `apps/admin/src/lib/invoice-send.ts:388`, the subject: `` `Invoice ${f.number} from TecHaust Technologies: ${f.total} due ${f.dueDate}` ``
+- `:425`: `` `Please pay ${f.total} by ${f.dueDate}.` ``
+
+For a part-paid resend it still shows the total where the sent email now gives X54's or X55's balance (it never mirrored X28's body either). No admin test broke. A follow-up would pass the document's balance into `PreviewFacts` and mirror `isPartPaid`.
+
+**Open questions:** none for the owner.
+
 ## Review
 
 ### Review of stream P (reviewer with browser, 2026-12-12, tip 6c52a64b): APPROVE
