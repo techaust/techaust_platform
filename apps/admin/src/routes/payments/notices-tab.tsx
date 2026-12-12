@@ -3,10 +3,12 @@
 // notice, its document the only allocation; the batch marks it recorded) or "Dismiss" it (an optional note, no personal data: S6). A notice on a proforma is the
 // Owner's to settle by "Issue tax invoice" (S9; the proforma's own advance dialog, started from the notice, then the notice dismissed
 // with S7's note; L25); Staff record it as the whole-amount proforma ask, as any Staff entry. The Accountant reads the tab only. Words: lib/copy-zp.ts (S1).
+
+import { isCurrency } from "@techaust/core/money";
 import type { Role } from "@techaust/core/permissions";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router";
-import type { Currency, PaymentStatus } from "../../api.ts";
+import type { PaymentStatus } from "../../api.ts";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, KeepDates, StatusPill, When } from "../../components/display.tsx";
@@ -60,6 +62,29 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
   const toast = useToast();
   const list = useLoad(() => noticesApi.list({ status: props.status }), props.status);
   const [recording, setRecording] = useState<NoticeView | null>(null);
+  // admin-10 D9: one set of objects per notice, so the dialog's documents aren't read again on every render of the list; the currency is narrowed, never
+  // cast (a notice in another currency opens no dialog).
+  const recordingProps = useMemo(() => {
+    if (!recording || !isCurrency(recording.currency)) return null;
+    const currency = recording.currency;
+    return {
+      client: { id: recording.client.id, name: recording.client.name, currency },
+      from: {
+        id: recording.document.id,
+        number: recording.document.numberDisplay,
+        type: recording.document.type,
+        balanceMinor: 0,
+        currency,
+      },
+      notice: {
+        id: recording.id,
+        clientName: recording.client.name,
+        amountMinor: recording.amountMinor,
+        paidOn: recording.paidOn,
+        reference: recording.reference,
+      },
+    };
+  }, [recording]);
   const [dismissing, setDismissing] = useState<NoticeView | null>(null);
   const canRecord = allowed(props.role, "payments.record");
   const canDismiss = allowed(props.role, "payments.notices");
@@ -238,30 +263,14 @@ function NoticeList(props: { status: NoticeStatus; role: Role; onChanged: () => 
         </div>
       )}
       <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
-      {recording && (
+      {recording && recordingProps && (
         <RecordPaymentDialog
           open
           kind="payment"
           role={props.role}
-          client={{
-            id: recording.client.id,
-            name: recording.client.name,
-            currency: recording.currency as Currency,
-          }}
-          from={{
-            id: recording.document.id,
-            number: recording.document.numberDisplay,
-            type: recording.document.type,
-            balanceMinor: 0,
-            currency: recording.currency as Currency,
-          }}
-          notice={{
-            id: recording.id,
-            clientName: recording.client.name,
-            amountMinor: recording.amountMinor,
-            paidOn: recording.paidOn,
-            reference: recording.reference,
-          }}
+          client={recordingProps.client}
+          from={recordingProps.from}
+          notice={recordingProps.notice}
           onClose={() => setRecording(null)}
           onDone={() => {
             setRecording(null);

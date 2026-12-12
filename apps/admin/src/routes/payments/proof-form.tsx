@@ -17,7 +17,13 @@ const CARD_PROOF_KINDS = ["Stripe payment advice", "e-FIRA", "bank FIRC", "payou
 export type ProofTarget = { id: string; currency: Currency; provider: string };
 
 /** The proof form: its own actions ("Cancel" goes back, "Attach proof" uploads). */
-export function ProofForm(props: { payment: ProofTarget; onBack: () => void; onDone: (t: string) => void }) {
+export function ProofForm(props: {
+  payment: ProofTarget;
+  onBack: () => void;
+  onDone: (t: string) => void;
+  /** admin-10 D15: the dialog around it stays open while the file uploads (Escape and Cancel wait). */
+  onBusy?: ((busy: boolean) => void) | undefined;
+}) {
   const p = props.payment;
   const card = p.provider === "stripe";
   const listId = useId();
@@ -26,7 +32,11 @@ export function ProofForm(props: { payment: ProofTarget; onBack: () => void; onD
   const [ref, setRef] = useState("");
   const [errors, setErrors] = useState<{ file?: string; kind?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (b: boolean) => {
+    setBusyState(b);
+    props.onBusy?.(b);
+  };
   const refusal = useRefusalFocus();
   async function submit() {
     const e = {
@@ -136,9 +146,10 @@ export function ProofDialog(props: {
   onClose: () => void;
   onDone: (t: string) => void;
 }) {
+  const [busy, setBusy] = useState(false);
   return (
-    <Modal open title={PAY_UI.attachProof} onClose={props.onClose} className="dialog--pay">
-      <ProofForm payment={props.payment} onBack={props.onClose} onDone={props.onDone} />
+    <Modal open title={PAY_UI.attachProof} onClose={props.onClose} busy={busy} className="dialog--pay">
+      <ProofForm payment={props.payment} onBack={props.onClose} onDone={props.onDone} onBusy={setBusy} />
     </Modal>
   );
 }

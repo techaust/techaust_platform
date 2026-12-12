@@ -20,17 +20,8 @@ import {
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { FormField } from "../../components/form.tsx";
-import {
-  Alert,
-  Calendar,
-  CreditCard,
-  FileText,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Wallet,
-} from "../../components/icons.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
+import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -144,23 +135,15 @@ export function PaymentsPanel(props: {
         </div>
       </section>
     );
+  // admin-10 D17: a 404 (the invoice has no panel for this role or type) draws nothing, never an empty "Payments" heading; any other failure is the shared
+  // failed state (it says "offline" only when the request got no answer).
   if (panel.state === "failed")
-    return (
+    return panel.error instanceof RequestError && panel.error.status === 404 ? null : (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h">
         <h2 id="pay-h" className="lead-panel__title">
           {PAY_COPY.heading}
         </h2>
-        {panel.error instanceof RequestError && panel.error.status === 404 ? null : (
-          <>
-            <p className="panel-empty" role="alert">
-              <RefreshCw size={20} />
-              <span>This didn't load. Try again in a moment.</span>
-            </p>
-            <button type="button" className="btn btn--text panel-link" onClick={() => panel.reload()}>
-              Try again
-            </button>
-          </>
-        )}
+        <LoadFailed error={panel.error} onRetry={() => panel.reload()} headingLevel={3} />
       </section>
     );
   const p = panel.data;
