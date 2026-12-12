@@ -198,7 +198,7 @@ export const SCAN_ALLOWED: { table: string; sql?: RegExp; index?: string; reason
     table: "leads",
     sql: /^SELECT stage, count\(\*\) AS n FROM leads GROUP BY stage$/,
     reason:
-      "the board's stage counts read every live lead once through the covering leads_stage_activity, no temp b-tree; live leads are bounded by the 12-month lead.purge plus converted leads (perf-10 decision 1)",
+      "the board's stage counts read every live lead once through the covering leads_stage_activity, no temp b-tree: 1,000 rows at 1,000 leads, the whole board 1,130 (leads-board-rows.test.ts); live leads are bounded by the 12-month lead.purge plus converted leads (perf-10 decision 1)",
   },
   {
     table: "clients",
