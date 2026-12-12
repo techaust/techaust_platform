@@ -18,6 +18,15 @@
   white-space: nowrap;
 }
 
+/* admin-10 R2: in a 320 px card the receipt number may wrap (its `.docno.break`) rather than run past the card; the icon stays at its start */
+.rf-receipt__link {
+  max-width: 100%;
+}
+
+.rf-receipt__link .docno {
+  min-width: 0;
+}
+
 /* the refunds under the entries: the same ledger lines, their own heading */
 .rf-block {
   margin-top: var(--space-5);

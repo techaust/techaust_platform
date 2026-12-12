@@ -300,7 +300,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   if (r.status === "void")
     return (
       <span className="rf-receipt">
-        <span className="docno">{r.number}</span>
+        <span className="docno break">{r.number}</span>
         <span className="pay-lines__meta">{ZO_UI.receiptVoid}</span>
       </span>
     );
@@ -308,7 +308,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
     return (
       <a href={refundsApi.receiptPdfHref(r.receiptId)} className="pay-proof-link rf-receipt__link">
         <FileText size={16} />
-        <span className="docno">{r.number}</span>
+        <span className="docno break">{r.number}</span>
         <span className="visually-hidden">{` ${ZO_UI.receiptOpen}`}</span>
       </a>
     );
@@ -316,7 +316,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   const id = r.receiptId;
   return (
     <span className="rf-receipt">
-      <span className="docno">{r.number}</span>
+      <span className="docno break">{r.number}</span>
       <span className="pay-lines__meta">{ZO_UI.receiptPdfMaking}</span>
       {canAsk && (
         <button
