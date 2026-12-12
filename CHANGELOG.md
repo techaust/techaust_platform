@@ -2,6 +2,10 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-12 [#212](https://github.com/techaust/techaust_platform/pull/212) chore(deps): configure-aws-credentials v6.3.2 in the nightly backup (Renovate; the backup test's pin updated)
+- 2026-12-12 [#215](https://github.com/techaust/techaust_platform/pull/215) docs: record the Renovate security updates and the 2026-12-12 production deploy
+- 2026-12-12 [#216](https://github.com/techaust/techaust_platform/pull/216) chore(renovate): leave .nvmrc at the Node major
+- 2026-12-12 [#214](https://github.com/techaust/techaust_platform/pull/214) chore(deps): @axe-core/playwright 4.14.1 (Renovate)
 - 2026-12-12 [#207](https://github.com/techaust/techaust_platform/pull/207) chore(deps): astro 7.4.7 [security] (Renovate; the stale vite allow-list entry removed)
 - 2026-12-12 [#205](https://github.com/techaust/techaust_platform/pull/205) chore(deps): vite 8.3.3 [security] (Renovate)
 - 2026-12-12 [#206](https://github.com/techaust/techaust_platform/pull/206) fix(deps): hono 4.13.16 [security] (Renovate)

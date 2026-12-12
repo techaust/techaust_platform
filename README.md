@@ -102,7 +102,7 @@ Versions are pinned exactly; [docs/05 §2](docs/05-architecture.md) lists each o
 |---|---|
 | Platform | Cloudflare Workers (free plan), D1, R2, Queues, Browser Run, Rate Limiting |
 | Language and tools | TypeScript 6.0, Node.js 24, pnpm 12.9 workspaces, Biome 2.5 |
-| Website | Astro 7.3, static, with a hand-written `/api` Worker |
+| Website | Astro 7.4, static, with a hand-written `/api` Worker |
 | Admin and portal | React 19.3, React Router 8.5 (data mode), Vite 8, Hono, `@cloudflare/vite-plugin` |
 | Database | D1 (SQLite) with Drizzle ORM 0.45; migrations and integrity triggers in SQL |
 | Email | Amazon SES (Mumbai region) through `aws4fetch` |
