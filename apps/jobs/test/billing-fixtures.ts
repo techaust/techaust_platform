@@ -194,6 +194,19 @@ export type DocOver = {
   supplyType?: string;
   placeOfSupply?: string;
   recipient?: string;
+  /** The sealed issuer's `bank` block (portal-10 D-C4): an INR account by default; `{ inr: null }` is an invoice issued with no active account (the house rule off). */
+  issuerBank?: { inr: unknown; swift?: unknown };
+};
+
+/** Made-up INR account details for the default sealed issuer block (not a real account). */
+export const FIXTURE_BANK = {
+  inr: {
+    accountName: "TecHaust Technologies",
+    accountNo: "000000000000",
+    ifsc: "TEST0000000",
+    bankName: "Test Bank",
+    branch: null,
+  },
 };
 
 /** An issued (frozen) document of the invoice family, with its stored PDF unless `rendered: false`. */
@@ -232,6 +245,7 @@ export async function mkDoc(
       stateCode: "19",
       logo: "x",
     },
+    bank: o.issuerBank ?? FIXTURE_BANK,
     sender: { staffId: "system", name: "TecHaust", email: "billing@example.test" },
   });
   await run(

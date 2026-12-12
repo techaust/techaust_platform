@@ -31,11 +31,17 @@ export type DocFacts = {
   reason_code?: string | null;
   reason_text?: string | null;
   parent_balance_minor?: number | null;
+  /** 1 on an invoice for a payment received (its sealed `header_extras.advance` block), read in the same SQL; 0 or absent otherwise. */
+  is_advance?: number | null;
 };
 
-/** The SQL columns that fill `DocFacts`' note fields (the document is `d`). Shared by `invoice.send` and `reminder.send`. */
+/**
+ * The SQL columns that fill `DocFacts`' note fields and the advance mark (the document is `d`), all from the row's own frozen columns or its parent. Shared by `invoice.send`
+ * and `reminder.send`. The advance mark is the trigger `documents_signature_required`'s own test (a tax or export invoice whose sealed extras hold an `advance` object).
+ */
 export const NOTE_FACTS_SQL =
-  "json_extract(d.header_extras, '$.noteOf.reason.code') AS reason_code, json_extract(d.header_extras, '$.noteOf.reason.text') AS reason_text, (SELECT p.balance_minor FROM documents p WHERE p.id = d.parent_id) AS parent_balance_minor";
+  "json_extract(d.header_extras, '$.noteOf.reason.code') AS reason_code, json_extract(d.header_extras, '$.noteOf.reason.text') AS reason_text, (SELECT p.balance_minor FROM documents p WHERE p.id = d.parent_id) AS parent_balance_minor, " +
+  "(d.type IN ('tax_invoice', 'export_invoice') AND coalesce(json_type(d.header_extras, '$.advance') = 'object', 0)) AS is_advance";
 
 const dateText = (iso: string | null): string => {
   const d = iso ? parseIsoDate(iso) : null;
@@ -45,14 +51,30 @@ export const moneyText = (minor: number, currency: string): string =>
   formatMoney(money(minor, currency === "USD" ? "USD" : "INR"));
 export const firstName = (name: string | null): string => firstNameOf(name ?? "");
 
+type IssuerRead = { sender?: { name?: unknown }; bank?: { inr?: unknown; swift?: unknown } } | null;
+const issuerOfJson = (issuerJson: string | null): IssuerRead => {
+  try {
+    const i: unknown = JSON.parse(issuerJson ?? "null");
+    return typeof i === "object" ? (i as IssuerRead) : null;
+  } catch {
+    return null;
+  }
+};
+const isBlock = (v: unknown): boolean => typeof v === "object" && v !== null;
+
 /** The sender's display name in the frozen issuer (the company's trade name for an automatic send), or "". */
 export function senderNameOf(issuerJson: string | null): string {
-  try {
-    const i = JSON.parse(issuerJson ?? "null") as { sender?: { name?: unknown } } | null;
-    return typeof i?.sender?.name === "string" ? i.sender.name : "";
-  } catch {
-    return "";
-  }
+  const name = issuerOfJson(issuerJson)?.sender?.name;
+  return typeof name === "string" ? name : "";
+}
+
+/**
+ * Whether the sealed issuer block carries bank details (an INR block or a SWIFT block), so the email can point to them. The seal is the only source: an invoice issued with
+ * no active account (allowed only with the checklist's "Bank details" house rule off) sealed `bank.inr: null` and no SWIFT block, and a credit note seals none at all.
+ */
+export function issuerHasBank(issuerJson: string | null): boolean {
+  const bank = issuerOfJson(issuerJson)?.bank;
+  return isBlock(bank?.inr) || isBlock(bank?.swift);
 }
 
 /** A PDF's name on the email: the number made safe for a file name, never the client or a title. */
@@ -61,7 +83,8 @@ export const pdfFileName = (numberDisplay: string | null): string =>
 
 /**
  * The keys every client email about an issued document carries (`DOCUMENT_KEYS`). A credit note has no due date and no balance (they are empty strings, not zeros); `url` is the
- * personal link; `attached` is "1" only when the PDF goes with the email.
+ * personal link; `attached` is "1" only when the PDF goes with the email. `paid` is "1" when nothing is owed on the document (its balance is 0 or less, or it is an invoice for a
+ * payment received); never on a credit note, which is owed by us, not to us. `bank` is "1" when the sealed issuer block carries bank details (`issuerHasBank`).
  */
 export function documentData(
   doc: DocFacts,
@@ -77,6 +100,8 @@ export function documentData(
     balance: credit ? "" : moneyText(doc.balance_minor, doc.currency),
     url: who.url,
     attached: who.attached ? "1" : "",
+    paid: !credit && (doc.balance_minor <= 0 || doc.is_advance === 1) ? "1" : "",
+    bank: issuerHasBank(doc.issuer) ? "1" : "",
     parent_number: doc.parent_number ?? "",
     sender_name: senderNameOf(doc.issuer),
     reason:

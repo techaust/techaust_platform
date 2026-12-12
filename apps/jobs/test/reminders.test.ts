@@ -150,6 +150,8 @@ describe("reminder.send: the email, the links and the log id", () => {
         when: "before",
         kind: "invoice",
         attached: "",
+        paid: "",
+        bank: "1",
         due_date: "02 Nov 2026",
       });
       const url = new URL(m.data.url ?? "");
@@ -171,6 +173,15 @@ describe("reminder.send: the email, the links and the log id", () => {
     }
     const first = emails[0] as EmailMessage;
     expect((await row(id))?.email_log_id).toBe(emailLogId(first));
+  });
+
+  it('a reminder for an invoice issued with no account (the bank house rule off) says so: bank is "" (portal-10 D-C4)', async () => {
+    const w = await world({ doc: { issuerBank: { inr: null } } });
+    const id = w.rows.get(-3) as string;
+    expect(await send(id, dueAtOf(-3))).toBe("sent");
+    const [m] = queued();
+    expect(m?.template).toBe("reminder.sent");
+    expect({ paid: m?.data.paid, bank: m?.data.bank }).toEqual({ paid: "", bank: "" });
   });
 
   it("the words around the offset: 0 is 'on', 7 is 'after'; a proforma and a debit note carry their kind", async () => {

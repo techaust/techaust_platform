@@ -127,11 +127,78 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       issue_date: "26 Oct 2026",
       due_date: "02 Nov 2026",
       attached: "",
+      paid: "",
+      bank: "1",
       parent_number: "",
       sender_name: "TecHaust",
     });
     expect(m?.data.total).toMatch(/1,180/);
     expect(m?.data.balance).toMatch(/1,180/);
+  });
+
+  it('paid is "1" only when nothing is owed: a balance of 0, or an invoice for a payment received; bank is "1" only when the sealed issuer carries an account (portal-10 D-C1, D-C4)', async () => {
+    const owner = await staff("owner");
+    const india = await mkClient();
+    const abroad = await mkClient({ currency: "USD" });
+    const contacts = { [india]: await mkContact(india), [abroad]: await mkContact(abroad) };
+    const advance = JSON.stringify({ advance: { receivedOn: "2026-10-25" } });
+    const swift = {
+      accountName: "TecHaust Technologies",
+      accountNo: "000000000001",
+      swift: "TESTINBB",
+      bankName: "Test Bank",
+      branch: null,
+      bankAddress: null,
+      intermediary: null,
+      purposeCode: null,
+    };
+    const cases: [string, DocOver, { paid: string; bank: string }][] = [
+      ["an invoice with money owed", { type: "tax_invoice" }, { paid: "", bank: "1" }],
+      ["an invoice paid in full", { type: "tax_invoice", balance: 0 }, { paid: "1", bank: "1" }],
+      [
+        "an invoice for a payment received",
+        { type: "tax_invoice", balance: 118_000, headerExtras: advance },
+        { paid: "1", bank: "1" },
+      ],
+      [
+        "an export invoice for a payment received",
+        { type: "export_invoice", currency: "USD", headerExtras: advance, issuerBank: { inr: null, swift } },
+        { paid: "1", bank: "1" },
+      ],
+      [
+        "a proforma with extras naming no advance",
+        { type: "proforma", headerExtras: JSON.stringify({ proforma: { notice: "x" } }) },
+        { paid: "", bank: "1" },
+      ],
+      [
+        "an invoice issued with the house rule off and no account",
+        { type: "tax_invoice", issuerBank: { inr: null } },
+        { paid: "", bank: "" },
+      ],
+      [
+        "a USD invoice whose SWIFT block was null",
+        { type: "export_invoice", currency: "USD", issuerBank: { inr: null, swift: null } },
+        { paid: "", bank: "" },
+      ],
+      [
+        "a credit note (owed by us: never paid)",
+        { type: "credit_note", balance: 0, issuerBank: { inr: null } },
+        { paid: "", bank: "" },
+      ],
+    ];
+    for (const [label, over, want] of cases) {
+      fakes.email.length = 0;
+      // An export invoice is for an overseas client (trigger `documents_invoice_type_client`).
+      const clientId = over.type === "export_invoice" ? abroad : india;
+      const contact = contacts[clientId] as Awaited<ReturnType<typeof mkContact>>;
+      const doc = await mkDoc(clientId, contact, over);
+      const send = await mkSend(doc, clientId, contact, { createdBy: owner.id });
+      expect(await processInvoiceSend(makeEnv(), { kind: "invoice.send", sendId: send }, NOW), label).toBe(
+        "queued",
+      );
+      const [m] = queuedEmails();
+      expect({ paid: m?.data.paid, bank: m?.data.bank }, label).toEqual(want);
+    }
   });
 
   it("each type has its own template; a credit note has no due date and no balance and names its invoice; a debit note too is its own", async () => {

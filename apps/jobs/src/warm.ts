@@ -221,6 +221,8 @@ export function warmConsumers(): number {
       balance: "₹23,600.00",
       url: "https://warm-up.invalid/i#t=x",
       attached: "1",
+      paid: "",
+      bank: "1",
       parent_number: "",
       sender_name: "Warm",
       reason: "",
