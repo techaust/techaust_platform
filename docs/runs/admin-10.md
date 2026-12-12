@@ -1247,3 +1247,9 @@ Used as written: 07-ZW S8, S30, S31, S32, S33, S34 (where the type is known), S3
 4. **S24's revision** ("Choose a password that's different from your current one.") is used once approved; the screen reads it from `PASSWORD_COPY.same`.
 5. **Commit 3fd8e18** cites `ADM-PRJ-08`, which isn't a PRD ID (deed screens; the squash message can carry the right one).
 6. The NFR-3 headroom on the client route is about 4 KB: b4's split of `lib/documents.ts` would widen it.
+
+## Builder report b4
+
+Builder claude-opus-5-5/high, 2026-12-13, branch `fix/admin-10-b4` from `origin/design/admin-10` (3c8eed02). Progress lines first; the full report follows at the end.
+
+- **Item 1 (early check item 8) done (71926f8e):** `passwordChangeBody` runs the three Argon2id hashes one after another (one Web Worker at a time); a hashing failure stops the rest. The sign-in screen has **no** hashing-failure line of its own (it shows `errorText`, the network line, for a hashing failure too), so the password change shows the same line: copy question below. Test: at most one hash running, the order, a failure stops after one call and maps to the network line on no field.
