@@ -3,13 +3,14 @@
 // the page itself always re-checked). The file is public/_headers, which Cloudflare's static assets read at deploy time.
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
-import { checkSpaHeaders } from "../../../scripts/check-spa-headers.mjs";
+import { checkEntryScripts, checkSpaHeaders } from "../../../scripts/check-spa-headers.mjs";
 import indexHtml from "../index.html?raw";
 import headersFile from "../public/_headers?raw";
-import themeBoot from "../public/theme-boot.js?raw";
 import passwordPolicy from "../src/lib/password-policy.ts?raw";
 import themeSource from "../src/lib/theme.ts?raw";
 import mainSource from "../src/main.tsx?raw";
+import themeBoot from "../theme-boot.js?raw";
+import viteConfig from "../vite.config.ts?raw";
 
 type Rule = Record<string, string[]>;
 /** The rules of a `_headers` file: a path line, then indented `Name: value` lines (comments and blank lines skipped). */
@@ -78,6 +79,33 @@ describe("Content-Security-Policy of the admin SPA [ADM-AUTH-01, docs/08 3.1]", 
     expect(themeSource).toContain('const KEY = "ta-admin-theme";'); // the same key as the app's theme switch
     expect(indexHtml).not.toMatch(/<script[^>]*>[^<]+<\/script>/);
     expect(indexHtml).not.toMatch(/\son[a-z]+=/i);
+  });
+
+  it("the theme script ships as a hashed, immutable /assets/ file and stays a classic blocking script (admin-10 F3, NFR-3)", () => {
+    // The source sits beside index.html, not in public/ (a public file is copied under its own name and revalidated on every visit).
+    const publicFiles = Object.keys(import.meta.glob("../public/*", { query: "?raw" }));
+    expect(publicFiles.some((f) => f.endsWith("theme-boot.js"))).toBe(false);
+    // The build treats a classic script's src as an asset (hashed under /assets/); module scripts keep Vite's own handling.
+    expect(viteConfig).toMatch(
+      /additionalAssetSources:\s*\{\s*script:\s*\{\s*srcAttributes:\s*\["src"\],\s*filter:\s*\(\{ attributes \}\) => attributes\.type !== "module"/,
+    );
+    expect(rules.get("/assets/*")?.["cache-control"]).toEqual(["public, max-age=31536000, immutable"]);
+    // The build guard (check-spa-headers.mjs, run after every admin build) refuses a built page whose own script is not a hashed /assets/ file.
+    const check = checkEntryScripts as (app: string, html: string) => string[];
+    expect(
+      check(
+        "admin",
+        '<script src="/assets/theme-boot-AbC123_x.js"></script><script type="module" crossorigin src="/assets/index-x.js"></script>',
+      ),
+    ).toEqual([]);
+    expect(check("admin", '<script src="/theme-boot.js"></script>').join("\n")).toContain(
+      '<script src="/theme-boot.js"> is not a hashed /assets/ file',
+    );
+    expect(check("admin", "<script src=theme-boot.js></script>")).toHaveLength(1);
+    expect(
+      check("admin", '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'),
+    ).toEqual([]);
+    expect(check("admin", '<script data-src="/x.js"></script>')).toEqual([]);
   });
 
   it("the other security headers are there on every response", () => {
