@@ -223,3 +223,66 @@ Removed the six "perf-10: index pending" entries (the ageing, the three `documen
 - `pnpm exec biome check` on every changed file: clean.
 
 **Not yet done (after GO):** the leads-board test, the warm fixtures, the full db, admin, jobs and portal suites after d6bdc036, `pnpm check`, and the repository lint.
+
+## Builder report: indexes, part 2 (after GO, 2026-12-13)
+
+Opus 5.5, high. Skills: `cloudflare:workers-best-practices` (the cost here is D1 rows read and written per invocation, so every change is measured with `meta.rows_read`; no binding, config or handler change), `cloudflare:wrangler` (no wrangler config touched, so no `wrangler types` run; builds only, nothing deployed). Context7 not needed (no new library API). Nothing hosted touched; nothing in `packages/ui`.
+
+Commits after the early check: b08d34d0 (F1), 479e8dd2 (F2), bfc81d0e (leads board), 2490c40a (warm fixtures), and this report.
+
+### F1 (high): card or PayPal payments proven only by a remittance advice
+- **`proofMissingSql`** (`packages/db/src/realisation.ts`) now starts from the export's own allocations: `payment_allocations pma INDEXED BY payment_allocations_document CROSS JOIN payments rp`, with `pma.document_id = <a>.id AND pma.kind = 'allocate' AND rp.id = pma.payment_id`, then the same tests as before (Stripe or PayPal, no proof file, confirmed, kind `payment`, same client, `NOT paymentHasAdviceSql("rp")`, `paymentNetSql(rp, <a>) > 0`). I checked that the index (`on(document_id, payment_id)`) and the `allocate` kind exist as written. The header comment is fixed. The old text stays as the test-only twin `proofMissingWalkSql`. It is the same predicate: a payment holding money net on the export has at least one `allocate` row for it, and duplicate allocation rows only repeat the same EXISTS. `twins()` now compares the two on every export of the twin fixture, and `realisation-twin.test.ts` passes.
+- **`PROOF_AWAITED_DOCUMENTS`** (`reports.ts`) adds `AND NOT ${paymentHasAdviceSql("rp")}`, imported from `./sql-rules.ts`. Its comment says the index keeps every card or PayPal payment without a proof file, advised ones included, at about 3 rows each.
+- **Allow-list** `payments_proof_awaited` re-worded as the early check asked.
+- **New tests** (`perf10-indexes.test.ts`, helper `bulkCardPaidExports` in `perf10-helpers.ts`):
+  - Scale: 300 settled LUT exports, each paid in full by its own confirmed Stripe payment with no proof file and an active advice, plus 5 without an advice; then 300 more advised. Each read is pinned to grow by at most 4 rows per added payment, and all three texts must give the same answers.
+  - Twins: the advice link removed (`removed_at` set), so the export comes back in arm 2; and one export paid half by an advised and half by an unadvised card payment, which stays in arm 2 with a GST stage. The earlier "advised" case now sits in no arm.
+  - EXPLAIN pin of `proofMissingSql`: `SEARCH pma USING … payment_allocations_document (document_id=?)` and `SEARCH rp USING INDEX sqlite_autoindex_payments_1 (id=?)`, no `SCAN rp`. In counts, next and the open page, the only `SCAN rp` is directly under `CO-ROUTINE pd` (arm 2), never in a correlated subquery.
+
+Rows read for the F1 scale case (D1 `meta.rows_read`; "part 1" is the early-check text, "before" is the text before perf-10):
+
+| Read | Before perf-10 (300 → 600 advised) | Part 1 (300 → 600) | **After F1 (300 → 600)** | After, per added payment |
+|---|---|---|---|---|
+| counts | 412,300 → 997,380 | 98,915 → 383,665 | **730 → 1,330** | 2.0 |
+| next | 412,592 → 998,922 | 98,933 → 383,683 | **748 → 1,348** | 2.0 |
+| open (first page) | 251,756 → 683,256 | 108,648 → 402,448 | **1,128 → 1,728** | 2.0 |
+
+The export-history case is unchanged by F1: counts 90, next 98, open 438, flat from 1,000 to 2,000 settled. These run on a fresh fixture, so they are lower than part 1's 95, 104 and 573, which included the proof-awaited walk of the old `proofMissingSql`.
+
+### F2 (medium)
+`pnpm exec biome format --write` on `0090_snapshot.json` and `_journal.json`. The final newline is in, the snapshot is re-indented, and the content is unchanged.
+
+### Leads board (decision 1)
+New `apps/admin/worker/leads-board-rows.test.ts`, with no admin source change. It seeds 1,000 leads over the five stages and checks that the counts statement's plan is `SCAN leads USING COVERING INDEX leads_stage_activity` with no temp b-tree. It then calls GET /leads/board through a DB that records `meta.rows_read` per statement. Measured: the counts read **1,000** rows (pinned at exactly one a lead) and the whole board **1,130** over 6 statements (pinned at most 1,000 + 5 × 26). The figure is in the allow-list reason.
+
+### Warm fixtures
+Built admin, jobs and portal (the probe also needs the portal build), then ran `node scripts/cpu-probe.mjs --write-fixtures`. It rewrote 7 files: 6 admin and the portal's. The changes are ids and timestamps only (314 lines in, 314 out, shapes unchanged). The runbook's warm tests passed 38 of 38, and admin was rebuilt afterwards.
+
+### Checks (each through `tools/heavy.sh`, one at a time)
+- `pnpm --filter @techaust/db test`: 66 files, **1,150** tests passed.
+- `pnpm --filter @techaust/admin test`: 203 files, **5,485** tests passed. This includes the EXPLAIN sweep, `dashboard-finance` and `reports-stress`.
+- `pnpm --filter @techaust/jobs test`: 54 files, **828** tests passed. This includes `budget.test.ts`: no "perf-10: index pending" reason is left.
+- `pnpm --filter @techaust/portal test`: 46 files, **966** tests passed.
+- Builds:
+  - `pnpm --filter @techaust/admin build`: the first run failed only on adminFinance start-up, 279 ms under load. Alone, finance reads 109 ms and invoices 130 ms. The rebuild after the fixtures passed: front 28 ms, API 80 ms, finance 71 ms, invoices 90 ms; bytes 123,612 / 574,241 / 440,579 / 582,305.
+  - jobs: 892,998 bytes, 120 ms.
+  - portal: ok.
+- `pnpm check`: exit 0 (lint, typecheck in every package, the guards, migrations 91 ok, CSS collisions ok).
+- `pnpm lint`, run once as the final check: exit 0. 2,022 files checked; 14 warnings and 3 infos, all in files this branch doesn't touch (`apps/admin/worker/reports.test.ts`, portal CSS, `apps/web/src/lib/catalogue.ts`, `packages/pdf/test/*`).
+
+### Files changed in this task (against e142bd9e)
+- **Schema and migration:** `packages/db/src/schema/documents.ts`, `packages/db/migrations/0090_perf10_indexes.sql`, `meta/0090_snapshot.json`, `meta/_journal.json`.
+- **SQL:** `packages/db/src/reports.ts`, `packages/db/src/realisation.ts`.
+- **db tests:** `packages/db/test/{perf10-helpers.ts, perf10-indexes.test.ts, dashboard-one-pass.test.ts, reports.test.ts, reports-v2.test.ts, migrations.test.ts}`.
+- **Allow-list and its tests:** `packages/testing/src/budget.ts`, `apps/jobs/test/budget.test.ts`.
+- **Leads board:** `apps/admin/worker/leads-board-rows.test.ts`.
+- **Warm fixtures:** `apps/admin/worker/warm-fixtures/{front,api,finance,finance-rpc,invoices,invoices-rpc}.ts`, `apps/portal/worker/warm-fixtures/portal.ts`.
+- **Run file:** `docs/runs/perf-10.md`.
+
+### Not verified
+- No staging reading: rows read come only from local workerd D1 (`meta.rows_read`), and no staging CPU or `cpu-baseline` reading was taken.
+- `E2E_SAMPLE` admin e2e was not run.
+- `origin/fix/perf-10` has moved since e142bd9e (the designer's web and ui work). This branch has not taken it in; the lead merges.
+
+### Open questions
+None for this task. The follow-up the analyst named goes to 12, per the lead: a payments-side advice marker, if card or PayPal payments pass a few hundred, so arm 2's walk of `payments_proof_awaited` stops reading advised payments. Today it reads about 2 rows a read per advised payment.
