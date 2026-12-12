@@ -27,9 +27,9 @@ describe("the closing line keeps to the content before it", () => {
 
   it("an invoice sets its integrity line 5 mm under the content (a one-page invoice ends on its one page)", () => {
     expect(rule(INVOICE_SKELETON_CSS, ".doc--tax-invoice .integrity")).toContain("margin-top: 5mm");
-    // the signatory column's spacing, the other half of the room the owner's case needed; the INR block keeps its 4 mm under the totals
+    // the signatory column's spacing, the other half of the room the owner's case needed; the INR block sits under the invoice facts (D-V5)
     expect(rule(INVOICE_SKELETON_CSS, ".doc--tax-invoice .inv-side")).toContain("gap: 5mm");
-    expect(rule(INVOICE_SKELETON_CSS, ".doc--tax-invoice .inv-inr")).toContain("margin-top: -1mm");
+    expect(rule(INVOICE_SKELETON_CSS, ".doc--tax-invoice .inv-inr")).toContain("margin-top: 2.4mm");
   });
 
   it("the statement's last lines and the deed's closing line avoid a break before them too", () => {

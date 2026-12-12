@@ -10,8 +10,9 @@
 //     Worker refuses a page without it); the LUT line and the extra export note follow it inside the band;
 //   - the tax summary prints each head with its own rate and amount (CGST and SGST for an intra-state supply, IGST otherwise);
 //   - "How to pay" sits beside the total, in the system's one call-to-action box (an ink outline with the mark's 45° cut, as the proposal's
-//     acceptance box), with the signatory under the total; the tax summary and the notes follow as the detail. A USD invoice's INR values sit under
-//     its total (the eye reads the amount, then what it is in rupees), and its box holds the SWIFT details.
+//     acceptance box), with the signatory under the total; the tax summary and the notes follow as the detail. A USD document's INR values sit in
+//     the identity block, under its facts (portal-10 D-V5, lead's decision (a): the column has room there, and a one-line export invoice keeps to one
+//     page), and its box holds the SWIFT details in two columns, each label over its value.
 //   - an invoice issued for a payment received is already paid: it says against which proforma and when the money arrived, and prints neither a
 //     balance due nor how to pay.
 //   - M5.3: a credit or debit note is this same page (07-T §1). Its band holds the reason (Rule 53(1A): the nature of the correction) and, on an
@@ -243,9 +244,11 @@ function docBlock(view: InvoiceView): string {
     const pos = splitPlaceOfSupply(view.placeOfSupply);
     place = `${fact(H.placeOfSupply, pos.name, "wrap")}${pos.code ? fact(H.stateCode, pos.code) : ""}`;
   }
+  // portal-10 D-V5: a USD document's INR values close the block, under the facts (every document that has them: the export invoice on both routes, its
+  // supplier duplicate, its notes and the invoice for a payment received)
   return `<div class="party party--doc inv-doc"><p class="label">${numberLabel}</p><p class="inv-number">${esc(
     view.numberDisplay,
-  )}</p><dl class="facts inv-facts">${dates}${place}</dl></div>`;
+  )}</p><dl class="facts inv-facts">${dates}${place}</dl>${inrBlock(view)}</div>`;
 }
 
 // ---- the money ----------------------------------------------------------------------------------------------------------------------
@@ -313,7 +316,7 @@ function totalsBlock(view: InvoiceView): string {
     ? ""
     : `<tr class="due"><th scope="row">${esc(C.balanceDue)}</th><td class="num" data-testid="balance-due">${esc(view.balanceDue)}</td></tr>`;
   // Beside the total: the amount in words, the reverse-charge statement as frozen, then how to pay it (the eye goes from the total to the box);
-  // under the total its INR values (a USD invoice), then, level with the foot of the box, the signatory.
+  // under the total, level with the foot of the box, the signatory (a USD document's INR values are in the identity block, D-V5).
   // A note's effect on its invoice comes first beside its total (07-T §1), then what an invoice prints there.
   const effect = view.note
     ? p(
@@ -322,18 +325,18 @@ function totalsBlock(view: InvoiceView): string {
         ' data-testid="effect"',
       )
     : "";
-  // A paid invoice has no "How to pay" box, so its INR values sit in that column, under the words: the total, the money received and the signatory keep
-  // the other, and the owner's one-page export invoice for a payment received stays on one page with X37's rows (portal-10).
-  const inrBeside = isPaid(view);
   const notes = `${effect}${p("words", C.words(view.words))}${p("inv-rc", view.reverseCharge, ' data-testid="reverse-charge"')}${
     owesNothing(view) ? "" : payBox(view)
-  }${inrBeside ? inrBlock(view) : ""}`;
-  return `<div class="totals inv-totals"><div class="totals__notes">${notes}</div><div class="inv-side"><table class="totals__table">${rows}${received}${due}</table>${
-    inrBeside ? "" : inrBlock(view)
-  }${signatory(view)}</div></div>`;
+  }`;
+  return `<div class="totals inv-totals"><div class="totals__notes">${notes}</div><div class="inv-side"><table class="totals__table">${rows}${received}${due}</table>${signatory(
+    view,
+  )}</div></div>`;
 }
 
-/** The INR values of a USD invoice (07-S §1): the rate with its source and date, the taxable value and, on the IGST route only, the IGST. */
+/**
+ * The INR values of a USD invoice (07-S §1): the rate with its source and date, the taxable value and, on the IGST route only, the IGST. Set in the identity
+ * block under the facts, its figures as facts too (label, then the value at the right edge), so the block reads as one (portal-10 D-V5).
+ */
 function inrBlock(view: InvoiceView): string {
   const i = view.inr;
   if (!i) return "";
@@ -344,12 +347,10 @@ function inrBlock(view: InvoiceView): string {
   const at = rate.indexOf(RUPEE);
   // The first rupee sign of the block in its own span, so the visual suite can ask its font on a USD invoice too.
   const rateHtml = `${esc(rate.slice(0, at))}<span data-testid="rupee">${RUPEE}</span>${esc(rate.slice(at + 1))}`;
-  const row = (label: string, value: string) =>
-    `<tr><th scope="row">${esc(label)}</th><td class="num">${esc(value)}</td></tr>`;
-  return `<div class="inv-inr" data-testid="inr"><h3>${E.inr.heading}</h3><p class="inv-inr__rate">${rateHtml}</p><table class="totals__table inv-inr__table">${row(
+  return `<div class="inv-inr" data-testid="inr"><h3>${E.inr.heading}</h3><p class="inv-inr__rate">${rateHtml}</p><dl class="facts inv-inr__facts">${fact(
     E.inr.taxable,
     i.taxable,
-  )}${i.igst !== null ? row(E.inr.igst, i.igst) : ""}</table></div>`;
+  )}${i.igst !== null ? fact(E.inr.igst, i.igst) : ""}</dl></div>`;
 }
 
 function summaryTable(view: InvoiceView): string {
@@ -422,22 +423,23 @@ export function swiftRows(s: InvoiceViewSwift): { label: string; value: string }
   ].filter((r) => r.value.trim() !== "");
 }
 
-const rowsDl = (rows: { label: string; value: string }[]) =>
-  `<dl class="inv-bank">${rows.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`;
+const rowsDl = (rows: { label: string; value: string }[], cls = "inv-bank") =>
+  `<dl class="${cls}">${rows.map((b) => `<div><dt>${esc(b.label)}</dt><dd>${esc(b.value)}</dd></div>`).join("")}</dl>`;
 
 function payBox(view: InvoiceView): string {
   const B = C.payment;
   const portal = view.portalLink;
   let bank = "";
   if (view.swift) {
-    bank = `${p("inv-pay__intro", E.payment.swift)}${rowsDl(swiftRows(view.swift))}${
+    // portal-10 D-V5: the SWIFT rows in two columns, each label over its value (a wire form's fields), so the box takes about half the rows' height
+    bank = `${p("inv-pay__intro", E.payment.swift)}${rowsDl(swiftRows(view.swift), "inv-bank inv-bank--swift")}${
       view.swift.purposeCode ? p("inv-pay__purpose", E.payment.purposeCode(view.swift.purposeCode)) : ""
     }`;
   } else if (view.bank && view.currency === "INR")
     bank = `${p("inv-pay__intro", B.bank)}${rowsDl(bankRows(view.bank))}`;
   // A USD document prints bank details only from its sealed SWIFT block: without one, no bank rows (never the INR account; main session's email contract,
   // 2026-12-12). The reference and the portal line stay.
-  return `<div class="accept inv-pay"><h3>${B.heading}</h3>${bank}${p("inv-pay__ref", B.reference(view.numberDisplay))}${
+  return `<div class="accept inv-pay${view.swift ? " inv-pay--swift" : ""}"><h3>${B.heading}</h3>${bank}${p("inv-pay__ref", B.reference(view.numberDisplay))}${
     portal
       ? `<p class="inv-pay__portal">${esc(B.portal(""))}<span class="accept__link">${esc(portal)}</span></p>`
       : ""
@@ -595,12 +597,11 @@ export const TAX_INVOICE_CSS = `
 .doc--tax-invoice .inv-summary thead th.inv-head { color: var(--color-text); text-align: center; }
 .doc--tax-invoice .inv-summary thead tr + tr th { padding-top: 1mm; }
 
-/* a USD invoice's INR values, under its total: a thin rule, the heading, the rate line, then the figures */
-.doc--tax-invoice .inv-inr { margin-top: -1mm; padding-top: 2mm; border-top: 0.2mm solid var(--color-border); font-size: var(--print-table); line-height: 1.4; }
-.doc--tax-invoice .totals__notes .inv-inr { margin-top: 4mm; }
-.doc--tax-invoice .inv-inr h3 { font-size: var(--print-table); line-height: 1.4; font-weight: 600; margin: 0 0 0.6mm; }
-.doc--tax-invoice .inv-inr__rate { margin: 0 0 0.8mm; color: var(--color-text-muted); font-variant-numeric: tabular-nums lining-nums; text-wrap: balance; }
-.doc--tax-invoice .inv-inr__table { width: 100%; }
+/* a USD document's INR values, in the identity block under its facts (portal-10 D-V5): a thin rule, the heading, the rate line, then the figures as facts
+   (the label wraps before a figure does) */
+.doc--tax-invoice .inv-inr { margin-top: 2.4mm; padding-top: 1.6mm; border-top: 0.2mm solid var(--color-border); }
+.doc--tax-invoice .inv-inr h3 { font-size: var(--print-table); line-height: 1.4; font-weight: 600; margin: 0 0 0.4mm; break-after: avoid; }
+.doc--tax-invoice .inv-inr__rate { margin: 0 0 0.8mm; color: var(--color-text-muted); font-variant-numeric: tabular-nums lining-nums; text-wrap: pretty; }
 
 /* paying: the call-to-action box under the words, beside the totals */
 .doc--tax-invoice .inv-pay { margin: 4mm 0 0; padding-right: calc(9mm + 1px); font-size: var(--print-table); line-height: 1.4; }
@@ -612,6 +613,11 @@ export const TAX_INVOICE_CSS = `
 .doc--tax-invoice .inv-bank dt { color: var(--color-text-muted); }
 .doc--tax-invoice .inv-bank dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums lining-nums; }
 .doc--tax-invoice .inv-pay__purpose { margin: -1mm 0 2.4mm; font-weight: 500; }
+/* the SWIFT rows (portal-10 D-V5): two columns, each label over its value; a long bank address or intermediary wraps inside its own column */
+.doc--tax-invoice .inv-bank--swift { grid-template-columns: 1fr 1fr; column-gap: 5mm; row-gap: 1.4mm; }
+.doc--tax-invoice .inv-bank--swift div { display: block; min-width: 0; }
+.doc--tax-invoice .inv-bank--swift dt { line-height: 1.3; }
+.doc--tax-invoice .inv-pay--swift .inv-pay__purpose { margin-top: -0.6mm; }
 .doc--tax-invoice .inv-pay__ref { margin: 0; font-weight: 600; }
 .doc--tax-invoice .inv-pay__portal { margin: 1mm 0 0; }
 
