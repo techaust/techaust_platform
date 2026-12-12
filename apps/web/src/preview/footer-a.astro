@@ -1,0 +1,18 @@
+---
+// Footer-compact preview (dev server only, noindex, never built; run file footer-compact): layout A of the
+// footer, with the same links and words as the live footer. The page body is only a note; the footer is the preview.
+import Notice from "../components/Notice.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import CompactFooter from "./footer/CompactFooter.astro";
+import "../styles/preview.css";
+---
+
+<BaseLayout title="Preview: footer A, contact row | TecHaust Technologies" noindex>
+  <div class="container pv-intro">
+    <Notice variant="illustrative" label="Preview: footer layout A, contact row.">
+      The brand line sits beside the four link columns, each name on one line; the contact items run in one row under them, then the legal row. Not built; the live footer is unchanged.
+    </Notice>
+    <h1 class="t-h2 pv-section">Footer layout A, contact row</h1>
+  </div>
+  <CompactFooter slot="footer" variant="a" />
+</BaseLayout>

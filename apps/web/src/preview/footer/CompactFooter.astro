@@ -1,0 +1,384 @@
+---
+// Footer-compact preview only (dev server, never built; run file footer-compact): three more compact layouts of
+// SiteFooter.astro for the owner to choose from. Every link, the brand line, the contact block with its lines, the
+// INR / USD switch, the legal row and the mark stay; only the arrangement and the spacing change. The words and links
+// come from the same content files as the live footer.
+//   a "Contact row": the brand line and the address beside the four link columns (one line per name), the ways to reach
+//     us in one row under them, like the letterhead's footer line (docs/06 §1.5), then the legal row.
+//   b "Side by side": today's arrangement, tightened: brand line and the contact items (two columns) on the left, the
+//     four link columns on the right with smaller gaps.
+//   c "Index and sign-off": the links in one band across the top (from 80rem Services and Company in two short columns
+//     each), then a sign-off band: the lockup and the brand line beside the contact items, and the legal row with
+//     INR / USD.
+import CurrencyToggle from "../../components/CurrencyToggle.astro";
+import Logo from "../../components/Logo.astro";
+import { site } from "../../config/site";
+import { draft, shell } from "../../content/shell";
+import FooterContact from "./FooterContact.astro";
+
+interface Props {
+  variant: "a" | "b" | "c";
+}
+
+const { variant } = Astro.props;
+const f = shell.footer;
+const c = f.columns;
+const year = new Date().getFullYear();
+const groups = [
+  { title: c.services.title, links: c.services.links, split: true },
+  { title: c.industries.title, links: shell.industriesMenu, split: false },
+  { title: c.company.title, links: c.company.links, split: true },
+];
+---
+
+<footer class:list={["cf", `cf--${variant}`]}>
+  <div class="cf__inner">
+    {
+      variant !== "c" && (
+        <div class="cf__brand">
+          <Logo tone="on-dark" />
+          <p class="cf__line">{f.brandLine}</p>
+          {variant === "a" && <FooterContact layout="pairs" only="place" class="cf__place" />}
+          {variant === "b" && <FooterContact layout="pairs" class="cf__contact" />}
+        </div>
+      )
+    }
+
+    <nav class="cf__nav" aria-label={draft.footerNav}>
+      {
+        groups.map((col) => (
+          <div class:list={["cf__col", col.split && "cf__col--split"]}>
+            <h2 class="cf__title">{col.title}</h2>
+            <ul role="list">
+              {col.links.map((link) => (
+                <li>
+                  <a href={link.href}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+      <div class="cf__col">
+        <h2 class="cf__title">{c.help.title}</h2>
+        <ul role="list">
+          {
+            c.help.links.map((link) => (
+              <li>
+                <a href={link.href}>{link.label}</a>
+              </li>
+            ))
+          }
+          <li>
+            <a href="/cookies" data-cookie-settings>{c.help.cookieSettings}</a>
+          </li>
+        </ul>
+        {variant !== "c" && <CurrencyToggle id={`cf-cur-${variant}`} class="cf__currency" />}
+      </div>
+    </nav>
+
+    {
+      variant === "a" && <FooterContact layout="row" only="reach" class="cf__contact cf__band" />
+    }
+
+    {
+      variant === "c" && (
+        <div class="cf__signoff cf__band">
+          <div class="cf__brand">
+            <Logo tone="on-dark" />
+            <p class="cf__line">{f.brandLine}</p>
+          </div>
+          <FooterContact layout="grid3" class="cf__contact" />
+        </div>
+      )
+    }
+
+    <div class="cf__legal">
+      <p class="tabular">© {year} {site.name}</p>
+      {variant === "c" && <CurrencyToggle id="cf-cur-c" layout="row" class="cf__currency cf__currency--row" />}
+      <nav aria-label={draft.legalNav}>
+        <ul role="list">
+          {
+            f.legal.map((link) => (
+              <li>
+                <a href={link.href}>{link.label}</a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* The ink surface, its on-dark tokens and the mark: as SiteFooter.astro. */
+  .cf {
+    --color-text: var(--color-mist);
+    --color-text-muted: var(--color-ink-300);
+    --color-link: var(--color-mist);
+    --color-link-hover: var(--color-verdigris-300);
+    --color-focus: var(--color-verdigris-300);
+    --color-border: var(--color-ink-600);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    margin-block-start: var(--section-y);
+    background: var(--color-ink-900);
+    color: var(--color-text);
+    color-scheme: dark;
+  }
+
+  :global(:root[data-theme="dark"]) .cf {
+    background: var(--color-ink-750);
+    border-block-start: 1px solid var(--color-ink-600);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .cf {
+      background: var(--color-ink-750);
+      border-block-start: 1px solid var(--color-ink-600);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .cf::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset-block-end: calc(-0.18 * var(--mark-size));
+      inset-inline-end: calc(-0.12 * var(--mark-size));
+      --mark-size: min(30rem, 44vw);
+      inline-size: var(--mark-size);
+      aspect-ratio: 1;
+      background: var(--color-ink-700);
+      -webkit-mask:
+        url("@techaust/ui/brand/logo-symbol-ink.svg") center / contain no-repeat,
+        url("@techaust/ui/brand/logo-symbol-ink.svg") calc(50% + 1px) center / contain no-repeat;
+      mask:
+        url("@techaust/ui/brand/logo-symbol-ink.svg") center / contain no-repeat,
+        url("@techaust/ui/brand/logo-symbol-ink.svg") calc(50% + 1px) center / contain no-repeat;
+      pointer-events: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cf::before {
+      display: none;
+    }
+  }
+
+  .cf__inner {
+    display: grid;
+    gap: var(--space-10);
+    max-inline-size: var(--container-page);
+    margin-inline: auto;
+    padding: var(--space-12) var(--gutter) var(--space-4);
+  }
+
+  .cf__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+
+  /* The contact block inside the brand column (a, b) takes the column's full width. */
+  .cf__brand > :global(.fc) {
+    align-self: stretch;
+  }
+
+  .cf__line {
+    max-inline-size: 38ch;
+    color: var(--color-text-muted);
+    text-wrap: pretty;
+  }
+
+  /* The links: two columns on a phone, four from 48rem. Each name is a 44 px row, as today. */
+  .cf__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-6);
+  }
+
+  .cf__title {
+    margin-block-end: var(--space-2);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  .cf__col a {
+    display: block;
+    min-block-size: var(--target-min);
+    padding-block: calc((var(--target-min) - var(--text-sm--line-height) * 1em) / 2);
+    text-decoration: none;
+    line-height: var(--text-sm--line-height);
+  }
+
+  .cf a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+
+  .cf__col :global(.cf__currency) {
+    --cur-bar: var(--color-verdigris-300);
+    margin-block-start: var(--space-4);
+  }
+
+  .cf :global(.cf__currency .cur__legend) {
+    margin-block-end: var(--space-1);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  /* A hairline above a band (the contact row, the sign-off). */
+  .cf :global(.cf__band) {
+    padding-block-start: var(--space-8);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .cf__legal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1) var(--space-6);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text-muted);
+  }
+
+  .cf__legal p {
+    white-space: nowrap;
+  }
+
+  .cf__legal ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-5);
+  }
+
+  .cf__legal a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
+    min-inline-size: var(--target-min);
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  .cf__legal a:hover {
+    color: var(--color-link-hover);
+  }
+
+  @media (min-width: 48rem) {
+    .cf__nav {
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+      column-gap: var(--space-8);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .cf__legal {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* a: brand line beside the links; the contact row and the legal row across. */
+    .cf--a .cf__inner {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+      column-gap: var(--space-10);
+    }
+
+    .cf--a .cf__nav {
+      column-gap: var(--space-6);
+    }
+
+    .cf--a :global(.cf__contact),
+    .cf--a .cf__legal {
+      grid-column: 1 / -1;
+    }
+
+    /* b: today's two sides, tightened: a wider left side holds the contact items in two columns. */
+    .cf--b .cf__inner {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: var(--space-12);
+      row-gap: var(--space-8);
+    }
+
+    .cf--b .cf__line {
+      max-inline-size: 52ch;
+    }
+
+    .cf--b .cf__nav {
+      column-gap: var(--space-5);
+    }
+
+    .cf--b :global(.cf__contact) {
+      margin-block-start: var(--space-2);
+    }
+
+    .cf--b .cf__legal {
+      grid-column: 1 / -1;
+    }
+
+    /* c: the sign-off band: the lockup beside the brand line, the contact items under them (from 80rem the brand
+       line and the contact items side by side); INR / USD after the ©, the legal links on the right. */
+    .cf__signoff {
+      display: grid;
+      gap: var(--space-6);
+    }
+
+    .cf--c .cf__brand {
+      flex-direction: row;
+      align-items: baseline;
+      gap: var(--space-10);
+    }
+
+    .cf--c .cf__line {
+      max-inline-size: 64ch;
+    }
+
+    .cf--c .cf__nav {
+      column-gap: var(--space-6);
+    }
+
+    .cf--c .cf__legal nav {
+      margin-inline-start: auto;
+    }
+
+    .cf--c :global(.cf__currency--row) {
+      inline-size: auto;
+      gap: var(--space-3);
+    }
+  }
+
+  /* c: from 80rem, Services and Company flow in two short columns each (down, then across), so the band is four names
+     deep. */
+  @media (min-width: 80rem) {
+    .cf__signoff {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      column-gap: var(--space-10);
+    }
+
+    .cf--c .cf__brand {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-5);
+    }
+
+    .cf--c .cf__col--split ul {
+      display: grid;
+      grid-template-rows: repeat(4, auto);
+      grid-auto-flow: column;
+      column-gap: var(--space-6);
+    }
+  }
+</style>

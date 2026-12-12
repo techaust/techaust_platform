@@ -1,0 +1,160 @@
+---
+// Footer-compact preview only (dev server, never built; run file footer-compact): the footer's contact block, the same
+// items, links and words as SiteFooter.astro (email, phone, WhatsApp, LinkedIn, address, each with its quiet line), in
+// one of three arrangements, each line under its link as today. "row": side by side across the footer (two columns from
+// 48rem, four from 64rem). "pairs": two columns from 30rem, the address across both. "grid3": two columns from 30rem,
+// three from 64rem, the address across two. `only` splits the block: "reach" is every item but the address, "place"
+// only the address (variant A sets the address under the brand line).
+import ExternalLink from "../../components/ExternalLink.astro";
+import Hours from "../../components/Hours.astro";
+import Icon from "../../components/Icon.astro";
+import { site } from "../../config/site";
+import { contactPage } from "../../content/forms";
+import { draft, shell } from "../../content/shell";
+
+interface Props {
+  layout: "row" | "pairs" | "grid3";
+  only?: "reach" | "place";
+  class?: string;
+}
+
+const { layout, only, class: cls } = Astro.props;
+const reach = only !== "place";
+const place = only !== "reach";
+const f = shell.footer;
+const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
+---
+
+<div class:list={["fc", `fc--${layout}`, cls]}>
+  {reach && <h2 class="visually-hidden">{draft.contactTitle}</h2>}
+  <ul role="list" class="fc__list">
+    {reach && (<li class="fc__item">
+      <a class="fc__main" href={`mailto:${site.email}`}>
+        <Icon name="mail" />
+        <span>{site.email}</span>
+      </a>
+      <span class="fc__note">{f.notes.email}</span>
+    </li>)}
+    {
+      reach && site.phone.display && (
+        <li class="fc__item">
+          <a class="fc__main" href={`tel:${site.phone.dial}`}>
+            <Icon name="phone" />
+            <span>
+              <span class="visually-hidden">{contactPage.panel.phone} </span>
+              <span class="fc__nowrap">{site.phone.display}</span>
+            </span>
+          </a>
+          <Hours class="fc__note" />
+        </li>
+      )
+    }
+    {
+      reach && wa && (
+        <li class="fc__item">
+          <ExternalLink href={wa} class="fc__main">
+            <Icon name="message" />
+            <span>{f.whatsapp}</span>
+          </ExternalLink>
+          <Hours class="fc__note" />
+        </li>
+      )
+    }
+    {
+      reach && site.linkedinCompany && (
+        <li class="fc__item">
+          <ExternalLink href={site.linkedinCompany} class="fc__main">
+            <Icon name="linkedin-box" />
+            <span>{f.linkedinCompany}</span>
+          </ExternalLink>
+          <span class="fc__note">{f.notes.linkedinCompany}</span>
+        </li>
+      )
+    }
+    {place && (<li class="fc__item fc__item--place">
+      <span class="fc__main">
+        <Icon name="map-pin" />
+        <span>{site.locality}</span>
+      </span>
+      <span class="fc__note">{f.notes.place}</span>
+    </li>)}
+  </ul>
+</div>
+
+<style>
+  .fc__list {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  /* :global: ExternalLink renders its own <a>, outside this file's style scope. */
+  .fc :global(.fc__main) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--target-min);
+  }
+
+  .fc :global(.fc__main .icon) {
+    flex: none;
+    color: var(--color-verdigris-300);
+  }
+
+  /* The quiet line: the hours' style (size, colour), as in SiteFooter.astro. :global: the hours come from Hours.astro. */
+  .fc :global(.fc__note) {
+    display: block;
+    margin-block: 0 var(--space-3);
+    padding-inline-start: calc(20px + var(--space-3));
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--color-text-muted);
+    text-wrap: pretty;
+  }
+
+  .fc__nowrap {
+    white-space: nowrap;
+  }
+
+  /* Two columns from 30rem ("pairs", "grid3"; the address across both), two from 48rem ("row"). */
+  @media (min-width: 30rem) {
+    .fc--pairs .fc__list,
+    .fc--grid3 .fc__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-6);
+    }
+
+    .fc--pairs .fc__item--place,
+    .fc--grid3 .fc__item--place {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .fc--row .fc__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-8);
+    }
+  }
+
+  /* From 64rem: "row" four across, "grid3" three across with the address over two. */
+  @media (min-width: 64rem) {
+    .fc--row .fc__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: var(--space-6);
+    }
+
+    .fc--row :global(.fc__note) {
+      margin-block-end: 0;
+    }
+
+    .fc--grid3 .fc__list {
+      grid-template-columns: repeat(3, auto);
+      justify-content: start;
+      column-gap: var(--space-10);
+    }
+
+    .fc--grid3 .fc__item--place {
+      grid-column: span 2;
+    }
+  }
+</style>
