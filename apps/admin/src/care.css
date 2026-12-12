@@ -416,8 +416,20 @@
     width: 100%;
   }
 
+  /* admin-10 L22: on a phone the week isn't a card inside the page's column (the entries are cards of their own): its frame goes, and the three
+     buttons get the room */
+  .timesheet-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* admin-10 L22: the icon sits close to its word, so "Previous" keeps room inside its border at 375 px */
   .week-nav__buttons .btn {
-    padding-inline: var(--space-2);
+    gap: var(--space-1);
+    min-width: 0;
+    padding-inline: var(--space-1);
   }
 
   .week-nav__word {
