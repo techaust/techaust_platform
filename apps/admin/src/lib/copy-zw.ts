@@ -66,12 +66,22 @@ export function signInMissing(email: string, password: string): SignInMissing {
   };
 }
 
+/** S47 (review 1 R9; approved 2026-12-13 04:00 IST): the "Issue invoices" tab's own empty line (S17's pattern with that name isn't English). */
+export const APPROVALS_ISSUE_EMPTY = "No invoices waiting for your approval to be issued.";
+
 /**
  * S17 (live C7, L16): an Approvals tab with nothing waiting says what it is empty of ("No discounts waiting for your approval."); a tab name already plural
- * is used as it is ("No payments …"). `shared`: the one line every tab used, kept when every tab is empty.
+ * is used as it is ("No payments …"). `shared`: the one line every tab used, kept when every tab is empty. `own`: a tab's own line where the pattern
+ * doesn't read (S47, the "Issue invoices" tab).
  */
-export function approvalsEmptyLine(tabName: string, everyTabEmpty: boolean, shared: string): string {
+export function approvalsEmptyLine(
+  tabName: string,
+  everyTabEmpty: boolean,
+  shared: string,
+  own?: string,
+): string {
   if (everyTabEmpty) return shared;
+  if (own !== undefined) return own;
   const lower = tabName.toLowerCase();
   return `No ${lower.endsWith("s") ? lower : `${lower}s`} waiting for your approval.`;
 }

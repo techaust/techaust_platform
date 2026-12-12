@@ -7,6 +7,7 @@ import { STATE_CODES } from "@techaust/core/gstin";
 import type { Currency } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
+import { APPROVAL_LABELS, pendingBadge } from "./approvals-nav.ts";
 import { X } from "./copy-x.ts";
 import { Y } from "./copy-y.ts";
 import type {
@@ -435,19 +436,8 @@ export const STATUS_LABELS: Record<QuoteStatus | "pending_approval", string> = {
   revised: "Revised",
 };
 
-export const APPROVAL_LABELS: Record<Exclude<ApprovalState, "none">, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-  expired: "Expired",
-};
-
-/** A tab's count of the requests waiting in it ("3", or "50+" past the first page), read out as "3 pending"; nothing when none wait. */
-export function pendingBadge(w: { n: number; more: boolean } | null): { text: string; label: string } | null {
-  if (!w || w.n === 0) return null;
-  const text = `${w.n}${w.more ? "+" : ""}`;
-  return { text, label: `${text} ${APPROVAL_LABELS.pending.toLowerCase()}` };
-}
+// admin-10 R11: the approval words and the tabs' count live in `approvals-nav.ts` (the shell's navigation count reads them without this module)
+export { APPROVAL_LABELS, pendingBadge };
 
 /**
  * Waits until no save or fill is in flight (round 4, L5): a request started while the one awaited ran (a fill after a save, say) is

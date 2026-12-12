@@ -26,6 +26,7 @@ import { NotFound } from "../components/states.tsx";
 import { ToastProvider } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
 import { allowed, sectionOf } from "../lib/access.ts";
+import { APPROVALS_CHANGED, pendingBadge, readApprovalsWaiting, type Waiting } from "../lib/approvals-nav.ts";
 import { reportBellHref } from "../lib/bell-links.ts";
 import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
@@ -247,10 +248,38 @@ function useRequestCount(enabled: boolean, pathname: string) {
   return n;
 }
 
+/**
+ * admin-10 L16/R11: what waits for the Owner's approval, the count on the navigation's Approvals item (the tabs' own count and words, "3 pending"). Read like
+ * the review count: when a section opens, with the bell's poll while visible, and at once when the Approvals page decides a request.
+ */
+function useApprovalsCount(enabled: boolean, payments: boolean, pathname: string) {
+  const [w, setW] = useState<Waiting | null>(null);
+  const read = useCallback(() => {
+    if (!enabled) return;
+    readApprovalsWaiting(payments).then(setW, () => {});
+  }, [enabled, payments]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new section is a fresh read
+  useEffect(() => {
+    read();
+  }, [read, pathname]);
+  useEffect(() => {
+    window.addEventListener(APPROVALS_CHANGED, read);
+    return () => window.removeEventListener(APPROVALS_CHANGED, read);
+  }, [read]);
+  useEffect(() => {
+    if (!enabled) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") read();
+    }, BELL_POLL_MS);
+    return () => clearInterval(t);
+  }, [enabled, read]);
+  return pendingBadge(w);
+}
+
 export function Component() {
   const user = useUser();
   const { signedOut } = useSession();
-  const { pathname } = useLocation();
+  const { pathname, key: locationKey } = useLocation();
   const items = useMemo(() => navFor(user.role), [user.role]);
   const bell = useBell();
   const copy = searchCopy(
@@ -263,8 +292,14 @@ export function Component() {
   const current = sectionOf(pathname);
   const reviewCount = useReviewCount(allowed(user.role, "payments.review"), pathname);
   const requestCount = useRequestCount(allowed(user.role, "requests.read"), pathname);
+  const approvalsBadge = useApprovalsCount(
+    allowed(user.role, "approvals.decide"),
+    allowed(user.role, "payments.read"),
+    pathname,
+  );
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {
+    ...(approvalsBadge ? { approvals: approvalsBadge } : {}),
     ...(reviewCount > 0
       ? { payments: { text: count(reviewCount), label: reviewCountLabel(reviewCount) } }
       : {}),
@@ -275,7 +310,9 @@ export function Component() {
 
   // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401: `signOutEnded`; an edge 429 revoked nothing). A request that never arrived or that
   // the server failed leaves the session and its cookie good, so the person stays signed in and is told so (07-ZW S2), with Try again beside it.
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  // admin-10 R8: the notice belongs to the screen it was said on: it is kept with that screen's location key, so moving to another screen clears it.
+  const [signOutFailedAt, setSignOutFailedAt] = useState<string | null>(null);
+  const signOutFailed = signOutFailedAt === locationKey;
   const signingOut = useRef(false);
   const signOutRefusal = useRefusalFocus();
   function signOut() {
@@ -286,7 +323,7 @@ export function Component() {
       (e: unknown) => {
         signingOut.current = false;
         if (signOutEnded(e)) return signedOut(SIGNED_OUT);
-        setSignOutFailed(true);
+        setSignOutFailedAt(locationKey);
         signOutRefusal.show();
       },
     );

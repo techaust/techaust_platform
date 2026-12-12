@@ -6,6 +6,7 @@ import timeExportSource from "../routes/time/export.tsx?raw";
 import { readSummary } from "./audit.ts";
 import { copyGate, PLACEHOLDER_MARK } from "./copy-gate.ts";
 import {
+  APPROVALS_ISSUE_EMPTY,
   approvalsEmptyLine,
   firstWaitingTab,
   INVITE_LINK_INCOMPLETE,
@@ -223,9 +224,11 @@ describe("L16 (07-ZW S17): Approvals", () => {
     const shared = "Nothing waiting for your approval.";
     expect(approvalsEmptyLine("Discount", false, shared)).toBe("No discounts waiting for your approval.");
     expect(approvalsEmptyLine("Payments", false, shared)).toBe("No payments waiting for your approval.");
-    expect(approvalsEmptyLine("Issue invoice", false, shared)).toBe(
-      "No issue invoices waiting for your approval.",
+    // S47 (R9): the "Issue invoices" tab has its own line; the shared one still wins when every tab is empty
+    expect(approvalsEmptyLine("Issue invoice", false, shared, APPROVALS_ISSUE_EMPTY)).toBe(
+      "No invoices waiting for your approval to be issued.",
     );
+    expect(approvalsEmptyLine("Issue invoice", true, shared, APPROVALS_ISSUE_EMPTY)).toBe(shared);
     expect(approvalsEmptyLine("Discount", true, shared)).toBe(shared);
   });
 
@@ -240,7 +243,7 @@ describe("L16 (07-ZW S17): Approvals", () => {
   it("each queue takes its line from the page", () => {
     const page = sources["../routes/approvals.tsx"] as string;
     expect(page).toContain("emptyLine={emptyLine(DOC_COPY.colDiscount)}");
-    expect(page).toContain("emptyLine={emptyLine(INV_COPY.kindIssue)}");
+    expect(page).toContain("emptyLine={emptyLine(INV_COPY.kindIssue, APPROVALS_ISSUE_EMPTY)}");
     expect(page).toContain("emptyLine(PAY_COPY.heading)");
     expect(page).toContain("const first = firstWaitingTab(tabOrder, waitingBy);");
   });
