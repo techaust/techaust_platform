@@ -14,6 +14,9 @@
   "preview_urls": false,
   // Workers Logs: query strings are removed from logged URLs (owner decision 2026-10-21, all four Workers).
   "observability": { "enabled": true, "redact_query_string": true },
+  // perf-10 finding 7 (2026-12-12): minified like the admin, portal and jobs Workers; a top-level key, inherited by env.staging and
+  // env.production (CI guard: scripts/check-worker-config.mjs `webBuildProblems`; budget: scripts/worker-budget.mjs `web`).
+  "minify": true,
   // Only the routes the Worker implements run it; any other /api path gets the static 404 without an invocation.
   // (The Worker keeps its own 404 for unknown /api routes. Add each new route here when it is built: M2.4.)
   "assets": {

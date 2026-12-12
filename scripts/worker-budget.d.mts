@@ -24,6 +24,7 @@ export const BUDGETS: {
   adminInvoices: Budget;
   portal: Budget;
   jobs: Budget;
+  web: Budget;
 };
 /** The name of the start-up probe's collector in the sandbox's global scope (CPU warm-up fix round, early check 1a). */
 export const STARTUP_PROBE: "__techaustStartupProbe";

@@ -357,21 +357,34 @@ export function jobsConfigProblems(jobs, target) {
   return problems;
 }
 
+/** Each key must be `true` at the top level (wrangler inherits it into every environment), and no environment may set it to anything but `true`. */
+function buildKeyProblems(config, keys, tag) {
+  const problems = [];
+  for (const key of keys) {
+    if (config[key] !== true) problems.push(`(top level): ${key} must be true (${tag})`);
+    for (const [name, env] of Object.entries(config.env ?? {})) {
+      if (env && key in env && env[key] !== true)
+        problems.push(`env.${name}: ${key} must not be switched off (${tag})`);
+    }
+  }
+  return problems;
+}
+
 /**
  * L9 (owner, 2026-10-31; PR #138): the jobs Worker is minified with its source maps uploaded. Both keys must be `true` at the top
  * level (wrangler inherits them into every environment), and no environment may set either to anything but `true` (a `false`
  * there would quietly ship the unminified bundle, about a third bigger, or drop the readable stack traces). Empty = passes.
  */
 export function jobsBuildProblems(jobs) {
-  const problems = [];
-  for (const key of ["minify", "upload_source_maps"]) {
-    if (jobs[key] !== true) problems.push(`(top level): ${key} must be true (L9)`);
-    for (const [name, env] of Object.entries(jobs.env ?? {})) {
-      if (env && key in env && env[key] !== true)
-        problems.push(`env.${name}: ${key} must not be switched off (L9)`);
-    }
-  }
-  return problems;
+  return buildKeyProblems(jobs, ["minify", "upload_source_maps"], "L9");
+}
+
+/**
+ * perf-10 finding 7 (2026-12-12): the website Worker (`/api/*` only) is minified like the others, so its bundle stays well under its
+ * budget (scripts/worker-budget.mjs `web`). `minify` must be `true` at the top level and no environment may switch it off. Empty = passes.
+ */
+export function webBuildProblems(web) {
+  return buildKeyProblems(web, ["minify"], "perf-10");
 }
 
 /** M7.2 (run file F): the jobs Worker's SES-events and one-click names. */
@@ -896,6 +909,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   }
   for (const p of jobsBuildProblems(read("jobs/wrangler.jsonc"))) {
     console.error(`apps/jobs: ${p}`);
+    failed = true;
+  }
+  for (const p of webBuildProblems(read("web/wrangler.jsonc"))) {
+    console.error(`apps/web: ${p}`);
     failed = true;
   }
   for (const p of notificationConfigProblems(read("jobs/wrangler.jsonc"), [

@@ -377,6 +377,28 @@ describe("jobs Worker minify and source maps (L9, owner 2026-10-31)", () => {
   });
 });
 
+describe("website Worker minify (perf-10 finding 7)", () => {
+  const web = guard.parseJsonc(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+
+  it("the real config minifies at the top level, and no environment switches it off", () => {
+    expect(web.minify).toBe(true);
+    expect(guard.webBuildProblems(web)).toEqual([]);
+  });
+
+  it("fails a missing top-level key and an environment that sets it to anything but true", () => {
+    const a = structuredClone(web);
+    delete a.minify;
+    a.env.staging.minify = false;
+    expect(guard.webBuildProblems(a)).toEqual([
+      "(top level): minify must be true (perf-10)",
+      "env.staging: minify must not be switched off (perf-10)",
+    ]);
+    const b = structuredClone(web);
+    b.env.production.minify = true;
+    expect(guard.webBuildProblems(b)).toEqual([]);
+  });
+});
+
 describe("admin finance Worker config guard (M6.1 stage A, ADM-PAY-01)", () => {
   const read = (p: string) => guard.parseJsonc(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
   const finance = read("admin/wrangler.finance.jsonc");

@@ -1,4 +1,4 @@
-// The Worker budget guard (scripts/worker-budget.mjs, run by the admin and portal builds): a bundle fails on its byte ceiling,
+// The Worker budget guard (scripts/worker-budget.mjs, run by the admin, portal, jobs and web builds): a bundle fails on its byte ceiling,
 // its startup budget (compile + top-level evaluation, a local proxy) or a forbidden module (classic zod, PDF code).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -285,7 +285,7 @@ describe("the SPAs' first visit [NFR-3: admin and portal ≤ 250 KB gzipped, eve
       layout: null,
       landing: "home",
     });
-    for (const name of ["adminApi", "adminFinance", "adminInvoices", "jobs"] as const)
+    for (const name of ["adminApi", "adminFinance", "adminInvoices", "jobs", "web"] as const)
       expect((BUDGETS[name] as { spa?: unknown }).spa, name).toBeUndefined();
   });
 });
@@ -485,7 +485,7 @@ describe("the GST core is SPA only (M5.5b, LD16)", () => {
     "fails a bundle that contains %s, in every Worker",
     (marker) => {
       const text = `const x = { "${marker}": 1 };`;
-      for (const budget of [BUDGETS.admin, BUDGETS.adminApi, BUDGETS.portal, BUDGETS.jobs]) {
+      for (const budget of [BUDGETS.admin, BUDGETS.adminApi, BUDGETS.portal, BUDGETS.jobs, BUDGETS.web]) {
         expect(checkBundle({ ...ok, text }, budget)[0], marker).toMatch(/@techaust\/core\/gst/);
       }
     },
@@ -493,8 +493,40 @@ describe("the GST core is SPA only (M5.5b, LD16)", () => {
 
   it("does not fire on the Workers' own SQL and readers", () => {
     const text = "SELECT d.id FROM documents d; const reader = realisationParamsFromStoredTax;";
-    for (const budget of [BUDGETS.admin, BUDGETS.adminApi, BUDGETS.portal, BUDGETS.jobs]) {
+    for (const budget of [BUDGETS.admin, BUDGETS.adminApi, BUDGETS.portal, BUDGETS.jobs, BUDGETS.web]) {
       expect(checkBundle({ ...ok, text }, budget)).toEqual([]);
+    }
+  });
+});
+
+describe("the website Worker's budget (perf-10 finding 7)", () => {
+  const web = BUDGETS.web;
+
+  it("is the minified dry-run bundle, at about 1.5 times its measured size, with the 200 ms startup check", () => {
+    expect(web.file).toBe("apps/web/.wrangler/dry-run/worker.js");
+    expect(web.metafile).toBe("apps/web/.wrangler/dry-run/bundle-meta.json");
+    expect(web.maxBytes).toBe(220_000);
+    expect(web.maxStartupMs).toBe(200);
+    expect(checkBundle({ ...ok, size: web.maxBytes }, web)).toEqual([]);
+    expect(checkBundle({ ...ok, size: web.maxBytes + 1 }, web)).toHaveLength(1);
+    expect(checkBundle({ ...ok, startupMs: 201 }, web)).toHaveLength(1);
+  });
+
+  it("allows the form schemas' classic zod, and forbids PDF code and the database from its inputs", () => {
+    expect(checkBundle({ ...ok, text: '{"ZodNumber":1}' }, web)).toEqual([]);
+    expect(checkBundle({ ...ok, text: "new PDFDocument()" }, web)[0]).toMatch(/pdf-lib/);
+    expect(
+      checkBundle(
+        { ...ok, text: "", inputs: ["src/worker.ts", "../../packages/core/src/schemas/forms.ts"] },
+        web,
+      ),
+    ).toEqual([]);
+    for (const [input, name] of [
+      ["../../packages/db/src/schema/index.ts", /no database/],
+      ["..\\..\\packages\\pdf\\src\\index.ts", /@techaust\/pdf/],
+      ["../../packages/core/src/gst/index.ts", /gst/],
+    ] as const) {
+      expect(checkBundle({ ...ok, text: "", inputs: [input] }, web)[0]).toMatch(name);
     }
   });
 });
