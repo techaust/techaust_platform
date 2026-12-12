@@ -1,6 +1,6 @@
 # Run: perf-10 (project-10 stream F: performance)
 
-Status: audit (reviewer) started 2026-12-12 ~22:50 IST
+Status: re-check APPROVE (2026-12-13); PR next
 Tier: B
 Plan: [project-10](project-10.md) "F: performance". Merge order S, Q, **F**, W, P, A, D: #231 (S, Q) merged; the website PR #232 (W) is open.
 
@@ -432,3 +432,19 @@ Opus 5.5, high; `cloudflare:workers-best-practices`. **SEND BACK**, then fixed b
 
 ## Lead's integration (2026-12-13)
 `fix/perf-10-designer` (finding 5: Roboto and Helvetica Neue fallback faces; button rows stack below 480 px and in the CTA band's narrow widths; the three container tokens in `em`) and `fix/perf-10-indexes` (0090 and the six reads) merged into `fix/perf-10`. Lead's own commit: `scripts/check-spa-headers.mjs` Turnstile check as exact source tokens (CodeQL alert on main's code). Kept with reason: the three text-wrap CLS cases (≤ 0.0233, under 0.1), synthetic bold on Android (a metrics package needs the owner's go-ahead; follow-up in 12), the jobs alert scan `REALISATION_SCAN_SQL` (now bounded by the new `proofMissingSql`; once a day).
+
+## Re-check (reviewer, 2026-12-13; copied by the lead: the reviewer can't push)
+**APPROVE**, no critical or high finding, on d0a3fd0b against main de926d3d. Opus 5.5, high; skills `code-review`, `security-review` (inline), `cloudflare:web-perf`, `cloudflare:workers-best-practices`, `frontend-design:frontend-design`.
+- **Audit findings:** 4, 7 and 5 fixed; the six reads and 0090 fixed (reads 1 and 2 kept by decision with measured figures); high 1 (CPU) recorded as moved to the lead's production Workers Logs reading and the owner's Workers Paid question; high 2 (admin NFR-3) recorded as sent to admin-10 (dashboard 259,965 and clients/:id 339,827 gz, allow-listed until 2027-01-11). Nothing on the branch claims either fixed.
+- **Code:** 0090 is two `CREATE INDEX` (check-migrations 91 ok); the two arms are disjoint and cover every not-realised export; the ageing walk returns the same pages; `proofMissingSql` means the same (`realisation-twin` 30/30); warm fixtures ids and timestamps only; `em` values and fallback `size-adjust` recomputed by hand; the MIT table is compatible with the repo's notice.
+- **Suites:** ui 484, db 1,150, web build ok (145,905 bytes, 26.5 ms), web 1,274, jobs 828, admin 5,485 (EXPLAIN sweep), portal 966, admin and portal builds, `pnpm check`, `pnpm lint` (no changed file warned).
+- **Visual:** 240 website loads (6 pages × 320/375/412/768/1280 × both themes × fonts loaded and blocked): no overflow; button rows a column below 480 px, the CTA band one row at 768–1023 and a column from 1024; 52 px buttons, 44 px 404 links; keyboard order and 2 px outlines; reduced motion. Admin: 9 routes, both themes, the three tokens swapped back to `ch`: no box moved more than 0.5 px.
+- **Findings:**
+  1. Medium, Roboto bold face missing (synthetic bold on Android): **kept**, follow-up in 12 (a metrics source needs the owner's go-ahead).
+  2. Low, the run file's Status line: **fixed** by the lead.
+  3. Low, the Capsize MIT table not listed among third-party components: **fixed** by the lead (`LICENSES/capsize.txt`, one bullet in `LICENSE`).
+  4. Low, the web Worker minified without source maps: **fixed** by the lead (`upload_source_maps: true`, held by `webBuildProblems` and its test).
+  5. Low, the four partial-index allow-list entries have no `sql` pattern: **kept**, follow-up in 12 with the advice-marker item (the entries name partial indexes of open rows; the one that grows, `payments_proof_awaited`, is the advice-marker follow-up).
+  6. Low, advised payments stay in `payments_proof_awaited`: the recorded follow-up.
+
+Lead's checks after the three fixes: web `worker-config.test.ts` 96 passed, web build ok (145,905 bytes, 28.5 ms), `pnpm check` exit 0, Biome clean on the changed files.

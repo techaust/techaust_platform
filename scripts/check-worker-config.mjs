@@ -381,10 +381,11 @@ export function jobsBuildProblems(jobs) {
 
 /**
  * perf-10 finding 7 (2026-12-12): the website Worker (`/api/*` only) is minified like the others, so its bundle stays well under its
- * budget (scripts/worker-budget.mjs `web`). `minify` must be `true` at the top level and no environment may switch it off. Empty = passes.
+ * budget (scripts/worker-budget.mjs `web`), and uploads its source maps as jobs does (re-check, 2026-12-13). Both keys must be `true`
+ * at the top level and no environment may switch either off. Empty = passes.
  */
 export function webBuildProblems(web) {
-  return buildKeyProblems(web, ["minify"], "perf-10");
+  return buildKeyProblems(web, ["minify", "upload_source_maps"], "perf-10");
 }
 
 /** M7.2 (run file F): the jobs Worker's SES-events and one-click names. */
