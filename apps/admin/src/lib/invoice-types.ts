@@ -17,7 +17,7 @@ import {
 import { fyLabelOfToken } from "@techaust/core/pdf-jobs";
 import type { Currency } from "../api.ts";
 import { PROFORMA_LOCKED_END } from "./copy-zf.ts";
-import { dayText } from "./documents.ts";
+import { dayText } from "./doc-shared.ts";
 import { AMOUNT_ZERO, moneyFrom } from "./settings-form.ts";
 
 // ---- 07-S word for word --------------------------------------------------------------------------------------------------------------------------

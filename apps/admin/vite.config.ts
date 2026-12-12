@@ -25,6 +25,11 @@ logger.warn = (msg, options) => {
   warn(msg, options);
 };
 
+/** Modules the client build may leave out when none of their own names is used (see `environments.client` below). */
+export const SIDE_EFFECT_FREE = [/\/src\/lib\/documents\.ts$/];
+const noSideEffects = (id: string): boolean | undefined =>
+  SIDE_EFFECT_FREE.some((re) => re.test(id)) ? false : undefined;
+
 export default defineConfig(async ({ command }) => ({
   customLogger: logger,
   define: {
@@ -60,7 +65,16 @@ export default defineConfig(async ({ command }) => ({
   environments: {
     // Fonts and images stay files, never data: URIs (FX-2): the CSP's font-src is 'self' (public/_headers), so Vite's default
     // inlining of the small rupee-glyph fonts (< 4 KB) was blocked and ₹ fell back to a system font.
-    client: { build: { assetsInlineLimit: 0 } },
+    // admin-10 b4 (NFR-3): lib/documents.ts has no side effects (declarations only; its few top-level `X(...)` lines are pure), so the bundler may leave it
+    // out of a screen that only takes re-exported names from it (lib/invoice-send.ts takes lib/doc-shared.ts's `dayText`, `formatIstDay` and `moneyText`
+    // through it). Without this the invoice screens loaded the proposal editor's code (about 7 KB gzipped). `undefined`: every other module as before.
+    // lib/doc-split.test.ts holds the rule and the module's shape.
+    client: {
+      build: {
+        assetsInlineLimit: 0,
+        rolldownOptions: { treeshake: { moduleSideEffects: noSideEffects } },
+      },
+    },
     techaust_platform_admin: { build: { minify: true } },
     techaust_platform_admin_api: { build: { minify: true } },
     techaust_platform_admin_finance: { build: { minify: true } },

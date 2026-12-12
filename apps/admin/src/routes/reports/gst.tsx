@@ -12,7 +12,7 @@ import { VerifyNote } from "../../components/form.tsx";
 import { AlertTriangle, Archive, Check, Download, FileText, XCircle } from "../../components/icons.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { IMS_HELD_ROW } from "../../lib/copy-zd.ts";
-import { moneyText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/doc-shared.ts";
 import {
   fileDownloadText,
   GST_COPY,

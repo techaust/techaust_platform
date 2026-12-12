@@ -11,7 +11,7 @@ import { StatusPill } from "../../components/display.tsx";
 import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Upload, X } from "../../components/icons.tsx";
 import { CodeField, FieldError, LiveRegion } from "../../components/ui.tsx";
-import { dayText } from "../../lib/documents.ts";
+import { dayText } from "../../lib/doc-shared.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import {
   type AllocRow,

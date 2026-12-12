@@ -30,11 +30,11 @@ import {
   DOC_PENDING,
   dayText,
   discountSources,
-  type EditorAction,
   formatIstDay,
   notSaved,
   waitForInflight,
-} from "../../lib/documents.ts";
+} from "../../lib/doc-shared.ts";
+import type { EditorAction } from "../../lib/documents.ts";
 import {
   buildInvoicePatch,
   discountError,

@@ -26,7 +26,7 @@ import { CARD_ZM } from "../lib/copy-zm.ts";
 import { ADVICE_KIND_LABELS, ZN, ZN_UI } from "../lib/copy-zn.ts";
 import { ra41ConfirmLine, ZO_UI } from "../lib/copy-zo.ts";
 import { NOTICES_CHANGED, ZP_UI } from "../lib/copy-zp.ts";
-import { pendingBadge } from "../lib/documents.ts";
+import { pendingBadge } from "../lib/doc-shared.ts";
 import { GW, GW_UI, gatewayLine, gatewayName, REVIEW_CHANGED } from "../lib/gateway.ts";
 import { INV_COPY, typeLabel } from "../lib/invoices.ts";
 import { invoicesApi } from "../lib/invoices-api.ts";
@@ -77,7 +77,7 @@ const RecordPaymentDialog = lazyNamed(() => import("./payments/record-dialog.tsx
 const RefundDialog = lazyNamed(() => import("./payments/refund-dialog.tsx"), "RefundDialog");
 const RefundsTab = lazyNamed(() => import("./payments/refunds-tab.tsx"), "RefundsTab");
 const ReviewList = lazyNamed(() => import("./payments/review-tab.tsx"), "ReviewList");
-const CertificateDialog = lazyNamed(() => import("./payments/panel.tsx"), "CertificateDialog");
+const CertificateDialog = lazyNamed(() => import("./payments/panel-dialogs.tsx"), "CertificateDialog");
 
 export function Component() {
   const user = useUser();

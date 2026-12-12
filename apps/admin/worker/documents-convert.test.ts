@@ -220,6 +220,76 @@ describe("estimate -> invoice draft [ADM-EST-02]", () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+describe("admin-10 M12: the document read names what converting makes, and what it made [ADM-EST-02; 07-ZW S34]", () => {
+  const roles = ["owner", "accountant", "staff", "sales"] as const;
+  const readAs = async (id: string) => {
+    const out: Record<string, J> = {};
+    for (const r of roles) out[r] = await getDoc(await sessionFor(r), id);
+    return out;
+  };
+
+  it("convertsTo follows the advance mode and the client, the same for every role; after converting, convertedTo carries the type and convertsTo is null", async () => {
+    await resetTax();
+    try {
+      const a = await acceptedEstimate();
+      for (const [role, v] of Object.entries(await readAs(a.made.id))) {
+        expect(v.convertsTo, role).toBe("proforma");
+        expect(v.convertedTo, role).toBeNull();
+      }
+      await setAdvance("receipt_voucher");
+      expect((await getDoc(a.o, a.made.id)).convertsTo).toBe("proforma");
+      await setAdvance("invoice_upfront");
+      expect((await getDoc(a.o, a.made.id)).convertsTo).toBe("tax_invoice");
+      const made = await json(await convert(a.o.cookie, a.made.id));
+      expect(made.type).toBe("tax_invoice");
+      for (const [role, v] of Object.entries(await readAs(a.made.id))) {
+        expect(v.convertsTo, role).toBeNull();
+        expect(v.convertedTo, role).toEqual({ kind: "invoice", id: made.id, type: "tax_invoice" });
+      }
+      // an overseas client in invoice-upfront mode: an export invoice
+      const o = await owner();
+      const client = await mkQuoteClient({
+        currency: "USD",
+        gst_status: "overseas",
+        country: "US",
+        state_code: null,
+      });
+      const usd = await mkDraft(o, {
+        type: "estimate",
+        clientId: client.clientId,
+        contactId: client.contactId,
+        price: 100_000,
+      });
+      await sendDoc(o, usd.id, (await getDoc(o, usd.id)).updatedAt);
+      await env.DB.prepare("UPDATE documents SET status = 'accepted' WHERE id = ?").bind(usd.id).run();
+      for (const [role, v] of Object.entries(await readAs(usd.id)))
+        expect(v.convertsTo, role).toBe("export_invoice");
+      await resetTax();
+      expect((await getDoc(o, usd.id)).convertsTo).toBe("proforma");
+    } finally {
+      await resetTax();
+    }
+  });
+
+  it("null where nothing can be converted: a draft or sent estimate, a proposal, an anonymised client (a care plan made from it: documents-care.test.ts)", async () => {
+    await resetTax();
+    const o = await owner();
+    const draft = await mkDraft(o, { type: "estimate" });
+    expect((await getDoc(o, draft.id)).convertsTo).toBeNull();
+    await sendDoc(o, draft.id, (await getDoc(o, draft.id)).updatedAt);
+    expect((await getDoc(o, draft.id)).convertsTo).toBeNull();
+    const proposal = await mkDraft(o, { type: "proposal" });
+    await sendDoc(o, proposal.id, (await getDoc(o, proposal.id)).updatedAt);
+    await env.DB.prepare("UPDATE documents SET status = 'accepted' WHERE id = ?").bind(proposal.id).run();
+    expect((await getDoc(o, proposal.id)).convertsTo).toBeNull();
+    const a = await acceptedEstimate();
+    await env.DB.prepare("UPDATE clients SET anonymised_at = ?2 WHERE id = ?1")
+      .bind(a.made.clientId, Date.now())
+      .run();
+    expect((await getDoc(a.o, a.made.id)).convertsTo).toBeNull();
+  });
+});
+
 describe("the lead convert builds the full draft [ADM-LEAD-04; M3.2 convert uses the shared draft builder]", () => {
   const GOOD = {
     type: "business",

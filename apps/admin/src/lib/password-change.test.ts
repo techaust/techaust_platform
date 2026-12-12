@@ -1,7 +1,7 @@
 // S-M2 [ADM-AUTH-05]: the browser's side of a password change: its checks in order, the three Argon2id runs that make the body (plain texts never leave
 // `hash`), the new salt's shape, and where each refusal is shown (07-ZW S19–S29). Made-up passwords.
 import { describe, expect, it, vi } from "vitest";
-import { api, RequestError } from "../api.ts";
+import { api, NETWORK, RequestError } from "../api.ts";
 import { PASSWORD_COPY } from "./copy-zw.ts";
 import {
   firstInvalid,
@@ -56,6 +56,39 @@ describe("the body", () => {
     });
     expect(calls).toContainEqual(["new secret words", "NEWSALT", P]);
     expect(calls).toContainEqual(["old secret words", "STORED", { ...P, t: 3 }]);
+  });
+
+  it("the three hashes run one after another, never two Workers at once; a hashing failure stops the rest", async () => {
+    let running = 0;
+    let most = 0;
+    const order: string[] = [];
+    const hash = vi.fn(async (pw: string, salt: string) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 5));
+      order.push(`${pw}|${salt}`);
+      running -= 1;
+      return "h";
+    });
+    await passwordChangeBody(
+      { current: "old", next: "new" },
+      { salt: "S", params: P, newParams: P },
+      { hash, salt: () => "N" },
+    );
+    expect(most).toBe(1);
+    expect(order).toEqual(["old|S", "new|S", "new|N"]);
+
+    const failing = vi.fn(async () => {
+      throw new Error("Hashing failed");
+    });
+    const err = await passwordChangeBody(
+      { current: "old", next: "new" },
+      { salt: "S", params: P, newParams: P },
+      { hash: failing, salt: () => "N" },
+    ).catch((e: unknown) => e);
+    expect(failing).toHaveBeenCalledTimes(1);
+    // shown as the sign-in screen shows a hashing failure (the network line), on no field
+    expect(passwordRefusal(err)).toEqual({ field: null, text: NETWORK });
   });
 
   it("a new salt is 16 bytes, base64url, 22 characters", () => {

@@ -23,7 +23,7 @@ import {
   type TaxIssue,
   type TaxWarning,
 } from "@techaust/core/tax";
-import { invoiceTypeFor } from "./document-convert.ts";
+import { invoiceTypeFor } from "./invoice-type-for.ts";
 import { type ClientRow, type QuoteSettings, taxContext, taxInputOf } from "./quote-model.ts";
 
 export type StepFacts = {

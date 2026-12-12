@@ -16,7 +16,7 @@ import { useScrollRegion } from "../../components/scroll-region.ts";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CodeField, FieldError, Notice, SkeletonRows, useFieldError } from "../../components/ui.tsx";
-import { lineColumns } from "../../lib/documents.ts";
+import { lineColumns } from "../../lib/doc-shared.ts";
 import { INV_COPY, moneyText } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
 import {

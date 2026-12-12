@@ -19,7 +19,6 @@ import { allowed } from "../../lib/access.ts";
 import { TIER_LABELS } from "../../lib/care.ts";
 import { erasedBanner, isErased } from "../../lib/copy-zg.ts";
 import {
-  CONVERTED_TO_INVOICE,
   careOfLines,
   convertedDraftLine,
   convertedToCare,
@@ -269,7 +268,8 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
                           </Link>
                         </>
                       ) : (
-                        CONVERTED_TO_INVOICE
+                        // admin-10 M12 (07-ZW S34): a role that can't open invoices reads the same line, by the draft's type
+                        convertedDraftLine(converted.type)
                       )
                     ) : (
                       <>
@@ -406,6 +406,7 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
         totalMinor={v.totals?.totalMinor ?? null}
         currency={v.currency}
         client={v.client.name}
+        convertsTo={v.convertsTo ?? null}
         onDone={reload}
         onClose={() => setDialog(null)}
       />

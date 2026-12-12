@@ -20,11 +20,11 @@ import {
   careSummary,
   careTitle,
   convertDoneTitle,
+  convertTitle,
   DOC_COPY,
   DOC_ERRORS,
   DOC_PENDING,
   docErrorText,
-  invoiceTitle,
   mappedError,
   moneyText,
   openDraftLabel,
@@ -154,6 +154,8 @@ export function InvoiceDialog(props: {
   totalMinor: number | null;
   currency: Currency;
   client: string;
+  /** admin-10 M12: what the conversion will make (the read's `convertsTo`); null or absent: an invoice draft, as before. */
+  convertsTo?: string | null;
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -161,7 +163,8 @@ export function InvoiceDialog(props: {
   return (
     <ConfirmDialog
       open={props.open}
-      title={invoiceTitle(props.number, props.version)}
+      // admin-10 M12 (07-ZW S34): the question names what will be made
+      title={convertTitle(props.convertsTo, props.number, props.version)}
       // admin-10 M12 (07-ZW S34): the result names what was made, a proforma draft in the advance mode `proforma`
       resultTitle={convertDoneTitle(madeType)}
       confirmLabel={DOC_COPY.invoiceButton}

@@ -16,7 +16,7 @@ import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
 import { useShowMore } from "../../components/use-show-more.ts";
-import { DOC_COPY, DOC_PENDING, DOC_TOASTS } from "../../lib/documents.ts";
+import { DOC_COPY, DOC_PENDING, DOC_TOASTS } from "../../lib/doc-shared.ts";
 import type { ApprovalState } from "../../lib/documents-api.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import {
@@ -32,7 +32,7 @@ import { type IssueApprovalRow, invoicesApi } from "../../lib/invoices-api.ts";
 import { issueLabel, NOTE_COPY, noteIssuedToast, noteRequestRow } from "../../lib/notes.ts";
 import type { NoteKind } from "../../lib/notes-api.ts";
 import { CODE_MISSING, isWrongCode, WRONG_CODE, withCode } from "../../lib/step-up.ts";
-import { ApprovalPill } from "../documents/parts.tsx";
+import { ApprovalPill } from "../documents/approval-pill.tsx";
 import { invoiceHref, NumberMark } from "./parts.tsx";
 
 /** The kind of a note's request (null: an invoice's). */

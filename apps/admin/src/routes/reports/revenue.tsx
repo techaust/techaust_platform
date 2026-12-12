@@ -20,7 +20,7 @@ import { EmptyState } from "../../components/display.tsx";
 import { BarChart, Receipt } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { CATEGORY_LABELS } from "../../lib/catalogue-labels.ts";
-import { moneyText } from "../../lib/documents.ts";
+import { moneyText } from "../../lib/doc-shared.ts";
 import {
   m73Api,
   type RevenueByKey,

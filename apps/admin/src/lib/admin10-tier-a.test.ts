@@ -5,11 +5,15 @@
 import { describe, expect, it } from "vitest";
 import deedsWorker from "../../worker/deeds.ts?raw";
 import { type AuditEntry, RequestError } from "../api.ts";
+import exportRunner from "../components/export-runner.tsx?raw";
 import clientDataTools from "../routes/clients/data-tools.tsx?raw";
 import leadDataTools from "../routes/leads/data-tools.tsx?raw";
 import clientCredit from "../routes/payments/client-credit.tsx?raw";
 import gatewayParts from "../routes/payments/gateway-parts.tsx?raw";
+import linkDialog from "../routes/payments/link-dialog.tsx?raw";
 import panel from "../routes/payments/panel.tsx?raw";
+// admin-10 b4 (NFR-3): the panel's small dialogs and the link dialog moved to their own modules, unchanged
+import panelDialogs from "../routes/payments/panel-dialogs.tsx?raw";
 import payParts from "../routes/payments/parts.tsx?raw";
 import recordDialog from "../routes/payments/record-dialog.tsx?raw";
 import refundDialog from "../routes/payments/refund-dialog.tsx?raw";
@@ -32,7 +36,7 @@ describe("D4: a 409 stale_version reads the panel again; the dialog stays open w
   });
 
   it("Use credit, Move excess and Create payment link call onStale; the client's Use credit reads its invoices and credit again", () => {
-    for (const src of [panel, gatewayParts])
+    for (const src of [panelDialogs, linkDialog])
       expect(src).toMatch(
         /if \(isStaleVersion\(err\)\) \{\s*props\.onStale\(\);\s*setFailure\(PANEL_STALE_LINE\);/,
       );
@@ -65,17 +69,27 @@ describe("D5: the client's credit read has its own state", () => {
 });
 
 describe("D6: a data export starts once", () => {
+  // admin-10 D18: the contact's and the lead's exports are one runner (components/export-runner.tsx)
   it.each([
     ["contact", clientDataTools],
     ["lead", leadDataTools],
-  ])("the %s export is busy before the first request and ignores a second press", (_name, src) => {
-    expect(src).toContain('| { step: "starting" }');
-    expect(src).toContain('const running = state.step === "running" || state.step === "starting";');
-    expect(src).toMatch(/if \(inRun\.current\) return;\s*inRun\.current = true;/);
-    expect(src).toMatch(/finally \{\s*inRun\.current = false;\s*\}/);
-    // the guard is taken before the summary request
-    expect(src.indexOf("inRun.current = true;")).toBeLessThan(src.indexOf("await withCode"));
+  ])("the %s export is the shared runner", (_name, src) => {
+    expect(src).toContain("<ExportRunner<");
+    expect(src).not.toContain("inRun");
+    expect(src).not.toContain("createObjectURL");
   });
+
+  it.each([["the shared runner", exportRunner]])(
+    "%s is busy before the first request and ignores a second press",
+    (_name, src) => {
+      expect(src).toContain('| { step: "starting" }');
+      expect(src).toContain('const running = state.step === "running" || state.step === "starting";');
+      expect(src).toMatch(/if \(inRun\.current\) return;\s*inRun\.current = true;/);
+      expect(src).toMatch(/finally \{\s*inRun\.current = false;\s*\}/);
+      // the guard is taken before the summary request
+      expect(src.indexOf("inRun.current = true;")).toBeLessThan(src.indexOf("await withCode"));
+    },
+  );
 });
 
 describe("D7: finance files are checked before upload", () => {
@@ -222,8 +236,8 @@ describe("D8: a bank letter that didn't upload after the extension saved is an e
   });
 
   it("the panel toasts it as an error, and a saved letter as before", () => {
-    expect(panel).toContain('else props.onDone(extensionLetterFailed(letterFailed), "error");');
-    expect(panel).toContain("if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);");
+    expect(panelDialogs).toContain('else props.onDone(extensionLetterFailed(letterFailed), "error");');
+    expect(panelDialogs).toContain("if (letterFailed === null) props.onDone(PAY_UI.extensionSaved);");
     expect(panel).toContain("onDone={(t, tone) => done(t, tone)}");
   });
 });

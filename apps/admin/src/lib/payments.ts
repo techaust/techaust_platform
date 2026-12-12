@@ -15,7 +15,7 @@ import type { PaymentMode, PaymentStatus } from "../api.ts";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { PAYMENT_STATUS_LABELS, ZH } from "./copy-zh.ts";
-import { dayText, docErrorText } from "./documents.ts";
+import { dayText, docErrorText } from "./doc-shared.ts";
 import { bpToPercent, moneyFrom } from "./settings-form.ts";
 
 export { APPROVED_07ZH_NEW, PAY_AUDIT, PLACEHOLDER_MARK, ZH } from "./copy-zh.ts";

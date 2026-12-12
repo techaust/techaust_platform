@@ -27,7 +27,7 @@ import {
   moneyText,
   parseDiscount,
   uid,
-} from "./documents.ts";
+} from "./doc-shared.ts";
 import type { ApprovalInfo, Discount, DiscountKind, LineFigures } from "./documents-api.ts";
 import { sentence as sentenceOf } from "./format.ts";
 import { typeLabel } from "./invoice-type-labels.ts";

@@ -233,10 +233,11 @@ function DetailsStep(props: {
         type={show ? "text" : "password"}
         value={password}
         onChange={(v) => {
+          // admin-10 F4: the dictionaries (about 838 KB gzipped) load on the first keystroke, not on focus (a Tab through the form loaded them)
+          if (v) preloadStrength();
           setPassword(v);
           setPwError(null);
         }}
-        onFocus={preloadStrength}
         autoComplete="new-password"
         spellCheck={false}
         autoCapitalize="none"
