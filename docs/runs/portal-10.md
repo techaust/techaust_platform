@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: builder D running (stream D logic); reviewer re-check of stream P running; every question answered
+Status: builder D merged; reviewer re-check of stream P running; designer D2 next (when the browser slot is free); #231-dependent items wait for main
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -114,6 +114,14 @@ Lead, 2026-12-12. Branch `fix/portal-10-bd` from `origin/design/portal-10`, own 
 8. **Designer P follow-up 1 (Q3, Tier A display):** the export invoice summary gains the sealed FX block, `inr: { rate, source, date, taxableMinor, igstMinor } | null`, read from the document's frozen `fx_*` columns exactly as the PDF prints "Value in INR" (`packages/pdf/src/invoice-view.ts`), so the IGST route shows it too (`apps/portal/worker/invoice-summary.ts`, `src/api.ts`; the designer's band already renders it); tests for LUT, IGST, INR documents (null) and a missing rate (null); portal bytes before and after.
 9. **D1 follow-up 7:** the stale "statement-5" comment in `apps/jobs/test/statement-b.test.ts:339`.
 **Commands** through `bash tools/heavy.sh --log <name> …`, one at a time: jobs test, typecheck and build (move `apps/jobs/.dev.vars` aside and back if the build copies it), email test, pdf test, and `layout-audit`/`page-count` specs only if the statement layout changes (they use Chromium: run them last, after asking the lead whether the browser slot is free). **Done:** every item committed and pushed, counts and bytes in a "Builder report D" in the run file on your branch, worktree clean.
+
+### Designer brief D2 (stream D: the last layout items)
+Lead, 2026-12-12. Branch `fix/portal-10-d2` from `origin/design/portal-10`, own worktree, browser when the lead says the slot is free (`TECHAUST_PORT_OFFSET=0`). Tier B. Skills: `frontend-design:frontend-design`. Fence as always; no migrations.
+1. **D-V5 (lead's decision (a)):** "Value in INR" moves into the free space under the invoice facts and the SWIFT rows go in two columns, so a one-line LUT export invoice (and its supplier duplicate) fits one page; re-pin `PAGES` in `visual/layout-audit.spec.ts` and `page-count.spec.ts`.
+2. **Portal `InrValue`** (`apps/portal/src/screens/invoices.tsx`): reads builder D's `d.inr` (rate line and, on the IGST route, the IGST row) word for word as the PDF prints "Value in INR" (labels from `@techaust/pdf/copy`); screenshots of the LUT and IGST samples (add an IGST export sample to `src/preview/` if none exists).
+3. **The statement's five-column ageing row (X46–X51)** in real PDFs: a statement with every bucket filled and one with only "Not yet due"; long amounts; the row never splits; pin page counts if a case is added.
+4. Run `layout-audit`, `page-count` and `certificate-scripts` specs, the pdf and portal tests, typecheck, and once `pnpm lint`.
+**Done:** items committed and pushed, counts, PDF screenshots looked at, a "Designer report D2" in the run file on your branch.
 
 ## Worker bytes
 
@@ -876,6 +884,7 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 ## Review
 
 ## Integration notes
+- 2026-12-12: `fix/portal-10-bd` (8ef1f5d1) merged into `design/portal-10` (builder D: email 218, pdf 435, jobs 838, portal 1,060 passed; typecheck clean; `pnpm lint` 0 errors 0 warnings; jobs 915,768 bytes 84.3 ms, portal 168,828 bytes 30.1 ms). Commit d92d04d8 cites `WEB-FORM-03`, which isn't a PRD ID (should be `FRM-04`); not rewritten (no force-push). Waiting on #231: `warm.ts` `password_changed` (49 entries), the `sweepReadsMark` guard, `documentData` `paid`/`settled`/`bank` (X29, X30, X45).
 - 2026-12-12: full `pnpm test` on `design/portal-10` (after rebuilding the portal's stale `dist`, which failed web's `spa-headers` check on the first run): testing 4, ui 471 (2 skipped), core 2,745, auth 156, email 212, db 1,134, pdf 435, web 1,217 (24 skipped), portal 1,056, jobs 822 passed; admin 5,472 passed and **12 failed** (the email-preview mirrors, Q9); pnpm stopped there.
 - 2026-12-12: X52 (owner, 19:00 IST) done by the lead directly (a one-screen copy change): `copy-zx.ts` `linkEndedBody` and `offerLinkEndedBody` under the X14 heading in `routes/invoices.tsx` and `routes/offer-link.tsx`; the now-unused `OFFER_LINK` line removed from `copy-documents.ts`; `copy-zx.test.ts` and `components/ui.test.ts` pin the words; the pay dialog keeps the full line.
 - 2026-12-12: `fix/portal-10-p` (52b1f281) merged into `design/portal-10` (designer P: portal test 58 files 1,055 passed, typecheck 0, `pnpm lint` 0 errors 0 warnings, build ok, 167,944 bytes, 30.4 ms; e2e `portal-10-logic` 9/9 three times, full e2e 47/48 then the axe-during-fade failure fixed and `view-pay` + `portal.spec` 23/23; axe 0 in 492 + 164 + 20 + 76 runs). Its screenshots and scripts are in `.logs/shots/portal-10-p/` and `.logs/portal-10-p/`. Open from P: the forced-colours axe flags (188 contrast nodes under emulation, likely false positives: the reviewer checks), the FX block on the export summary (added to builder D), X52 (owner).
@@ -884,6 +893,8 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 - 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
 
 ## Lead decisions (for 13)
+- 2026-12-12: the statement's ageing summary prints only when its five figures add up exactly to a closing balance above zero; otherwise it is left off (credit held, a refund in flight, a balance changed after the statement's last day), with a log line. Never printing figures that don't reconcile is the safer default; a sixth "in credit" line (as admin's report) would need new owner words: a follow-up. (Lead)
+- 2026-12-12: D-C2's link-like-name test also drops a first name such as "A.Kumar" (the domain-ending pattern); the acknowledgement then says "Hi," — kept: a harmless fallback against a spam relay. (Lead)
 - 2026-12-12: D-V5 (a one-line LUT export invoice on two pages): option (a): "Value in INR" moves into the free space under the invoice facts and the SWIFT rows go in two columns, so it fits one page (a visible layout change inside the design system; write-once PDFs, no version). (Lead)
 - 2026-12-12: portal-10's builder brief: Processing (Q4) also on the Invoices list and Home (its own commit; stop on a bare `SCAN`); the `check-spa-headers` unit cases stay a follow-up (fenced `apps/web/test`); the emailed offer link `/o` scanner question is a follow-up for the owner, not this run. (Lead)
 - 2026-12-12: D-V5: a zero-rated LUT export invoice keeps its per-SAC tax summary (rate "Nil", amount 0); the two-page one-line invoice is fixed by tightening the layout, not by a one-line "IGST: Nil" summary. Settled by the lead on the safest reading (CGST Rule 46(1)(i)–(k) list rate and amount of tax for each line; printing Nil cannot be a deficiency, leaving it out could be read as one). (Lead)
@@ -894,6 +905,7 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 ## Proposed CLAUDE.md text
 
 ## Follow-ups (for 12)
+- **Statement ageing with credit held:** a sixth line showing credit apart (as the admin ageing report) so the summary also prints when the client holds credit; needs new owner words.
 - **Designer P:** pin the production single `/t/document` read after "Open document" (a `DocumentScreen` unit test or the spec against a build; the dev server's StrictMode reads twice); one real Windows High Contrast check; a shared `BusyButton` and `ThemedImage` for admin and portal in `packages/ui` later.
 - **CI for PDF layouts:** run `packages/pdf/visual/layout-audit.spec.ts` (and `certificate-scripts.spec.ts` once D-C12 is fixed) in CI beside `page-count.spec.ts`: a workflow change for the owner's yes (D-V10).
 - **Out of stream D, found by its code audit:** `apps/jobs/src/queue.ts:94` log prefix ignores the production queues' `prod-` prefix; `apps/jobs/src/hooks/razorpay.ts:95` hard-codes the failure window instead of `HOOK_FAILURE_WINDOW_MS`.
