@@ -117,8 +117,8 @@ export function checkSpaHeaders(app, text) {
   // Both SPAs show the widget at sign-in (the portal always, the admin after 3 failures; M2.4b), so a policy without it would block
   // sign-in while the build stayed green (FX-2 review, finding 5).
   const turnstile = "https://challenges.cloudflare.com";
+  // Exact source tokens (parseCsp splits on whitespace), never a substring test of a URL (CodeQL js/incomplete-url-substring-sanitization).
   for (const dir of ["script-src", "frame-src"])
-    // Exact source tokens (parseCsp splits on whitespace), never a substring test of a URL (CodeQL js/incomplete-url-substring-sanitization).
     if (!(csp[dir] ?? []).some((source) => source === turnstile))
       problems.push(p(`CSP ${dir} must list ${turnstile} (the Turnstile widget at sign-in)`));
   const all = Object.values(csp).flat();
