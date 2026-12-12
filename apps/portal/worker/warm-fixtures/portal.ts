@@ -26,15 +26,15 @@ export const PORTAL_WARM: WarmFixture = {
       {
         r: [
           {
-            last_seen_at: 1794036247945,
+            last_seen_at: 1797074460494,
             idle_expires_at: 4102444800000,
             abs_expires_at: 4102444800000,
             revoked_at: null,
-            contact_id: "b6c6cee2-bfc2-4121-a27e-ddfb5d4ac577",
+            contact_id: "c316bcc0-c322-4121-87ff-d57b536d1f6d",
             name: "Asha Rao (sample)",
             email: "asha.rao@example.test",
             can_see_finance: 1,
-            client_id: "3f3f9611-4284-4213-9069-679be642d4eb",
+            client_id: "23414ae8-d5ab-423c-8f60-64d2e659340d",
             display_name: "Riverside Traders (sample)",
           },
         ],
@@ -46,13 +46,13 @@ export const PORTAL_WARM: WarmFixture = {
       {
         r: [
           {
-            id: "1cb88c65-5f55-4c9f-a670-a22462c11a4a",
+            id: "30cf04e7-d0c7-414a-a1a5-48a6ca0f631a",
             code: "PRJ-X0001",
             name: "Order portal rebuild for Riverside Traders (sample)",
             status: "active",
             start_date: null,
             target_date: null,
-            created_at: 1794036185071,
+            created_at: 1797074399622,
           },
         ],
         c: 0,
@@ -60,40 +60,44 @@ export const PORTAL_WARM: WarmFixture = {
     ],
     "1fe14a32": [{ r: [], c: 0 }],
     e6b5f5c8: [{ r: [], c: 0 }],
-    e965f8f0: [
+    "5b090bfe": [
       {
         r: [
           {
-            id: "01a1b4e4-a2e3-7113-9eb3-48ef97b1e87e",
+            id: "01a269fc-1bfe-772d-8546-74e91d6ee47a",
             type: "tax_invoice",
             status: "partially_credited",
             number_display: "TH/INV/2627/0001",
-            issue_date: "2026-11-07",
-            due_date: "2026-11-14",
+            issue_date: "2026-12-12",
+            due_date: "2026-12-19",
             currency: "INR",
             total_minor: 10620000,
             balance_minor: 10030000,
             voided_at: null,
+            payment_pending: 0,
+            proforma_pending: 0,
           },
         ],
         c: 0,
       },
     ],
     b1583f81: [{ r: [], c: 0 }],
-    fa0dbb6e: [
+    "6bc6ba7c": [
       {
         r: [
           {
-            id: "01a1b4e4-a785-78b1-9290-9ef7d1a7b269",
+            id: "01a269fc-1d57-7a6b-a0c4-ebd8fc4a9b2c",
             type: "tax_invoice",
             status: "issued",
             number_display: "TH/INV/2627/0007",
-            issue_date: "2026-11-07",
-            due_date: "2026-11-14",
+            issue_date: "2026-12-12",
+            due_date: "2026-12-19",
             currency: "INR",
             total_minor: 10620000,
             balance_minor: 10620000,
             voided_at: null,
+            payment_pending: 0,
+            proforma_pending: 0,
           },
         ],
         c: 0,

@@ -327,6 +327,20 @@ describe("a held PayPal capture hides Pay [L6, L24]", () => {
       payOnline: true,
       online: { pendingPayPal: false, paymentPending: false },
     });
+    // Q4 A (portal-10): the Invoices list and Home's "Invoices to pay" carry the same flags from the same SQL rules
+    const rowFlags = async () => {
+      const list = (await (await call("/invoices", { cookie: s.cookie }, ppEnv())).json()) as {
+        invoices: { id: string; online: unknown }[];
+      };
+      const home = (await (await call("/home", { cookie: s.cookie }, ppEnv())).json()) as {
+        toPay: { id: string; online: unknown }[];
+      };
+      return [list.invoices.find((r) => r.id === id)?.online, home.toPay.find((r) => r.id === id)?.online];
+    };
+    expect(await rowFlags()).toEqual([
+      { paymentPending: false, proformaPending: false },
+      { paymentPending: false, proformaPending: false },
+    ]);
     const co = crypto.randomUUID();
     const t = Date.now();
     await env.DB.prepare(
@@ -345,6 +359,10 @@ describe("a held PayPal capture hides Pay [L6, L24]", () => {
       .bind(co, t)
       .run();
     expect(await summary()).toMatchObject({ payOnline: false, online: { paymentPending: true } });
+    expect(await rowFlags()).toEqual([
+      { paymentPending: true, proformaPending: false },
+      { paymentPending: true, proformaPending: false },
+    ]);
     await env.DB.prepare(
       "UPDATE checkout_sessions SET status = 'capture_pending', provider_capture_id = ?2 WHERE id = ?1",
     )

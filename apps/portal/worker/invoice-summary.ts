@@ -314,6 +314,9 @@ export function exportFactsOf(type: string, headerExtras: string | null): Export
   };
 }
 
+/** Q4 A: the list rows' money-on-its-way columns (`gatewayPaymentPendingSql`, `proformaOnlinePendingSql`; 0 or 1). */
+export type PendingCols = { payment_pending?: number | null; proforma_pending?: number | null };
+
 /** The list row: what a table needs. */
 export function listItemOf(
   r: Pick<
@@ -328,7 +331,8 @@ export function listItemOf(
     | "total_minor"
     | "balance_minor"
     | "voided_at"
-  >,
+  > &
+    PendingCols,
 ) {
   // ADM-INV-10 (Q3): a withdrawn proforma lists as withdrawn, with no amount due and no due date.
   const withdrawn = isWithdrawnRow(r);
@@ -346,6 +350,10 @@ export function listItemOf(
     balance: withdrawn ? null : text(r.balance_minor, r.currency),
     /** ADM-INV-10: the IST day it was withdrawn (07-ZF 19's {date}); null unless withdrawn. */
     withdrawnOn: withdrawnOnOf(r),
+    /** Q4 A (07-ZX X13): money on its way (the page's own flags); null on a withdrawn row, as every payment field. */
+    online: withdrawn
+      ? null
+      : { paymentPending: r.payment_pending === 1, proformaPending: r.proforma_pending === 1 },
   };
 }
 

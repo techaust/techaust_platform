@@ -2,7 +2,7 @@
 // contact without "can see finance" gets the plain 404, as for a document that is not theirs). Every query goes through `forClient`/`bound` with the organisation of the session (`client_id = ?1`);
 // another organisation's invoice is the same 404 as one that does not exist. Nothing here pays or marks anything paid (M6, M7.1).
 import { portalPayKey } from "@techaust/auth";
-import { paymentNetSql } from "@techaust/db/sql-rules";
+import { gatewayPaymentPendingSql, paymentNetSql, proformaOnlinePendingSql } from "@techaust/db/sql-rules";
 import { Hono } from "hono/tiny";
 import { type AppEnv, BAD_REQUEST, type Ctx, err, NOT_FOUND, rateLimited } from "./context.ts";
 import {
@@ -17,6 +17,7 @@ import {
   onlineOf,
   openOrWithdrawnSql,
   PDF_WITHDRAWN,
+  type PendingCols,
   SUMMARY_COLS,
   SUMMARY_PARENT_JOIN,
   type SummaryRow,
@@ -38,8 +39,12 @@ const AFTER = /^\d{4}-\d{2}-\d{2}:[A-Za-z0-9-]{1,64}$/;
 /** Our checkout id on the signed-in page's PayPal return (`c`, a UUID). */
 const CHECKOUT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** ?1 client, ?2 and ?3 the last row's issue date and id (null on the first page), ?4 the page size plus one. Newest first. */
-export const LIST_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at
+/**
+ * ?1 client, ?2 and ?3 the last row's issue date and id (null on the first page), ?4 the page size plus one. Newest first. Q4 A (07-ZX X13): whether money
+ * is on its way for the row (a gateway payment being checked, or a proforma paid online waiting for its tax invoice), the same rules as the page's Pay block.
+ */
+export const LIST_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at,
+     ${gatewayPaymentPendingSql("d")} AS payment_pending, ${proformaOnlinePendingSql("d", "?1")} AS proforma_pending
    FROM documents d
    WHERE d.client_id = ?1 AND d.frozen_at IS NOT NULL AND ${openOrWithdrawnSql("d")} AND d.type IN (${TYPES_SQL})
      AND (?2 IS NULL OR d.issue_date < ?2 OR (d.issue_date = ?2 AND d.id < ?3))
@@ -83,7 +88,8 @@ export const invoices = new Hono<AppEnv>()
     if (after !== null && !AFTER.test(after)) return err(c, BAD_REQUEST, 400);
     const take = Math.min(Math.max(rawLimit === undefined ? 50 : Number(rawLimit), 1), 50);
     const [date, id] = after ? (after.split(":") as [string, string]) : [null, ""];
-    const rows = (await bound(c.env.DB, s, LIST_SQL, [date, id, take + 1]).all<SummaryRow>()).results;
+    const rows = (await bound(c.env.DB, s, LIST_SQL, [date, id, take + 1]).all<SummaryRow & PendingCols>())
+      .results;
     const page = rows.slice(0, take);
     const last = page[page.length - 1];
     return c.json({

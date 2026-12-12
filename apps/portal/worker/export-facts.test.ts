@@ -2,7 +2,7 @@
 // from the frozen `header_extras.export` with the PDF's own shape rules. Null on every other type and on a damaged block. Invented data only.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { exportFactsOf } from "./invoice-summary.ts";
+import { exportFactsOf, listItemOf } from "./invoice-summary.ts";
 import { call, sessionFor } from "./test-helpers.ts";
 
 const LUT_ENDORSEMENT =
@@ -126,5 +126,42 @@ describe("GET /invoices/:id carries exportFacts [POR-06, Q3]", () => {
     expect(((await factsOf(extras(igstBlock))) as { lut: unknown }).lut).toBeNull();
     expect(await factsOf("{not json")).toBeNull();
     expect(await factsOf(null)).toBeNull();
+  });
+});
+
+describe("listItemOf: the list rows' money-on-its-way flags [POR-06, Q4]", () => {
+  const row = {
+    id: "d1",
+    type: "proforma",
+    status: "issued",
+    number_display: "TH/PRO/2627/0001",
+    issue_date: "2026-12-01",
+    due_date: "2026-12-08",
+    currency: "INR",
+    total_minor: 1000,
+    balance_minor: 1000,
+    voided_at: null,
+  };
+  it("maps the two columns to booleans; absent columns read false", () => {
+    expect(listItemOf({ ...row, payment_pending: 1, proforma_pending: 0 }).online).toEqual({
+      paymentPending: true,
+      proformaPending: false,
+    });
+    expect(listItemOf({ ...row, payment_pending: 0, proforma_pending: 1 }).online).toEqual({
+      paymentPending: false,
+      proformaPending: true,
+    });
+    expect(listItemOf(row).online).toEqual({ paymentPending: false, proformaPending: false });
+  });
+  it("a withdrawn proforma carries none (as every payment field)", () => {
+    expect(
+      listItemOf({
+        ...row,
+        status: "void",
+        voided_at: 1_800_000_000_000,
+        payment_pending: 1,
+        proforma_pending: 1,
+      }).online,
+    ).toBeNull();
   });
 });

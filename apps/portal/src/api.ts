@@ -245,6 +245,11 @@ export type InvoiceItem = {
   balance: string | null;
   /** ADM-INV-10: the IST day a withdrawn payment request was withdrawn (`YYYY-MM-DD`); null otherwise. Absent from an older API. */
   withdrawnOn?: string | null;
+  /**
+   * Q4 A (07-ZX X13): money on its way for the row: a gateway payment being checked (`paymentPending`) or a proforma paid online waiting for its tax
+   * invoice (`proformaPending`), read by `clientStatus` as "Processing". Null on a withdrawn row; absent from an older API.
+   */
+  online?: { paymentPending: boolean; proformaPending: boolean } | null;
 };
 
 type Bank = {
