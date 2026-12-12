@@ -1,6 +1,6 @@
 # Run: portal-10 (project-10 streams P and D: the client portal, then every PDF and email, at 10/10)
 
-Status: designer P running; builder D held until the 21:40 IST reset (usage 83 %); every question answered
+Status: WAITING ON OWNER (07-ZX X52 only); designer P merged; builder D held until the 21:40 IST reset (usage 85 %), then the reviewer's re-check
 Tier: B overall; A per item (money, payments, client scoping `forClient`, auth)
 Usage: analyst (early check P) claude-opus-5-5/high, Cloudflare skills unknown in the session, security-review failed on origin/HEAD, from 5-h 14 %; builder (P stage 1) claude-opus-5-5/high, skills cloudflare:workers-best-practices and cloudflare:wrangler attempted (failed to load in the cloud), 5-h 74 → 96 % (stopped by the limit) then 0 → 14 %; reviewer (live audit D) claude-opus-5-5/high, frontend-design (failed to load), 5-h 74 → 96 %; designer D1 claude-opus-5-5/high, frontend-design, from 5-h 0 %; reviewer (code audit D) claude-opus-5-5/high, skills code-review (+ general-purpose helper); security-review and aws-messaging not loadable in the cloud, 5-h 61 → 74 %; analyst (builder brief P) claude-opus-5-5/high, skills: Cloudflare skills failed to load in the cloud (applied by hand), 5-h 61 → 74 %; reviewer (code audit P) claude-opus-5-5/high, skills code-review, security-review (+ its general-purpose helper, opus-5-5/high), 5-h 23 → 33 %; reviewer (live audit P) claude-opus-5-5/high, skills frontend-design listed by the audit but reported as not loaded (plugin load error in the cloud), 5-h 23 → 61 %
 
@@ -111,7 +111,8 @@ Lead, 2026-12-12. Branch `fix/portal-10-bd` from `origin/design/portal-10`, own 
 5. **D-C2:** the lead acknowledgement drops a first name that looks like a URL, domain or address (`://`, `www.`, `\.[a-z]{2,}(/|$)`, `@`) or is over 40 characters, falling back to "Hi," (`apps/jobs/src/leads.ts` or the template); tests.
 6. **D-C14:** an SES 2xx without `MessageId` stores NULL (not `''`) and logs a line (`packages/email/src/transport.ts:183`, `apps/jobs/src/email.ts:303`); test.
 7. **D-C15:** the dead-letter alert carries `tags: {env}`; the lead alert opens the lead's admin page; the owner's lockout email opens `/settings/users` (check the admin routes for the exact paths).
-8. **D1 follow-up 7:** the stale "statement-5" comment in `apps/jobs/test/statement-b.test.ts:339`.
+8. **Designer P follow-up 1 (Q3, Tier A display):** the export invoice summary gains the sealed FX block, `inr: { rate, source, date, taxableMinor, igstMinor } | null`, read from the document's frozen `fx_*` columns exactly as the PDF prints "Value in INR" (`packages/pdf/src/invoice-view.ts`), so the IGST route shows it too (`apps/portal/worker/invoice-summary.ts`, `src/api.ts`; the designer's band already renders it); tests for LUT, IGST, INR documents (null) and a missing rate (null); portal bytes before and after.
+9. **D1 follow-up 7:** the stale "statement-5" comment in `apps/jobs/test/statement-b.test.ts:339`.
 **Commands** through `bash tools/heavy.sh --log <name> …`, one at a time: jobs test, typecheck and build (move `apps/jobs/.dev.vars` aside and back if the build copies it), email test, pdf test, and `layout-audit`/`page-count` specs only if the statement layout changes (they use Chromium: run them last, after asking the lead whether the browser slot is free). **Done:** every item committed and pushed, counts and bytes in a "Builder report D" in the run file on your branch, worktree clean.
 
 ## Worker bytes
@@ -833,6 +834,7 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 ## Review
 
 ## Integration notes
+- 2026-12-12: `fix/portal-10-p` (52b1f281) merged into `design/portal-10` (designer P: portal test 58 files 1,055 passed, typecheck 0, `pnpm lint` 0 errors 0 warnings, build ok, 167,944 bytes, 30.4 ms; e2e `portal-10-logic` 9/9 three times, full e2e 47/48 then the axe-during-fade failure fixed and `view-pay` + `portal.spec` 23/23; axe 0 in 492 + 164 + 20 + 76 runs). Its screenshots and scripts are in `.logs/shots/portal-10-p/` and `.logs/portal-10-p/`. Open from P: the forced-colours axe flags (188 contrast nodes under emulation, likely false positives: the reviewer checks), the FX block on the export summary (added to builder D), X52 (owner).
 - 2026-12-12: `pnpm check` on `design/portal-10` after both merges (19bdfe4d): exit 0 (lint, typecheck of every package, web binding guard, content lint, Worker config guard, `check-spa-headers` admin and portal, migration guard 90, CSS collisions ok).
 - 2026-12-12: `fix/portal-10-d1` merged into `design/portal-10` (designer D1: pdf 435, email 212, jobs 821 tests passed; layout-audit + page-count + certificate-scripts 144 passed, 16 sweeps skipped by design; jobs bundle 913,559 bytes, 81.8 ms; lint clean; email axe 0 WCAG violations in 164 runs). Open from D1: D-V5 (lead's decision (a), to do), D-V11 (needs harfbuzzjs in `packages/pdf`: owner's go-ahead for a package), X43/X36/X44 data (requests below), X29/X30/X34 (core on main).
 - 2026-12-12: `fix/portal-10-builder` (00c1ebe6) merged into `design/portal-10` by fast-forward (the builder had taken `design/portal-10` in twice). Builder's runs: portal test 56 files 1,048 passed, typecheck ok, build ok (167,944 bytes, 30.4 ms), pdf test 27 files 421 passed, jobs 54 files 822 passed, core `verify-tags` 3 passed, whole-repo `pnpm lint` clean except the 4 CSS warnings (designer P). Not run yet: the portal e2e specs (browser slot).
@@ -848,6 +850,7 @@ Under Playwright's forced-colours emulation, axe reports authored colours as con
 ## Proposed CLAUDE.md text
 
 ## Follow-ups (for 12)
+- **Designer P:** pin the production single `/t/document` read after "Open document" (a `DocumentScreen` unit test or the spec against a build; the dev server's StrictMode reads twice); one real Windows High Contrast check; a shared `BusyButton` and `ThemedImage` for admin and portal in `packages/ui` later.
 - **CI for PDF layouts:** run `packages/pdf/visual/layout-audit.spec.ts` (and `certificate-scripts.spec.ts` once D-C12 is fixed) in CI beside `page-count.spec.ts`: a workflow change for the owner's yes (D-V10).
 - **Out of stream D, found by its code audit:** `apps/jobs/src/queue.ts:94` log prefix ignores the production queues' `prod-` prefix; `apps/jobs/src/hooks/razorpay.ts:95` hard-codes the failure window instead of `HOOK_FAILURE_WINDOW_MS`.
 - **Real mail clients and Browser Run fonts** not checked (Outlook for Windows VML, Outlook.com dark rules, Gmail app dark, Apple Mail; Tamil, Gujarati and Odia names on Browser Run): a staging check after the deploy.
