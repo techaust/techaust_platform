@@ -657,6 +657,36 @@ describe("the ageing summary by days overdue [ADM-CLI-04; portal-10 Q8 C]", () =
   });
 });
 
+describe("portal-10 D-C9: 'Statement ready' rings only for the row this run settled", () => {
+  it("a row marked failed while its page was being made (the dead letter in between): the object is stored, the row stays failed, no ready bell", async () => {
+    const { owner, clientId } = await seed();
+    const row = await mkStatement(clientId, owner.id);
+    const binding = {
+      quickAction: async () => {
+        await run(
+          "UPDATE statement_pdfs SET failed_at = ?2, fail_code = 'render' WHERE id = ?1 AND failed_at IS NULL",
+          row.id,
+          NOW,
+        );
+        return pdfResponse();
+      },
+    };
+    expect(await processStatementPdf(mkEnv({ pages: [], binding }), message(row.id), NOW, clock)).toBe(
+      "rendered",
+    );
+    expect(await statementRow(row.id)).toMatchObject({
+      failed_at: NOW,
+      fail_code: "render",
+      pdf_r2_key: null,
+    });
+    expect(await bells("statement.ready", row.id)).toEqual([]);
+    // the same data asked again settles its own row and rings for it (the stored object adopted)
+    const again = await mkStatement(clientId, owner.id);
+    expect(await processStatementPdf(mkEnv(), message(again.id), NOW, clock)).toBe("adopted");
+    expect(await bells("statement.ready", again.id)).toHaveLength(1);
+  });
+});
+
 describe("what the consumer refuses", () => {
   it("a row that is gone, done or failed is skipped without a render", async () => {
     const { owner, clientId } = await seed();

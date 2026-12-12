@@ -8,7 +8,7 @@
 //   (4) the object already there is ADOPTED; otherwise the HTML is rendered through the paced Browser Run client with the M4.4 error table (`failed`: rate and quota delay and re-send with `hop`, cap 30; anything
 //       else throws and the queue retries, then the dead letter marks the row failed);
 //   (5) put once, then ONE batch: the row's `view_sha256`, `pdf_r2_key`, `pdf_sha256`, `rendered_at` (only `WHERE pdf_r2_key IS NULL AND failed_at IS NULL`), the render counted, and the bell `statement.ready` for
-//       the person who asked. A failure the row cannot recover from sets `failed_at` and rings `statement.failed` once.
+//       the person who asked, only when that row now holds this key (portal-10 D-C9: a row failed in between rings nothing). A failure the row cannot recover from sets `failed_at` and rings `statement.failed` once.
 // Bells name the client by its code (the name is personal data, and a bell outlives an anonymised client). No personal data in a log line: ids, counts, codes.
 
 import { todayIst } from "@techaust/core/offers";
@@ -190,6 +190,13 @@ export function billingEmailOf(value: string | undefined): string {
 const BELL_FOR_REQUESTER = `INSERT OR IGNORE INTO notifications (id, user_id, kind, entity_type, entity_id, title, link)
   SELECT 'n_' || lower(hex(randomblob(16))), u.id, ?1, 'statement', ?2, ?3, ?4 FROM staff_users u WHERE u.id = ?5 AND u.status = 'active'`;
 
+/**
+ * portal-10 D-C9: "Statement ready" rings only for the row this run settled: it still holds this object's key and never failed (`?6` the key). A row that
+ * failed in between (the dead letter, a refusal) keeps `pdf_r2_key` NULL, so the guarded `UPDATE` before it changes nothing and no bell rings.
+ */
+export const READY_BELL_SQL = `${BELL_FOR_REQUESTER}
+    AND EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.id = ?2 AND s.pdf_r2_key = ?6 AND s.failed_at IS NULL)`;
+
 /** The row failed for good: `failed_at` and the code (only while it is still pending), and the bell once (unique per person, kind and statement). */
 async function fail(
   env: Env,
@@ -328,12 +335,13 @@ export async function processStatementPdf(
         `UPDATE statement_pdfs SET view_sha256 = ?1, pdf_r2_key = ?2, pdf_sha256 = ?3, rendered_at = ?4
          WHERE id = ?5 AND pdf_r2_key IS NULL AND failed_at IS NULL`,
       ).bind(viewSha, key, pdfSha, now, row.id),
-      env.DB.prepare(BELL_FOR_REQUESTER).bind(
+      env.DB.prepare(READY_BELL_SQL).bind(
         "statement.ready",
         row.id,
         STATEMENT_BELL_COPY.ready(row.client_code),
         statementLink(row.client_id, row.id),
         row.requested_by,
+        key,
       ),
       ...(usage
         ? [
