@@ -134,7 +134,7 @@ Each line: where it shows, the current text (if any), the proposed text, and the
 - **S46** (b4 question 2, M12; batch 6) Sales' line on a converted estimate once the made document is issued (Sales can't open the invoice, so no number is shown).
   - Proposed: "Converted to a proforma." / "Converted to an invoice." (once issued; before that S34's "Converted to a proforma draft." / "Converted to an invoice draft." stay)
   - Recommendation: approve.
-- **Batch 6 for the main session (2026-12-13):** S45, S46.
+- **Batch 6 (S45, S46) APPROVED as written by the main session's lead under the owner's delegation for staff-only lines, 2026-12-13 03:45 IST.**
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 
