@@ -110,13 +110,15 @@ async function records(page: Page): Promise<Record<string, string>> {
 /** Waits until the route has drawn its content: no skeleton and nothing busy (the lists load after the shell). */
 async function settled(page: Page) {
   await page.waitForLoadState("networkidle");
-  await expect(page.locator(".skeleton, [aria-busy='true']")).toHaveCount(0);
+  // admin-10 d1: a sweep this fast meets the per-session limit (240 a minute); a read answered 429 is retried after its Retry-After with the skeleton
+  // kept (M7.5 L32, by design), so the wait covers one limiter window
+  await expect(page.locator(".skeleton, [aria-busy='true']")).toHaveCount(0, { timeout: 75_000 });
   await page.evaluate(() => document.fonts.ready);
 }
 
 test.describe("admin sweep", () => {
-  // Each test visits every route (about 45), with axe on each: minutes, not seconds.
-  test.describe.configure({ timeout: 15 * 60_000 });
+  // Each test visits every route (about 65), with axe on each, and meets the per-session limit (admin-10 d1): minutes, not seconds.
+  test.describe.configure({ timeout: 30 * 60_000 });
   let routes: string[] = [];
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
