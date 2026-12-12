@@ -3,4 +3,6 @@ http://localhost:5174/auth/callback#t=SAMPLE-TOKEN-NOT-REAL-0000000000000000000
 
 If you didn't ask for it, you can ignore this email.
 
+-- 
+You're receiving this because you're a contact of Sample Client A (sample) in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

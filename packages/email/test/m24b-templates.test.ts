@@ -2,12 +2,14 @@
 // sample data, and the words checked against 07 §8 and the owner-approved 07-G, sentence by sentence. The snapshots are
 // files, so a reviewer can open the HTML in a browser. [POR-01, ADM-AUTH-06, ADM-AUTH-09, ADM-MAIL-01]
 import { describe, expect, it } from "vitest";
-import { FOOTER, NOT_YOU, renderEmail } from "../src/index.ts";
+import { FOOTER, NOT_YOU, renderEmail, WHY } from "../src/index.ts";
 
 const OPTS = { assetBase: "https://assets.example.test/brand/" };
 const TIME = "23 Oct 2026, 14:05 IST";
 const ADMIN = "http://localhost:5173/";
 const who = { name: "Sample Staff (test)", first_name: "Sample" };
+/** The end of every staff email's text (portal-10): the "-- " separator, ZX-S7's why line, the 07 §8 line. */
+const STAFF_END = `-- \n${WHY.staff}\n${FOOTER}\n`;
 
 /** Every variant, sample data only (example.test, a fake person and organisation, a dummy token). */
 const CASES = {
@@ -73,7 +75,7 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
     const one = render("portal-magic-link");
     const url = CASES["portal-magic-link"][1].url;
     expect(one.text).toBe(
-      `Use this link to sign in. It works once and expires in 15 minutes:\n${url}\n\nIf you didn't ask for it, you can ignore this email.\n\n${FOOTER}\n`,
+      `Use this link to sign in. It works once and expires in 15 minutes:\n${url}\n\nIf you didn't ask for it, you can ignore this email.\n\n-- \n${WHY.client("Sample Client A (sample)")}\n${FOOTER}\n`,
     );
     expect(one.html).toContain(">Sign in</a>");
     // the button, Outlook's button, and the plain URL under them (its href and its text)
@@ -94,7 +96,7 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
         `When: ${TIME}.\nWhere (approximate): Kolkata, India.\nDevice: Chrome on Windows.`,
         "If this was you, there's nothing to do.",
         "Not you? Contact the owner immediately.",
-        `${FOOTER}\n`,
+        STAFF_END,
       ].join("\n\n"),
     );
     expect(render("staff-new-device-owner").text).toContain(NOT_YOU.owner);
@@ -107,14 +109,14 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
         `Hi Sample, a recovery code was used to sign in to your TecHaust admin account on ${TIME}. That code can't be used again.`,
         "When you can, sign in and create a new set of recovery codes under Account.",
         "Not you? Contact the owner immediately.",
-        `${FOOTER}\n`,
+        STAFF_END,
       ].join("\n\n"),
     );
     expect(render("staff-2fa-recovery-codes-regenerated").text).toBe(
       [
         `Hi Sample, a new set of recovery codes was created for your TecHaust admin account on ${TIME}. Your old codes no longer work.`,
         "Not you? Contact the owner immediately.",
-        `${FOOTER}\n`,
+        STAFF_END,
       ].join("\n\n"),
     );
     expect(render("staff-2fa-reset-by-owner").text).toBe(
@@ -122,7 +124,7 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
         `Hi Sample, the owner reset the password and two-step sign-in on your TecHaust admin account on ${TIME}, and you were signed out everywhere.`,
         "To get back in, use the new link the owner sends you (it works for 48 hours) to choose a new password and set up your authenticator app again.",
         "If you didn't expect this, contact the owner.",
-        `${FOOTER}\n`,
+        STAFF_END,
       ].join("\n\n"),
     );
   });
@@ -150,16 +152,17 @@ describe("M2.4b emails: the words, word for word (07 §8, 07-G)", () => {
         `Hi Sample, your TecHaust admin account was locked for 15 minutes on ${TIME} after 10 wrong sign-in attempts within an hour.`,
         "Nothing else was changed. After 15 minutes you can sign in as usual.",
         "Not you? Contact the owner immediately.",
-        `${FOOTER}\n`,
+        STAFF_END,
       ].join("\n\n"),
     );
     const owner = render("staff-lockout-owner");
     expect(owner.text).toBe(
       [
         `Sample Staff (test)'s TecHaust admin account was locked for 15 minutes on ${TIME} after 10 wrong sign-in attempts within an hour.`,
-        "If Sample Staff (test) doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Users.",
-        `Open in admin: ${ADMIN}`,
-        `${FOOTER}\n`,
+        // 07-ZX ZX-S6 (approved 2026-12-12): "under Settings › Users"
+        "If Sample Staff (test) doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Settings › Users.",
+        `Open in admin:\n${ADMIN}`,
+        STAFF_END,
       ].join("\n\n"),
     );
     expect(owner.html).toContain(">Open in admin</a>");

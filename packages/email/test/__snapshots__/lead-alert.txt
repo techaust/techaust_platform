@@ -14,6 +14,8 @@ Message: Sample message (test data).
 We retype about 400 supplier invoices a month into Tally.
 Page: /services/ai-document-automation
 
-Open in admin: http://localhost:5173/
+Open in admin:
+http://localhost:5173/
 
+-- 
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

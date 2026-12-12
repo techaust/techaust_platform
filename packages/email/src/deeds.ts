@@ -43,7 +43,7 @@ export const DEED_SIGNED_COPY = {
   lead: (d: DeedSignedData) => {
     const k = kindOf(d.offer_type);
     return ZJ(
-      `Hi ${d.first_name}, we've signed the deed that assigns the copyright in the work under ${k} ${d.offer_number} v${d.offer_version} to you. It's on that ${k}'s page in the portal, ready to download.`,
+      `${d.first_name.trim() ? `Hi ${d.first_name.trim()}, ` : "Hi, "}we've signed the deed that assigns the copyright in the work under ${k} ${d.offer_number} v${d.offer_version} to you. It's on that ${k}'s page in the portal, ready to download.`,
     );
   },
   facts: (d: DeedSignedData): [string, string][] => [

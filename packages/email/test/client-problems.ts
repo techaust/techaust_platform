@@ -1,6 +1,7 @@
 // The rules an email keeps so it reads the same in real mail clients (docs/06 §6; M7.2 run file I "Templates"): no script, form, iframe, external stylesheet
 // or web-font dependency; every table a layout table; every image with alt text and a width; a language; at most 600 px wide; no text under 12 px; the
-// button's address repeated in the text twin; and a size well under Gmail's clipping point (about 102 KB of HTML, a figure Gmail doesn't publish: here
+// button's address repeated in the text twin; a hidden preheader, the card as one named article, and the text's "-- " footer with every URL on its own
+// line (portal-10); and a size well under Gmail's clipping point (about 102 KB of HTML, a figure Gmail doesn't publish: here
 // 100 KB). Returns the problems found, none for a good email.
 const MAX_BYTES = 100_000;
 
@@ -28,6 +29,25 @@ export function emailClientProblems(html: string, text: string): string[] {
     if (!text.includes(url)) out.push(`button URL not in the text: ${url}`);
   }
   if (!/<h1\b/.test(html)) out.push("no heading");
+  // portal-10 D-C5: the inbox preview is the email's first words, hidden in the body, never the logo's alt and the subject again
+  const pre = /<div data-preheader style="([^"]*)">([\s\S]*?)<\/div>/.exec(html);
+  if (!pre) out.push("no preheader");
+  else {
+    if (!/display:none/.test(pre[1] ?? "") || !/mso-hide:all/.test(pre[1] ?? ""))
+      out.push("preheader not hidden");
+    if (!(pre[2] ?? "").replace(/&zwnj;|&nbsp;/g, "").trim()) out.push("empty preheader");
+    if (html.indexOf("<div data-preheader") > html.indexOf("<table")) out.push("preheader after the content");
+  }
+  // portal-10 D-V16: the card is one named article (screen readers announce the email, axe's landmark rules hold)
+  if (
+    !/<div role="article" aria-roledescription="email" aria-label="[^"]+" lang="en-IN" dir="ltr">/.test(html)
+  )
+    out.push("no article wrapper");
+  // portal-10 D-V17: the plain text's footer comes after "-- ", and no URL shares a line with its label
+  if (!/\n\n-- \n/.test(text)) out.push("text without the -- separator");
+  // (a label is a short line with no sentence in it; a URL inside a sentence stays where the sentence puts it)
+  for (const l of text.split("\n"))
+    if (/^[^.!?:]{1,40}: https?:\/\/\S+$/.test(l)) out.push(`URL on its label's line: ${l.slice(0, 50)}`);
   const bytes = new TextEncoder().encode(html).length;
   if (bytes > MAX_BYTES) out.push(`HTML over ${MAX_BYTES} bytes: ${bytes}`);
   if (!text.trim()) out.push("no plain text");

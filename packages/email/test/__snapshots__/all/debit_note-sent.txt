@@ -6,6 +6,9 @@ Please pay ₹23,600.00 by 12 Nov 2026.
 
 The debit note is attached as a PDF, and it's also in your client portal.
 
-View debit note: https://example.test/sample/invoice
+View debit note:
+https://example.test/sample/invoice
 
+-- 
+You're receiving this because you're a contact of Sample Company in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

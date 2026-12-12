@@ -7,10 +7,11 @@ Overdue invoices: ₹0.00 (0)
 New leads (last 7 days): 4
 Reminders due (next 7 days): 2
 
-Open dashboard: https://example.test/sample
+Open dashboard:
+https://example.test/sample
 
---
+-- 
 Why you're receiving this: you're an owner of TecHaust admin and the weekly digest is on.
-Switch off the weekly digest: https://example.test/sample
-
+Switch off the weekly digest:
+https://example.test/sample
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

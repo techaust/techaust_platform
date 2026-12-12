@@ -51,11 +51,14 @@ function line(pieces: Piece[]): Para {
 
 /** `edf.reminder`: the monthly Export Declaration Form reminder (ADM-REP-07, Q55; Researched 2026-10-28, FEMA 23(R)/2026-RB Reg. 3(2) (08-C RB-03)). */
 export function edfReminder(d: EdfReminderData, opts: LayoutOptions): Rendered {
-  return securityEmail(headerValue(`EDF list for ${d.month_label}: ${d.count} export invoices`), opts, {
+  // 07-ZX ZX-S5 (approved 2026-12-12): "1 export invoice" in the singular
+  const one = d.count.trim() === "1";
+  const invoices = one ? "export invoice" : "export invoices";
+  return securityEmail(headerValue(`EDF list for ${d.month_label}: ${d.count} ${invoices}`), opts, {
     before: [
       line([
         B(d.count),
-        ` export invoices were issued in ${d.month_label}. The EDF list is ready for your bank, due by `,
+        ` ${invoices} ${one ? "was" : "were"} issued in ${d.month_label}. The EDF list is ready for your bank, due by `,
         B(d.due_date),
         ".",
       ]),
@@ -120,7 +123,8 @@ export function realisationAlert(d: RealisationAlertData, opts: LayoutOptions): 
         B(d.outstanding),
         " outstanding.",
         ...(stage.length > 0 ? [" ", ...stage] : []),
-        " If the payment has arrived, record it when payments are available; if your bank extended the date, keep its letter.",
+        // 07-ZX ZX-S4 (approved 2026-12-12): payments exist since M6.1
+        " If the payment has arrived, record it under Payments; if your bank extended the date, keep its letter.",
       ]),
     ],
     action: { label: "Open export realisation", url: d.link },

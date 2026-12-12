@@ -1,7 +1,10 @@
-Thank you, Sample Person. Your acceptance was recorded on 5 Nov 2026, 10:00 IST. Links to the accepted proposal and the acceptance certificate are below.
+Thank you, Sample Person. Your acceptance was recorded on 5 Nov 2026, 10:00 IST. You can download the accepted proposal and its acceptance certificate in your client portal.
 
-Open in the portal: https://example.test/sample/offer
+Open in the portal:
+https://example.test/sample/offer
 
 Next: we'll confirm the start date with you.
 
+-- 
+You're receiving this because you're a contact of Sample Company in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

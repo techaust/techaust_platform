@@ -8,7 +8,11 @@
 //   - dark mode where the client supports it (Apple Mail, iOS, Outlook for Mac; Outlook.com through [data-ogsc]/
 //     [data-ogsb]): ink surfaces, mist text and the dark lockup; elsewhere the light version with the badge
 //   - a VML button for Outlook on Windows, an ordinary link everywhere else, the plain URL repeated under it
-//   - the 07 §8 footer line
+//   - the 07 §8 footer line, under the "why you got this email" line of the reader (07-ZX X36, ZX-S7; `WHY`)
+//   - portal-10: a preheader (the first paragraph, hidden, padded) so the inbox preview isn't the logo's alt; the card inside
+//     `role="article"` with the subject as its name; label and value rows stack under 400 px; dates, times and "{number} v{n}" never
+//     break at their spaces; the Outlook.com dark rules for the button and the rule; the VML button as wide as its label
+// The plain text (`finishText`): URLs on a line of their own, then "-- " and the footer lines, then the 07 §8 line.
 // Variables are strings; every one is escaped before it reaches HTML.
 import { emailTokens as T } from "@techaust/ui/email";
 import { escapeHtml, headerValue } from "./headers.ts";
@@ -65,7 +69,22 @@ export type AlertData = {
  * percent-encoded (`%402x`): Workers static assets redirect the raw "@" to that form, and some mail clients do not
  * follow redirects for images.
  */
-export type LayoutOptions = { assetBase: string };
+export type LayoutOptions = {
+  assetBase: string;
+  /** Why the reader gets this email (07-ZX X36, ZX-S7; `WHY`): the first footer line, in the HTML and (through `finishText`) the text. */
+  why?: string;
+};
+
+/**
+ * 07-ZX X36 and ZX-S7 (approved 2026-12-12): the "why you got this email" line, by reader. The client's line needs the client's name; without it the
+ * email carries no such line (never a guessed name).
+ */
+export const WHY = {
+  client: (clientName: string) =>
+    `You're receiving this because you're a contact of ${clientName} in the TecHaust client portal.`,
+  website: "You're receiving this because you sent us a message on techaust.com.",
+  staff: "You're receiving this because you're a member of TecHaust admin.",
+} as const;
 
 export type DlqAlertData = {
   queue: string;
@@ -109,12 +128,54 @@ img { border: 0; outline: none; text-decoration: none; }
   .logo-light { display: none !important; }
   .logo-dark { display: block !important; max-height: none !important; overflow: visible !important; }
 }
+@media (max-width: 400px) {
+  .k, .v { display: block !important; width: auto !important; }
+  .k { padding-bottom: 0 !important; }
+  .v { border-top: 0 !important; padding-top: 2px !important; }
+}
 [data-ogsb] .bg { background-color: ${D.bg} !important; }
 [data-ogsb] .card { background-color: ${D.surface} !important; }
+[data-ogsb] .ac { background-color: ${D.accentDecor} !important; }
+[data-ogsb] .bt { background-color: ${D.btnPrimaryBg} !important; }
 [data-ogsc] .tx { color: ${D.text} !important; }
 [data-ogsc] .mu { color: ${D.textMuted} !important; }
 [data-ogsc] .lk { color: ${D.textAccent} !important; }
+[data-ogsc] .bt { color: ${D.btnPrimaryFg} !important; }
 `;
+
+/** The 07 §8 day-month-year date and the time of day, and "{number} v{n}": kept on one line (non-breaking spaces) in the HTML body (portal-10 D-V15). */
+const MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
+const DATE_RE = new RegExp(`\\b(\\d{1,2}) ((?:${MONTHS})[a-z]*) (\\d{2,4})\\b`, "g");
+export function keepTogether(html: string): string {
+  // the heading is left as it is: set large, a "(TH/PRP/2627/0001 v2)" held together there would run past a phone's width
+  const start = html.indexOf("<h1");
+  const at = html.indexOf("</h1>");
+  if (start !== -1 && at > start)
+    return `${spaces(html.slice(0, start))}${html.slice(start, at)}${spaces(html.slice(at))}`;
+  return spaces(html);
+}
+
+/** Non-breaking spaces inside the dates, times and "{number} v{n}" of a piece of HTML (only the text between tags: never inside a tag or an attribute). */
+function spaces(html: string): string {
+  return html.replace(
+    />([^<]+)</g,
+    (_m, t: string) =>
+      `>${t
+        .replace(DATE_RE, "$1&nbsp;$2&nbsp;$3")
+        .replace(/\b(\d{1,2}:\d{2}) (IST|UTC)\b/g, "$1&nbsp;$2")
+        .replace(/(\S) (v\d+)\b/g, "$1&nbsp;$2")}<`,
+  );
+}
+
+/** The inbox preview (portal-10 D-C5): the first paragraph's text (else the heading's), hidden, then padding so the client shows nothing after it. */
+export function preheaderOf(inner: string): string {
+  const first = /<p class="tx"[^>]*>([\s\S]*?)<\/p>/.exec(inner) ?? /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(inner);
+  return (first?.[1] ?? "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+const PREHEADER_PAD = "&zwnj;&nbsp;".repeat(80);
 
 const textStyle = (size: number, lh: number, color: string, extra = "") =>
   `margin:0;font-family:${FONT};font-size:${size}px;line-height:${lh};color:${color};${extra}`;
@@ -123,13 +184,16 @@ const bodyP = (html: string, extra = "", muted = false) =>
 const heading = (html: string) =>
   `<h1 class="tx" style="${textStyle(T.text.h1.size, T.text.h1.lineHeight, C.text, "padding:0 0 16px;font-weight:600;")}">${html}</h1>`;
 
+/** The VML button's width for Outlook on Windows: wide enough for its label in 16 px bold Arial (about 9.5 px a character), never under 200 px (D-V18). */
+export const vmlButtonWidth = (label: string): number => Math.max(200, Math.ceil(label.length * 9.5) + 48);
+
 /** The primary button (06 §6: verdigris, white text, 48 px) with the plain URL under it. */
 function button(label: string, url: string): string {
   const href = e(url);
   const h = T.buttonHeight;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 12px;">
 <tr><td>
-<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:${h}px;v-text-anchor:middle;width:200px;" arcsize="17%" stroke="f" fillcolor="${C.btnPrimaryBg}"><w:anchorlock/><center style="color:${C.btnPrimaryFg};font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${e(label)}</center></v:roundrect><![endif]-->
+<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:${h}px;v-text-anchor:middle;width:${vmlButtonWidth(label)}px;" arcsize="17%" stroke="f" fillcolor="${C.btnPrimaryBg}"><w:anchorlock/><center style="color:${C.btnPrimaryFg};font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${e(label)}</center></v:roundrect><![endif]-->
 <!--[if !mso]><!-- --><a href="${href}" class="bt" style="display:inline-block;min-width:152px;padding:0 24px;height:${h}px;line-height:${h}px;border-radius:${T.radius}px;background-color:${C.btnPrimaryBg};color:${C.btnPrimaryFg};font-family:${FONT};font-size:16px;font-weight:600;text-align:center;text-decoration:none;">${e(label)}</a><!--<![endif]-->
 </td></tr>
 </table>
@@ -142,10 +206,13 @@ function button(label: string, url: string): string {
  */
 function layout(title: string, inner: string, opts: LayoutOptions, footer: string[] = []): string {
   const base = opts.assetBase;
+  const lines = [...(opts.why ? [e(opts.why)] : []), ...footer];
+  const body = keepTogether(inner);
+  const preheader = preheaderOf(body);
   const alt = "TecHaust Technologies";
   const altStyle = `font-family:${FONT};font-size:16px;font-weight:600;color:${C.text};`;
   return `<!doctype html>
-<html lang="en-IN" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="en-IN" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -158,6 +225,7 @@ function layout(title: string, inner: string, opts: LayoutOptions, footer: strin
 <style>${STYLE}</style>
 </head>
 <body class="bg" style="margin:0;padding:0;background-color:${C.bg};">
+${preheader ? `<div data-preheader style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${preheader}${PREHEADER_PAD}</div>\n` : ""}<div role="article" aria-roledescription="email" aria-label="${e(title)}" lang="en-IN" dir="ltr">
 <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.bg};">
 <tr><td align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" width="${W}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
@@ -170,17 +238,18 @@ function layout(title: string, inner: string, opts: LayoutOptions, footer: strin
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ac" height="2" style="height:2px;line-height:2px;font-size:0;background-color:${C.btnPrimaryBg};">&nbsp;</td></tr></table>
 </td></tr>
 <tr><td class="px" style="padding:32px ${PAD}px 16px;">
-${inner}
+${body}
 </td></tr>
 <tr><td class="px" style="padding:0 ${PAD}px 32px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="ln" style="border-top:1px solid ${C.border};padding-top:16px;">
-${footer.map((f) => `<p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.lineHeight, C.textMuted, "padding:0 0 12px;")}">${f}</p>\n`).join("")}<p class="mu" style="${textStyle(T.text.caption.size, T.text.caption.lineHeight, C.textMuted)}">${e(FOOTER)}</p>
+${lines.map((f) => `<p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.lineHeight, C.textMuted, "padding:0 0 12px;")}">${f}</p>\n`).join("")}<p class="mu" style="${textStyle(T.text.caption.size, T.text.caption.lineHeight, C.textMuted)}">${e(FOOTER)}</p>
 </td></tr></table>
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
+</div>
 </body>
 </html>
 `;
@@ -192,7 +261,7 @@ export function leadAcknowledgement(d: AcknowledgementData, opts: LayoutOptions)
   const call = d.cal_link ? ` If you'd like to pick a call time now: ${d.cal_link}.` : "";
   const body =
     `Hi ${d.first_name}, thanks for getting in touch about ${d.service_name}. ` +
-    `We'll reply within one business day (Mon–Sat, 10:00–19:00 IST).${call} Your reference: ${d.ref}. — TecHaust Technologies`;
+    `We'll reply within one business day (Mon–Sat, 10:00–19:00 IST).${call} Your reference: ${d.ref}.`;
   const callHtml = d.cal_link
     ? ` If you'd like to pick a call time now: <a href="${e(d.cal_link)}" class="lk" style="color:${C.textAccent};text-decoration:underline;">${e(d.cal_link)}</a>.`
     : "";
@@ -205,11 +274,10 @@ export function leadAcknowledgement(d: AcknowledgementData, opts: LayoutOptions)
     heading(e(`We've received your request`)) +
       bodyP(`Hi ${e(d.first_name)}, thanks for getting in touch about ${e(d.service_name)}.`) +
       bodyP(`We'll reply within one business day (Mon–Sat, 10:00–19:00 IST).${callHtml}`) +
-      ref +
-      bodyP("— TecHaust Technologies", "padding-bottom:0;"),
+      ref,
     opts,
   );
-  return { subject, html, text: `${body}\n\n${FOOTER}\n` };
+  return { subject, html, text: finishText(`${body}\n\n${FOOTER}\n`, opts.why) };
 }
 
 /** Internal lead alert (to LEAD_ALERT_TO). */
@@ -238,18 +306,14 @@ export function leadAlert(d: AlertData, opts: LayoutOptions): Rendered {
     ["Page", d.source_page],
   ];
   const rows = all.filter((l): l is [string, string] => !!l[1]);
-  const text = `${failedLine ? `${failedLine}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nOpen in admin: ${d.admin_url}\n\n${FOOTER}\n`;
-  const cell = `border-top:1px solid ${C.border};padding:10px 0;vertical-align:top;`;
-  const table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;border-bottom:1px solid ${C.border};" class="ln">
-${rows
-  .map(
-    ([k, v]) => `<tr>
-<td class="ln k" width="152" style="${cell}width:152px;padding-right:16px;"><p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.lineHeight, C.textMuted, "font-weight:500;padding-top:2px;")}">${e(k)}</p></td>
-<td class="ln" style="${cell}"><p class="tx" style="${textStyle(T.text.body.size, T.text.body.lineHeight, C.text, "word-break:break-word;")}">${lines(v)}</p></td>
-</tr>`,
-  )
-  .join("\n")}
-</table>`;
+  const text = finishText(
+    `${failedLine ? `${failedLine}\n\n` : ""}${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nOpen in admin: ${d.admin_url}\n\n${FOOTER}\n`,
+    opts.why,
+  );
+  const table = rowsTable(
+    rows.map(([k, v]) => [k, lines(v)]),
+    "margin:8px 0 24px;",
+  );
   const html = layout(
     subject,
     heading(e(`New lead ${d.ref}`)) +
@@ -263,7 +327,9 @@ ${rows
 }
 
 /** Internal "a lead or email failed after 5 tries" alert (DLQ consumers; sent directly, not through the queue). */
-export function dlqAlert(d: DlqAlertData, opts: LayoutOptions): Rendered {
+export function dlqAlert(d: DlqAlertData, layoutOpts: LayoutOptions): Rendered {
+  // sent straight from the consumers (never through `renderEmail`), so it finishes its own text: to staff, ZX-S7
+  const opts = { ...layoutOpts, why: WHY.staff };
   const line = "A lead or email failed after 5 tries: open the admin.";
   // What failed, when the dead-lettered message could be read: the email's template and its lead reference (no
   // address or message text).
@@ -279,7 +345,10 @@ export function dlqAlert(d: DlqAlertData, opts: LayoutOptions): Rendered {
         button("Open in admin", d.admin_url),
       opts,
     ),
-    text: `${line}\n${what.length ? `${what.join("\n")}\n` : ""}${d.admin_url}\n\n${FOOTER}\n`,
+    text: finishText(
+      `${line}\n${what.length ? `${what.join("\n")}\n` : ""}${d.admin_url}\n\n${FOOTER}\n`,
+      opts.why,
+    ),
   };
 }
 
@@ -360,20 +429,31 @@ function notYouBlock(line: string): string {
 </tr></table>`;
 }
 
-/** Label and value rows (the lead alert's table, 06 §6), for the facts of a new sign-in. */
-function factTable(rows: [string, string][]): string {
+/**
+ * Label and value rows (06 §6; the lead alert and the facts of every other email). `rows` values are HTML (escaped by the caller). Under 400 px the label
+ * stacks over its value (`.k`, `.v`), so a value gets the full width; a document number may break only after a "/" (`<wbr>`), never inside its digits
+ * (portal-10 D-V3); a long word with no "/" (an email address) still wraps rather than overflow.
+ */
+function rowsTable(rows: [string, string][], margin: string): string {
   const cell = `border-top:1px solid ${C.border};padding:10px 0;vertical-align:top;`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-bottom:1px solid ${C.border};" class="ln">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${margin}border-bottom:1px solid ${C.border};" class="ln">
 ${rows
   .map(
     ([k, v]) => `<tr>
 <td class="ln k" width="152" style="${cell}width:152px;padding-right:16px;"><p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.lineHeight, C.textMuted, "font-weight:500;padding-top:2px;")}">${e(k)}</p></td>
-<td class="ln" style="${cell}"><p class="tx" style="${textStyle(T.text.body.size, T.text.body.lineHeight, C.text, "word-break:break-word;")}">${e(v)}</p></td>
+<td class="ln v" style="${cell}"><p class="tx" style="${textStyle(T.text.body.size, T.text.body.lineHeight, C.text, "overflow-wrap:break-word;word-break:normal;")}">${v.replace(/\//g, "/<wbr>")}</p></td>
 </tr>`,
   )
   .join("\n")}
 </table>`;
 }
+
+/** Label and value rows for the facts of an email (values escaped here). */
+const factTable = (rows: [string, string][]): string =>
+  rowsTable(
+    rows.map(([k, v]) => [k, e(v)]),
+    "margin:0 0 24px;",
+  );
 
 /**
  * Figures as a ledger (M7.2, the weekly digest): the label on the left in the small muted face, the value on the right in the h2 size with tabular figures,
@@ -411,7 +491,34 @@ export const footerLink = (lead: string, label: string, url: string): Para => ({
 });
 
 /** Text: the paragraphs, a blank line apart, then the footer. */
-const textOf = (parts: string[]) => `${parts.filter(Boolean).join("\n\n")}\n\n${FOOTER}\n`;
+const textOf = (parts: string[], why?: string) =>
+  finishText(`${parts.filter(Boolean).join("\n\n")}\n\n${FOOTER}\n`, why);
+
+/** The footer's separator in the plain text: the usual signature mark, dash dash space (portal-10 D-V17). */
+export const TEXT_SEPARATOR = "-- ";
+
+/**
+ * The plain text as sent (portal-10 D-V17, X36): every "Label: https://…" line puts its URL on a line of its own (mail apps link a bare URL line
+ * reliably, and a long one never wraps into the label); then the separator, the reader's "why" line and the email's own footer lines, then the 07 §8
+ * line. A text that already ends that way is unchanged (idempotent).
+ */
+export function finishText(text: string, why?: string): string {
+  const end = `${FOOTER}\n`;
+  let body = (text.endsWith(end) ? text.slice(0, -end.length) : text).replace(/\s+$/, "");
+  let footer: string[] = [];
+  const sep = /(?:^|\n\n)--[ ]?(?:\n|$)/.exec(body);
+  if (sep) {
+    footer = body
+      .slice(sep.index + sep[0].length)
+      .split("\n")
+      .filter((l) => l !== "");
+    body = body.slice(0, sep.index);
+  }
+  if (why && !footer.includes(why)) footer = [why, ...footer];
+  const urlOwnLine = (t: string) => t.replace(/^(.*\S):[ ](https?:\/\/\S+)$/gm, "$1:\n$2");
+  const foot = urlOwnLine(footer.join("\n"));
+  return `${urlOwnLine(body)}\n\n${TEXT_SEPARATOR}\n${foot ? `${foot}\n` : ""}${FOOTER}\n`;
+}
 
 /**
  * The sign-in link (to the client, from no-reply@): 07 §8. The organisation line (07-G) only when the request made 2 or more
@@ -431,7 +538,7 @@ export function portalMagicLink(d: MagicLinkData, opts: LayoutOptions): Rendered
       bodyP(e(ignore), "padding-bottom:0;", true),
     opts,
   );
-  return { subject, html, text: textOf([org, `${use}\n${d.url}`, ignore]) };
+  return { subject, html, text: textOf([org, `${use}\n${d.url}`, ignore], opts.why) };
 }
 
 /** A staff security email: the subject as its heading, the paragraphs, then optional extras in order. */
@@ -472,17 +579,21 @@ export function securityEmail(
     opts,
     footer.map((p) => p.html),
   );
-  const text = textOf([
-    ...parts.before.map((p) => p.text),
-    parts.facts?.text ?? "",
-    parts.figures?.text ?? "",
-    first ? actionText : "",
-    ...after.map((p) => p.text),
-    first ? "" : actionText,
-    parts.notYou ?? "",
-    // The footer lines sit above the 07 §8 line in the text too, a rule of dashes apart from the message.
-    footer.length ? `--\n${footer.map((p) => p.text).join("\n")}` : "",
-  ]);
+  const text = textOf(
+    [
+      // portal-10 D-C6: with no paragraph before the facts or the button (a staff notification), the text says the heading, as the HTML does
+      ...(parts.before.length ? parts.before.map((p) => p.text) : [subject]),
+      parts.facts?.text ?? "",
+      parts.figures?.text ?? "",
+      first ? actionText : "",
+      ...after.map((p) => p.text),
+      first ? "" : actionText,
+      parts.notYou ?? "",
+      // The footer lines sit above the 07 §8 line in the text too, a rule of dashes apart from the message.
+      footer.length ? `${TEXT_SEPARATOR}\n${footer.map((p) => p.text).join("\n")}` : "",
+    ],
+    opts.why,
+  );
   return { subject, html, text };
 }
 
@@ -583,7 +694,7 @@ export function staffLockoutOwner(d: LockoutOwnerData, opts: LayoutOptions): Ren
         " after 10 wrong sign-in attempts within an hour.",
       ),
       para(
-        `If ${d.member_name} doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Users.`,
+        `If ${d.member_name} doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Settings › Users.`,
       ),
     ],
     action: { label: "Open in admin", url: d.admin_url },
@@ -612,7 +723,7 @@ export function staffInvite(d: StaffInviteData, opts: LayoutOptions): Rendered {
       bodyP(e(ignore), "padding-bottom:0;", true),
     opts,
   );
-  return { subject, html, text: textOf([intro, how, `${expiry}\n${d.url}`, ignore]) };
+  return { subject, html, text: textOf([intro, how, `${expiry}\n${d.url}`, ignore], opts.why) };
 }
 
 // ---- M3.2 (the sender's own words; starting texts in 07-I, owner-approved 2026-10-24) -------------------------------------
@@ -632,7 +743,7 @@ export function leadReply(d: LeadReplyData, opts: LayoutOptions): Rendered {
     .filter(Boolean);
   // M7.2 (the M3.2 follow-up): in the M4 set, the subject as the email's one heading (06 §6 "real headings"), then the sender's paragraphs.
   const html = layout(subject, heading(e(subject)) + paragraphs.map((p) => bodyP(lines(p))).join(""), opts);
-  return { subject, html, text: `${d.body.trim()}\n\n${FOOTER}\n` };
+  return { subject, html, text: finishText(`${d.body.trim()}\n\n${FOOTER}\n`, opts.why) };
 }
 
 /**
@@ -643,10 +754,15 @@ export function withTestNotice(r: Rendered, templateName: string): Rendered {
   const subject = headerValue(`Test: ${templateName}`);
   const line = `This is a test of the ${templateName} email, sent from Settings to you only. It uses sample data, so the names, numbers and links below are not real.`;
   const notice = bodyP(`<strong style="font-weight:600;">${e(line)}</strong>`);
-  const at = r.html.indexOf("</h1>");
+  // the inbox preview says it's a test too: the preheader takes the line
+  const withPreview = r.html.replace(
+    /(<div data-preheader[^>]*>)[\s\S]*?(&zwnj;)/,
+    (_m, open: string, pad: string) => `${open}${e(line)}${pad}`,
+  );
+  const at = withPreview.indexOf("</h1>");
   const html =
     at === -1
-      ? r.html.replace(/<body[^>]*>/, (m) => `${m}${notice}`)
-      : `${r.html.slice(0, at + 5)}${notice}${r.html.slice(at + 5)}`;
+      ? withPreview.replace(/<body[^>]*>/, (m) => `${m}${notice}`)
+      : `${withPreview.slice(0, at + 5)}${notice}${withPreview.slice(at + 5)}`;
   return { subject, html, text: `${line}\n\n${r.text}` };
 }
