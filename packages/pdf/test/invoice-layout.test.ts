@@ -40,7 +40,8 @@ describe("the tax invoice layout prints every Rule 46 field the view carries", (
       "Proprietor: Sample Proprietor",
       "1 Sample Supplier Road, Balurghat, West Bengal 733101",
       "Principal place of business: 2 Sample Office Lane, Balurghat",
-      '<span class="keep">GSTIN 19ABCDE1234F1ZX</span>',
+      // the supplier's GSTIN and State as label and value rows, as the recipient's (portal-10 D-V12)
+      '<dl class="inv-ids"><div><dt>GSTIN</dt><dd>19ABCDE1234F1ZX</dd></div><div><dt>State</dt><dd>West Bengal (19)</dd></div></dl>',
       // (b), (c) and the due date
       ">Invoice number<",
       "TH/INV/2627/0012",
@@ -101,11 +102,13 @@ describe("the tax invoice layout prints every Rule 46 field the view carries", (
     expect(h).toContain(`<h1 class="masthead__title">${INVOICE_PDF_COPY.title}</h1>`);
   });
 
-  it("a registration line of parts never leaves a separator dangling: each part is whole on its own line, with no ' · ' between them (re-check)", async () => {
+  it("the supplier's registration never leaves a separator dangling: GSTIN and State are label and value rows, as the recipient's (portal-10 D-V12)", async () => {
     const h = body(await htmlOf("intra"));
-    expect(h).toContain(
-      '<span class="keep">GSTIN 19ABCDE1234F1ZX</span><br><span class="keep">State West Bengal (19)</span>',
+    const from = h.slice(h.indexOf('class="parties"'), h.indexOf("Billed to"));
+    expect(from).toContain(
+      '<dl class="inv-ids"><div><dt>GSTIN</dt><dd>19ABCDE1234F1ZX</dd></div><div><dt>State</dt><dd>West Bengal (19)</dd></div></dl>',
     );
+    expect(from).not.toContain("GSTIN 19ABCDE1234F1ZX");
     expect(h).not.toContain("</span> · <span");
     expect(h).not.toMatch(/ · <\/p>/);
   });

@@ -161,9 +161,16 @@ function advanceHtml(view: InvoiceView): string {
  * into parts (the jobs gate `missingStatutoryLine` refuses the PDF otherwise). A view without a registration line puts it after the last line. Shared with the
  * skeleton, so both layouts print it the same way.
  */
-export function supplierLinesHtml(view: InvoiceView, line: (text: string) => string): string {
+export function supplierLinesHtml(
+  view: InvoiceView,
+  line: (text: string) => string,
+  registrationHtml?: string,
+): string {
   const { lines, registrationAt, udyam } = view.supplier;
-  const out = lines.map(line);
+  // `registrationHtml`: the registration line set another way (the tax invoice's label and value rows, D-V12) in its place
+  const out = lines.map((l, i) =>
+    i === registrationAt && registrationHtml !== undefined ? registrationHtml : line(l),
+  );
   if (udyam !== null) {
     const at = registrationAt >= 0 && registrationAt < lines.length ? registrationAt + 1 : lines.length;
     out.splice(at, 0, p("party__line inv-udyam", udyam, ' data-testid="udyam"'));
@@ -176,9 +183,13 @@ const fact = (term: string, value: string, cls = "") =>
 
 function parties(view: InvoiceView): string {
   const R = C.parties;
-  const from = `<div class="party"><p class="label">${R.from}</p>${p("party__name", view.supplier.name)}${supplierLinesHtml(
+  // the supplier's GSTIN and State as label and value rows, as the recipient's are (portal-10 D-V12)
+  const sup = view.supplier;
+  const supplierIds = `<dl class="inv-ids">${sup.gstin ? fact(R.gstin, sup.gstin) : ""}${fact(R.state, sup.state)}</dl>`;
+  const from = `<div class="party"><p class="label">${R.from}</p>${p("party__name", sup.name)}${supplierLinesHtml(
     view,
     (l) => partsLine("party__line", l),
+    supplierIds,
   )}</div>`;
 
   const r = view.recipient;
@@ -215,7 +226,8 @@ function docBlock(view: InvoiceView): string {
       }`
     : pro
       ? `${fact(P.header.date, view.issueDate)}${fact(P.header.validUntil, pro.validUntil)}`
-      : `${fact(H.date, view.issueDate)}${fact(H.dueDate, view.dueDate)}`;
+      : // 07-ZX X37: a tax invoice for a payment received is paid at issue, so it has no due date
+        `${fact(H.date, view.issueDate)}${isPaid(view) ? "" : fact(H.dueDate, view.dueDate)}`;
   let place: string;
   if (view.export) {
     // "Outside India (96)" stays whole (07-S §1), and the country of destination follows it.
@@ -288,8 +300,16 @@ function totalsBlock(view: InvoiceView): string {
         : `<tr><th scope="row">${esc(t.label)}</th><td class="num">${esc(t.value)}</td></tr>`,
     )
     .join("");
-  // Paid at issue (Q9), or a credit note: no balance is due, so the row is left out rather than printing the total as owed.
-  const due = owesNothing(view)
+  // A credit note: no balance is due, so the row is left out rather than printing the total as owed. Paid at issue (Q9): the money received and the
+  // balance at zero, so the page can't be read as payable (07-ZX X37; D-V4).
+  const grand = view.totals.find((t) => t.strong);
+  const received =
+    isPaid(view) && view.advance && grand
+      ? `<tr class="inv-received"><th scope="row">${esc(C.amountReceived)}</th><td class="num" data-testid="amount-received">${esc(grand.value)}<span class="inv-received__on">${esc(
+          C.receivedOn(view.advance.receivedOn),
+        )}</span></td></tr>`
+      : "";
+  const due = isCredit(view)
     ? ""
     : `<tr class="due"><th scope="row">${esc(C.balanceDue)}</th><td class="num" data-testid="balance-due">${esc(view.balanceDue)}</td></tr>`;
   // Beside the total: the amount in words, the reverse-charge statement as frozen, then how to pay it (the eye goes from the total to the box);
@@ -302,12 +322,15 @@ function totalsBlock(view: InvoiceView): string {
         ' data-testid="effect"',
       )
     : "";
+  // A paid invoice has no "How to pay" box, so its INR values sit in that column, under the words: the total, the money received and the signatory keep
+  // the other, and the owner's one-page export invoice for a payment received stays on one page with X37's rows (portal-10).
+  const inrBeside = isPaid(view);
   const notes = `${effect}${p("words", C.words(view.words))}${p("inv-rc", view.reverseCharge, ' data-testid="reverse-charge"')}${
     owesNothing(view) ? "" : payBox(view)
-  }`;
-  return `<div class="totals inv-totals"><div class="totals__notes">${notes}</div><div class="inv-side"><table class="totals__table">${rows}${due}</table>${inrBlock(
-    view,
-  )}${signatory(view)}</div></div>`;
+  }${inrBeside ? inrBlock(view) : ""}`;
+  return `<div class="totals inv-totals"><div class="totals__notes">${notes}</div><div class="inv-side"><table class="totals__table">${rows}${received}${due}</table>${
+    inrBeside ? "" : inrBlock(view)
+  }${signatory(view)}</div></div>`;
 }
 
 /** The INR values of a USD invoice (07-S §1): the rate with its source and date, the taxable value and, on the IGST route only, the IGST. */
@@ -515,6 +538,9 @@ export const TAX_INVOICE_CSS = `
 .doc--tax-invoice .totals__notes .inv-effect { margin: 0 0 2.4mm; font-weight: 600; text-wrap: pretty; }
 
 /* the invoice for a payment received: against which proforma, and when */
+/* a tax invoice for a payment received (07-ZX X37): what arrived and when, under the total; the date in the small muted face under the amount */
+.doc--tax-invoice .inv-received th, .doc--tax-invoice .inv-received td { padding-top: 1.5mm; }
+.doc--tax-invoice .inv-received__on { display: block; font-size: var(--print-small); font-weight: 400; color: var(--color-text-muted); }
 .doc--tax-invoice .inv-advance { margin: 0 0 5mm; font-size: var(--print-table); line-height: 1.4; font-weight: 500; }
 
 /* the third header block: the number first and largest, then the facts */
@@ -568,6 +594,7 @@ export const TAX_INVOICE_CSS = `
 
 /* a USD invoice's INR values, under its total: a thin rule, the heading, the rate line, then the figures */
 .doc--tax-invoice .inv-inr { margin-top: -1mm; padding-top: 2mm; border-top: 0.2mm solid var(--color-border); font-size: var(--print-table); line-height: 1.4; }
+.doc--tax-invoice .totals__notes .inv-inr { margin-top: 4mm; }
 .doc--tax-invoice .inv-inr h3 { font-size: var(--print-table); line-height: 1.4; font-weight: 600; margin: 0 0 0.6mm; }
 .doc--tax-invoice .inv-inr__rate { margin: 0 0 0.8mm; color: var(--color-text-muted); font-variant-numeric: tabular-nums lining-nums; text-wrap: balance; }
 .doc--tax-invoice .inv-inr__table { width: 100%; }

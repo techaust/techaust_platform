@@ -107,6 +107,9 @@ export const INVOICE_PDF_COPY = {
   },
   words: (words: string) => `Amount in words: ${words}`,
   balanceDue: "Balance due",
+  /** portal-10 (07-ZX X37, approved by the owner 2026-12-12): under the total of a tax invoice for a payment received, "Amount received {amount} on {date}". */
+  amountReceived: "Amount received",
+  receivedOn: (date: string) => `on ${date}`,
   payment: {
     heading: "How to pay",
     bank: "Bank transfer (NEFT, RTGS or IMPS) to:",

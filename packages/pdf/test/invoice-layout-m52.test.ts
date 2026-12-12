@@ -173,6 +173,14 @@ describe("the proforma (07-S §2)", () => {
     }
   });
 
+  it("07-ZX ZX-S8: its stored supplier copy prints DUPLICATE FOR SUPPLIER, so it can be told from the client's (which has no mark)", async () => {
+    const { envelope, signature } = await buildInvoiceLayoutFixture("proforma");
+    const supplier = toInvoiceView(envelope, DEFAULT_VIEW_CONFIG, { signature, copy: "supplier" });
+    expect(supplier.copyLabel).toBe("DUPLICATE FOR SUPPLIER");
+    expect(body(renderDocumentHtml(supplier))).toContain("DUPLICATE FOR SUPPLIER");
+    expect(toInvoiceView(envelope, DEFAULT_VIEW_CONFIG, { signature }).copyLabel).toBeNull();
+  });
+
   it("its title, the frozen notice under it as one text node, no copy mark and no empty paragraph, 'Proforma number', 'Proforma date', 'Valid until'", async () => {
     const { html, view } = await built("proforma");
     const h = body(html);
@@ -219,7 +227,16 @@ describe("the invoice issued for a payment received (07-S §8, Q9)", () => {
     expect(h.indexOf('data-testid="advance"')).toBeLessThan(h.indexOf('class="parties"'));
     expect(h).toContain('<h1 class="masthead__title">Tax Invoice</h1>');
     expect(h).toContain("ORIGINAL FOR RECIPIENT");
-    expect(h).not.toContain("Balance due");
+    // 07-ZX X37 (D-V4): no due date; under the total, the money received and when, and the balance at zero (never the total)
+    expect(h).not.toContain("<dt>Due date</dt>");
+    const total = view.totals.find((t) => t.key === "total")?.value ?? "";
+    expect(h).toContain(
+      `<tr class="inv-received"><th scope="row">Amount received</th><td class="num" data-testid="amount-received">${total}<span class="inv-received__on">on 27 Oct 26</span></td></tr>`,
+    );
+    expect(h).toContain(
+      `<tr class="due"><th scope="row">Balance due</th><td class="num" data-testid="balance-due">${view.balanceDue}</td></tr>`,
+    );
+    expect(h.indexOf('data-testid="total"')).toBeLessThan(h.indexOf('data-testid="amount-received"'));
     // review 2 (builder question 2): paid at issue, so the view itself says nothing is due, never the total
     expect(view.balanceDue).toMatch(/^\D*0\.00$/);
     expect(view.balanceDue).not.toBe(view.totals.find((t) => t.key === "total")?.value);
