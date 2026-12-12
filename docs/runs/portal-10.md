@@ -238,6 +238,8 @@ Stream D's fixes need these changes in `packages/core` and `packages/db`, which 
 3. **D-C20, `packages/core/src/schemas/messages.ts:103`:** the attachment file-name pattern `.pdf$` → `\.pdf$` (an unescaped dot).
 Please say when each is on main (or which you'd rather portal-10 leave as a follow-up).
 
+**Main session (2026-12-12 16:40 IST):** all three accepted as worded; the PC builder adds them on `fix/pc-10-core` as separate commits; the PC's core PR merges before portal-10's. Portal-10 takes origin/main in when told, then finishes the jobs and email side (it may build against the exact key names meanwhile).
+
 ## Builder report
 
 ## Designer report
