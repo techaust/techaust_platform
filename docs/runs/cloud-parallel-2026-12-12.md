@@ -174,3 +174,5 @@ YOUR TASK: streams P and D of project-10: every client-portal screen, then every
 | 2026-12-13 12:10 | **#236 merged** (admin-10). admin-10 done: the owner archives the session. |
 | 2026-12-13 12:20 | core-10 review fixes (lows 2–8) on `fix/core-10` (ba15db50): db 1,153, email 240, pdf 468, jobs 856, admin 5,493 passed; PDF page counts unchanged; `pnpm check` and lint ok. Main (#236) merged into core-10 in a side worktree with no conflicts; `pnpm check` ok; admin suite running. |
 | 2026-12-13 12:30 | **Cloud part done:** portal-10 (#233, #235) and admin-10 (#236) merged; the owner archives both sessions. Watcher stopped, heartbeat schedule deleted. Usage 40 %, reset 12:50; weekly 80 %. What remains is on the PC: core-10's PR, the final sweep on staging, the record, one production deploy. |
+
+| 20:35 | project-10 complete: #238 merged 19:44, production deployed 20:10 (run 49122439421), checked live. Status: done. |

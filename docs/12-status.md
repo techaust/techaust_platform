@@ -3,7 +3,7 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-13, evening (IST): project-10 is built, reviewed and merged except its last PR (#238, the final sweep, auto-merge on); the production deploy of `main` waits for the owner's approval in GitHub.** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
+**2026-12-13, evening (IST): project-10 is done and live. Every PR (#231–#238) merged, and `main` at 4d2a180d was deployed to production at 20:10 IST ([run 49122439421](https://github.com/techaust/techaust_platform/actions/runs/49122439421), owner's approval).** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
 
 ## Done
 - **project-10 (#231–#237, 2026-12-12/13):**
@@ -26,11 +26,16 @@ _Replaced (never appended) at the end of every session._
 - **Record:** CLAUDE.md (project-10 bullet, byte figures, the password change, `LinkScope`, NFR-3); 13 rows of 2026-12-13; CHANGELOG #221–#237.
 
 ## In progress
-- **#238** (final sweep): CI, then auto-merge and the staging deploy.
-- **Production deploy of `main`:**
-  - started by the lead with `deploy-prod.yml` (`stage=full`, `check_web=true`); **the owner approves it in GitHub**;
-  - then the lead checks the live sites;
-  - at the deploy, any receipt frozen between #237's merge and the deploy is re-rendered (core-10 M1).
+Nothing.
+
+## Checked live after the deploy (20:10–20:35 IST)
+- **Deploy run:** migrations, seed, all seven Workers and every health check succeeded.
+- **Health endpoints:** all four answer 200.
+- **Website:** all 34 sitemap pages answer 200; a missing page answers 404 and a trailing slash 301. HSTS, CSP and nosniff are present, and there is no `noindex`. The footer email's `<wbr>` is live.
+- **Admin and portal:** `noindex, nofollow`.
+- **Cloudflare analytics since the deploy:** 0 Worker errors. Server time is 2 ms for the website and 1 ms for admin and portal.
+- **Not a site problem:** requests from this PC to the Paris data centre stalled at times (7–60 s, the same page later in 1.3 s), while the Workers answered in milliseconds.
+- **core-10 M1:** production holds no payments or receipts, so there is nothing to re-render.
 
 ## Next
 1. After the deploy: re-measure real-user page speed in Cloudflare Web Analytics a week later (about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
@@ -39,7 +44,6 @@ _Replaced (never appended) at the end of every session._
 4. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
-- **Approve the production deploy** in GitHub (the lead sends the link).
 - **Zoho Mail:** a 2048-bit DKIM key (the lead writes the steps on request).
 - **Owner decisions still open:**
   - an uptime monitor and Workers Logs alerts;

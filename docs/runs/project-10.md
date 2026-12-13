@@ -1,6 +1,6 @@
 # Run: project-10, the whole project at 10/10 on every aspect
 
-Status: approved by the owner (2026-12-12): PC plus 2 cloud sessions; one production deploy after the final sweep. Audit wave starting. The footer and Contact designer was stopped and its work saved (`design/footer-compact-build` @ 53b06e54); it becomes part of stream W.
+Status: done (2026-12-13). Every PR (#231–#238) merged; production deployed at 20:10 IST (run 49122439421, the owner's approval) and checked live ([final-sweep-10](final-sweep-10.md)). Approved by the owner on 2026-12-12: PC plus 2 cloud sessions; one production deploy after the final sweep.
 
 **Owner (2026-12-12):** "make the whole project 10/10 on every aspects … the bar is very high as per the industry standards." The website, admin, the client portal and everything behind them are all in scope. This file replaces [site-10](site-10.md) as the plan; site-10 is now stream W's checklist.
 

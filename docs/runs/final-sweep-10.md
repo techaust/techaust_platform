@@ -332,3 +332,10 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
 - **#238** merged 19:44 IST as `main` 4d2a180d.
 - The second re-check APPROVED. Its two lows are done: the wiring test is in `receipt-issue.test.ts` and fails without the line; the figure comments now name the clamp.
 - The `fix/final-sweep-10*` branches and the merge worktree are removed.
+
+## Production (lead, 2026-12-13)
+- `main` 4d2a180d was deployed to production at 20:10 IST (run 49122439421, the owner's approval), and every step succeeded.
+- **Checked live:** 4 health endpoints 200; 34 of 34 sitemap pages 200; 404 and 301 correct; headers present; Workers 0 errors.
+- **Receipts:** none exist in production, so the M1 re-render isn't needed.
+
+Status: done.
