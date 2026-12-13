@@ -1648,3 +1648,38 @@ Builder claude-opus-5-5/high, 2026-12-13, branch `fix/admin-10-b5` from `origin/
 1. The nav count costs three list reads per section change and per 2-minute poll for the Owner (the same reads the Approvals page makes). A count route on the API (one read) would be cheaper; that's builder work if the lead wants it.
 2. One of my commits cites `ADM-RPT-01`, which isn't a PRD ID (the reports are `ADM-REP-*`); it is pushed, so it stays (no force-push).
 - Final `bash tools/heavy.sh --log d2-lint pnpm lint`: exit 0 (2,074 files; 14 warnings and 1 info, all in files this step didn't touch: `apps/portal` CSS, `apps/web/src/lib/catalogue.ts`, `packages/pdf/test`). Dev servers and browsers stopped.
+
+## Builder report b7 (builder claude-opus-5-5/high, 2026-12-13, on `fix/admin-10-b7` from `origin/design/admin-10`)
+
+Progress:
+- T5: `components/focus-rescue.ts` returns a focus lost outside the reading area (`#main`, the sign-in card's `<main>`, an open dialog) to the last control used there, with `preventScroll` and no `scrollIntoView`; else nothing moves. Tests on a stand-in document (keyboard and mouse dismiss, time-out, gone target, the earlier rules); committed.
+- T6: `app.css` gives the card's lockup (`.logo-pair`) `forced-color-adjust: none`, clear space (`--space-2`) and its own ground under `@media (forced-colors: active)`: `--color-white` by default, `--color-ink-900` under the same two selectors that show the on-dark lockup (in-app dark; OS dark with no in-app light). Source test `src/forced-colors.test.ts` (the rail's L9/C5 rule had none; it covers both now); `vitest.config.ts` keeps `app.css` and `shell.css` as text for it (`css.include`). `node scripts/css-collisions.mjs`: ok. Committed.
+- T7: `GET /api/v1/approvals/count` (invoices Worker, `I` row with the list's `approvals.readOwn`; `worker/approvals.ts` `APPROVALS_COUNT_SQL`): one statement, each queue `count(*)` over a `LIMIT 51` subquery with the list's own joins and filters (`approvals_status` / `approvals_kind_created` indexes, no new index or migration); Staff and Sales count their own; issue requests only for roles that read invoices, payments only for roles that read payments (else null); the Accountant 403. The nav reads it when the shell opens, on the bell's poll and on `APPROVALS_CHANGED` (now said by `paymentsApi.verify` and `invoicesApi.advance` through `lib/approvals-signal.ts`), never on a section change; `/approvals` reads the same route for its tabs and publishes the total (`APPROVALS_COUNTED`). Tests: `worker/approvals-count.test.ts` (each role, the cap at 51, parity with each list's first page of 50, D1 calls equal to ONE list page, the EXPLAIN sweep), `src/lib/approvals-count.test.ts`, `src/lib/admin10-d2.test.ts` updated. Committed.
+- `worker/split.test.ts`: the invoices Worker's row count is 49 with the count route (changed on purpose); committed.
+
+**Skills:** `frontend-design:frontend-design` loaded (T5 and T6 change visible behaviour; no new design: T6 follows the rail's L9/C5 rule and the brand rules, tokens only). No Cloudflare skill is present in this session. Context7 unreachable (proxy), not needed: no library API was used beyond what the code already uses.
+
+**Files changed:**
+- T5: `apps/admin/src/components/focus-rescue.ts`, `focus-rescue.test.ts`.
+- T6: `apps/admin/src/app.css`, `apps/admin/src/forced-colors.test.ts` (new), `apps/admin/vitest.config.ts` (`test.css.include` keeps `app.css` and `shell.css` as text for that test; Vitest empties other stylesheets).
+- T7: `apps/admin/worker/approvals.ts` (`GET /count`, `APPROVALS_COUNT_SQL`, `waitingOfCount`), `worker/guard.ts` (one `I` row), `worker/approvals-count.test.ts` (new), `worker/split.test.ts` (49 rows); `src/lib/approvals-signal.ts` (new, no imports), `src/lib/approvals-nav.ts` (`readApprovalCounts`, `totalWaiting`, `APPROVALS_COUNTED`, `publishApprovalsWaiting`, `publishedWaiting`; `readApprovalsWaiting` and `waitingOf` removed), `src/routes/shell.tsx` (`useApprovalsCount(enabled)`), `src/routes/approvals.tsx` (tabs from the count route, publishes, no `APPROVALS_CHANGED` after a decision), `src/api.ts` (`paymentsApi.verify` signals), `src/lib/invoices-api.ts` (`invoicesApi.advance` signals), `src/lib/approvals-count.test.ts` (new), `src/lib/admin10-d2.test.ts` (R11 assertions follow T7).
+
+**Commands and results:**
+- `pnpm exec vitest run` on each new or changed test file while working: green. Each fix's test was checked to fail without the fix (T5: the plan forced to "heading" fails 6 tests; T6: `app.css` at its old text fails 2).
+- `bash tools/heavy.sh --log b7-typecheck pnpm --filter @techaust/admin typecheck`: exit 0.
+- `bash tools/heavy.sh --log b7-admin-test pnpm --filter @techaust/admin test`: 1 failure (`split.test.ts` row count, expected; fixed), then `--log b7-admin-test2`: **227 files, 5,775 tests passed**, the budget hooks' EXPLAIN sweep included (no bare SCAN from the count statement).
+- `rm apps/admin/dist/*/.dev.vars`, then `bash tools/heavy.sh --log b7-admin-build pnpm --filter @techaust/admin build`: exit 0. `check-spa-headers admin` ok. **NFR-3:** entry 124,111 gz, shell +16,547, dashboard 222,068, heaviest route client 239,905, approvals 203,631, payments 219,447; every route under 250,000; `scripts/spa-budget-allow.json` still `[]`. **Worker bytes:** front 126,958 (limit 150,000, 32.1 ms), adminApi 575,087 (66.3 ms), adminFinance 441,460 (61.2 ms), adminInvoices 586,755 (94.9 ms; +2,083 over d2's 584,672), limits 800,000 / 200 ms.
+- `node scripts/css-collisions.mjs`: ok. `pnpm exec biome check` on every changed file: clean.
+- `bash tools/heavy.sh --log b7-lint pnpm lint` (once, final): exit 0, 2,119 files, 1 info in `apps/web/src/lib/catalogue.ts` (not this step's).
+
+**Not verified (no browser in this step; the reviewer's live check):**
+- T5 live: the reviewer's toastf.mjs re-run (scrollY stays put, focus on the control used before the toast). Proved on a stand-in document only: keyboard dismiss, mouse dismiss in both browser behaviours (a clicked button that takes the focus, and one that doesn't), a time-out under the focus, a gone target, and the earlier rules.
+- T6 live: forcedsign.mjs in both combinations (in-app light with OS dark, in-app dark with OS light), and the Loading card. Proved by the stylesheet source test only.
+- T7 live: reqcount.mjs (a client-side section change should now send no approvals read; the nav reads `/approvals/count` once at shell open and every 2 minutes; `/approvals` sends one count read for the tabs and the nav follows it).
+- The count route is not in the invoices Worker's start-up dry run (`warm-routes`): it is not a hot route by the list there; its first call pays its own schema-free handler only.
+
+**Behaviour changes worth knowing:**
+- The payments tab and the nav now count payments to 50 like the other queues ("50+"); the old read used the default page of 25 for payments, so it showed "25+" past 25.
+- After a payment check on Payments or "Confirm by issuing" on an invoice, the nav reads the count at once (`APPROVALS_CHANGED`). Other changes made outside `/approvals` (a Staff member's new request or payment, an issue made by the Owner from the invoice screen) show at the next 2-minute poll, no longer at the next section change.
+
+**Open questions:** none.

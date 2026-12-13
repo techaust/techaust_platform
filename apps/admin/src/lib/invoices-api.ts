@@ -8,6 +8,7 @@ import type { Role } from "@techaust/core/permissions";
 import type { Currency } from "../api.ts";
 import { noteUnauthenticated, qs, request } from "../api.ts";
 import { allowed } from "./access.ts";
+import { changesApprovals } from "./approvals-signal.ts";
 import type {
   ApprovalInfo,
   ApprovalState,
@@ -523,8 +524,9 @@ export const invoicesApi = {
       },
     }),
   /** M5.2 (Q9): the Owner records a payment received against an issued proforma; a tax or export invoice is issued for it, already paid. */
+  // admin-10 T7: issuing the tax invoice for a payment received confirms a payment that may wait in the Owner's queue: the navigation's count reads again
   advance: (id: string, body: AdvanceInput) =>
-    request<AdvanceResult>(`/invoices/${enc(id)}/advance-invoice`, { body }),
+    changesApprovals(request<AdvanceResult>(`/invoices/${enc(id)}/advance-invoice`, { body })),
   /** M5.2 (LD29): the day the service was completed, set once on an issued tax or export invoice. */
   serviceCompleted: (id: string, expectedUpdatedAt: number, date: string) =>
     request<{ ok: true; serviceCompletedOn: string; updatedAt: number }>(

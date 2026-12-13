@@ -1,8 +1,14 @@
 // admin-10 L16/R11: what waits for the Owner's approval, counted for the navigation's Approvals item as the Approvals page counts its tabs (the first page
-// of 50 of each queue, "50+" past it). Its own small module, so the shell's chunk carries neither the documents nor the invoices API: the three reads are
-// the same addresses `documentsApi.approvals`, `invoicesApi.issueApprovals` and `paymentsApi.approvals` call. The words are the tabs' own ("3 pending").
-import { qs, request } from "../api.ts";
+// of 50 of each queue, "50+" past it). Its own small module, so the shell's chunk carries neither the documents nor the invoices API. The words are the
+// tabs' own ("3 pending").
+// admin-10 T7 (NFR-2): one read, `GET /approvals/count` (worker/approvals.ts: one statement, each queue counted to 51 at most), for both the navigation and the
+// page's tabs, in place of three list pages; the navigation reads it on its poll and on APPROVALS_CHANGED only, and the Approvals page publishes the counts
+// it read (APPROVALS_COUNTED), so the navigation never reads them again beside it.
+import { request } from "../api.ts";
+import { APPROVALS_CHANGED } from "./approvals-signal.ts";
 import type { ApprovalState } from "./documents-api.ts";
+
+export { APPROVALS_CHANGED };
 
 export const APPROVAL_LABELS: Record<Exclude<ApprovalState, "none">, string> = {
   pending: "Pending",
@@ -21,11 +27,6 @@ export function pendingBadge(w: Waiting | null): { text: string; label: string }
   return { text, label: `${text} ${APPROVAL_LABELS.pending.toLowerCase()}` };
 }
 
-/** One queue's first page as a count. */
-export const waitingOf = (
-  r: { approvals: unknown[]; next: string | null } | null | undefined,
-): Waiting | null => (r ? { n: r.approvals.length, more: r.next !== null } : null);
-
 /** The queues together: the sum of what was read, "+" when any queue has more than its first page. */
 export function sumWaiting(ws: readonly (Waiting | null)[]): Waiting {
   return ws.reduce<Waiting>((t, w) => (w ? { n: t.n + w.n, more: t.more || w.more } : t), {
@@ -34,19 +35,26 @@ export function sumWaiting(ws: readonly (Waiting | null)[]): Waiting {
   });
 }
 
-/** Said by the Approvals page when a decision changed a queue, so the navigation's count follows at once. */
-export const APPROVALS_CHANGED = "techaust:approvals-changed";
+/** What waits in each queue the member sees (null: a queue their role doesn't see), as `GET /approvals/count` answers. */
+export type ApprovalCounts = { discount: Waiting | null; issue: Waiting | null; payment: Waiting | null };
 
-type Page = { approvals: unknown[]; next: string | null };
+/** The queues' pending counts, in one request. */
+export const readApprovalCounts = () => request<ApprovalCounts>("/approvals/count");
 
-/** The Owner's waiting requests across the queues (discounts, issue requests and, for a role that reads payments, payments). */
-export async function readApprovalsWaiting(payments: boolean): Promise<Waiting> {
-  const pages = await Promise.all([
-    request<Page>(`/approvals${qs({ status: "pending", limit: "50" })}`),
-    request<Page>(`/approvals${qs({ kind: "issue", status: "pending", limit: "50" })}`),
-    payments
-      ? request<Page>(`/approvals${qs({ kind: "payment", status: "pending" })}`)
-      : Promise.resolve(null),
-  ]);
-  return sumWaiting(pages.map(waitingOf));
+/** The navigation's one number: the queues together. */
+export const totalWaiting = (c: ApprovalCounts): Waiting => sumWaiting([c.discount, c.issue, c.payment]);
+
+/** Said by the Approvals page with the counts it has just read (`detail`: the queues together), so the navigation shows them without reading again. */
+export const APPROVALS_COUNTED = "techaust:approvals-counted";
+
+export function publishApprovalsWaiting(w: Waiting): void {
+  window.dispatchEvent(new CustomEvent<Waiting>(APPROVALS_COUNTED, { detail: w }));
+}
+
+/** The counts a published event carries, or null when it carries none that can be shown. */
+export function publishedWaiting(e: Event): Waiting | null {
+  const d = (e as CustomEvent<unknown>).detail as Partial<Waiting> | null | undefined;
+  return d && typeof d.n === "number" && Number.isInteger(d.n) && d.n >= 0 && typeof d.more === "boolean"
+    ? { n: d.n, more: d.more }
+    : null;
 }

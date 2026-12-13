@@ -209,9 +209,10 @@ describe("every ROUTES row has one owner", () => {
     // M7.5 D1/G (changed on purpose): the usage tile's data beside the dashboard (41).
     // Rebuild PDF (JOB-PDF-02, changed on purpose): the rebuild and its state for an invoice's PDF, its supplier copy and a receipt on the invoices Worker (47);
     // an offer's, a certificate's and a deed's six on the API.
-    expect(INVOICES_ROWS.length).toBe(48); // admin-10 S13: GET /invoices/:id/next-number
+    // admin-10 T7 (changed on purpose): GET /approvals/count beside the approval queue it counts (49).
+    expect(INVOICES_ROWS.length).toBe(49); // admin-10 S13: GET /invoices/:id/next-number
     expect(FINANCE_ROWS.length).toBe(49);
-    expect(API_ROWS.length).toBe(ROUTES.length - 26 - 48 - 49);
+    expect(API_ROWS.length).toBe(ROUTES.length - 26 - 49 - 49);
     expect(new Set([...FRONT_ROWS, ...API_ROWS, ...INVOICES_ROWS, ...FINANCE_ROWS].map(key)).size).toBe(
       ROUTES.length,
     );

@@ -26,7 +26,15 @@ import { NotFound } from "../components/states.tsx";
 import { ToastProvider } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
 import { allowed, sectionOf } from "../lib/access.ts";
-import { APPROVALS_CHANGED, pendingBadge, readApprovalsWaiting, type Waiting } from "../lib/approvals-nav.ts";
+import {
+  APPROVALS_CHANGED,
+  APPROVALS_COUNTED,
+  pendingBadge,
+  publishedWaiting,
+  readApprovalCounts,
+  totalWaiting,
+  type Waiting,
+} from "../lib/approvals-nav.ts";
 import { reportBellHref } from "../lib/bell-links.ts";
 import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
@@ -249,23 +257,35 @@ function useRequestCount(enabled: boolean, pathname: string) {
 }
 
 /**
- * admin-10 L16/R11: what waits for the Owner's approval, the count on the navigation's Approvals item (the tabs' own count and words, "3 pending"). Read like
- * the review count: when a section opens, with the bell's poll while visible, and at once when the Approvals page decides a request.
+ * admin-10 L16/R11: what waits for the Owner's approval, the count on the navigation's Approvals item (the tabs' own count and words, "3 pending").
+ * admin-10 T7 (NFR-2): one read (`GET /approvals/count`) when the shell opens, with the bell's poll while visible, and at once when something says a queue
+ * changed (APPROVALS_CHANGED); never on a section change. The Approvals page publishes the counts it reads (APPROVALS_COUNTED), taken as they are.
  */
-function useApprovalsCount(enabled: boolean, payments: boolean, section: string | null) {
+function useApprovalsCount(enabled: boolean) {
   const [w, setW] = useState<Waiting | null>(null);
   const read = useCallback(() => {
     if (!enabled) return;
-    readApprovalsWaiting(payments).then(setW, () => {});
-  }, [enabled, payments]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new section is a fresh read (three requests: once per section, not per screen in it)
+    readApprovalCounts().then(
+      (c) => setW(totalWaiting(c)),
+      () => {},
+    );
+  }, [enabled]);
   useEffect(() => {
     read();
-  }, [read, section]);
-  useEffect(() => {
-    window.addEventListener(APPROVALS_CHANGED, read);
-    return () => window.removeEventListener(APPROVALS_CHANGED, read);
   }, [read]);
+  useEffect(() => {
+    if (!enabled) return;
+    const published = (e: Event) => {
+      const got = publishedWaiting(e);
+      if (got) setW(got);
+    };
+    window.addEventListener(APPROVALS_CHANGED, read);
+    window.addEventListener(APPROVALS_COUNTED, published);
+    return () => {
+      window.removeEventListener(APPROVALS_CHANGED, read);
+      window.removeEventListener(APPROVALS_COUNTED, published);
+    };
+  }, [enabled, read]);
   useEffect(() => {
     if (!enabled) return;
     const t = setInterval(() => {
@@ -292,11 +312,7 @@ export function Component() {
   const current = sectionOf(pathname);
   const reviewCount = useReviewCount(allowed(user.role, "payments.review"), pathname);
   const requestCount = useRequestCount(allowed(user.role, "requests.read"), pathname);
-  const approvalsBadge = useApprovalsCount(
-    allowed(user.role, "approvals.decide"),
-    allowed(user.role, "payments.read"),
-    current ?? null,
-  );
+  const approvalsBadge = useApprovalsCount(allowed(user.role, "approvals.decide"));
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {
     ...(approvalsBadge ? { approvals: approvalsBadge } : {}),
