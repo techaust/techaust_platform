@@ -13,6 +13,7 @@ const data = (attached: "0" | "1") => ({
   date: "2 Nov 2026",
   attached,
   url: "https://portal.example.test/invoices",
+  client_name: "Sample Client Pvt Ltd",
 });
 
 describe("receipt.sent [ADM-MAIL-01][ADM-PAY-09]", () => {
