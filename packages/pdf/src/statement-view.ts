@@ -25,6 +25,8 @@ export type StatementInputEntry = {
   balanceMinor: number;
   /** A credit or debit note: the invoice it is against (FX-4: debit notes too). */
   againstNumber?: string | null;
+  /** core-10 (D-V13): a receipt line's payment receipt number (TH/RCT/…), printed in the Document column above `number`; null or absent when it has none. */
+  receiptNumber?: string | null;
 };
 
 /** Everything `statementView` needs: the company block frozen at the request, the client as it is now, the range and the lines. */
@@ -73,7 +75,7 @@ export type StatementView = StatementLayoutView;
 // ---- the statement of account (M5.5b, LD79; ADM-CLI-04; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists, Q58) --------------------------------------------
 
 /** The layout the page is made by: part of the content hash (`statementViewSha256`), so a new layout makes a new PDF for the same data. The designer bumps it with the layout. */
-export const STATEMENT_LAYOUT_ID = "statement-6"; // portal-10 "statement-6": references wrap in the Document column, the four figures never run together (the "Amount due" box moves under them when they are wide), a balance in credit reads "(in credit)" (07-ZX X38), "To" over the client (X39) and the ageing summary by days overdue (X46 to X51, not issued before them); // AU45 "statement-5": AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
+export const STATEMENT_LAYOUT_ID = "statement-7"; // core-10 "statement-7" (D-V13): a receipt line prints its receipt number (TH/RCT/…) in the Document column, the invoice or bank reference under it; // portal-10 "statement-6": references wrap in the Document column, the four figures never run together (the "Amount due" box moves under them when they are wide), a balance in credit reads "(in credit)" (07-ZX X38), "To" over the client (X39) and the ageing summary by days overdue (X46 to X51, not issued before them); // AU45 "statement-5": AU45 "statement-5": a refund that came back (a credit line, 07-ZU U1) and its note in the last lines (U2); // M6.5 "statement-4": refund lines (debits); // M6.1 "statement-2": the lines come from the ledger (payments and TDS lines); M6.3 staging fixes "statement-3": the registration line breaks between its parts and the last lines keep to the ledger. A cached statement made before is never reused
 
 /**
  * The five ageing figures in core `AGEING_BUCKETS` order, the layout's column order (`STATEMENT_PDF_COPY.ageing.columns`; test/statement.test.ts holds the
@@ -143,6 +145,7 @@ export function statementView(input: StatementViewInput): StatementView {
       number: e.number,
       kind: e.kind,
       againstNumber: e.againstNumber ?? null,
+      receiptNumber: e.kind === "receipt" ? (e.receiptNumber ?? null) : null,
       debit: e.debitMinor === 0 ? null : fmt(e.debitMinor),
       credit: e.creditMinor === 0 ? null : fmt(e.creditMinor),
       balance: balance(e.balanceMinor),

@@ -143,6 +143,8 @@ type LineRow = {
   amount: number;
   sk: string;
   parent: string | null;
+  /** core-10 (D-V13): the receipt's number on a receipt line. */
+  receipt: string | null;
 };
 
 export type StatementOutcome = "rendered" | "adopted" | "delayed" | "skipped" | "failed";
@@ -277,6 +279,7 @@ export async function processStatementPdf(
       number: e.number,
       amountMinor: e.amount,
       againstNumber: e.parent,
+      receiptNumber: e.receipt,
     })),
     opening,
   );
@@ -313,6 +316,7 @@ export async function processStatementPdf(
       creditMinor: e.creditMinor,
       balanceMinor: e.balanceMinor,
       againstNumber: e.againstNumber ?? null,
+      receiptNumber: e.receiptNumber ?? null,
     })),
     debitMinor: done.totals.debitMinor,
     creditMinor: done.totals.creditMinor,

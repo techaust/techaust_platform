@@ -270,6 +270,56 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     expect(html).not.toContain("null");
   });
 
+  it("core-10 (D-V13): a receipt line prints its receipt number in the Document column, the bank reference under it; a payment with no receipt prints the reference alone", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    await run("UPDATE clients SET country = 'IN', gst_status = 'unregistered' WHERE id = ?1", clientId);
+    const inv = await mkDoc(clientId, null, { issueDate: "2026-10-05", total: 118_000, balance: 118_000 });
+    const withReceipt = uuidv7();
+    const without = uuidv7();
+    for (const [id, ref, day] of [
+      [withReceipt, "UTRCORE10A", "2026-10-10"],
+      [without, "UTRCORE10B", "2026-10-11"],
+    ] as const)
+      await run(
+        `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, received_on, mode, reference_norm, recorded_by, recorded_at, verified_by, verified_at)
+         VALUES (?1, ?2, 'payment', 'manual', 'confirmed', 'INR', 20000, ?4, 'neft', ?5, ?3, 1, ?3, 1)`,
+        id,
+        clientId,
+        owner.id,
+        day,
+        ref,
+      );
+    for (const p of [withReceipt, without])
+      await run(
+        "INSERT INTO payment_allocations (id, payment_id, document_id, amount_minor, kind, created_by, created_at) VALUES (?1, ?2, ?3, 20000, 'allocate', ?4, 1)",
+        uuidv7(),
+        p,
+        inv.id,
+        owner.id,
+      );
+    await recomputeStatement(db, { paymentIds: [withReceipt, without] }, NOW).run();
+    const rct = `rct_${withReceipt}`;
+    await run(
+      `INSERT INTO documents (id, type, status, client_id, currency, series, fy, number, number_display, frozen_at, issue_date, subtotal_minor, taxable_minor, total_minor,
+         balance_minor, content_sha256, snapshot_sha256, header_extras, updated_at)
+       VALUES (?1, 'receipt', 'issued', ?2, 'INR', 'receipt', '9898', 7, 'TH/RCT/9898/0007', 1, '2026-10-10', 20000, 0, 20000, 0, ?3, ?3, '{}', 1)`,
+      rct,
+      clientId,
+      "h".repeat(64),
+    );
+    await run("UPDATE payments SET receipt_document_id = ?2 WHERE id = ?1", withReceipt, rct);
+    const row = await mkStatement(clientId, owner.id);
+    const b = browser();
+    expect(await processStatementPdf(mkEnv(b), message(row.id), NOW, clock)).toBe("rendered");
+    const html = (b.pages[0] as string).replace(/<style>[\s\S]*?<\/style>/, "");
+    expect(html).toContain(
+      '<td class="c-doc">TH/RCT/9898/0007<span class="stm-doc-ref" data-testid="receipt-ref">UTRCORE10A</span></td>',
+    );
+    expect(html).toContain('<td class="c-doc">UTRCORE10B</td>');
+    expect(html).not.toContain("null");
+  });
+
   it("AU45: a refund and its return (a reversed gateway refund) print as a debit and a credit that agree with SQL: rendered, never totals_mismatch", async () => {
     const owner = await staff("owner");
     const clientId = await mkClient();

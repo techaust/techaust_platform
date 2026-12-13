@@ -84,6 +84,8 @@ export function warmStatement(count = 3): number {
               : `TH/INV/2627/${String(i + 1).padStart(4, "0")}`,
         amountMinor: 118_000 + i,
         againstNumber: kind === "credit_note" || kind === "debit_note" ? "TH/INV/2627/0001" : null,
+        // core-10 (D-V13): a receipt line's receipt number, printed above the reference
+        receiptNumber: kind === "receipt" ? `TH/RCT/2627/${String(i + 1).padStart(4, "0")}` : null,
       };
     });
     const done = statementEntries(rows, 500_000);

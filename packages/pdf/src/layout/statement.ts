@@ -65,6 +65,11 @@ export type StatementLayoutView = {
     kind: StatementLineKind;
     /** A credit or debit note's invoice ("Credit note against {number}", "Debit note against {number}"); null when the view has none. */
     againstNumber: string | null;
+    /**
+     * core-10 (D-V13): a receipt line's receipt number (TH/RCT/…), printed first in the Document column so a client can match the line to the receipt PDF, with
+     * `number` (the invoice or bank reference) under it; null when the line has none (the column prints `number` alone, as before).
+     */
+    receiptNumber?: string | null;
     /** Null for the side a line is not on. */
     debit: string | null;
     credit: string | null;
@@ -143,6 +148,12 @@ function ageing(view: StatementLayoutView): string {
   )}</h2><table class="grid stm-ageing__table"><thead><tr>${head}</tr></thead><tbody><tr>${cells}</tr></tbody></table></section>`;
 }
 
+/** The Document column (core-10, D-V13): a receipt's number with the reference under it (none when the reference is empty), else the number alone. */
+function docCell(receiptNumber: string | null, number: string): string {
+  if (!receiptNumber) return esc(number);
+  return `${esc(receiptNumber)}${number ? `<span class="stm-doc-ref" data-testid="receipt-ref">${esc(number)}</span>` : ""}`;
+}
+
 function ledger(view: StatementLayoutView): string {
   const K = C.columns;
   const th = (cls: string, text: string) => `<th scope="col" class="${cls}">${esc(text)}</th>`;
@@ -156,7 +167,7 @@ function ledger(view: StatementLayoutView): string {
   const rows = view.entries
     .map(
       (e) =>
-        `<tr data-testid="entry"><td class="c-date">${esc(e.date)}</td><td class="c-doc">${esc(e.number)}</td><td class="c-details">${esc(
+        `<tr data-testid="entry"><td class="c-date">${esc(e.date)}</td><td class="c-doc">${docCell(e.receiptNumber ?? null, e.number)}</td><td class="c-details">${esc(
           detailsOf(e.kind, e.againstNumber),
         )}</td>${cell(e.debit)}${cell(e.credit)}<td class="num">${balanceHtml(e.balance)}</td></tr>`,
     )
@@ -264,6 +275,7 @@ export const STATEMENT_CSS = `
 }
 
 /* "(in credit)" (07-ZX X38) under its amount, smaller, so the figure keeps its column */
+.doc--statement .stm-doc-ref { display: block; font-size: var(--print-small); color: var(--color-text-muted); }
 .doc--statement .stm-in-credit { display: block; font-size: var(--print-small); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; }
 .doc--statement .stm-fig .stm-in-credit { margin-top: 0.4mm; }
 

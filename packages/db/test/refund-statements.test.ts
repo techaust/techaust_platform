@@ -80,6 +80,7 @@ import {
   STATEMENT_BALANCE_BEFORE_SQL,
   STATEMENT_ENTRIES_SQL,
   STATEMENT_LEDGER_SQL,
+  STATEMENT_PAGE_SQL,
   STATEMENT_TOTALS_SQL,
   statementBalanceBeforeBinds,
   statementTotalsBinds,
@@ -725,6 +726,32 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
     expect(await all(RECEIPTS_DUE_SQL, Number.MAX_SAFE_INTEGER)).toEqual(
       expect.not.arrayContaining([{ id: p }]),
     );
+  });
+
+  it("core-10 (D-V13): a statement's receipt line carries its receipt number beside the reference; an invoice, a TDS line and a payment with no receipt carry none", async () => {
+    const { owner, clientId } = await setup();
+    const fy = "8603";
+    const inv = await mkIssued(clientId);
+    const p = await pay(clientId, owner);
+    await alloc(p, inv, 118_000);
+    await recompute(inv);
+    const later = await pay(clientId, owner, { amount: 5_000, receivedOn: "2026-11-02" });
+    const tds = await pay(clientId, owner, { kind: "tds", amount: 2_000, receivedOn: "2026-11-02" });
+    await issue(p, fy);
+    type Row = { id: string; kind: string; number: string; parent: string | null; receipt: string | null };
+    const binds = statementTotalsBinds(clientId, "INR", "2026-01-01", "2026-12-31");
+    const page = await all<Row>(STATEMENT_PAGE_SQL(false), ...binds);
+    const entries = await all<Row>(STATEMENT_ENTRIES_SQL(STATEMENT_PDF_MAX_ENTRIES + 1), ...binds);
+    expect(entries).toEqual(page);
+    const by = (id: string) => page.find((r) => r.id === id);
+    expect(by(p)).toMatchObject({ kind: "receipt", receipt: `TH/RCT/${fy}/0001`, parent: null });
+    expect(by(p)?.number).not.toBe(`TH/RCT/${fy}/0001`);
+    expect(by(later)).toMatchObject({ kind: "receipt", receipt: null });
+    expect(by(tds)).toMatchObject({ kind: "tds", receipt: null });
+    expect(by(inv)).toMatchObject({ receipt: null });
+    // the keyset and the totals are as before: one line per document and payment, the receipt document itself is no line
+    expect(page.map((r) => r.id).sort()).toEqual([inv, p, later, tds].sort());
+    expect(await first<{ n: number }>(STATEMENT_TOTALS_SQL, ...binds)).toMatchObject({ n: 4 });
   });
 
   it("core-10 (X43, early check option (b)): a ledger that moved between the read and the batch refuses the freeze and burns no number; a fresh read issues", async () => {
@@ -2458,6 +2485,7 @@ describe("AU45: the statement lists a refund that came back as a credit on the I
     amount: number;
     sk: string;
     parent: string | null;
+    receipt: string | null;
   };
   /** The statement as the PDF and the admin read it: the opening (balance before), the lines, the totals. */
   const statementOf = async (clientId: string, from: string, to: string, currency = "INR") => {
@@ -2509,6 +2537,7 @@ describe("AU45: the statement lists a refund that came back as a credit on the I
         amount: 20_000,
         sk: "2026-12-05|6",
         parent: null,
+        receipt: null,
       },
     ]);
     expect(nov.lines[1]).toMatchObject({ id: r.refundId, number: r.ref, amount: 20_000 });

@@ -46,6 +46,8 @@ export type StatementRow = {
   readonly amountMinor: number;
   /** A credit or debit note: the number of the invoice it is against (07-V "Credit note against {number}"; FX-4, 07-Y "Debit note against {number}"); null or absent for every other kind. */
   readonly againstNumber?: string | null;
+  /** core-10 (D-V13): a receipt line's payment receipt number (TH/RCT/…) once the receipt is issued and not void, beside `number`; null or absent otherwise. */
+  readonly receiptNumber?: string | null;
 };
 
 export type StatementEntry = StatementRow & {

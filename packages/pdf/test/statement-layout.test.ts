@@ -151,6 +151,42 @@ describe("the statement page", () => {
   });
 });
 
+describe("core-10 (statement-7, D-V13): a receipt line's receipt number", () => {
+  const receiptLine = (receiptNumber: string | null | undefined, number = "UTRSAMPLE0001") => ({
+    date: "01 Jul 26",
+    number,
+    kind: "receipt" as const,
+    againstNumber: null,
+    ...(receiptNumber === undefined ? {} : { receiptNumber }),
+    debit: null,
+    credit: "₹1,18,000.00",
+    balance: "₹0.00",
+  });
+  const docCellOf = (e: ReturnType<typeof receiptLine>) => {
+    const html = body(renderStatementHtml({ ...base, entries: [e] }));
+    return /<td class="c-doc">([\s\S]*?)<\/td>/.exec(html)?.[1];
+  };
+
+  it("prints the receipt number in the Document column with the reference under it, on a line of its own", () => {
+    expect(docCellOf(receiptLine("TH/RCT/2627/0001"))).toBe(
+      'TH/RCT/2627/0001<span class="stm-doc-ref" data-testid="receipt-ref">UTRSAMPLE0001</span>',
+    );
+    expect(STATEMENT_CSS).toMatch(/\.stm-doc-ref \{ display: block;/);
+  });
+
+  it("no receipt number (none yet, absent, or a refund line): the reference alone, as before; an empty reference prints the receipt number alone", () => {
+    expect(docCellOf(receiptLine(null))).toBe("UTRSAMPLE0001");
+    expect(docCellOf(receiptLine(undefined))).toBe("UTRSAMPLE0001");
+    expect(docCellOf(receiptLine("TH/RCT/2627/0002", ""))).toBe("TH/RCT/2627/0002");
+  });
+
+  it("escapes both parts", () => {
+    expect(docCellOf(receiptLine("TH/RCT/<b>", "A&B"))).toBe(
+      'TH/RCT/&lt;b&gt;<span class="stm-doc-ref" data-testid="receipt-ref">A&amp;B</span>',
+    );
+  });
+});
+
 describe("portal-10 (statement-6)", () => {
   it('07-ZX X39: "To" over the client, as "From" over us', () => {
     const html = body(renderStatementHtml(base));

@@ -48,6 +48,8 @@ type LineRow = {
   amount: number;
   sk: string;
   parent: string | null;
+  /** core-10 (D-V13): the receipt's number on a receipt line. */
+  receipt: string | null;
 };
 
 const asRow = (r: LineRow): StatementRow => ({
@@ -57,6 +59,7 @@ const asRow = (r: LineRow): StatementRow => ({
   number: r.number,
   amountMinor: r.amount,
   againstNumber: r.parent,
+  receiptNumber: r.receipt,
 });
 
 export const statements = new Hono<AppEnv>().get(
