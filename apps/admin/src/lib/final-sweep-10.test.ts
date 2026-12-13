@@ -2,6 +2,7 @@
 // S39) and L3 (the receipt number on the admin statement screen). The pool has no DOM, so the screens are checked through their pure parts and, where
 // the words are placed in JSX, through the screens' source.
 import { describe, expect, it } from "vitest";
+import paymentsCss from "../payments.css?raw";
 import reportsCss from "../reports.css?raw";
 import legalHoldSource from "../routes/clients/legal-hold.tsx?raw";
 import statementSource from "../routes/clients/statement.tsx?raw";
@@ -9,6 +10,9 @@ import sendDialogSource from "../routes/documents/send-dialog.tsx?raw";
 import invoiceEditorSource from "../routes/invoices/editor.tsx?raw";
 import proformaPartsSource from "../routes/invoices/proforma-parts.tsx?raw";
 import typesPartsSource from "../routes/invoices/types-parts.tsx?raw";
+import paymentPanelSource from "../routes/payments/panel.tsx?raw";
+import paymentPartsSource from "../routes/payments/parts.tsx?raw";
+import refundPartsSource from "../routes/payments/refund-parts.tsx?raw";
 import { ZR_HOLD } from "./copy-zr.ts";
 import { HOLD_LIFT_HINT, NUMBERED_WHEN_SENT, PRINTED_ON_PROFORMA } from "./copy-zw.ts";
 import { figureFit, moneyText } from "./format.ts";
@@ -124,5 +128,35 @@ describe("W-1 in admin: the statement's four figures never break inside the numb
     expect(dd).toContain("white-space: nowrap;");
     expect(dd).not.toContain("anywhere");
     expect(dd).toContain("font-size: min(var(--text-h4), calc(100cqi / (var(--chars, 16) * 0.66)));");
+  });
+});
+
+describe("W-6: the Payments panel's ledger tables scroll in their own box, never the page", () => {
+  it("LinesBox is the shared cued scroll region (a keyboard stop only while it scrolls)", () => {
+    expect(paymentPartsSource).toContain(
+      "const [box, more, region] = useCuedRegion<HTMLDivElement>(props.label);",
+    );
+    expect(paymentPartsSource).toMatch(
+      /<ScrollCue more=\{more\}>\s*<div ref=\{box\} className="pay-lines-box" \{\.\.\.region\}>/,
+    );
+  });
+
+  it("the entries and the refunds tables are both inside one", () => {
+    expect(paymentPanelSource).toMatch(
+      /<LinesBox label=\{PAY_COPY\.heading\}>\s*<table className="pay-lines">/,
+    );
+    expect(refundPartsSource).toMatch(
+      /<LinesBox label=\{props\.caption\}>\s*<table className="pay-lines rf-lines">/,
+    );
+  });
+
+  it("the box scrolls sideways and keeps room for a focus ring at its edges", () => {
+    const box = paymentsCss.slice(
+      paymentsCss.indexOf(".pay-lines-box {"),
+      paymentsCss.indexOf("}", paymentsCss.indexOf(".pay-lines-box {")),
+    );
+    expect(box).toContain("overflow-x: auto;");
+    expect(box).toContain("padding-inline: var(--space-1);");
+    expect(box).toContain("margin-inline: calc(-1 * var(--space-1));");
   });
 });
