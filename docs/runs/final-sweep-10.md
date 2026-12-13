@@ -309,3 +309,21 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
 1. S36's subject reads "Estimate: Discovery Sprint ((numbered when sent) v1)", with nested brackets. A staff-only line: decide at integration.
 2. The email snapshots conflict with the builder's fixtures: re-run `vitest -u` after the merge and check the diff.
 3. A reviewer to look at the chart's share tag on the dashboard.
+
+## Integration and re-check (lead, 2026-12-13)
+- **Integration:**
+  - `fix/final-sweep-10` = `-b` + `-d` (two snapshot conflicts, rebuilt);
+  - S36's subject without nested brackets (13);
+  - core `offers.ts` uses `withoutTrailingSlashes`; `apps/web/src/lib/og.ts` stays (it trims both ends of a build-time path).
+- **Re-check (reviewer, at dc05e558): SEND BACK, 1 high.** All six findings are fixed in bc63f86a:
+
+  | # | Severity | Finding | Fix |
+  |---|---|---|---|
+  | 1 | high | the S36 source test failed after formatting | regex across line breaks |
+  | 2 | medium | every non-full refusal became an uncounted race | `receiptErrorKind`; lasting errors counted; 13 |
+  | 3 | low | `role="main"` duplicates webmail's main | removed, check inverted; 13 |
+  | 4 | low | the password route comment's order | fixed |
+  | 5 | low | S36 not in 13 | row added |
+  | 6 | low | no floor on fitted figures | `clamp(var(--text-caption), …)` |
+
+- **Checks at dc05e558, before the fixes:** `pnpm check`, core, db, email and jobs passed. After the fixes, check, jobs, admin, portal, web, lint and build are re-run on bc63f86a. A second re-check of bc63f86a follows, because finding 1 was high.
