@@ -28,6 +28,7 @@ import { lastLiveOfIndividual } from "../../lib/clients.ts";
 import { ZQ_UI } from "../../lib/copy-zq.ts";
 import { REQUESTS_CHANGED, ZR_HOLD, ZR_LEAD } from "../../lib/copy-zr.ts";
 import { sentence } from "../../lib/format.ts";
+import { answerGuard } from "../../lib/keyset-pages.ts";
 import { m72Api } from "../../lib/m72-api.ts";
 import { useUser } from "../../session.tsx";
 import { AllowEmailsDialog } from "../emails/allow-dialog.tsx";
@@ -59,8 +60,12 @@ export function Contacts(props: { data: ClientPage; reload: () => void }) {
   // A reload (after an edit or an erase) starts the list again from the page's first rows, so no stale row stays shown
   // (reset during render when the page data changes, React's pattern for state derived from props).
   const [seenData, setSeenData] = useState(props.data);
+  // admin-10 C6, C16: a "Show more" still running when the list starts again is dropped (its page belongs to the old list); one press at a time.
+  // This list keeps its own pager (not useShowMore): it already says a failure inline and moves focus to the first new contact.
+  const [guard] = useState(answerGuard);
   if (seenData !== props.data) {
     setSeenData(props.data);
+    guard.reset();
     setMore(null);
   }
   const [loadingMore, setLoadingMore] = useState(false);
@@ -82,6 +87,8 @@ export function Contacts(props: { data: ClientPage; reload: () => void }) {
   }, [more]);
 
   async function loadMore() {
+    if (loadingMore) return;
+    const ticket = guard.ask();
     setLoadingMore(true);
     setMoreError(null);
     try {
@@ -90,11 +97,12 @@ export function Contacts(props: { data: ClientPage; reload: () => void }) {
         props.data.client.id,
         more?.next ?? props.data.contactsNext ?? undefined,
       );
+      if (!guard.fresh(ticket)) return;
       const acc = [...(more?.list ?? []), ...r.contacts];
       focusFrom.current = list.length;
       setMore({ list: acc, next: r.next });
     } catch (e) {
-      setMoreError(`More contacts didn't load. ${errorText(e)}`);
+      if (guard.fresh(ticket)) setMoreError(`More contacts didn't load. ${errorText(e)}`);
     } finally {
       setLoadingMore(false);
     }

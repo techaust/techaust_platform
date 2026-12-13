@@ -13,7 +13,12 @@ import { type Ctx, geo, requestInfo } from "./context.ts";
 export type AlertKind = "alert.new_device" | "alert.2fa_change" | "alert.lockout";
 
 /** What changed on the account, for a 2FA alert. */
-export type TwoFaChange = "recovery_code_used" | "recovery_codes_regenerated" | "reset_by_owner";
+/** S-M2 adds `password_changed` (the member changed their own password; portal-10 words its email). */
+export type TwoFaChange =
+  | "recovery_code_used"
+  | "recovery_codes_regenerated"
+  | "reset_by_owner"
+  | "password_changed";
 
 type Who = {
   /** The member the alert is about. */

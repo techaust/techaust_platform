@@ -1,50 +1,44 @@
 // The approvals queue's payment items (M6.1; ADM-APR-01, L18): the entries Staff recorded, waiting for the Owner's check or already checked. A payment is
 // never decided here (`/approvals/:id/decide` answers `use_payment_verify`): each row opens the entry on Payments, where the Owner confirms or rejects it.
-import { useState } from "react";
 import { Link } from "react-router";
 import { type PaymentApprovalItem, paymentsApi } from "../../api.ts";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { ClipboardCheck, Search } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import {
-  amountText,
+  moneyText,
   PAY_COPY,
   PAY_UI,
   payErrorText,
   pendingDecisionOf,
   WAITS_REFUND_LINE,
 } from "../../lib/payments.ts";
-import { paymentHref } from "./panel.tsx";
 import { day, PaymentPill } from "./parts.tsx";
 
-export function PaymentApprovals(props: { owner: boolean; state: string | null }) {
+export function PaymentApprovals(props: {
+  owner: boolean;
+  state: string | null;
+  /** 07-ZW S17: an owner's empty pending list on the Approvals page says what it is empty of. */
+  emptyLine?: string | undefined;
+}) {
   const filter = props.state ? { status: props.state } : {};
   const list = useLoad(() => paymentsApi.approvals(filter), props.state ?? "all");
-  // Visual review (low): the queue follows `next` with line 36's "Show more payments", as /payments does.
-  const [more, setMore] = useState<PaymentApprovalItem[]>([]);
-  // Re-check finding 6: "a further page was read" apart from `more.length`, so an empty page never sends the button back to the first cursor.
-  const [paged, setPaged] = useState(false);
-  const [after, setAfter] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const toast = useToast();
-  const next = paged ? after : list.state === "ready" ? list.data.next : null;
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await paymentsApi.approvals({ ...filter, after: next });
-      setMore((m) => [...m, ...r.approvals.filter((a) => !m.some((x) => x.id === a.id))]);
-      setPaged(true);
-      // an empty page ends the list, whatever `next` it names
-      setAfter(r.approvals.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", payErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  // Visual review (low): the queue follows `next` with line 36's "Show more payments", as /payments does. admin-10 C16–C18: the shared pager; re-check
+  // finding 6 kept: an empty page ends the list, whatever `next` it names.
+  const pager = useShowMore({
+    key: props.state ?? "all",
+    first: list.data ? { items: list.data.approvals, next: list.data.next } : undefined,
+    load: (c) =>
+      paymentsApi
+        .approvals({ ...filter, after: c })
+        .then((r) => ({ items: r.approvals, next: r.approvals.length > 0 ? r.next : null })),
+    idOf: (a: PaymentApprovalItem) => a.id,
+    errorText: payErrorText,
+  });
   const columns: Column<PaymentApprovalItem>[] = [
     {
       key: "date",
@@ -69,7 +63,7 @@ export function PaymentApprovals(props: { owner: boolean; state: string | null }
       key: "amount",
       header: PAY_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum">{amountText(r.payment.amountMinor, r.payment.currency)}</span>,
+      cell: (r) => <span className="tnum">{moneyText(r.payment.amountMinor, r.payment.currency)}</span>,
     },
     { key: "by", header: PAY_UI.recordedBy, cell: (r) => <span>{r.requesterName ?? ""}</span> },
     { key: "at", header: PAY_UI.colStatus, cell: (r) => <PaymentPill status={r.payment.status} /> },
@@ -80,7 +74,7 @@ export function PaymentApprovals(props: { owner: boolean; state: string | null }
       <DataTable
         caption={PAY_COPY.toCheck}
         columns={columns}
-        rows={[...(list.data?.approvals ?? []), ...more]}
+        rows={pager.rows}
         rowKey={(r) => r.id}
         loading={list.state === "loading"}
         skeletonRows={3}
@@ -96,23 +90,13 @@ export function PaymentApprovals(props: { owner: boolean; state: string | null }
         empty={
           <EmptyState
             icon={props.state && props.state !== "pending" ? <Search /> : <ClipboardCheck />}
-            title={PAY_UI.noneToCheck.replace(/\.$/, "")}
+            title={(props.emptyLine ?? PAY_UI.noneToCheck).replace(/\.$/, "")}
           >
             {null}
           </EmptyState>
         }
       />
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : PAY_UI.showMore}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={PAY_UI.showMore} buttonClass="notes__more" />
     </div>
   );
 }

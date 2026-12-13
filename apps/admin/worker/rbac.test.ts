@@ -459,6 +459,25 @@ describe("every successful mutation writes exactly one audit row [ADM-G-06, ADM-
         actor: s,
       };
     },
+    // S-M2: a member's own password change (step-up, the current password right)
+    "POST /api/v1/auth/password": async () => {
+      const s = await sessionFor("staff", { stepUp: true, password: true });
+      const fresh = () => {
+        const b = new Uint8Array(32);
+        crypto.getRandomValues(b);
+        return btoa(String.fromCharCode(...b))
+          .replaceAll("+", "-")
+          .replaceAll("/", "_")
+          .replace(/=+$/, "");
+      };
+      const salt = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replace(/=+$/, "");
+      return run(s, "/auth/password", {
+        body: { currentHash: s.clientHash, newHashCurrentSalt: fresh(), newSalt: salt, newHash: fresh() },
+      });
+    },
     "POST /api/v1/auth/recovery/regenerate": async () => {
       const s = await owner();
       const rid = `ray-${crypto.randomUUID()}`;

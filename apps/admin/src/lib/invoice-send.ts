@@ -347,6 +347,14 @@ export type PreviewFacts = {
   reason: string;
   /** A credit note: the invoice's balance after the note, as the email prints it; "" otherwise. */
   parentBalance: string;
+  /** The amount still due as the email prints it; "" on a credit note (the jobs Worker's `balance`). */
+  balance: string;
+  /** Nothing is owed (balance 0 or less; never a credit note): the email asks for no money (07-ZX X45). */
+  settled: boolean;
+  /** Settled and money or TDS covers it: the email says paid (07-ZX X29). */
+  paid: boolean;
+  /** The sealed issuer carries bank details the payer can use (INR block on INR, SWIFT on USD): 07-ZX X30 picks its sentence by it. */
+  bank: boolean;
 };
 
 export function previewFacts(v: {
@@ -359,7 +367,18 @@ export function previewFacts(v: {
   parentNumber?: string | null | undefined;
   reason?: { code: string; text: string } | null | undefined;
   parentBalanceMinor?: number | null | undefined;
+  /** The ledger figures the jobs Worker reads (`documentData` in apps/jobs/src/invoice-mail.ts); absent = an unpaid document. */
+  balanceMinor?: number | null | undefined;
+  paidMinor?: number | null | undefined;
+  tdsMinor?: number | null | undefined;
+  /** The sealed issuer block (`issuerHasBank` reads its `bank`); absent = no bank details. */
+  issuer?: { [k: string]: unknown } | null | undefined;
 }): PreviewFacts {
+  const credit = v.type === "credit_note";
+  const balanceMinor = v.balanceMinor ?? v.totalMinor;
+  const settled = !credit && balanceMinor !== null && balanceMinor <= 0;
+  const bankBlock = (v.issuer?.bank ?? null) as { inr?: unknown; swift?: unknown } | null;
+  const isBlock = (b: unknown) => typeof b === "object" && b !== null;
   return {
     type: v.type,
     number: v.number ?? "…",
@@ -372,8 +391,29 @@ export function previewFacts(v: {
       v.parentBalanceMinor === null || v.parentBalanceMinor === undefined
         ? ""
         : moneyText(v.parentBalanceMinor, v.currency),
+    balance: credit || balanceMinor === null ? "" : moneyText(balanceMinor, v.currency),
+    settled,
+    paid: settled && ((v.paidMinor ?? 0) > 0 || (v.tdsMinor ?? 0) > 0),
+    bank:
+      v.currency === "INR"
+        ? isBlock(bankBlock?.inr)
+        : v.currency === "USD"
+          ? isBlock(bankBlock?.swift)
+          : false,
   };
 }
+
+/** 07-ZX X54 and X28: a part-paid document (a resend): the balance is set and is neither the total nor zero, as the email reads it. */
+const isPartPaid = (f: PreviewFacts): boolean => {
+  const b = f.balance.trim();
+  return b !== "" && b !== f.total.trim() && !/^[^\d]*0+(?:\.0+)?$/.test(b);
+};
+
+/** 07-ZX X30: how to pay, by whether the sealed document carries bank details (the template's `howToPay`). */
+const howToPay = (f: PreviewFacts, word: string): string =>
+  f.bank
+    ? `You can pay by bank transfer; the bank details are on the ${word}. Your client portal shows any other ways to pay.`
+    : "Your client portal shows the ways to pay.";
 
 /** The subject (07 §8 for the invoice and the payment request, 07 §8 and 07-T §2 for the notes: approved, no mark). */
 export function previewSubject(f: PreviewFacts): string {
@@ -385,7 +425,12 @@ export function previewSubject(f: PreviewFacts): string {
     case "debit_note":
       return `Debit note ${f.number} for invoice ${f.parentNumber}`;
     default:
-      return `Invoice ${f.number} from TecHaust Technologies: ${f.total} due ${f.dueDate}`;
+      // 07-ZX X29 (paid), X45 (settled by credit notes), X54 (part paid: what is still due), as the template's subject
+      if (f.paid) return `Invoice ${f.number} from TecHaust Technologies (paid)`;
+      if (f.settled) return `Invoice ${f.number} from TecHaust Technologies (nothing due)`;
+      return isPartPaid(f)
+        ? `Invoice ${f.number} from TecHaust Technologies: ${f.balance.trim()} still due by ${f.dueDate}`
+        : `Invoice ${f.number} from TecHaust Technologies: ${f.total} due ${f.dueDate}`;
   }
 }
 
@@ -408,7 +453,7 @@ export function previewBody(
   switch (f.type) {
     case "proforma":
       paragraphs = [
-        `${hi}here is payment request ${f.number} for ${f.total}, valid until ${f.dueDate}. You can pay by bank transfer; the bank details are on the payment request. Your client portal shows any other ways to pay. A tax invoice will follow once payment is received or the work is delivered.`,
+        `${hi}here is payment request ${f.number} for ${f.total}, valid until ${f.dueDate}. ${f.settled ? "" : `${howToPay(f, "payment request")} `}A tax invoice will follow once payment is received or the work is delivered.`,
       ];
       break;
     case "credit_note":
@@ -422,12 +467,19 @@ export function previewBody(
       paragraphs = [
         `${hi}we've issued debit note ${f.number} for ${f.total} against invoice ${f.parentNumber}, because the invoice amount needed correcting upwards.`,
         ...reasonLine(f.reason),
-        `Please pay ${f.total} by ${f.dueDate}.`,
+        ...(f.settled ? [] : [`Please pay ${isPartPaid(f) ? f.balance.trim() : f.total} by ${f.dueDate}.`]),
       ];
       break;
     default:
+      // 07-ZX X29 (paid), X45 (settled by credit notes), X28 (part paid), X27 and X30, as the template says them
       paragraphs = [
-        `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate} and due on ${f.dueDate}. You can pay by bank transfer; the bank details are on the invoice. Your client portal shows any other ways to pay.`,
+        f.paid
+          ? `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate} for the payment we received. Nothing is due on it.`
+          : f.settled
+            ? `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate}. Our credit notes cover it in full, so nothing is due on it.`
+            : isPartPaid(f)
+              ? `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate}. ${f.balance.trim()} is still due, by ${f.dueDate}. ${howToPay(f, "invoice")}`
+              : `${hi}here is invoice ${f.number} for ${f.total}, issued on ${f.issueDate} and due on ${f.dueDate}. ${howToPay(f, "invoice")}`,
       ];
   }
   const buttons: Record<string, string> = {

@@ -1,7 +1,7 @@
 // Pieces the invoice screens share (M5.1): the access gate, the badge, the number (the one drawn element: an issued number set solid, a draft's
 // empty slot), the list columns, an invoice's address and the "Created from the milestone" line. Styles: the M3.2 panels, the M3.3 strip and
 // tables, the M4.3 documents styles, and invoices.css, loaded with these screens only.
-import "../documents/parts.tsx";
+import "../documents/styles.ts";
 import "../../invoices.css";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -24,7 +24,7 @@ import {
 } from "../../lib/invoices.ts";
 import type { InvoiceListRow } from "../../lib/invoices-api.ts";
 import { useUser } from "../../session.tsx";
-import { ApprovalPill } from "../documents/parts.tsx";
+import { ApprovalPill } from "../documents/approval-pill.tsx";
 
 export const INVOICES_CRUMB = [{ label: INV_COPY.title, to: "/invoices" }];
 export const invoiceHref = (id: string) => `/invoices/${encodeURIComponent(id)}`;

@@ -3,13 +3,19 @@ import {
   answerError,
   api,
   documentPdfHref,
+  isOffline,
+  noteStepUp,
+  noteUnauthenticated,
   onStepUpRequired,
   onUnauthenticated,
   RequestError,
   signatureApi,
   signatureSrc,
+  signOutEnded,
+  stepUpActive,
   uploadFile,
 } from "./api.ts";
+import { fetchSupplierCopy } from "./lib/invoices-api.ts";
 import { pollStatementPdf } from "./lib/reports-api.ts";
 
 const json = (status: number, body: unknown) =>
@@ -335,6 +341,45 @@ describe("one rule for an error answer: request, the upload and the statement PD
     });
   });
 
+  it("admin-10 C23: an upload's refusal keeps its fields and details, as a request's does", async () => {
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      fakeXhr(
+        429,
+        JSON.stringify({
+          error: { code: "too_soon", message: "Wait", details: { retryAfterS: 30, reason: "busy" } },
+          request_id: "r1",
+          fields: [{ path: "file", message: "Bad" }],
+        }),
+      ),
+    );
+    const e = (await uploadFile(scope, file(), "a".repeat(64), () => {}).catch(
+      (x: unknown) => x,
+    )) as RequestError;
+    expect(e).toBeInstanceOf(RequestError);
+    expect(e.extra.details).toEqual({ retryAfterS: 30, reason: "busy" });
+    expect(e.extra.reason).toBe("busy");
+    expect(e.fields).toEqual([{ path: "file", message: "Bad" }]);
+  });
+
+  it("admin-10 C22: a 401 on the fetch-based PDF reads ends the session, as every other read does", async () => {
+    const ended = vi.fn();
+    const off = onUnauthenticated(ended);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(401, { error: { code: "unauthenticated", message: "x" } })),
+    );
+    await pollStatementPdf("c1", "s1").catch(() => undefined);
+    expect(ended).toHaveBeenCalledTimes(1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json(401, { error: { code: "unauthenticated", message: "x" } })),
+    );
+    expect(await fetchSupplierCopy("inv-401")).toEqual({ state: "failed" });
+    expect(ended).toHaveBeenCalledTimes(2);
+    off();
+  });
+
   it("the statement PDF: a 502 page is an error under code internal with the PDF's line, never network", async () => {
     vi.stubGlobal(
       "fetch",
@@ -399,5 +444,89 @@ describe("API client: the signature image and the PDF (M4.4) [ADM-SET-01, ADM-PR
   it("builds the PDF and signature addresses with the id and the hash escaped", () => {
     expect(documentPdfHref("a/b")).toBe("/api/v1/documents/a%2Fb/pdf");
     expect(signatureSrc("0123456789abcdef")).toBe("/api/v1/settings/signature?v=0123456789ab");
+  });
+});
+
+describe("admin-10 C3 and C9: sign-out says signed out only when it ended; a step-up never outlives its session [ADM-AUTH-05, ADM-AUTH-08]", () => {
+  const SOON = () => Date.now() + 10 * 60_000;
+  const failWith = (status: number, code: string) =>
+    json(status, { error: { code, message: "x" }, request_id: "r" });
+
+  it("ok and 401 end the session; network, 5xx, 403 and an edge 429 don't (the admin's /auth/logout has no limiter of ours)", async () => {
+    for (const [answer, ended] of [
+      [failWith(429, "rate_limited"), false],
+      [failWith(401, "unauthenticated"), true],
+      [failWith(500, "internal"), false],
+      [failWith(503, "internal"), false],
+      [failWith(403, "csrf"), false],
+    ] as const) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(answer));
+      const e = await api.logout().then(
+        () => null,
+        (x: unknown) => x,
+      );
+      expect(e).toBeInstanceOf(RequestError);
+      expect(signOutEnded(e), String((e as RequestError).status)).toBe(ended);
+    }
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")));
+    const offline = await api.logout().catch((x: unknown) => x);
+    expect((offline as RequestError).code).toBe("network");
+    expect(signOutEnded(offline)).toBe(false);
+    expect(signOutEnded(new Error("not a request"))).toBe(false);
+  });
+
+  it("a sign-out that ended drops the step-up; one that failed keeps it (the session is still good)", async () => {
+    noteStepUp(SOON());
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(503, "internal")));
+    await api.logout().catch(() => undefined);
+    expect(stepUpActive()).toBe(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(429, "rate_limited")));
+    await api.logout().catch(() => undefined);
+    expect(stepUpActive()).toBe(true); // an edge 429 revoked nothing: the session and its step-up stand
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(401, "unauthenticated")));
+    await api.logout().catch(() => undefined);
+    expect(stepUpActive()).toBe(false);
+    noteStepUp(SOON());
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(200, { ok: true })));
+    await api.logout();
+    expect(stepUpActive()).toBe(false);
+  });
+
+  it("a new sign-in (code, recovery code or invite) starts with no step-up from the session before it", async () => {
+    const user = { name: "A", email: "a@example.test", role: "owner" };
+    for (const signIn of [
+      () => api.totp("c", "123456"),
+      () => api.recovery("c", "abcd-efgh"),
+      () => api.inviteTotp("c", "123456"),
+    ]) {
+      noteStepUp(SOON());
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(200, { user, recoveryCodes: [] })));
+      await signIn();
+      expect(stepUpActive()).toBe(false);
+    }
+  });
+
+  it("a signed-in call answered 401 unauthenticated drops the step-up and tells the session; other 401s and statuses don't", async () => {
+    const ended = vi.fn();
+    const off = onUnauthenticated(ended);
+    noteStepUp(SOON());
+    noteUnauthenticated(401, "turnstile_required");
+    noteUnauthenticated(403, "unauthenticated");
+    expect(stepUpActive()).toBe(true);
+    expect(ended).not.toHaveBeenCalled();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(failWith(401, "unauthenticated")));
+    await api.sessions().catch(() => undefined);
+    expect(stepUpActive()).toBe(false);
+    expect(ended).toHaveBeenCalledTimes(1);
+    off();
+  });
+});
+
+describe("admin-10 C10: only a request with no answer is offline", () => {
+  it("network is offline; a server answer or a loader's own exception is not", () => {
+    expect(isOffline(new RequestError(0, "network", "x"))).toBe(true);
+    expect(isOffline(new RequestError(500, "internal", "x"))).toBe(false);
+    expect(isOffline(new TypeError("Cannot read properties of undefined"))).toBe(false);
+    expect(isOffline(null)).toBe(false);
   });
 });

@@ -18,7 +18,12 @@ import { normaliseReference } from "@techaust/core/invoices";
 import { refundNotify } from "@techaust/core/notifications";
 import { refundBody, refundInrBody } from "@techaust/core/payment-schemas";
 import { decide } from "@techaust/core/permissions";
-import { planRefund, refundExportWarning } from "@techaust/core/refunds";
+import {
+  OPEN_REFUND_STATUSES,
+  planRefund,
+  REFUND_STATUSES,
+  refundExportWarning,
+} from "@techaust/core/refunds";
 import {
   PAYMENT_REFUNDS_SQL,
   pendingRefundedRejectStatement,
@@ -37,6 +42,7 @@ import * as z from "zod/mini";
 import { CLIENT_GONE } from "./anonymised.ts";
 import { type AppEnv, actor, BAD_REQUEST, err, FORBIDDEN, mutate, NOT_FOUND } from "./context.ts";
 import { refundGwOf } from "./gateway/refund-gw.ts";
+import { refundIdFits } from "./gateway/refund-ids.ts";
 import { body, idParam, param, query, STALE_VERSION } from "./http.ts";
 import { decodeCursor, encodeCursor } from "./keyset.ts";
 import { queueNotify } from "./mail.ts";
@@ -115,9 +121,16 @@ const REFUSALS = {
     "outside_not_at_gateway",
     "The gateway shows no completed refund with that id for this payment and amount",
   ),
+  // admin-10 S-L1 (ASVS 2.2.1): an id that can't be this gateway's refund id (`gateway/refund-ids.ts`), refused before any gateway read; the same words as
+  // `outside_not_at_gateway` (no such refund can be there), under its own code.
+  provider_refund_id_invalid: E(
+    "provider_refund_id_invalid",
+    "The gateway shows no completed refund with that id for this payment and amount",
+  ),
 } as const;
 
-const isOpen = (r: { status: string }) => r.status === "requested" || r.status === "processing";
+// Review 1 R10: core's one list of open statuses (open-refund-statuses.test.ts)
+const isOpen = (r: { status: string }) => (OPEN_REFUND_STATUSES as readonly string[]).includes(r.status);
 /** 409 `too_soon` with the seconds until the refund is idle (L44). */
 const tooSoon = (c: Parameters<typeof err>[0], r: Parameters<typeof retryAfterSeconds>[0], now: number) =>
   err(c, REFUSALS.too_soon, 409, { retryAfterS: retryAfterSeconds(r, now) });
@@ -125,7 +138,7 @@ const tooSoon = (c: Parameters<typeof err>[0], r: Parameters<typeof retryAfterSe
 /** The payment as the refund reads it (one row), with its client, what it holds net, its refunds that have not failed and whether one is open. */
 const PAYMENT_SQL = `SELECT p.id, p.client_id, p.kind, p.status, p.provider, p.currency, p.amount_minor, p.received_on, p.provider_payment_id, p.checkout_id,
      k.anonymised_at, k.gst_status, ${paymentNetSql("p.id")} AS net, ${paymentRefundedSql("p.id")} AS refunded,
-     EXISTS (SELECT 1 FROM payment_refunds o INDEXED BY payment_refunds_payment WHERE o.payment_id = p.id AND o.status IN ('requested', 'processing')) AS open_refund,
+     EXISTS (SELECT 1 FROM payment_refunds o INDEXED BY payment_refunds_payment WHERE o.payment_id = p.id AND o.status IN (${OPEN_REFUND_STATUSES.map((s) => `'${s}'`).join(", ")})) AS open_refund,
      (SELECT cs.status FROM checkout_sessions cs WHERE cs.id = p.checkout_id) AS checkout_status
    FROM payments p JOIN clients k ON k.id = p.client_id WHERE p.id = ?1`;
 /**
@@ -218,7 +231,7 @@ function refundFacts(
 const istDay = (now: number) => toIsoDate(istDate(now));
 const factsQuery = z.object({ documentId: z.optional(z.string().check(z.minLength(1), z.maxLength(64))) });
 const listQuery = z.object({
-  status: z.optional(z.enum(["requested", "processing", "succeeded", "failed"])),
+  status: z.optional(z.enum(REFUND_STATUSES)),
   /** B4: one client's refunds (the client Overview's "Refund in progress"), with or without `status`. */
   clientId: z.optional(z.string().check(z.minLength(1), z.maxLength(64))),
   cursor: z.optional(z.string().check(z.maxLength(200))),
@@ -315,6 +328,10 @@ export const refunds = new Hono<AppEnv>()
     // B2 Q3: the RA-40 and RA-41 facts, from the payment and the invoice as read BEFORE this refund (what the dialog showed).
     const facts = refundFacts(p, d, taxR?.results[0] as StoredSetting | undefined, today);
     const way = f.manual ? "manual" : f.outside ? "outside" : "gateway";
+    // admin-10 S-L1: a refund made in the gateway's dashboard names that gateway's refund id; any other shape is refused here, before the gateway is asked
+    // or anything is written (a lost dispute names the dispute, recorded as entered).
+    if (f.outside?.origin === "outside" && !refundIdFits(p.provider, f.outside.providerRefundId))
+      return err(c, REFUSALS.provider_refund_id_invalid, 400, { provider: p.provider });
     const plan = planRefund({
       payment: {
         id: p.id,

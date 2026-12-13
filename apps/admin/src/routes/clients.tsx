@@ -2,7 +2,6 @@
 // and the GST status and currency filters, all in the URL; cards below md (DataTable). Every role that reads clients
 // sees the tax identity; nothing on this list is a money setting.
 import { formatDate, istDate } from "@techaust/core/dates";
-import { countryName } from "@techaust/core/form-labels";
 import { Link, useSearchParams } from "react-router";
 import { api, type ClientsQuery, type ClientView, type Currency, type GstStatus } from "../api.ts";
 import { type Column, DataTable, FilterBar, Pager } from "../components/data-table.tsx";
@@ -11,6 +10,7 @@ import { Building, Plus, Search } from "../components/icons.tsx";
 import { LoadFailed, useLoad } from "../components/states.tsx";
 import { allowed } from "../lib/access.ts";
 import { GST_STATUS_LABELS, GST_STATUSES, stateText, TYPE_LABELS } from "../lib/clients.ts";
+import { countryName } from "../lib/countries.ts";
 import { useUser } from "../session.tsx";
 import { ClientsGate } from "./clients/parts.tsx";
 

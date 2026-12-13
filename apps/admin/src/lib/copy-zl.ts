@@ -3,10 +3,11 @@
 // `APPROVED_07ZL` turns true and the marks go (the 07-X, 07-Y and 07-Z pattern, copy-y.ts). Its own module, so a screen marks its line without loading
 // another screen's words. Pure, so the words are tested without a browser (copy-zl.test.ts reads the 07-ZL file).
 
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07ZL = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZL line as the screen shows it: marked until 07-ZL is approved. */
-export const ZL = (line: string): string => (APPROVED_07ZL ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZL = copyGate(APPROVED_07ZL);
 
 /** Lines 1 and 2: the activity feed's and the audit log's words for `invoice.issue` when the issued document is a note (`issuedText` in audit.ts). */
 export const NOTE_ISSUED = {

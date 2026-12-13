@@ -186,6 +186,8 @@ export type NoteFieldsIn = {
 const enc = encodeURIComponent;
 
 export const notesApi = {
+  /** GET /invoices/:id of a note draft, typed with its M5.3 parts (admin-10 C27: the dialog reads the open draft through this, never by a cast). */
+  draft: (noteId: string) => request<InvoiceWithNotes>(`/invoices/${enc(noteId)}`),
   /** POST /invoices/:id/credit-note (`:id` is the invoice): makes the draft and answers its preview. */
   createCredit: (invoiceId: string, body: CreditNoteIn) =>
     request<NoteSaved>(`/invoices/${enc(invoiceId)}/credit-note`, { body }),

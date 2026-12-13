@@ -271,7 +271,46 @@ const approvalView = (r: ApprovalRow) => {
   };
 };
 
+/** admin-10 T7: the page the queues' counts stand for (the Approvals tabs and the navigation show "50+" past it). */
+export const APPROVALS_COUNT_PAGE = 50;
+
+const DOC_QUEUE_FROM =
+  "approvals a JOIN documents d ON d.id = a.document_id JOIN clients cl ON cl.id = d.client_id";
+const PAYMENT_QUEUE_FROM =
+  "approvals a JOIN payments p ON p.id = a.payment_id JOIN clients cl ON cl.id = p.client_id";
+
+/** One queue's pending requests, counted no further than one past the page (`LIMIT 51`): the same rows, joins and filters as its list's first page. */
+const pendingCapped = (from: string, kind: string, own: boolean) =>
+  `(SELECT count(*) FROM (SELECT 1 FROM ${from} WHERE a.kind = '${kind}' AND a.status = 'pending'${own ? " AND a.requested_by = ?1" : ""} LIMIT ${APPROVALS_COUNT_PAGE + 1}))`;
+
+/**
+ * admin-10 T7 (NFR-2, ADM-APR-01): what waits in each queue, in ONE statement (the navigation's Approvals count and the page's tabs read this instead of
+ * three list pages). A queue the role doesn't see is NULL; Staff and Sales count only their own requests (`?1`), as the list shows them.
+ */
+export const APPROVALS_COUNT_SQL = (f: { own: boolean; issue: boolean; payments: boolean }) =>
+  `SELECT ${pendingCapped(DOC_QUEUE_FROM, "discount", f.own)} AS discount, ${f.issue ? pendingCapped(DOC_QUEUE_FROM, "issue", f.own) : "NULL"} AS issue, ${f.payments ? pendingCapped(PAYMENT_QUEUE_FROM, "payment_verify", f.own) : "NULL"} AS payment`;
+
+/** A queue's capped count as the tabs show it: how many in the first page, and whether more follow. */
+export const waitingOfCount = (n: number | null) =>
+  n === null ? null : { n: Math.min(n, APPROVALS_COUNT_PAGE), more: n > APPROVALS_COUNT_PAGE };
+
 export const approvals = new Hono<AppEnv>()
+  // admin-10 T7: the pending counts of the queues the member sees (the same permission as the list; issue requests for the roles that read invoices, as the
+  // page's tabs; payments only for the roles that read payments).
+  .get("/count", async (c) => {
+    const u = actor(c);
+    const own = decide(u.role, "approvals.decide") === "deny";
+    const issue = decide(u.role, "invoices.read") !== "deny";
+    const payments = decide(u.role, "payments.read") !== "deny";
+    const row = await c.env.DB.prepare(APPROVALS_COUNT_SQL({ own, issue, payments }))
+      .bind(...(own ? [u.id] : []))
+      .first<{ discount: number; issue: number | null; payment: number | null }>();
+    return c.json({
+      discount: waitingOfCount(row?.discount ?? 0),
+      issue: waitingOfCount(row?.issue ?? null),
+      payment: waitingOfCount(row?.payment ?? null),
+    });
+  })
   .get("/", query(listQuery), async (c) => {
     const q = c.req.valid("query");
     const u = actor(c);

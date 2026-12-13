@@ -7,57 +7,37 @@
 // the "Card payments" slip in place of the Payment link, Stripe's rows with their INR facts, and each one's proof slot ("Proof awaited", "Attach proof").
 import { PAYABLE_TYPES } from "@techaust/core/ledger";
 import type { Role } from "@techaust/core/permissions";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import {
-  type GatewayPaymentRow,
-  type InvoicePaymentsPanel,
-  paymentsApi,
-  RequestError,
-  sha256Hex,
-  uploadPaymentDoc,
-} from "../../api.ts";
-import { DateField, useUnreadDates } from "../../components/date-field.tsx";
-import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
-import {
-  Alert,
-  Calendar,
-  CreditCard,
-  FileText,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Wallet,
-} from "../../components/icons.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { type GatewayPaymentRow, type InvoicePaymentsPanel, paymentsApi, RequestError } from "../../api.ts";
+import { Alert, Calendar, CreditCard, FileText, Plus, RotateCcw, Wallet } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
+import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { dateError } from "../../lib/date-field.ts";
-import { GW_UI, gatewayLine, gatewayName, itemReason } from "../../lib/gateway.ts";
-import { INVT_COPY } from "../../lib/invoice-types.ts";
+import { PROFORMA_ONLINE_UNMATCHED, REFUND_A_PAYMENT } from "../../lib/copy-zw.ts";
+import {
+  GW_UI,
+  gatewayLine,
+  gatewayName,
+  itemReason,
+  proformaOnlineOf,
+  splitWaiting,
+} from "../../lib/gateway.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
+import { paymentHref } from "../../lib/payment-href.ts";
 import {
-  amountText,
   creditHeldLine,
-  earlierMonthLine,
-  earlierMonthOf,
   MODE_LABELS,
-  moveExcessLine,
+  moneyText,
   PAY_COPY,
-  PAY_ERRORS,
   PAY_UI,
-  payErrorText,
-  plainAmount,
-  todayIst,
   WAITS_REFUND_LINE,
 } from "../../lib/payments.ts";
 import type { PanelM65 } from "../../lib/refunds-api.ts";
-import { bpToPercent, moneyFrom } from "../../lib/settings-form.ts";
-import { withCode } from "../../lib/step-up.ts";
+import { bpToPercent } from "../../lib/settings-form.ts";
 import {
   CardPayments,
   CardProof,
@@ -71,12 +51,22 @@ import {
   PayPalPayments,
   useDocReview,
 } from "./gateway-parts.tsx";
-import { day, EarlierMonthWarning, FilePick, PaymentPill, useCodeSlot, useDialogState } from "./parts.tsx";
-import { ProofDialog } from "./proof-form.tsx";
-import { RecordPaymentDialog } from "./record-dialog.tsx";
-import { ReductionDialog, Reductions } from "./reductions.tsx";
-import { RefundDialog } from "./refund-dialog.tsx";
+import { day, PaymentPill, useDialogState } from "./parts.tsx";
 import { PaCbNotice, Ra41Notice, ReceiptCell, RefundRows } from "./refund-parts.tsx";
+
+// admin-10 b3 (NFR-3): the panel's big dialogs load when they are first opened
+const ProofDialog = lazyNamed(() => import("./proof-form.tsx"), "ProofDialog");
+const RecordPaymentDialog = lazyNamed(() => import("./record-dialog.tsx"), "RecordPaymentDialog");
+const RefundDialog = lazyNamed(() => import("./refund-dialog.tsx"), "RefundDialog");
+// admin-10 b4 (NFR-3): the panel's small dialogs too (panel-dialogs.tsx)
+const CreditDialog = lazyNamed(() => import("./panel-dialogs.tsx"), "CreditDialog");
+const ExcessDialog = lazyNamed(() => import("./panel-dialogs.tsx"), "ExcessDialog");
+const ExtendDialog = lazyNamed(() => import("./panel-dialogs.tsx"), "ExtendDialog");
+const LetterDialog = lazyNamed(() => import("./panel-dialogs.tsx"), "LetterDialog");
+const CertificateDialog = lazyNamed(() => import("./panel-dialogs.tsx"), "CertificateDialog");
+// admin-10 b4 (NFR-3): an export invoice's bank reductions (the list in its realisation box, and the dialog) load with that box only.
+const Reductions = lazyNamed(() => import("./reductions.tsx"), "Reductions");
+const ReductionDialog = lazyNamed(() => import("./reductions.tsx"), "ReductionDialog");
 
 type Panel = InvoicePaymentsPanel & PanelM65;
 type Dialog =
@@ -97,7 +87,7 @@ const PAYABLE: readonly string[] = PAYABLE_TYPES;
 /** 07-V §5's title (approved), kept here so the panel doesn't load the reports' words. */
 const REALISATION_TITLE = "Export realisation";
 
-export const paymentHref = (id: string) => `/payments/${encodeURIComponent(id)}`;
+export { paymentHref };
 
 /** The panel, for an issued tax invoice, export invoice or debit note (and a proforma's waiting entries). Reloads the invoice after every change. */
 export function PaymentsPanel(props: {
@@ -112,7 +102,18 @@ export function PaymentsPanel(props: {
   onCreditNote?: (() => void) | undefined;
 }) {
   const v = props.view;
-  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), `${v.id}:${v.updatedAt}`);
+  // admin-10 D4: a change to the invoice reads the panel again quietly, so an open dialog stays open and gets the new version (keyed on the invoice's id; a
+  // new `updatedAt` reloads in place instead of unmounting the panel through its loading state).
+  const panel = useLoad(() => paymentsApi.invoicePanel(v.id), v.id);
+  // admin-10 review 2 T1: one quiet read per change. The page reads the invoice again after every action (`props.onChanged`), and that new view object is
+  // the one signal: the panel reads once when it arrives, whether or not the action moved `updatedAt` (a proof upload or a link doesn't).
+  const seenView = useRef(v);
+  const reloadPanel = panel.reload;
+  useEffect(() => {
+    if (seenView.current === v) return;
+    seenView.current = v;
+    reloadPanel(true);
+  }, [v, reloadPanel]);
   if (panel.state === "loading")
     return (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h" aria-busy="true">
@@ -126,23 +127,15 @@ export function PaymentsPanel(props: {
         </div>
       </section>
     );
+  // admin-10 D17: a 404 (the invoice has no panel for this role or type) draws nothing, never an empty "Payments" heading; any other failure is the shared
+  // failed state (it says "offline" only when the request got no answer).
   if (panel.state === "failed")
-    return (
+    return panel.error instanceof RequestError && panel.error.status === 404 ? null : (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h">
         <h2 id="pay-h" className="lead-panel__title">
           {PAY_COPY.heading}
         </h2>
-        {panel.error instanceof RequestError && panel.error.status === 404 ? null : (
-          <>
-            <p className="panel-empty" role="alert">
-              <RefreshCw size={20} />
-              <span>This didn't load. Try again in a moment.</span>
-            </p>
-            <button type="button" className="btn btn--text panel-link" onClick={() => panel.reload()}>
-              Try again
-            </button>
-          </>
-        )}
+        <LoadFailed error={panel.error} onRetry={() => panel.reload()} headingLevel={3} />
       </section>
     );
   const p = panel.data;
@@ -152,10 +145,7 @@ export function PaymentsPanel(props: {
       panel={p}
       role={props.role}
       onConfirm={props.onConfirmByAdvance}
-      onChanged={() => {
-        panel.reload(true);
-        props.onChanged();
-      }}
+      onChanged={props.onChanged}
     />
   ) : (
     <LedgerPanel
@@ -163,10 +153,7 @@ export function PaymentsPanel(props: {
       panel={p}
       role={props.role}
       onCreditNote={props.onCreditNote}
-      onChanged={() => {
-        panel.reload(true);
-        props.onChanged();
-      }}
+      onChanged={props.onChanged}
     />
   );
 }
@@ -195,9 +182,9 @@ function LedgerPanel(props: {
   // Code review finding 1: only what the confirmed payments can give back; the TDS part of an excess stays as refund due.
   const canMove = live && allowed(role, "payments.applyCredit") && p.releasableMinor > 0;
   const canCert = allowed(role, "payments.attachProof") && !v.client.anonymised;
-  const done = (text: string) => {
+  const done = (text: string, tone: "success" | "error" = "success") => {
     setDialog(null);
-    toast("success", text);
+    toast(tone, text);
     props.onChanged();
   };
   const cur = p.currency;
@@ -213,9 +200,9 @@ function LedgerPanel(props: {
   // M6.2: what came in online and still waits for the Owner (a mismatch, a document no longer payable), and this document's open review items.
   const reviewCount = p.gateway?.openReviewCount ?? 0;
   const review = useDocReview(v.id, reviewCount);
-  const onlineWaiting = (p.gateway?.payments ?? []).filter(
-    (g) => g.status === "pending_verification" && !g.proformaPending,
-  );
+  // admin-10 D2: a no-request online payment is listed once, under "Paid online", never also under "To check"
+  const waiting = splitWaiting(p.pending, p.gateway?.payments ?? []);
+  const onlineWaiting = waiting.online;
   // M6.5 (G1, Q1 A): the payments a refund may come from: the confirmed money-received entries on this invoice, each with what it can give back from credit
   // and what it holds here (the dialog asks for the credit note first when the invoice's excess can't cover it).
   const refundable = p.payments
@@ -242,8 +229,16 @@ function LedgerPanel(props: {
         <h2 id="pay-h" className="lead-panel__title" tabIndex={-1}>
           {PAY_COPY.heading}
         </h2>
-        {(canRecord || tdsOk) && (
+        {(canRecord || tdsOk || canRefund) && (
           <div className="pay-panel__actions">
+            {/* admin-10 M4 (07-ZW S30): the refund of one of this invoice's payments sits with the payments' own actions, named for what it refunds
+                (in the credit box it read as a refund of the credit) */}
+            {canRefund && (
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog("refund")}>
+                <RotateCcw size={20} />
+                {REFUND_A_PAYMENT}
+              </button>
+            )}
             {tdsOk && (
               <button type="button" className="btn btn--secondary" onClick={() => setDialog("tds")}>
                 {PAY_UI.recordTds}
@@ -262,30 +257,30 @@ function LedgerPanel(props: {
       <dl className="pay-figures">
         <div className="pay-figures__row">
           <dt>{INV_COPY.colTotal}</dt>
-          <dd>{amountText(p.totalMinor, cur)}</dd>
+          <dd>{moneyText(p.totalMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row">
           <dt>{PAY_COPY.paid}</dt>
-          <dd>{amountText(p.paidMinor, cur)}</dd>
+          <dd>{moneyText(p.paidMinor, cur)}</dd>
         </div>
         {(p.tdsMinor > 0 || cur === "INR") && (
           <div className="pay-figures__row">
             <dt>{PAY_COPY.tds}</dt>
-            <dd>{amountText(p.tdsMinor, cur)}</dd>
+            <dd>{moneyText(p.tdsMinor, cur)}</dd>
           </div>
         )}
         <div className="pay-figures__row">
           <dt>{PAY_COPY.credited}</dt>
-          <dd>{amountText(p.creditedMinor, cur)}</dd>
+          <dd>{moneyText(p.creditedMinor, cur)}</dd>
         </div>
         <div className="pay-figures__row pay-figures__total">
           <dt>{PAY_COPY.balance}</dt>
-          <dd>{amountText(p.balanceMinor, cur)}</dd>
+          <dd>{moneyText(p.balanceMinor, cur)}</dd>
         </div>
         {p.excessMinor > 0 && (
           <div className="pay-figures__row pay-figures__excess">
             <dt>{PAY_COPY.excess}</dt>
-            <dd>{amountText(p.excessMinor, cur)}</dd>
+            <dd>{moneyText(p.excessMinor, cur)}</dd>
           </div>
         )}
       </dl>
@@ -294,12 +289,12 @@ function LedgerPanel(props: {
       {/* Review part 1, finding 3 (RA-41): credit here that may be an advance. */}
       <Ra41Notice receipts={p.receipts} />
 
-      {(canCredit || canMove || canRefund || credit > 0) && (
+      {(canCredit || canMove || credit > 0) && (
         <div className="pay-credit">
           {credit > 0 && (
             <p className="pay-credit__held">
               <Wallet size={16} />
-              <span>{creditHeldLine(amountText(credit, cur))}</span>
+              <span>{creditHeldLine(moneyText(credit, cur))}</span>
             </p>
           )}
           <div className="pay-credit__actions">
@@ -311,12 +306,6 @@ function LedgerPanel(props: {
             {canMove && (
               <button type="button" className="btn btn--secondary" onClick={() => setDialog("excess")}>
                 {PAY_UI.moveExcess}
-              </button>
-            )}
-            {canRefund && (
-              <button type="button" className="btn btn--secondary" onClick={() => setDialog("refund")}>
-                <RotateCcw size={20} />
-                {ZO_UI.refund}
               </button>
             )}
           </div>
@@ -350,7 +339,7 @@ function LedgerPanel(props: {
           />
         </div>
       )}
-      {p.pending.length > 0 && <Waiting panel={p} role={role} />}
+      {waiting.staff.length > 0 && <Waiting rows={waiting.staff} role={role} />}
       <OnlineWaiting rows={onlineWaiting} currency={p.currency} />
       {p.realisation && (
         <Realisation
@@ -359,106 +348,133 @@ function LedgerPanel(props: {
           onExtend={() => setDialog("extend")}
           onLetter={(extensionId) => setDialog({ letter: extensionId })}
           reductions={
-            <Reductions
-              documentId={v.id}
-              stage={p.realisation.stage}
-              canAdd={allowed(role, "realisation.reduce") && !v.client.anonymised}
-              onAdd={() => setDialog("reduce")}
-              // Review part 2, P2-6: recording a reduction doesn't move the invoice's `updated_at`, so its own count reloads the list
-              refreshKey={`${v.updatedAt}:${reduced}`}
-            />
+            // nothing shows while it loads, as the list itself shows nothing until its rows arrive
+            <LazyPart fallback={null}>
+              <Reductions
+                documentId={v.id}
+                stage={p.realisation.stage}
+                canAdd={allowed(role, "realisation.reduce") && !v.client.anonymised}
+                onAdd={() => setDialog("reduce")}
+                // Review part 2, P2-6: recording a reduction doesn't move the invoice's `updated_at`, so its own count reloads the list
+                refreshKey={`${v.updatedAt}:${reduced}`}
+              />
+            </LazyPart>
           }
         />
       )}
       {dialog === "refund" && (
-        <RefundDialog
-          mode="refund"
-          payments={refundable}
-          document={{
-            id: v.id,
-            number: v.number,
-            type: v.type,
-            updatedAt: p.updatedAt,
-            excessMinor: p.excessMinor,
-          }}
-          clientOverseas={v.client.gstStatus === "overseas"}
-          onCreditNote={props.onCreditNote}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <RefundDialog
+            mode="refund"
+            payments={refundable}
+            document={{
+              id: v.id,
+              number: v.number,
+              type: v.type,
+              updatedAt: p.updatedAt,
+              excessMinor: p.excessMinor,
+            }}
+            clientOverseas={v.client.gstStatus === "overseas"}
+            onCreditNote={props.onCreditNote}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog === "reduce" && (
-        <ReductionDialog
-          documentId={v.id}
-          currency={v.currency}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setReduced((n) => n + 1);
-            done(ZO_UI.reductionSaved);
-          }}
-        />
+        <LazyPart fallback={null}>
+          <ReductionDialog
+            documentId={v.id}
+            currency={v.currency}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setReduced((n) => n + 1);
+              done(ZO_UI.reductionSaved);
+            }}
+          />
+        </LazyPart>
       )}
 
       {(dialog === "record" || dialog === "tds") && (
-        <RecordPaymentDialog
-          open
-          kind={dialog === "tds" ? "tds" : "payment"}
-          role={role}
-          client={client}
-          from={from}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setDialog(null);
-            props.onChanged();
-          }}
-        />
+        <LazyPart fallback={null}>
+          <RecordPaymentDialog
+            open
+            kind={dialog === "tds" ? "tds" : "payment"}
+            role={role}
+            client={client}
+            from={from}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setDialog(null);
+              props.onChanged();
+            }}
+          />
+        </LazyPart>
       )}
       {dialog === "credit" && (
-        <CreditDialog
-          clientId={v.client.id}
-          issueDate={v.issueDate}
-          panel={p}
-          credit={credit}
-          onClose={() => setDialog(null)}
-          onDone={(warning) => done(warning ? `${PAY_UI.creditUsed} ${warning}` : PAY_UI.creditUsed)}
-        />
+        <LazyPart fallback={null}>
+          <CreditDialog
+            clientId={v.client.id}
+            issueDate={v.issueDate}
+            panel={p}
+            credit={credit}
+            onClose={() => setDialog(null)}
+            onStale={props.onChanged}
+            onDone={(warning) => done(warning ? `${PAY_UI.creditUsed} ${warning}` : PAY_UI.creditUsed)}
+          />
+        </LazyPart>
       )}
       {dialog === "excess" && (
-        <ExcessDialog panel={p} onClose={() => setDialog(null)} onDone={() => done(PAY_UI.excessMoved)} />
+        <LazyPart fallback={null}>
+          <ExcessDialog
+            panel={p}
+            onClose={() => setDialog(null)}
+            onStale={props.onChanged}
+            onDone={() => done(PAY_UI.excessMoved)}
+          />
+        </LazyPart>
       )}
       {dialog === "extend" && p.realisation && (
-        <ExtendDialog
-          documentId={v.id}
-          femaDue={p.realisation.femaDue}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <ExtendDialog
+            documentId={v.id}
+            femaDue={p.realisation.femaDue}
+            onClose={() => setDialog(null)}
+            onDone={(t, tone) => done(t, tone)}
+          />
+        </LazyPart>
       )}
       {dialog && typeof dialog === "object" && "letter" in dialog && (
-        <LetterDialog
-          documentId={v.id}
-          extensionId={dialog.letter}
-          onClose={() => setDialog(null)}
-          onDone={() => done(PAY_UI.letterSaved)}
-        />
+        <LazyPart fallback={null}>
+          <LetterDialog
+            documentId={v.id}
+            extensionId={dialog.letter}
+            onClose={() => setDialog(null)}
+            onDone={() => done(PAY_UI.letterSaved)}
+          />
+        </LazyPart>
       )}
       {dialog && typeof dialog === "object" && "proof" in dialog && (
-        <ProofDialog
-          payment={{
-            id: dialog.proof,
-            currency: p.currency,
-            provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
-          }}
-          onClose={() => setDialog(null)}
-          onDone={(t) => done(t)}
-        />
+        <LazyPart fallback={null}>
+          <ProofDialog
+            payment={{
+              id: dialog.proof,
+              currency: p.currency,
+              provider: gatewayOf(p, dialog.proof)?.provider ?? "stripe",
+            }}
+            onClose={() => setDialog(null)}
+            onDone={(t) => done(t)}
+          />
+        </LazyPart>
       )}
       {dialog && typeof dialog === "object" && "certificate" in dialog && (
-        <CertificateDialog
-          paymentId={dialog.certificate}
-          onClose={() => setDialog(null)}
-          onDone={() => done(PAY_UI.certificateSaved)}
-        />
+        <LazyPart fallback={null}>
+          <CertificateDialog
+            paymentId={dialog.certificate}
+            onClose={() => setDialog(null)}
+            onDone={() => done(PAY_UI.certificateSaved)}
+          />
+        </LazyPart>
       )}
     </section>
   );
@@ -582,9 +598,9 @@ function Entries(props: {
                 )}
               </td>
               <td className="num tnum" data-label={PAY_UI.colAmount}>
-                {amountText(r.heldMinor, r.currency)}
+                {moneyText(r.heldMinor, r.currency)}
                 {r.heldMinor !== r.amountMinor && (
-                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${amountText(r.amountMinor, r.currency)}`}</span>
+                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${moneyText(r.amountMinor, r.currency)}`}</span>
                 )}
               </td>
               <td data-label={PAY_UI.colStatus}>
@@ -638,13 +654,13 @@ function Entries(props: {
 }
 
 /** The entries Staff recorded against this document, waiting for the Owner's check (line 3): the Owner opens each on Payments. */
-function Waiting({ panel, role }: { panel: Panel; role: Role }) {
+function Waiting({ rows, role }: { rows: Panel["pending"]; role: Role }) {
   const owner = allowed(role, "payments.verify");
   return (
     <div className="pay-waiting">
       <h3 className="pay-sub">{PAY_COPY.toCheck}</h3>
       <ul className="pay-waiting__list">
-        {panel.pending.map((w) => (
+        {rows.map((w) => (
           <li key={w.paymentId} className="pay-waiting__row">
             <span className="pay-waiting__what">
               <Link to={paymentHref(w.paymentId)} className="tnum pay-row__link">
@@ -654,12 +670,12 @@ function Waiting({ panel, role }: { panel: Panel; role: Role }) {
                 {[w.mode ? MODE_LABELS[w.mode] : PAY_UI.kindTds, w.reference].filter(Boolean).join(" · ")}
               </span>
             </span>
-            <span className="tnum pay-waiting__amount">{amountText(w.askedMinor, w.currency)}</span>
+            <span className="tnum pay-waiting__amount">{moneyText(w.askedMinor, w.currency)}</span>
             <PaymentPill status="pending_verification" />
             {owner && (
               <Link to={paymentHref(w.paymentId)} className="btn btn--secondary pay-waiting__go">
                 {PAY_COPY.confirm}
-                <span className="visually-hidden">{` ${day(w.receivedOn)} ${amountText(w.askedMinor, w.currency)}`}</span>
+                <span className="visually-hidden">{` ${day(w.receivedOn)} ${moneyText(w.askedMinor, w.currency)}`}</span>
               </Link>
             )}
           </li>
@@ -713,7 +729,14 @@ function ProformaPayments(props: {
         <ul className="pay-waiting__list">
           {p.pending.map((w) => {
             const online = gatewayOf(p, w.paymentId);
-            const isBlocked = online !== undefined && blocked.some((b) => b.payment_id === w.paymentId);
+            // admin-10 D3: "tax invoice to follow" only for a payment that came with its request and has nothing open in Needs review; a mismatch says it
+            // waits for the Owner's check (07-ZW S5) with a primary Confirm. `blocked` keeps its banner (advance_blocked's reason).
+            const state = online ? proformaOnlineOf(online, review.items) : null;
+            const isBlocked = state === "blocked";
+            const unmatched = state === "unmatched";
+            // early check item 4: matched, but another item is open for it: "Paid online" with that item's reason
+            const inReview = state === "in_review";
+            const reasons = inReview ? review.items.filter((i) => i.payment_id === w.paymentId) : [];
             // M6.3 staging fixes, review M3: money above the proforma's balance can't be confirmed by issuing (the advance would refuse it), so no action
             // is offered; an online payment waits for a refund and its line stands where the action would; a Staff entry is rejected on its own page
             const over = w.waitsRefund === true;
@@ -728,13 +751,26 @@ function ProformaPayments(props: {
                     <>
                       <span className="pay-online__what">
                         <CreditCard size={16} />
-                        {refund ? GW_UI.paidOnline : GW_UI.proformaToFollow}
+                        {refund || inReview
+                          ? GW_UI.paidOnline
+                          : unmatched
+                            ? PROFORMA_ONLINE_UNMATCHED.label
+                            : GW_UI.proformaToFollow}
                       </span>
                       <span className="pay-lines__meta break">
                         {gatewayLine(online.provider, online.mode, online.providerPaymentId)}
                       </span>
+                      {!refund && unmatched && (
+                        <span className="pay-lines__meta">{PROFORMA_ONLINE_UNMATCHED.line}</span>
+                      )}
+                      {!refund &&
+                        reasons.map((i) => (
+                          <span key={i.id} className="pay-lines__meta">
+                            {itemReason(i)}
+                          </span>
+                        ))}
                       {/* M6.3 (Q1 A): a card payment's tax invoice is never issued automatically: the Owner issues it with the day's rate (M6.4: PayPal's too) */}
-                      {!isBlocked &&
+                      {state === "to_follow" &&
                         !refund &&
                         online.provider !== "stripe" &&
                         online.provider !== "paypal" && (
@@ -747,8 +783,10 @@ function ProformaPayments(props: {
                     </span>
                   )}
                 </span>
-                <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, w.currency)}</span>
-                {(!online || isBlocked || refund) && <PaymentPill status="pending_verification" />}
+                <span className="tnum pay-waiting__amount">{moneyText(w.amountMinor, w.currency)}</span>
+                {(!online || isBlocked || unmatched || inReview || refund) && (
+                  <PaymentPill status="pending_verification" />
+                )}
                 {refund ? (
                   <span className="pay-lines__meta pay-waiting__refund">{WAITS_REFUND_LINE}</span>
                 ) : (
@@ -756,7 +794,7 @@ function ProformaPayments(props: {
                   !over && (
                     <button
                       type="button"
-                      className={`btn ${online && !isBlocked ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
+                      className={`btn ${state === "to_follow" ? "btn--secondary" : "btn--primary"} pay-waiting__go`}
                       onClick={() => props.onConfirm?.(w, online)}
                     >
                       {PAY_UI.confirmByIssuing}
@@ -835,415 +873,5 @@ function Realisation(props: {
       )}
       {props.reductions}
     </div>
-  );
-}
-
-// ---- the dialogs ----------------------------------------------------------------------------------------------------------------------------------------
-
-function AmountDialog(props: {
-  title: string;
-  lede: string;
-  label: string;
-  initialMinor: number;
-  maxMinor: number;
-  currency: Panel["currency"];
-  exceedsText: string;
-  confirmLabel: string;
-  onClose: () => void;
-  run: (amountMinor: number) => Promise<void>;
-  extra?: ReactNode;
-}) {
-  const [text, setText] = useState(plainAmount(props.initialMinor, props.currency));
-  const [error, setError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const code = useCodeSlot("pay-amount-code", true);
-  const refusal = useRefusalFocus();
-  async function submit() {
-    const m = moneyFrom(text, props.currency);
-    const e = !m.ok
-      ? m.error
-      : m.minor <= 0
-        ? INVT_COPY.amountZero
-        : m.minor > props.maxMinor
-          ? props.exceedsText
-          : null;
-    setError(e);
-    if (e || !m.ok) {
-      document.getElementById("pay-amount-one")?.focus();
-      return;
-    }
-    if (!code.ready()) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      await withCode(code.code, () => props.run(m.minor));
-    } catch (err) {
-      if (code.refused(err)) return;
-      setFailure(payErrorText(err));
-      refusal.show();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open title={props.title} onClose={props.onClose} busy={busy}>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="dialog__body pay-form">
-          <p>{props.lede}</p>
-          {props.extra}
-          <FormField id="pay-amount-one" label={props.label} error={error}>
-            {(a) => (
-              <div className="money-in">
-                <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
-                <input
-                  {...a}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                />
-              </div>
-            )}
-          </FormField>
-        </div>
-        {code.field}
-        {failure && (
-          <Notice tone="error" ref={refusal.ref}>
-            {failure}
-          </Notice>
-        )}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--secondary" onClick={props.onClose} disabled={busy}>
-            {INV_COPY.cancel}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
-            {busy ? "Working…" : props.confirmLabel}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** "Use credit on this invoice" (line 10; Owner, fresh code): first in, first out from the client's credit; the RA-17 warning comes back with the result. */
-function CreditDialog(props: {
-  clientId: string;
-  issueDate: string | null;
-  panel: Panel;
-  credit: number;
-  onClose: () => void;
-  onDone: (warning: string | null) => void;
-}) {
-  const p = props.panel;
-  const most = Math.min(props.credit, p.balanceMinor);
-  // Visual review finding 6: first in, first out, so the oldest source is always used first; its month against the invoice's warns before the submit.
-  const sources = useLoad(() => paymentsApi.clientCredit(props.clientId), props.clientId);
-  const oldest = sources.state === "ready" ? sources.data.sources[0]?.receivedOn : undefined;
-  const month = earlierMonthOf(oldest, [props.issueDate]);
-  return (
-    <AmountDialog
-      title={PAY_COPY.useCredit}
-      lede={creditHeldLine(amountText(props.credit, p.currency))}
-      extra={<EarlierMonthWarning month={month} />}
-      label={PAY_UI.amountToUse}
-      initialMinor={most}
-      maxMinor={most}
-      currency={p.currency}
-      exceedsText={props.credit < p.balanceMinor ? PAY_ERRORS.exceeds_credit : PAY_UI.allocMore}
-      confirmLabel={PAY_COPY.useCredit}
-      onClose={props.onClose}
-      run={async (amountMinor) => {
-        const r = await paymentsApi.applyCredit(props.clientId, {
-          documentId: p.documentId,
-          amountMinor,
-          expectedUpdatedAt: p.updatedAt,
-        });
-        const w = r.warnings[0];
-        props.onDone(w ? earlierMonthLine(w.month) : null);
-      }}
-    />
-  );
-}
-
-/** "Move excess to credit" (line 11; Owner, fresh code): what was paid above what the invoice owes goes to the client's credit. */
-function ExcessDialog(props: { panel: Panel; onClose: () => void; onDone: () => void }) {
-  const p = props.panel;
-  return (
-    <AmountDialog
-      title={PAY_UI.moveExcess}
-      lede={moveExcessLine(amountText(p.releasableMinor, p.currency))}
-      label={PAY_UI.amountToMove}
-      initialMinor={p.releasableMinor}
-      maxMinor={p.releasableMinor}
-      currency={p.currency}
-      exceedsText={PAY_ERRORS.exceeds_excess}
-      confirmLabel={PAY_UI.moveExcess}
-      onClose={props.onClose}
-      run={async (amountMinor) => {
-        await paymentsApi.releaseExcess(p.documentId, { amountMinor, expectedUpdatedAt: p.updatedAt });
-        props.onDone();
-      }}
-    />
-  );
-}
-
-/** "Bank extended the date" (line 14; Owner): the new last date, the bank's reference and its letter (uploaded after the extension is saved). */
-function ExtendDialog(props: {
-  documentId: string;
-  femaDue: string;
-  onClose: () => void;
-  onDone: (toast: string) => void;
-}) {
-  const [date, setDate] = useState("");
-  const [ref, setRef] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [errors, setErrors] = useState<{ date?: string; ref?: string }>({});
-  const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const dates = useUnreadDates<"date">();
-  const refusal = useRefusalFocus();
-  async function submit() {
-    const dErr = dateError(dates.unread.date) ?? (date ? undefined : PAY_UI.newDateMissing);
-    const e = { ...(dErr ? { date: dErr } : {}), ...(ref.trim() ? {} : { ref: PAY_UI.bankRefMissing }) };
-    setErrors(e);
-    if (e.date || e.ref) {
-      document.getElementById(e.date ? "pay-ext-date" : "pay-ext-ref")?.focus();
-      return;
-    }
-    setBusy(true);
-    setFailure(null);
-    try {
-      const r = await paymentsApi.extendRealisation(props.documentId, {
-        extendedTo: date,
-        bankRef: ref.trim(),
-      });
-      let said: string = PAY_UI.extensionSaved;
-      if (file) {
-        try {
-          await uploadPaymentDoc(
-            { letterOf: { documentId: props.documentId, extensionId: r.id } },
-            file,
-            await sha256Hex(file),
-            () => {},
-          );
-        } catch (err) {
-          said = `${said} ${payErrorText(err)}`;
-        }
-      }
-      props.onDone(said);
-    } catch (err) {
-      setFailure(payErrorText(err));
-      refusal.show();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open title={PAY_COPY.extend} onClose={props.onClose} busy={busy}>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="dialog__body pay-form">
-          <p className="approval-line" data-state="pending">
-            <Alert size={16} />
-            <span>{PAY_COPY.extendHint}</span>
-          </p>
-          <dl className="inv-facts">
-            <div>
-              <dt>{PAY_UI.femaDate}</dt>
-              <dd className="tnum">{day(props.femaDue)}</dd>
-            </div>
-          </dl>
-          <FormField id="pay-ext-date" label={PAY_COPY.newLastDate} error={errors.date}>
-            {(a) => (
-              <DateField {...a} {...dates.bind("date")} value={date} min={props.femaDue} onChange={setDate} />
-            )}
-          </FormField>
-          <FormField id="pay-ext-ref" label={PAY_COPY.bankRef} error={errors.ref}>
-            {(a) => (
-              <input
-                {...a}
-                maxLength={64}
-                autoComplete="off"
-                spellCheck={false}
-                value={ref}
-                onChange={(e) => setRef(e.target.value)}
-              />
-            )}
-          </FormField>
-          <FilePick id="pay-ext-letter" label={PAY_COPY.bankLetter} file={file} onFile={setFile} optional />
-        </div>
-        {failure && (
-          <Notice tone="error" ref={refusal.ref}>
-            {failure}
-          </Notice>
-        )}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--secondary" onClick={props.onClose} disabled={busy}>
-            {INV_COPY.cancel}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
-            {busy ? "Working…" : PAY_COPY.extend}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** "Attach the bank's letter" (line 48; Owner): the letter of an extension saved without one, through the extension's upload route (set once). */
-function LetterDialog(props: {
-  documentId: string;
-  extensionId: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const refusal = useRefusalFocus();
-  async function submit() {
-    if (!file) {
-      setError(PAY_UI.letterMissing);
-      document.getElementById("pay-letter-file")?.focus();
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    setFailure(null);
-    try {
-      await uploadPaymentDoc(
-        { letterOf: { documentId: props.documentId, extensionId: props.extensionId } },
-        file,
-        await sha256Hex(file),
-        () => {},
-      );
-      props.onDone();
-    } catch (err) {
-      setFailure(payErrorText(err));
-      refusal.show();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open title={PAY_UI.attachLetter} onClose={props.onClose} busy={busy}>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="dialog__body pay-form">
-          <FilePick
-            id="pay-letter-file"
-            label={PAY_COPY.bankLetter}
-            file={file}
-            onFile={setFile}
-            error={error}
-          />
-        </div>
-        {failure && (
-          <Notice tone="error" ref={refusal.ref}>
-            {failure}
-          </Notice>
-        )}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--secondary" onClick={props.onClose} disabled={busy}>
-            {INV_COPY.cancel}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
-            {busy ? "Working…" : PAY_UI.attachLetter}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** "Add the TDS certificate": the Form 16A number and date, set once (L19). */
-export function CertificateDialog(props: { paymentId: string; onClose: () => void; onDone: () => void }) {
-  const [no, setNo] = useState("");
-  const [on, setOn] = useState("");
-  const [errors, setErrors] = useState<{ no?: string; on?: string }>({});
-  const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const dates = useUnreadDates<"on">();
-  const refusal = useRefusalFocus();
-  const today = todayIst();
-  async function submit() {
-    const onErr = dateError(dates.unread.on) ?? (on ? undefined : PAY_UI.certificateBoth);
-    const e = { ...(no.trim() ? {} : { no: PAY_UI.certificateBoth }), ...(onErr ? { on: onErr } : {}) };
-    setErrors(e);
-    if (e.no || e.on) {
-      document.getElementById(e.no ? "pay-cert-no1" : "pay-cert-on1")?.focus();
-      return;
-    }
-    setBusy(true);
-    setFailure(null);
-    try {
-      await paymentsApi.tdsCertificate(props.paymentId, no.trim(), on);
-      props.onDone();
-    } catch (err) {
-      setFailure(payErrorText(err));
-      refusal.show();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open title={PAY_UI.certificateTitle} onClose={props.onClose} busy={busy}>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="dialog__body pay-form">
-          <FormField id="pay-cert-no1" label={PAY_COPY.tdsCertificate} error={errors.no}>
-            {(a) => (
-              <input
-                {...a}
-                maxLength={40}
-                autoComplete="off"
-                spellCheck={false}
-                value={no}
-                onChange={(e) => setNo(e.target.value)}
-              />
-            )}
-          </FormField>
-          <FormField id="pay-cert-on1" label={PAY_UI.certificateOn} error={errors.on}>
-            {(a) => <DateField {...a} {...dates.bind("on")} value={on} max={today} onChange={setOn} />}
-          </FormField>
-        </div>
-        {failure && (
-          <Notice tone="error" ref={refusal.ref}>
-            {failure}
-          </Notice>
-        )}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--secondary" onClick={props.onClose} disabled={busy}>
-            {INV_COPY.cancel}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
-            {busy ? "Working…" : PAY_UI.addCertificate}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

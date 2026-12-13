@@ -12,8 +12,9 @@ import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { CARD_ZM, ZM } from "./copy-zm.ts";
 import { ZN_UI } from "./copy-zn.ts";
+import { REVIEW_CHANGED, reviewCountLabel } from "./gateway-nav.ts";
 import { blockerLine } from "./invoices.ts";
-import { amountText, MODE_LABELS, payErrorText } from "./payments.ts";
+import { MODE_LABELS, moneyText, payErrorText } from "./payments.ts";
 import { PORTAL_ORIGIN } from "./portal-origin.ts";
 
 export type { NotPayableReason };
@@ -137,13 +138,13 @@ export function stripeFacts(r: {
   const out: string[] = [];
   if (typeof r.inrReceivedMinor === "number") {
     const rate = inrPerUsdText(r.inrReceivedMinor, r.amountMinor);
-    if (rate) out.push(CARD_ZM.inrCredited(amountText(r.inrReceivedMinor, "INR"), rate));
+    if (rate) out.push(CARD_ZM.inrCredited(moneyText(r.inrReceivedMinor, "INR"), rate));
   }
   if (typeof r.gatewayFeeInrMinor === "number")
     out.push(
       typeof r.gatewayFeeTaxInrMinor === "number"
-        ? CARD_ZM.fee(amountText(r.gatewayFeeInrMinor, "INR"), amountText(r.gatewayFeeTaxInrMinor, "INR"))
-        : GW.feeAbsorbed(amountText(r.gatewayFeeInrMinor, "INR")),
+        ? CARD_ZM.fee(moneyText(r.gatewayFeeInrMinor, "INR"), moneyText(r.gatewayFeeTaxInrMinor, "INR"))
+        : GW.feeAbsorbed(moneyText(r.gatewayFeeInrMinor, "INR")),
     );
   return out;
 }
@@ -164,11 +165,11 @@ export function payPalFacts(r: {
   const out: string[] = [];
   if (typeof r.inrReceivedMinor === "number") {
     const rate = inrPerUsdText(r.inrReceivedMinor, r.amountMinor);
-    if (rate) out.push(ZN_UI.inrCredited(amountText(r.inrReceivedMinor, "INR"), rate));
+    if (rate) out.push(ZN_UI.inrCredited(moneyText(r.inrReceivedMinor, "INR"), rate));
   }
-  if (r.feeMinor > 0) out.push(GW.feeAbsorbed(amountText(r.feeMinor, "USD")));
+  if (r.feeMinor > 0) out.push(GW.feeAbsorbed(moneyText(r.feeMinor, "USD")));
   if (typeof r.gatewayFeeInrMinor === "number" && r.gatewayFeeInrMinor > 0)
-    out.push(GW.feeAbsorbed(amountText(r.gatewayFeeInrMinor, "INR")));
+    out.push(GW.feeAbsorbed(moneyText(r.gatewayFeeInrMinor, "INR")));
   return out;
 }
 
@@ -240,7 +241,7 @@ export const GW_UI = {
     n === 1 ? "A payment on this document needs review." : `${n} payments on this document need review.`,
   openReview: "Open Needs review",
   /** The count's words for screen readers (the tab badge and the nav item). */
-  reviewCount: (n: number) => (n === 1 ? "1 needs review" : `${n} need review`),
+  reviewCount: reviewCountLabel,
   colArrived: "Arrived",
   colReason: "Reason",
   colClient: "Client",
@@ -266,8 +267,8 @@ export const GW_UI = {
   keysFromFinance: "Read from the Worker that holds the keys.",
 } as const;
 
-/** A window event the Needs review tab sends after a change, so the nav count reads again. */
-export const REVIEW_CHANGED = "ta:review-changed";
+/** A window event the Needs review tab sends after a change, so the nav count reads again (lib/gateway-nav.ts, the shell's small module). */
+export { REVIEW_CHANGED };
 
 /**
  * P7 A2.5: Settings › Gateways' "Before going live" text, staff only. Builder's draft for the lead (run file docs/runs/p7-payments.md, Builder report 2), in
@@ -374,11 +375,11 @@ export function itemReason(
 
 /** The amount hint under "Amount of the link": the minimum (when the screen knows the part-payment floor) and the balance. */
 export function linkHint(balanceMinor: number, floorMinor: number | null, proforma: boolean): string {
-  const balance = amountText(balanceMinor, "INR");
+  const balance = moneyText(balanceMinor, "INR");
   const range =
     floorMinor === null
       ? GW_UI.atMost(balance)
-      : GW_UI.between(amountText(onlineMinimumOf(floorMinor, balanceMinor), "INR"), balance);
+      : GW_UI.between(moneyText(onlineMinimumOf(floorMinor, balanceMinor), "INR"), balance);
   return proforma ? `${range} ${GW_UI.wholeRupees}` : range;
 }
 
@@ -416,4 +417,63 @@ export function gwErrorText(e: unknown): string {
       : e.message;
   }
   return payErrorText(e);
+}
+
+// ---- admin-10 D2, D3, D23: the Payments panel's waiting payments and review reasons -------------------------------------------------------------------------
+
+/**
+ * admin-10 D2: the waiting entries of an invoice's Payments panel, split once. An online payment that came through this document's checkout with no request
+ * (a mismatch) is in the panel's `pending` (the server's `paymentForDocumentSql`) and in its gateway rows: it is listed once, under "Paid online" (`online`,
+ * with Open payment), and left out of "To check" (`staff`), so one payment never shows as two.
+ */
+export function splitWaiting<
+  W extends { paymentId: string },
+  G extends { paymentId: string; status: string; proformaPending: boolean },
+>(pending: readonly W[], gateway: readonly G[]): { staff: W[]; online: G[] } {
+  const online = gateway.filter((g) => g.status === "pending_verification" && !g.proformaPending);
+  const ids = new Set(online.map((g) => g.paymentId));
+  return { staff: pending.filter((w) => !ids.has(w.paymentId)), online };
+}
+
+/**
+ * admin-10 D3 (and the early check's item 4): what a proforma's waiting online payment says. `to_follow`: it came with its request (it matches) and nothing
+ * is open in Needs review for it, so its tax invoice follows (automatically for Razorpay). `blocked`: the automatic issue was refused (`advance_blocked`; its
+ * reason stands as the banner). `unmatched`: no request, a mismatch: no tax invoice follows until the Owner checks it (07-ZW S5). `in_review`: it matches,
+ * but another item is open for it (a refund made outside, say): "Paid online" with that item's reason, never S5's "doesn't match".
+ */
+export type ProformaOnline = "to_follow" | "blocked" | "unmatched" | "in_review";
+export function proformaOnlineOf(
+  online: { paymentId: string; proformaPending: boolean },
+  openItems: readonly Pick<ReviewItem, "kind" | "payment_id">[],
+): ProformaOnline {
+  const mine = openItems.filter((i) => i.payment_id === online.paymentId);
+  if (mine.some((i) => i.kind === "advance_blocked")) return "blocked";
+  if (!online.proformaPending) return "unmatched";
+  return mine.length > 0 ? "in_review" : "to_follow";
+}
+
+/** The most pages of open review items read for one document's reasons (50 a page): bounded, so a huge backlog never turns one panel into a long scan. */
+export const DOC_REVIEW_PAGE_LIMIT = 10;
+
+/**
+ * admin-10 D23: a document's open review items. The review list has no document filter, so its pages are read in order until the document's `count` items
+ * are found, the list ends, or `DOC_REVIEW_PAGE_LIMIT` pages were read (before, only the first page was read, so "N items need review" could list none).
+ */
+export async function readDocReview(
+  documentId: string,
+  count: number,
+  load: (after?: string) => Promise<{ items: ReviewItem[]; next: string | null }>,
+  limit = DOC_REVIEW_PAGE_LIMIT,
+): Promise<ReviewItem[]> {
+  const found: ReviewItem[] = [];
+  if (count <= 0) return found;
+  let after: string | undefined;
+  for (let page = 0; page < limit; page++) {
+    const r = await load(after);
+    for (const i of r.items)
+      if (i.document_id === documentId && !found.some((f) => f.id === i.id)) found.push(i);
+    if (found.length >= count || r.next === null) break;
+    after = r.next;
+  }
+  return found;
 }

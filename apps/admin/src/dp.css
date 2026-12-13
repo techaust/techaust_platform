@@ -93,6 +93,10 @@
 
 .dp-row-open {
   font-weight: 600;
+  /* admin-10 L6: the row's link is a 44 px target */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 .dp-cell {
@@ -287,13 +291,14 @@
   background: var(--color-accent-decor);
 }
 
+/* admin-10 L23: a step's mark is a timeline node, round, never a square that reads as an empty checkbox (the step's action is its own button) */
 .dp-step__mark {
   display: grid;
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
   border: 2px solid var(--color-border-control);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--color-surface-raised);
 }
 
@@ -301,6 +306,12 @@
   border-color: var(--color-btn-primary-bg);
   background: var(--color-btn-primary-bg);
   color: var(--color-btn-primary-fg);
+}
+
+.dp-step:not(.dp-step--done) .dp-step__mark {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0.3125rem;
 }
 
 .dp-step__body {

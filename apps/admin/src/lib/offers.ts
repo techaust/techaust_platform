@@ -14,7 +14,7 @@ import {
 } from "@techaust/core/offers";
 import { RequestError } from "../api.ts";
 import { isErased } from "./copy-zg.ts";
-import { docErrorText } from "./documents.ts";
+import { docErrorText } from "./doc-shared.ts";
 import type { DocumentView } from "./documents-api.ts";
 import { REASON_LABEL, reasonText } from "./offer-words.ts";
 import { PORTAL_ORIGIN } from "./portal-origin.ts";

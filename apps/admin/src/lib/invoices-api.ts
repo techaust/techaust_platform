@@ -6,8 +6,9 @@ import type { IssueBlockerCode, VoidBlockerCode } from "@techaust/core/invoices"
 import { hasSupplierCopy } from "@techaust/core/pdf-jobs";
 import type { Role } from "@techaust/core/permissions";
 import type { Currency } from "../api.ts";
-import { qs, request } from "../api.ts";
+import { noteUnauthenticated, qs, request } from "../api.ts";
 import { allowed } from "./access.ts";
+import { changesApprovals } from "./approvals-signal.ts";
 import type {
   ApprovalInfo,
   ApprovalState,
@@ -184,6 +185,8 @@ export type InvoiceView = {
   paidMinor: number;
   creditedMinor: number;
   balanceMinor: number;
+  /** M6.1: TDS recorded on the ledger (it settles the balance; the email counts it as paid, 07-ZX X29). Absent from an older API. */
+  tdsMinor?: number;
   overdue: boolean;
   errors: Issue[];
   warnings: Issue[];
@@ -481,10 +484,10 @@ async function askSupplierCopy(id: string): Promise<SupplierCopyResult> {
   // Sweep finding 11 (B3): a copy still being made answers 202 `{state: "making"}`, so the browser logs no error for it. A 409 `pdf_pending` is not
   // "being made" (FX-4, early check M1): nothing will make the copy until the original has its PDF, so the screen says that instead of "Preparing" forever.
   if (res.status === 202) return { state: "pending" };
-  if (res.status === 409) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
-    if (body.error?.code === "pdf_pending") return { state: "no_original" };
-  }
+  const body = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+  if (res.status === 409 && body.error?.code === "pdf_pending") return { state: "no_original" };
+  // admin-10 C22: a session that ended shows the sign-in screen, as every other read does
+  noteUnauthenticated(res.status, body.error?.code ?? "");
   return { state: "failed" };
 }
 
@@ -496,6 +499,8 @@ export const invoicesApi = {
       `/clients/${enc(clientId)}/invoices${qs({ after, limit })}`,
     ),
   get: (id: string) => request<InvoiceView>(`/invoices/${enc(id)}`),
+  /** admin-10 S13: the number the next issue of this draft would take (read-only; null when it can't be read with certainty). */
+  nextNumber: (id: string) => request<{ number: string | null }>(`/invoices/${enc(id)}/next-number`),
   create: (body: NewInvoiceInput) =>
     request<{
       id: string;
@@ -519,8 +524,9 @@ export const invoicesApi = {
       },
     }),
   /** M5.2 (Q9): the Owner records a payment received against an issued proforma; a tax or export invoice is issued for it, already paid. */
+  // admin-10 T7: issuing the tax invoice for a payment received confirms a payment that may wait in the Owner's queue: the navigation's count reads again
   advance: (id: string, body: AdvanceInput) =>
-    request<AdvanceResult>(`/invoices/${enc(id)}/advance-invoice`, { body }),
+    changesApprovals(request<AdvanceResult>(`/invoices/${enc(id)}/advance-invoice`, { body })),
   /** M5.2 (LD29): the day the service was completed, set once on an issued tax or export invoice. */
   serviceCompleted: (id: string, expectedUpdatedAt: number, date: string) =>
     request<{ ok: true; serviceCompletedOn: string; updatedAt: number }>(

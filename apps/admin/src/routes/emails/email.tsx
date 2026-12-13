@@ -12,7 +12,7 @@ import { LoadFailed, NoAccess, NotFound, useLoad } from "../../components/states
 import { useToast } from "../../components/toast.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZQ_UI } from "../../lib/copy-zq.ts";
-import { emailRecordHref, logCrumbs, sentShown } from "../../lib/emails.ts";
+import { emailCrumbs, emailRecordHref, sentShown } from "../../lib/emails.ts";
 import { type EmailEvent, m72Api } from "../../lib/m72-api.ts";
 import { useUser } from "../../session.tsx";
 import { EmailStatus, templateName } from "../emails.tsx";
@@ -34,14 +34,13 @@ function EmailDetail() {
   const toast = useToast();
   const page = useLoad(() => m72Api.email(id), id);
   const [allowing, setAllowing] = useState(false);
-  const base = logCrumbs(allowed(user.role, "settings.manage"));
-  const crumbs = [...base, { label: ZQ_UI.detailCrumb, to: "/emails" }];
+  const crumbs = emailCrumbs();
 
   if (page.state === "failed") {
     if (page.error instanceof RequestError && page.error.status === 404) return <NotFound />;
     return (
       <>
-        <PageHeader title={ZQ_UI.logTitle} crumbs={base} />
+        <PageHeader title={ZQ_UI.logTitle} />
         <LoadFailed error={page.error} onRetry={() => page.reload()} />
       </>
     );
@@ -49,7 +48,7 @@ function EmailDetail() {
   if (page.state === "loading")
     return (
       <div aria-busy="true">
-        <PageHeader title={ZQ_UI.logTitle} crumbs={base} />
+        <PageHeader title={ZQ_UI.logTitle} />
         <section className="lead-panel ml-panel">
           <span className="skeleton" style={{ width: "40%" }} />
           <span className="skeleton" style={{ width: "70%" }} />

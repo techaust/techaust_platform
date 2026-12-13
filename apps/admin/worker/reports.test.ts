@@ -102,10 +102,10 @@ describe("who may call what (every role)", () => {
 
   it("nothing is open without a session", async () => {
     for (const path of [
-      "/reports/registers?" + RANGE,
+      `/reports/registers?${RANGE}`,
       "/reports/edf?month=2026-10",
       "/reports/realisation",
-      "/clients/x/statement?" + RANGE,
+      `/clients/x/statement?${RANGE}`,
     ]) {
       expect((await call(path)).status, path).toBe(401);
     }

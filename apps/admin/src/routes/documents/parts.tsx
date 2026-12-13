@@ -1,11 +1,7 @@
 // Pieces the proposal and estimate screens share (M4.3): the access gate, the breadcrumbs, the status pill, the document's name cell and
 // its address. The styles: the M3.2 panels (leads.css), the M3.3 strip and tables (clients.css), the M4.1 schedule bar (catalogue.css)
-// and documents.css, loaded with these screens only.
-import "../../leads.css";
-import "../../clients.css";
-import "../../projects.css";
-import "../../catalogue.css";
-import "../../documents.css";
+// and documents.css, loaded with these screens only (routes/documents/styles.ts).
+import "./styles.ts";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Column } from "../../components/data-table.tsx";
@@ -13,8 +9,6 @@ import { StatusPill } from "../../components/display.tsx";
 import { NoAccess } from "../../components/states.tsx";
 import { allowed } from "../../lib/access.ts";
 import {
-  APPROVAL_LABELS,
-  APPROVAL_PILLS,
   DOC_COPY,
   DOC_PENDING,
   dayText,
@@ -28,7 +22,8 @@ import {
 import type { ApprovalState, ListRow, QuoteStatus, QuoteType } from "../../lib/documents-api.ts";
 import { useUser } from "../../session.tsx";
 
-export const LIST_CRUMB = { label: DOC_COPY.listHeading, to: "/proposals" };
+export { ApprovalPill } from "./approval-pill.tsx";
+
 export const crumbsFor = (type: QuoteType) => [
   {
     label: type === "estimate" ? "Estimates" : "Proposals",
@@ -53,15 +48,6 @@ export function DocPill({ status, approval }: { status: QuoteStatus; approval: A
   return (
     <StatusPill tone={p.tone} icon={p.icon} outline={p.outline}>
       {STATUS_LABELS[s]}
-    </StatusPill>
-  );
-}
-
-export function ApprovalPill({ state }: { state: Exclude<ApprovalState, "none"> }) {
-  const p = APPROVAL_PILLS[state];
-  return (
-    <StatusPill tone={p.tone} icon={p.icon}>
-      {APPROVAL_LABELS[state]}
     </StatusPill>
   );
 }

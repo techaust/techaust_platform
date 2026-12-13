@@ -9,6 +9,8 @@
 #  - zod would probe `new Function` once; src/lib/zod-jitless.ts turns that probe off, so no CSP violation is reported.
 # Cross-Origin-Resource-Policy same-site (audit A1 finding 2): the admin's files load only on its own site. The build fails when
 # dist/client/_headers lacks any of these (scripts/check-spa-headers.mjs).
+# X-Frame-Options DENY (admin-10 S-M1) repeats frame-ancestors 'none' for browsers and scanners that read only the older header;
+# scripts/check-spa-headers.mjs requires it for the admin.
 # X-Robots-Tag keeps staging out of search; the admin is never meant to be indexed, so it stays in production too.
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -18,6 +20,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-site
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+  X-Frame-Options: DENY
   X-Robots-Tag: noindex, nofollow
 
 # The page itself is always re-checked, so a new deploy shows at once.

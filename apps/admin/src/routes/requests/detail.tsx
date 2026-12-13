@@ -12,7 +12,7 @@ import { type AuditEntry, api, RequestError } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Check } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
@@ -25,10 +25,9 @@ import {
   closeErrorText,
   closeOptions,
   dayText,
-  erasureActionsOf,
-  erasureMatches,
   exportSentAtOf,
   kindText,
+  readErasures,
   stateLook,
   subjectOf,
 } from "../../lib/requests.ts";
@@ -388,13 +387,12 @@ function CloseForm(props: {
     let live = true;
     const from = toIsoDate(istDate(r.receivedAt ?? r.createdAt));
     setErasures({ state: "loading" });
-    Promise.all(erasureActionsOf(r).map((a) => api.audit({ action: a, from, limit: "50" }))).then(
-      (pages) => {
+    // admin-10 D22: each action's pages are read until this person's row is found (bounded), not only the first 50 rows
+    readErasures(r, (action, after) =>
+      api.audit({ action, from, limit: "50", ...(after ? { after } : {}) }),
+    ).then(
+      (items) => {
         if (!live) return;
-        const items = erasureMatches(
-          pages.flatMap((p) => p.entries),
-          r,
-        );
         setErasures({ state: "ready", items });
         if (items.length === 1 && items[0]) setAction(items[0].id);
       },
@@ -463,6 +461,7 @@ function CloseForm(props: {
   return (
     <>
       <div className="dialog__body dp-close">
+        <FormNote />
         <p className="dp-close__what">
           <strong>{kindText(r.kind)}</strong>
           <span className="muted">{`, ${subjectOf(r).name}`}</span>

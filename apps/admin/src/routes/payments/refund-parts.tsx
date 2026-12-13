@@ -8,16 +8,17 @@
 import "../../refunds.css";
 import { REFUND_SWEEP_IDLE_MS } from "@techaust/core/gateway-rpc";
 import type { Role } from "@techaust/core/permissions";
+import { OPEN_REFUND_STATUSES } from "@techaust/core/refunds";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { RequestError } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, FileText, RefreshCw, Send } from "../../components/icons.tsx";
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { LOAD_FAILED_TITLE, LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
@@ -25,7 +26,7 @@ import { periodText, REFUND_PILLS, ZO_UI } from "../../lib/copy-zo.ts";
 import { ZQ_UI } from "../../lib/copy-zq.ts";
 import { receiptResendable } from "../../lib/emails.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import {
   type PaCbVerdict,
   type PanelReceipt,
@@ -33,7 +34,7 @@ import {
   refundOpensAt,
   refundsApi,
 } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { day } from "./parts.tsx";
 
 /** A refund row as the screens draw it (the panel's rows lack the gateway's id: such a row can't say whether it can be cancelled, so it doesn't offer it). */
@@ -82,7 +83,8 @@ function useNow(on: boolean): number {
   return now;
 }
 
-export const isOpen = (s: RefundView["status"]) => s === "requested" || s === "processing";
+/** Review 1 R10: core's one list of open statuses (worker/open-refund-statuses.test.ts). */
+export const isOpen = (s: RefundView["status"]) => (OPEN_REFUND_STATUSES as readonly string[]).includes(s);
 
 /** The Owner's two actions on an open refund, with their 15-minute wait (L44, L46). */
 export function RefundActions(props: { row: RefundRowData; onChanged: (toast: string) => void }) {
@@ -95,7 +97,7 @@ export function RefundActions(props: { row: RefundRowData; onChanged: (toast: st
   const waiting = now < opensAt;
   // Cancel only for a refund the gateway never acknowledged (still `requested`, no gateway id; the panel's rows don't carry the id, so the server decides).
   const cancellable = r.status === "requested" && !r.providerRefundId;
-  const hidden = <span className="visually-hidden">{` ${amountText(r.amountMinor, r.currency)}`}</span>;
+  const hidden = <span className="visually-hidden">{` ${moneyText(r.amountMinor, r.currency)}`}</span>;
   /** A `too_soon` answer moves the opening time to the server's (L44). The step-up dialog opens by itself on 403 `step_up_required` (`request`). */
   const tooSoon = (e: unknown) => {
     if (e instanceof RequestError && e.code === "too_soon") {
@@ -195,7 +197,7 @@ export function RefundState({ row: r }: { row: RefundRowData }) {
         </span>
       )}
       {typeof r.inrRefundedMinor === "number" && r.currency !== "INR" && (
-        <span className="pay-lines__meta">{ZO_UI.inrDebited(amountText(r.inrRefundedMinor, "INR"))}</span>
+        <span className="pay-lines__meta">{ZO_UI.inrDebited(moneyText(r.inrRefundedMinor, "INR"))}</span>
       )}
       {r.status === "failed" && r.failureCode && (
         <span className="pay-lines__meta">{ZO_UI.failureCode(r.failureCode)}</span>
@@ -260,7 +262,7 @@ export function RefundRows(props: {
             <td data-label={ZO_UI.colWay}>{ZO_UI.origin(r.origin, r.provider)}</td>
             <td data-label={ZO_UI.colReason}>{ZO_UI.reason[r.reasonCode]}</td>
             <td className="num tnum" data-label={ZO_UI.colAmount}>
-              {amountText(r.amountMinor, r.currency)}
+              {moneyText(r.amountMinor, r.currency)}
             </td>
             <td data-label={ZO_UI.colStatus}>
               <RefundState row={r} />
@@ -290,6 +292,8 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   const [asked, setAsked] = useState(false);
   // M6–M7 audit AU16 (B2 7): busy from the press, before the request, so a second press sends nothing.
   const [busy, setBusy] = useState(false);
+  // admin-10 C17: a refused "Make the PDF again" says why beside the receipt (the toast is its echo)
+  const [failed, setFailed] = useState<string | null>(null);
   const r = props.receipt;
   if (props.status && props.status !== "confirmed")
     return <span className="pay-lines__meta pay-lines__nowrap">{"–"}</span>;
@@ -298,7 +302,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   if (r.status === "void")
     return (
       <span className="rf-receipt">
-        <span className="docno">{r.number}</span>
+        <span className="docno break">{r.number}</span>
         <span className="pay-lines__meta">{ZO_UI.receiptVoid}</span>
       </span>
     );
@@ -306,7 +310,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
     return (
       <a href={refundsApi.receiptPdfHref(r.receiptId)} className="pay-proof-link rf-receipt__link">
         <FileText size={16} />
-        <span className="docno">{r.number}</span>
+        <span className="docno break">{r.number}</span>
         <span className="visually-hidden">{` ${ZO_UI.receiptOpen}`}</span>
       </a>
     );
@@ -314,7 +318,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
   const id = r.receiptId;
   return (
     <span className="rf-receipt">
-      <span className="docno">{r.number}</span>
+      <span className="docno break">{r.number}</span>
       <span className="pay-lines__meta">{ZO_UI.receiptPdfMaking}</span>
       {canAsk && (
         <button
@@ -325,11 +329,13 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           onClick={async () => {
             if (busy) return;
             setBusy(true);
+            setFailed(null);
             try {
               await refundsApi.receiptRemake(id);
               setAsked(true);
               toast("success", ZO_UI.receiptRemakeAsked);
             } catch (e) {
+              setFailed(payErrorText(e));
               toast("error", payErrorText(e));
             } finally {
               setBusy(false);
@@ -340,6 +346,7 @@ export function ReceiptCell(props: { receipt: PanelReceipt | undefined; role: Ro
           <span className="visually-hidden">{` ${r.number}`}</span>
         </button>
       )}
+      {failed && <span className="pay-retry-failed">{failed}</span>}
     </span>
   );
 }
@@ -381,7 +388,15 @@ export function PaymentReceiptAndRefunds(props: {
               {receipt.state === "loading" ? (
                 <span className="skeleton" style={{ width: "8rem" }} />
               ) : receipt.state === "failed" ? (
-                <span className="pay-lines__meta">{ZO_UI.receiptPreparing}</span>
+                // admin-10 D16: a failed read says so, with Try again (never "Receipt being prepared", which may be untrue)
+                <>
+                  <span className="pay-lines__meta" role="alert">
+                    {`${LOAD_FAILED_TITLE}.`}
+                  </span>{" "}
+                  <button type="button" className="btn btn--text" onClick={() => receipt.reload()}>
+                    Try again
+                  </button>
+                </>
               ) : (
                 <ReceiptCell
                   role={props.role}
@@ -423,6 +438,13 @@ export function PaymentReceiptAndRefunds(props: {
           )}
         </dl>
       )}
+      {/* admin-10 D16: a failed refunds read is the shared failed state with Try again, never "no refunds" */}
+      {refunds.state === "failed" && (
+        <div className="rf-block">
+          <h3 className="pay-sub">{ZO_UI.refundsHeading}</h3>
+          <LoadFailed error={refunds.error} onRetry={() => refunds.reload()} headingLevel={3} />
+        </div>
+      )}
       {rows.length > 0 && (
         <div className="rf-block">
           <h3 className="pay-sub">{ZO_UI.refundsHeading}</h3>
@@ -457,7 +479,7 @@ export function PaCbNotice({
   return (
     <div className="pay-seen pay-warn rf-pacb" role="note">
       <Alert size={20} />
-      <p>{v ? ZO_UI.paCbOver(amountText(v.inrMinor, "INR")) : ZO_UI.paCbRateUnknown}</p>
+      <p>{v ? ZO_UI.paCbOver(moneyText(v.inrMinor, "INR")) : ZO_UI.paCbRateUnknown}</p>
     </div>
   );
 }
@@ -495,7 +517,7 @@ export function RefundInrButton(props: { row: RefundRowData; onChanged: (toast: 
     <>
       <button type="button" className="btn btn--secondary" onClick={() => setOpen(true)}>
         {ZO_UI.inrRecord}
-        <span className="visually-hidden">{` ${amountText(props.row.amountMinor, props.row.currency)}`}</span>
+        <span className="visually-hidden">{` ${moneyText(props.row.amountMinor, props.row.currency)}`}</span>
       </button>
       {open && (
         <RefundInrDialog
@@ -519,7 +541,7 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
   const refusal = useRefusalFocus();
   async function submit() {
     const m = moneyFrom(amount, "INR");
-    const e = !m.ok ? m.error : m.minor <= 0 ? "Enter an amount above zero." : undefined;
+    const e = !m.ok ? m.error : m.minor <= 0 ? AMOUNT_ZERO : undefined;
     setError(e);
     if (e || !m.ok) {
       document.getElementById("rf-inr")?.focus();
@@ -551,7 +573,7 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
           <dl className="inv-facts rf-facts">
             <div>
               <dt>{ZO_UI.colAmount}</dt>
-              <dd className="tnum">{amountText(props.row.amountMinor, props.row.currency)}</dd>
+              <dd className="tnum">{moneyText(props.row.amountMinor, props.row.currency)}</dd>
             </div>
             {props.row.settledOn && (
               <div>
@@ -563,9 +585,10 @@ function RefundInrDialog(props: { row: RefundRowData; onClose: () => void; onDon
           <FormField id="rf-inr" label={ZO_UI.inrLabel} hint={ZO_UI.inrHint} error={error}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">₹</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={"₹"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={amount}

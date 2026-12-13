@@ -172,9 +172,6 @@ export const gatewayPaymentOf = (provider: string): ApiError =>
     : provider === "paypal"
       ? PAYPAL_GATEWAY_PAYMENT
       : GATEWAY_PAYMENT;
-/** The 502 of a gateway by name. */
-export const gatewayErrorOf = (provider: string): ApiError =>
-  provider === "stripe" ? STRIPE_GATEWAY_ERROR : provider === "paypal" ? PAYPAL_GATEWAY_ERROR : GATEWAY_ERROR;
 /** Early check 2, finding 1: the proforma changed while its tax invoice was being issued (the admin "Try again" makes one try only). */
 export const ADVANCE_CHANGED = e(
   "advance_changed",

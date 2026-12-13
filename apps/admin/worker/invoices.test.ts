@@ -590,6 +590,8 @@ describe("the route table", () => {
       "PATCH /api/v1/invoices/:id invoices.draft invoice.update",
       "DELETE /api/v1/invoices/:id invoices.draft invoice.delete",
       "POST /api/v1/invoices/:id/issue invoices.issue invoice.issue",
+      // admin-10 S13 (added on purpose): the next number for the Issue summary, read-only
+      "GET /api/v1/invoices/:id/next-number invoices.read -",
       "POST /api/v1/invoices/:id/issue-request invoices.draft approval.request",
       "POST /api/v1/invoices/:id/void invoices.void invoice.void",
       // ADM-INV-10 (added on purpose): withdrawing a delivered proforma

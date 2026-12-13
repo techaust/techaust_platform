@@ -1,13 +1,13 @@
 // The client page's Care plans tab (M3.5, ADM-CLI-03): the client's plans, newest first (GET /clients/:id/care-plans, 25 at a time),
 // each with its hours this period, and "New care plan" for owner and staff, which opens the form with this client chosen.
-import { useState } from "react";
 import { Link } from "react-router";
 import { api, type CarePlanRow } from "../../api.ts";
 import { DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { LifeBuoy, Plus } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { CARE_COPY, careErrorText } from "../../lib/care.ts";
 import { useUser } from "../../session.tsx";
@@ -15,27 +15,18 @@ import { planColumns } from "../care-plans.tsx";
 
 export function ClientCarePlans({ clientId, readOnly }: { clientId: string; readOnly?: boolean }) {
   const user = useUser();
-  const toast = useToast();
   const canWrite = allowed(user.role, "carePlans.write") && !readOnly;
   const first = useLoad(() => api.clientCarePlans(clientId), clientId);
-  const [more, setMore] = useState<{ carePlans: CarePlanRow[]; next: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const rows = [...(first.data?.carePlans ?? []), ...(more?.carePlans ?? [])];
-  const next = more ? more.next : (first.data?.next ?? null);
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, the failure on its own line with Try again)
+  const pager = useShowMore({
+    key: clientId,
+    first: first.data ? { items: first.data.carePlans, next: first.data.next } : undefined,
+    load: (c) => api.clientCarePlans(clientId, c).then((r) => ({ items: r.carePlans, next: r.next })),
+    idOf: (r: CarePlanRow) => r.id,
+    errorText: careErrorText,
+  });
+  const rows = pager.rows;
   const newLink = `/care-plans/new?client=${encodeURIComponent(clientId)}`;
-
-  async function showMore() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const r = await api.clientCarePlans(clientId, next);
-      setMore((m) => ({ carePlans: [...(m?.carePlans ?? []), ...r.carePlans], next: r.next }));
-    } catch (e) {
-      toast("error", careErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (first.state === "failed") return <LoadFailed error={first.error} onRetry={() => first.reload()} />;
   return (
@@ -78,17 +69,7 @@ export function ClientCarePlans({ clientId, readOnly }: { clientId: string; read
           }
         />
       </div>
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
-          {busy ? "Loading…" : "Show more care plans"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more care plans" buttonClass="notes__more" />
     </section>
   );
 }

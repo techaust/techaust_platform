@@ -9,13 +9,16 @@ import { paymentsApi, type ReviewItem, type ReviewResolution } from "../../api.t
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { EmptyState, When } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { CheckCircle } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { DISPUTE_KINDS, RECORD_KINDS, ZO_UI } from "../../lib/copy-zo.ts";
+import { REVIEW_IDS } from "../../lib/copy-zw.ts";
 import {
   advanceBlockerLine,
   allowedResolutions,
@@ -28,17 +31,52 @@ import {
   RESOLUTION_LABELS,
 } from "../../lib/gateway.ts";
 import { INV_COPY, typeLabel } from "../../lib/invoices.ts";
-import { amountText } from "../../lib/payments.ts";
+import { moneyText } from "../../lib/payments.ts";
 import { ReviewRefund } from "./refunds-tab.tsx";
 
 /** What tells two rows apart for a screen reader: the amount and the document (or the client). */
 const rowName = (r: ReviewItem) =>
   [
-    r.amount_minor !== null ? amountText(r.amount_minor, r.currency ?? "INR") : null,
+    r.amount_minor !== null ? moneyText(r.amount_minor, r.currency ?? "INR") : null,
     r.document_number ?? r.client_name,
   ]
     .filter(Boolean)
     .join(" ");
+
+/** 07-ZW S31 (admin-10 M8): the gateway's ids an item carries (its payment, its link), so the money can be traced. */
+const OK_RETRY = { processed: true, duplicate: true, issued: true, already_issued: true } as const;
+
+function gatewayIds(r: ReviewItem): { label: string; value: string }[] {
+  const f = r.facts ?? {};
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const out: { label: string; value: string }[] = [];
+  const pay = text(f.paymentId);
+  const link = text(f.linkId);
+  if (pay) out.push({ label: REVIEW_IDS.paymentId, value: pay });
+  if (link) out.push({ label: REVIEW_IDS.linkId, value: link });
+  return out;
+}
+
+/** The ids as a small list of label and value, in mono so they can be read and copied exactly; for a link we don't know, where to look them up. */
+function GatewayIds({ item }: { item: ReviewItem }) {
+  const ids = gatewayIds(item);
+  if (ids.length === 0) return null;
+  return (
+    <>
+      <dl className="pay-ids">
+        {ids.map((x) => (
+          <div key={x.label} className="pay-ids__row">
+            <dt>{x.label}</dt>
+            <dd className="mono">{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {item.kind === "unknown_link" && (
+        <span className="pay-ids__find">{REVIEW_IDS.find(gatewayName(item.provider))}</span>
+      )}
+    </>
+  );
+}
 
 export function ReviewList(props: {
   role: Role;
@@ -49,48 +87,47 @@ export function ReviewList(props: {
   const owner = allowed(props.role, "payments.review");
   const toast = useToast();
   const list = useLoad(() => paymentsApi.review({ status: "open" }), "open");
-  const [more, setMore] = useState<ReviewItem[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [resolving, setResolving] = useState<ReviewItem | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const [retried, setRetried] = useState<{ id: string; ok: boolean; text: string } | null>(null);
   // M6.5 (L7, L40): "Record this refund" / "Record lost dispute" (the Owner; the refund route holds every ledger rule)
   const [recording, setRecording] = useState<ReviewItem | null>(null);
   const canRecord = allowed(props.role, "refunds.issue");
-  const rows = [...(list.data?.items ?? []), ...more];
-  const next = after === undefined ? (list.data?.next ?? null) : after;
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line with Try again); an empty page ends the list
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `open|${tick}`,
+    first: list.data,
+    load: (c) =>
+      paymentsApi
+        .review({ status: "open", after: c })
+        .then((r) => ({ items: r.items, next: r.items.length > 0 ? r.next : null })),
+    idOf: (x: ReviewItem) => x.id,
+    errorText: gwErrorText,
+  });
+  const rows = pager.rows;
 
   function reload() {
-    setMore([]);
-    setAfter(undefined);
+    setTick((n) => n + 1);
     list.reload(true);
     props.onChanged();
   }
 
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await paymentsApi.review({ status: "open", after: next });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setAfter(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", gwErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
   async function retry(it: ReviewItem) {
     setRetrying(it.id);
+    setRetried(null);
     try {
       const r = await paymentsApi.retryReview(it.id);
       const said = GW_UI.retried[r.result] ?? GW_UI.retried.other;
       const blockers = (r.blockers ?? []).map(advanceBlockerLine);
-      toast(r.result === "blocked" ? "error" : "success", [said, ...blockers].join(" "));
+      const text = [said, ...blockers].join(" ");
+      setRetried({ id: it.id, ok: r.result !== "blocked", text });
+      // admin-10 M8: an item that still needs review is neither a success nor a failure: an information toast
+      toast(r.result === "blocked" ? "error" : r.result in OK_RETRY ? "success" : "info", text);
       reload();
     } catch (e) {
+      setRetried({ id: it.id, ok: false, text: gwErrorText(e) });
       toast("error", gwErrorText(e));
     } finally {
       setRetrying(null);
@@ -102,6 +139,11 @@ export function ReviewList(props: {
       {/* M6.3 (run file G2): the item's gateway (a proper name) leads its reason, a tag rather than a sixth column, so the reason keeps its width */}
       <span className="pay-reason__gw">{gatewayName(r.provider)}</span>
       <span>{itemReason(r)}</span>
+      <GatewayIds item={r} />
+      {/* admin-10 C17: what "Try again" found stays on the row (the toast is its echo) */}
+      {retried?.id === r.id && (
+        <span className={retried.ok ? "pay-ids__find" : "pay-retry-failed"}>{retried.text}</span>
+      )}
       {/* S21 "Open payment": the entry dialog, whose Confirm is POST /payments/:id/verify (the money moves only there) */}
       {r.payment_id && (
         <button
@@ -110,7 +152,7 @@ export function ReviewList(props: {
           onClick={() => setOpen(r.payment_id)}
         >
           {GW.openPayment}
-          <span className="visually-hidden">{` ${amountText(r.amount_minor ?? 0, r.currency ?? "INR")}`}</span>
+          <span className="visually-hidden">{` ${moneyText(r.amount_minor ?? 0, r.currency ?? "INR")}`}</span>
         </button>
       )}
     </span>
@@ -159,7 +201,7 @@ export function ReviewList(props: {
       align: "end",
       cell: (r) =>
         r.amount_minor !== null ? (
-          <span className="tnum pay-lines__nowrap">{amountText(r.amount_minor, r.currency ?? "INR")}</span>
+          <span className="tnum pay-lines__nowrap">{moneyText(r.amount_minor, r.currency ?? "INR")}</span>
         ) : (
           <span className="pay-lines__meta">–</span>
         ),
@@ -218,17 +260,7 @@ export function ReviewList(props: {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
       {open &&
         props.entry(
           open,
@@ -306,11 +338,13 @@ function ResolveDialog(props: { item: ReviewItem; onClose: () => void; onDone: (
         }}
       >
         <div className="dialog__body pay-form">
+          <FormNote />
           <div className="pay-review__item">
             <p>{itemReason(it)}</p>
+            <GatewayIds item={it} />
             {it.amount_minor !== null && (
               <p className="tnum">
-                {amountText(it.amount_minor, it.currency ?? "INR")}
+                {moneyText(it.amount_minor, it.currency ?? "INR")}
                 {it.document_number && <span className="pay-lines__meta">{` ${it.document_number}`}</span>}
               </p>
             )}

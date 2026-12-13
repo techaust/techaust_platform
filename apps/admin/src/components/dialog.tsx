@@ -2,7 +2,7 @@
 // inside and Escape to cancel, which is the WAI-ARIA dialog pattern without a library. Focus goes back to the
 // control that opened it; when that control is disabled or gone, to the dialog still open underneath, else to the main landmark (M7.5, M1.5 M2).
 import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
-import { endDialog, type FocusFallback } from "./dialog-focus.ts";
+import { endDialog, type FocusFallback, nativeCloseAction } from "./dialog-focus.ts";
 
 /** The dialogs this page has shown and not ended yet, oldest first: the top layer's order (a step-up opens over a confirm dialog). */
 const shownDialogs: HTMLDialogElement[] = [];
@@ -35,6 +35,33 @@ function finish(d: HTMLDialogElement | null, opener: Element | null) {
   const at = d ? shownDialogs.lastIndexOf(d) : -1;
   if (at >= 0) shownDialogs.splice(at, 1);
   endDialog(d, opener as HTMLElement | null, dialogFocusFallback(d));
+  keepFocusInView();
+}
+
+/**
+ * admin-10 M9 (WCAG 2.4.11, 2.4.7): the control that took the focus back is often in a panel that grows once the dialog's action reloads it
+ * (a send adds the new email above "Email again"), which pushes it out of view after the browser scrolled to it. For a moment after a dialog ends,
+ * while the page's size changes, the focused control is kept in view; any key, click or wheel of the person's own ends it at once.
+ */
+function keepFocusInView() {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || el === document.body || typeof ResizeObserver === "undefined") return;
+  const keep = () => {
+    if (document.activeElement !== el) return stop();
+    const r = el.getBoundingClientRect();
+    const top = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+    if (r.bottom > innerHeight || r.top < top) el.scrollIntoView({ block: "nearest" });
+  };
+  const sizes = new ResizeObserver(keep);
+  const timer = setTimeout(() => stop(), 2_000);
+  const stop = () => {
+    clearTimeout(timer);
+    sizes.disconnect();
+    for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) removeEventListener(ev, stop, true);
+  };
+  for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"])
+    addEventListener(ev, stop, { capture: true, passive: true });
+  sizes.observe(document.body);
 }
 
 export function Modal(props: {
@@ -140,6 +167,22 @@ export function Modal(props: {
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onClose();
+      }}
+      // admin-10 C4: closed by the browser (a second Escape): shown again while busy, else React follows
+      onClose={() => {
+        const d = ref.current;
+        if (!d) return;
+        const act = nativeCloseAction({
+          shown: shown.current && open,
+          stillOpen: d.open,
+          busy: busy === true,
+        });
+        if (act === "reopen") d.showModal();
+        else if (act === "close") {
+          shown.current = false;
+          finish(d, opener.current);
+          onClose();
+        }
       }}
     >
       {open && (

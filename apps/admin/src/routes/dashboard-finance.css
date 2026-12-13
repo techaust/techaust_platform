@@ -14,8 +14,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fin-tile--invoiced,
-  .fin-arrives {
+  .fin-tile--invoiced {
     grid-column: 1 / -1;
   }
 }
@@ -133,31 +132,63 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* A phone: two periods of up to 12-character figures side by side need the body size, not the display one. */
-@media (max-width: 29.99rem) {
-  .fin-invoiced .fin-money__value.fin-money--lg {
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
+/* admin-10 R3: the side-by-side table needs about 32rem for two crore figures in the display size (₹1,24,70,678.50 beside ₹12,34,56,789.00 and a
+   currency column). A narrower tile (a phone, a tablet's column with text spacing) shows the same figures stacked: one period under the other, each
+   with its label above it, so the figures keep their size and never cross the tile's border. One form at a time (`display: none` on the other). */
+.fin-invoiced-box {
+  container: fin-invoiced / inline-size;
+}
+
+.fin-invoiced-stack {
+  display: none;
+}
+
+@container fin-invoiced (max-width: 31.99rem) {
+  .fin-invoiced {
+    display: none;
   }
 
-  .fin-invoiced th,
-  .fin-invoiced td {
-    padding-inline-end: var(--space-2);
+  .fin-invoiced-stack {
+    display: grid;
   }
 }
 
-/* The narrowest phones (320 px): two 12-character figures and the currency needed 278 px of a 273 px tile (final sweep A11), so the figures take
-   the small size, still in the display weight, and the INR line under a USD figure the caption size. */
-@media (max-width: 22.49rem) {
-  .fin-invoiced .fin-money__value.fin-money--lg {
-    font-size: var(--text-sm);
-    line-height: var(--text-sm--line-height);
-  }
+.fin-invoiced-stack__cur {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
 
-  .fin-invoiced .fin-figure__sub {
-    font-size: var(--text-caption);
-    line-height: var(--text-caption--line-height);
-  }
+.fin-invoiced-stack__cur + .fin-invoiced-stack__cur {
+  border-top: 1px solid var(--color-border);
+}
+
+.fin-invoiced-stack__cur > p {
+  margin: 0;
+}
+
+.fin-invoiced-stack dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fin-invoiced-stack dl > div {
+  display: grid;
+  min-width: 0;
+}
+
+.fin-invoiced-stack dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: 500;
+}
+
+.fin-invoiced-stack dd {
+  display: grid;
+  min-width: 0;
+  margin: 0;
 }
 
 .fin-invoiced__cur {
@@ -192,6 +223,10 @@
 .fin-list__main {
   min-width: 0;
   overflow-wrap: anywhere;
+  /* admin-10 D24: a 44 px target, as the care tile's list links */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 
 .fin-list__amount {
@@ -227,17 +262,6 @@
 
 .fin-counts > div[data-stage="danger"] dt {
   color: var(--color-danger);
-}
-
-.fin-arrives {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-}
-
-.dash__finance > .fin-arrives {
-  order: 1;
 }
 
 /* ---------- M7.3: dashboard v2 ---------- */
@@ -299,9 +323,10 @@
   line-height: var(--text-caption--line-height);
 }
 
-/* The Reports tile: one 44 px link per report; on a phone it follows the day's tiles (care.css orders the one-column dashboard). */
+/* The Reports tile: one 44 px link per report; on a phone it follows the day's tiles (care.css orders the one-column dashboard), before the activity
+   list (admin-10 L25: never at the far end of a long page). */
 .tile--reports {
-  order: 5;
+  order: 3;
 }
 
 .tile-links {

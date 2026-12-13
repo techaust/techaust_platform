@@ -28,3 +28,21 @@ export function m71ErrorText(e: unknown, opts: { onRow?: boolean } = {}): string
   }
   return payErrorText(e);
 }
+
+/**
+ * Where the Record payment dialog shows a refusal (admin-10 D1). One that names a document (`details.documentId`: over its balance, TDS not allowed, another
+ * client's…) goes under that document: in TDS mode the dialog has one invoice field and no allocation table, so it goes on that field (`invoice`); else on the
+ * named row of the table (`row`) when it is listed. Anything else is the form's line (`form`). The text is worded by its code, never the server's English.
+ */
+export type RecordRefusal =
+  | { at: "invoice"; text: string }
+  | { at: "row"; id: string; text: string }
+  | { at: "form"; text: string };
+export function recordRefusalOf(e: unknown, o: { tds: boolean; rows: readonly string[] }): RecordRefusal {
+  const named = e instanceof RequestError ? e.extra.details?.documentId : undefined;
+  if (typeof named === "string") {
+    if (o.tds) return { at: "invoice", text: m71ErrorText(e, { onRow: true }) };
+    if (o.rows.includes(named)) return { at: "row", id: named, text: m71ErrorText(e, { onRow: true }) };
+  }
+  return { at: "form", text: m71ErrorText(e) };
+}

@@ -19,9 +19,11 @@ import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { When } from "../../components/display.tsx";
 import { Switch } from "../../components/form.tsx";
 import { Download, FileText, FolderKanban, Trash, Upload, X } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { FieldError, SkeletonRows } from "../../components/ui.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import {
   COPY,
@@ -61,18 +63,16 @@ export function FilesPanel(props: {
   const canWrite = allowed(user.role, "projects.write") && !props.readOnly;
   const key = `${props.scope.kind}:${props.scope.id}`;
   const first = useLoad(() => api.files(props.scope), key);
-  const [more, setMore] = useState<{ files: FileView[]; next: string | null } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [seen, setSeen] = useState(first.data);
-  if (first.data !== seen) {
-    setSeen(first.data);
-    setMore(null);
-  }
+  // admin-10 C16–C18: the shared pager; every reload of the first page starts the list again (its key is the page itself)
+  const pager = useShowMore({
+    key: first.data,
+    first: first.data ? { items: first.data.files, next: first.data.next } : undefined,
+    load: (c) => api.files(props.scope, c).then((r) => ({ items: r.files, next: r.next })),
+    idOf: (f: FileView) => f.id,
+    errorText: projectErrorText,
+  });
   const [shared, setShared] = useState<Record<string, boolean>>({});
-  const files = [...(first.data?.files ?? []), ...(more?.files ?? [])].map((f) =>
-    f.id in shared ? { ...f, shared: shared[f.id] === true } : f,
-  );
-  const next = more ? more.next : (first.data?.next ?? null);
+  const files = pager.rows.map((f) => (f.id in shared ? { ...f, shared: shared[f.id] === true } : f));
   const [deleting, setDeleting] = useState<FileView | null>(null);
   const [queue, setQueue] = useState<Queued[]>([]);
   const [said, setSaid] = useState("");
@@ -141,19 +141,6 @@ export function FilesPanel(props: {
     } catch (e) {
       setShared((s) => ({ ...s, [f.id]: !on }));
       toast("error", projectErrorText(e));
-    }
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await api.files(props.scope, next);
-      setMore((m) => ({ files: [...(m?.files ?? []), ...r.files], next: r.next }));
-    } catch (e) {
-      toast("error", projectErrorText(e));
-    } finally {
-      setLoadingMore(false);
     }
   }
 
@@ -320,17 +307,7 @@ export function FilesPanel(props: {
           ))}
         </ul>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more files"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more files" buttonClass="notes__more" />
       <ConfirmDialog
         open={deleting !== null}
         title="Delete the file"

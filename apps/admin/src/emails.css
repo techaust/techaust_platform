@@ -27,6 +27,11 @@
    `anywhere`) keeps the column's minimum width at its longest piece, so the table never squeezes it to a few letters. */
 .ml-to {
   overflow-wrap: break-word;
+  /* admin-10 L6: the row's link is a 44 px target, as every row link (one line or two). R1: an inline block, not a flex box, so the address's
+     pieces stay inline text and wrap at their <wbr>s; the padding makes one line 44 px tall and a wrapped address only taller. */
+  display: inline-block;
+  max-width: 100%;
+  padding-block: max(0px, calc((var(--target-min) - 1lh) / 2));
 }
 
 /* The "Sent" column of an email that hasn't left (finding 15): the word or dash muted, so the send times around it stay the column's reading. */

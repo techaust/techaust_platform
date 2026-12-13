@@ -28,6 +28,7 @@ import {
 import { type ApiError, type AppEnv, actor, type Ctx, err, FORBIDDEN, mutate, NOT_FOUND } from "./context.ts";
 import { readContext } from "./documents.ts";
 import { body, idParam, isUnique, param } from "./http.ts";
+import { invoiceTypeFor } from "./invoice-type-for.ts";
 import {
   CLIENT_GONE,
   computeQuote,
@@ -95,15 +96,8 @@ const toCarePlanBody = z.strictObject({
 export const convertBody = z.discriminatedUnion("to", [toInvoiceBody, toCarePlanBody]);
 type CarePlanBody = z.infer<typeof toCarePlanBody>;
 
-type AdvanceMode = "proforma" | "invoice_upfront" | "receipt_voucher";
-/** The draft's document type for an advance mode (Researched 2026-10-28, ss.13 and 31 CGST Act, Rules 50 and 51 (08-C RA-17): G-6; receipt-voucher mode is a proforma until M5 builds the voucher). */
-export function invoiceTypeFor(
-  mode: AdvanceMode,
-  overseas: boolean,
-): "proforma" | "tax_invoice" | "export_invoice" {
-  if (mode === "invoice_upfront") return overseas ? "export_invoice" : "tax_invoice";
-  return "proforma";
-}
+// The draft's type for the advance mode (08-C RA-17) lives in invoice-type-for.ts (admin-10 b4: the document read names it too).
+export { invoiceTypeFor };
 
 export const documentConvert = new Hono<AppEnv>().post(
   "/:id/convert",
