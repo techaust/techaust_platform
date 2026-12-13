@@ -50,7 +50,9 @@ describe("lib/documents.ts split", () => {
 
   it("the client build treats documents.ts as free of side effects, and it is: declarations only, pure top-level calls marked", () => {
     expect(viteConfig).toMatch(/SIDE_EFFECT_FREE = \[\/\\\/src\\\/lib\\\/documents\\\.ts\$\/\]/);
-    expect(viteConfig).toMatch(/if \(name === "client"\)\s*return \{ build: \{ rolldownOptions: \{ treeshake: \{ moduleSideEffects: noSideEffects \} \} \} \};/);
+    expect(viteConfig).toMatch(
+      /if \(name === "client"\)\s*return \{ build: \{ rolldownOptions: \{ treeshake: \{ moduleSideEffects: noSideEffects \} \} \} \};/,
+    );
     // every line at the left margin opens a declaration, an import or export, a comment, or closes one
     const stray = documentsSource
       .split("\n")
