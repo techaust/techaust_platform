@@ -5,8 +5,10 @@
    - a pair (invoiced against collected), one hue in two steps: light verdigris-700 / -300, dark verdigris-300 / -700 (ordinal checks pass both ways; the
      light end is 2.07:1 in light and 2.61:1 in dark, so the pair always has its legend and its table);
    - one series: the accent (verdigris-700 light, -300 dark);
-   - a ramp of three (kinds of work) and of four (the overdue buckets): light 800 / 500 / 300 and 300 / 500 / 700 / 900; dark 200 / 500 / 700 and
-     700 / 500 / 300 / 100 (monotone, every step ≥ 0.06 apart, light end ≥ 2:1); "not yet due" is the neutral control grey, apart from the ramp;
+   - a ramp of three (kinds of work) and of four (the overdue buckets): light 800 / 500 / 300 and 300 / 500 / 700 / 900; dark 100 / 300 / 500 and
+     700 / 500 / 300 / 100 (monotone, every step ≥ 0.06 apart, light end ≥ 2:1); the dark kinds were re-stepped 2026-12-13 (final-sweep-10 W-2): every
+     tone ≥ 3:1 on ink-800, worst adjacent ΔE 14.5 under colour-vision deficiency and 18.0 in normal vision (200 / 500 / 700 had 10.1 and a 2.61:1 tone);
+     "not yet due" is the neutral control grey, apart from the ramp;
    - no two-hue pair of the brand tokens passes the categorical checks, so identity never rests on hue: a legend, words and the table always come with it.
    Status colours stay reserved for status (with their icon and words). Text never wears a series colour. */
 
@@ -21,8 +23,6 @@
   --chart-k2: var(--color-verdigris-500);
   --chart-k3: var(--color-verdigris-300);
   --chart-n: var(--color-stone-500);
-  --chart-on-dark: var(--color-white);
-  --chart-on-light: var(--color-ink-900);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,9 +33,9 @@
     --chart-s2: var(--color-verdigris-500);
     --chart-s3: var(--color-verdigris-300);
     --chart-s4: var(--color-verdigris-100);
-    --chart-k1: var(--color-verdigris-200);
-    --chart-k2: var(--color-verdigris-500);
-    --chart-k3: var(--color-verdigris-700);
+    --chart-k1: var(--color-verdigris-100);
+    --chart-k2: var(--color-verdigris-300);
+    --chart-k3: var(--color-verdigris-500);
     --chart-n: var(--color-ink-500);
   }
 }
@@ -47,9 +47,9 @@
   --chart-s2: var(--color-verdigris-500);
   --chart-s3: var(--color-verdigris-300);
   --chart-s4: var(--color-verdigris-100);
-  --chart-k1: var(--color-verdigris-200);
-  --chart-k2: var(--color-verdigris-500);
-  --chart-k3: var(--color-verdigris-700);
+  --chart-k1: var(--color-verdigris-100);
+  --chart-k2: var(--color-verdigris-300);
+  --chart-k3: var(--color-verdigris-500);
   --chart-n: var(--color-ink-500);
 }
 
@@ -423,34 +423,16 @@
   outline-offset: 3px;
 }
 
-/* A share printed inside a tall block: white on the darker steps, ink on the lighter ones, the same two in both themes. */
+/* A share printed inside a tall block, on a small surface tag: the middle verdigris step (500) holds 4.5:1 with neither white nor ink, so the text never
+   sits on the tone itself. The same tag in both themes and on every tone. */
 .chart-seg__share {
+  padding-inline: var(--space-1);
+  border-radius: 2px;
+  background-color: var(--color-surface);
+  color: var(--color-text);
   font-size: var(--text-caption);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--chart-on-dark);
-}
-
-.chart-tone--k3 .chart-seg__share {
-  color: var(--chart-on-light);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .chart-tone--k1 .chart-seg__share {
-    color: var(--chart-on-light);
-  }
-
-  :root:not([data-theme="light"]) .chart-tone--k3 .chart-seg__share {
-    color: var(--chart-on-dark);
-  }
-}
-
-:root[data-theme="dark"] .chart-tone--k1 .chart-seg__share {
-  color: var(--chart-on-light);
-}
-
-:root[data-theme="dark"] .chart-tone--k3 .chart-seg__share {
-  color: var(--chart-on-dark);
 }
 
 /* ---------- The readout ---------- */
