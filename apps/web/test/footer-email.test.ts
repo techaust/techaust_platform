@@ -15,7 +15,8 @@ function ruleOf(selector: string): string {
 describe("the footer's email link fits its cell (W-4)", () => {
   it("the link is no wider than its cell and the address can wrap inside it", () => {
     expect(footer).toContain('<a class="site-footer__mail" href={');
-    expect(footer).toContain('<span class="site-footer__email">{site.email}</span>');
+    expect(footer).toContain('<span class="site-footer__email">{emailLocal}@<wbr />{emailDomain}</span>');
+    expect(footer).toContain('const [emailLocal, emailDomain] = site.email.split("@");');
     expect(ruleOf(".site-footer__mail")).toContain("max-inline-size: 100%;");
     const email = ruleOf(".site-footer__email");
     expect(email).toContain("min-inline-size: 0;");
