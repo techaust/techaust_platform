@@ -297,7 +297,7 @@ export function StatementTab(props: {
                         {r.number}
                       </Link>
                     ) : (
-                      // core-10 (D-V13), final-sweep-10 S-L3: a receipt line shows its receipt number with the reference (the invoice it paid)
+                      // core-10 (D-V13), final-sweep-10 S-L3: a receipt line shows its receipt number with its reference (an advance's invoice or the bank reference)
                       // under it, as the statement PDF prints it
                       (() => {
                         const doc = statementDocCell(r);

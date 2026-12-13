@@ -722,8 +722,8 @@ export const statementLineIsDocument = (kind: StatementKind): boolean =>
 
 /**
  * The Document cell of a statement line (core-10, D-V13; final-sweep-10 S-L3), as the statement PDF prints it (`packages/pdf` `docCell`): a receipt line
- * with its receipt issued shows the receipt's number, with the line's own number (the invoice it paid) as the reference under it, none when that is
- * empty; every other line shows its number alone.
+ * with its receipt issued shows the receipt's number, with the line's own number (the tax invoice an advance paid, else the bank reference) as the
+ * reference under it, none when that is empty; every other line shows its number alone.
  */
 export const statementDocCell = (e: {
   kind: StatementKind;

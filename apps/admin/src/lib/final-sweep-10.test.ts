@@ -70,7 +70,7 @@ describe("07-ZW S39: a proforma's statutory band is labelled as the line printed
 });
 
 describe("S-L3: a receipt line on the statement screen shows its receipt number, as the PDF does", () => {
-  it("a receipt with its receipt issued: the receipt's number, the invoice it paid as the reference under it", () => {
+  it("a receipt with its receipt issued: the receipt's number, the line's own number (an advance's invoice or the bank reference) under it", () => {
     expect(
       statementDocCell({ kind: "receipt", number: "TH/INV/2627/0007", receiptNumber: "TH/RCT/2627/0003" }),
     ).toEqual({

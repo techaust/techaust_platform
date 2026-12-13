@@ -849,12 +849,14 @@
   }
 }
 
-/* core-10 (D-V13), final-sweep-10 S-L3: a receipt line's reference (the invoice it paid) under its receipt number, as on the statement PDF. */
+/* core-10 (D-V13), final-sweep-10 S-L3: a receipt line's reference under its receipt number, as on the statement PDF. A bank reference can be 60
+   characters with no break opportunity, so it wraps inside the Document column instead of widening the table. */
 .statement-doc-ref {
   display: block;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
+  overflow-wrap: anywhere;
 }
 
 .statement-actions {
