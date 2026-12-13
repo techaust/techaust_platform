@@ -8,8 +8,10 @@ import { NOTICE_NOTE_MAX } from "@techaust/core/portal";
 import { useId, useRef, useState } from "react";
 import type { PaidNotice, PaidNoticeInput } from "../../api.ts";
 import { ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { todayIst } from "../../lib/invoices.ts";
 import { checkNotice, type NoticeErrors, noticeRefusal } from "../../lib/m71.ts";
+import { BusyButton } from "../busy-button.tsx";
 import { DateField, useUnreadDates } from "../date-field.tsx";
 import { Modal } from "../dialog.tsx";
 import { Lock } from "../icons.tsx";
@@ -29,18 +31,25 @@ type Props = {
 /** The button and its dialog. */
 export function PaidNoticeButton(props: Props) {
   const [open, setOpen] = useState(false);
+  // P-C15: while the notice is being sent, Escape doesn't close the dialog.
+  const [busy, setBusy] = useState(false);
+  const close = () => {
+    setOpen(false);
+    setBusy(false);
+  };
   return (
     <>
       <button type="button" className="btn btn--secondary" onClick={() => setOpen(true)}>
         {ZP.paid}
       </button>
-      <Modal open={open} title={ZP.paidTitle} onClose={() => setOpen(false)}>
+      <Modal open={open} title={ZP.paidTitle} onClose={close} busy={busy}>
         {open && (
           <NoticeForm
             {...props}
-            onCancel={() => setOpen(false)}
+            onBusy={setBusy}
+            onCancel={close}
             onSent={() => {
-              setOpen(false);
+              close();
               props.onSent();
             }}
           />
@@ -52,12 +61,17 @@ export function PaidNoticeButton(props: Props) {
 
 const ORDER: (keyof NoticeErrors)[] = ["amount", "paidOn", "reference", "note"];
 
-function NoticeForm(props: Props & { onCancel: () => void }) {
+function NoticeForm(props: Props & { onCancel: () => void; onBusy: (busy: boolean) => void }) {
   const id = useId();
   const today = todayIst();
   const [form, setForm] = useState({ amount: "", paidOn: "", reference: "", note: "" });
   const [errors, setErrors] = useState<NoticeErrors>({});
   const [busy, setBusy] = useState(false);
+  // P-C15: the dialog learns of the request in the same change as the button (never an effect later), so an Escape pressed straight after Send waits
+  const hold = (v: boolean) => {
+    setBusy(v);
+    props.onBusy(v);
+  };
   const dates = useUnreadDates<"paidOn">();
   const failureRef = useRef<HTMLDivElement>(null);
   const sign = props.currency === "USD" ? "$" : "₹";
@@ -87,7 +101,7 @@ function NoticeForm(props: Props & { onCancel: () => void }) {
       return;
     }
     setErrors({});
-    setBusy(true);
+    hold(true);
     try {
       const note = form.note.trim();
       await props.send({
@@ -98,7 +112,7 @@ function NoticeForm(props: Props & { onCancel: () => void }) {
       });
       props.onSent();
     } catch (e) {
-      setBusy(false);
+      hold(false);
       const r = noticeRefusal(e, props.currency, { link: props.link === true });
       setErrors(r);
       focusFirst(r);
@@ -117,6 +131,7 @@ function NoticeForm(props: Props & { onCancel: () => void }) {
       }}
     >
       <div className="dialog__body pnotice">
+        <p className="form-intro">{ZX_COPY.formIntro}</p>
         <p className="pnotice__hint">
           <Lock size={16} />
           <span id={`${id}-safe`}>{ZP.noCardHint}</span>
@@ -191,9 +206,9 @@ function NoticeForm(props: Props & { onCancel: () => void }) {
         <button type="button" className="btn btn--secondary" onClick={props.onCancel} disabled={busy}>
           {ZP.cancel}
         </button>
-        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
+        <BusyButton type="submit" className="btn btn--primary" busy={busy}>
           {ZP.send}
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

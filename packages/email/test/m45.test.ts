@@ -17,6 +17,26 @@ const sent = {
 };
 
 describe("offer.sent [ADM-PROP-07, ADM-MAIL-01]", () => {
+  it("portal-10 D-C20: no first name reads 'Hi, '; no title gives '{number} v{n}' alone, never 'Proposal:  (…)'", () => {
+    const r = renderEmail("offer.sent", { ...sent, first_name: " ", title: "" }, opts);
+    expect(r.text.startsWith("Hi, your proposal is ready")).toBe(true);
+    expect(r.subject).toBe("Proposal: TH/PRP/2627/0001 v2");
+    expect(
+      renderEmail(
+        "offer.declined.staff",
+        {
+          name: "A",
+          number: "TH/PRP/2627/0001",
+          version: "2",
+          reason: "r",
+          note: "",
+          url: "https://a.example.test",
+        },
+        opts,
+      ).subject,
+    ).toBe("Declined: TH/PRP/2627/0001 v2");
+  });
+
   it("proposal: the 07 section 8 subject and core sentence, hello@ with Reply-To hello@", () => {
     const r = renderEmail("offer.sent", sent, opts);
     expect(r.subject).toBe("Proposal: Website rebuild (TH/PRP/2627/0001 v2)");
@@ -25,7 +45,7 @@ describe("offer.sent [ADM-PROP-07, ADM-MAIL-01]", () => {
     expect(r.text).toContain(
       "Hi Asha, your proposal is ready, with the price and payment schedule. It's valid until 30 Nov 2026 (IST).",
     );
-    expect(r.text).toContain("Review and accept: https://portal.example.test/o#t=abc");
+    expect(r.text).toContain("Review and accept:\nhttps://portal.example.test/o#t=abc");
     expect(r.text).toContain(
       "Questions? Just reply to this email. To accept, use Review and accept: a reply by email isn't an acceptance.",
     );
@@ -58,7 +78,7 @@ describe("offer.sent [ADM-PROP-07, ADM-MAIL-01]", () => {
   it("07-ZE lines 1 and 4 (T6): (IST) on the validity date only, and the closing line in the HTML too", () => {
     const r = renderEmail("offer.sent", sent, opts);
     expect(r.text.match(/\(IST\)/g)).toHaveLength(2);
-    expect(r.html).toContain("30 Nov 2026 (IST)");
+    expect(r.html).toContain("30&nbsp;Nov&nbsp;2026 (IST)");
     expect(r.html).toContain("a reply by email isn&#39;t an acceptance");
     expect(r.text).not.toMatch(/Questions\? Just reply to this email\.\n/);
   });
@@ -96,7 +116,7 @@ describe("acceptance emails", () => {
     const r = renderEmail("offer.accepted.client", acc, opts);
     expect(r.subject).toBe("Accepted: Website rebuild (TH/PRP/2627/0001 v2)");
     expect(r.text).toContain(
-      "Thank you, Asha Rao. Your acceptance was recorded on 26 Oct 2026, 10:30 IST. Links to the accepted proposal and the acceptance certificate are below.",
+      "Thank you, Asha Rao. Your acceptance was recorded on 26 Oct 2026, 10:30 IST. You can download the accepted proposal and its acceptance certificate in your client portal.",
     );
     expect(r.text).toContain("Next: we'll confirm the start date with you.");
     expect(r.text).toContain(acc.url);
@@ -104,10 +124,14 @@ describe("acceptance emails", () => {
   });
   it("client, an estimate (07-Y item 13): the line says estimate; a proposal or a message with no kind says proposal", () => {
     const est = renderEmail("offer.accepted.client", { ...acc, kind: "estimate" }, opts);
-    expect(est.text).toContain("Links to the accepted estimate and the acceptance certificate are below.");
+    expect(est.text).toContain(
+      "You can download the accepted estimate and its acceptance certificate in your client portal.",
+    );
     expect(est.html).toContain("accepted estimate");
     const pro = renderEmail("offer.accepted.client", { ...acc, kind: "proposal" }, opts);
-    expect(pro.text).toContain("Links to the accepted proposal and the acceptance certificate are below.");
+    expect(pro.text).toContain(
+      "You can download the accepted proposal and its acceptance certificate in your client portal.",
+    );
   });
   it("estimate sent: its line is unchanged (07-Y item 14 changes the proposal's only)", () => {
     const r = renderEmail("offer.sent", { ...sent, kind: "estimate" }, opts);
@@ -125,7 +149,7 @@ describe("acceptance emails", () => {
     expect(r.text).toContain(
       "Asha Rao (asha@example.test) accepted TH/PRP/2627/0001 v2 on 26 Oct 2026, 10:30 IST.",
     );
-    expect(r.text).toContain("Open in admin: https://admin.example.test/documents/1");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/documents/1");
     expect(r.text).not.toContain("[Placeholder]");
     // Without the address (an older message), the sentence still reads.
     expect(renderEmail("offer.accepted.staff", acc, opts).text).toContain(
@@ -151,7 +175,7 @@ describe("declined email to TecHaust (07-N section 4)", () => {
       "Asha Rao declined TH/PRP/2627/0001 v2. Reason: The timing doesn't work for us.",
     );
     expect(r.text).not.toContain("Note:");
-    expect(r.text).toContain("Open in admin: https://admin.example.test/documents/1");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/documents/1");
     expect(r.text).not.toContain("[Placeholder]");
     expect(renderEmail("offer.declined.staff", { ...data, note: "Next year" }, opts).text).toContain(
       "us. Note: Next year.",

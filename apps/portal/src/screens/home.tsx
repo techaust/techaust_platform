@@ -1,10 +1,12 @@
 // The proposals-and-estimates list (POR-05) and the pieces Home shares with it (M7.1's Home is screens/m71/home.tsx): a card per document awaiting a
-// decision: what it is, its title, number and version, total and validity, and one "View" action. Words: the brief, copy.ts and 07-N §1 (PENDING the owner's approval). T6 (07-ZE line 1):
+// decision: what it is, its title, number and version, total and validity, and one "View" action. Words: the brief, copy.ts and 07-N §1 (approved). T6 (07-ZE line 1):
 // a validity date says "(IST)" (`validityDateIst`); a decision's date and time are in the client's own clock with its zone's name (lib/local-time.ts).
 import { validityDateIst } from "@techaust/core/offers";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { OfferItem } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
+import { DocNumber } from "../components/doc-number.tsx";
 import { ArrowRight, FileText } from "../components/icons.tsx";
 import { Moment } from "../components/moment.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
@@ -36,7 +38,9 @@ export function DocCard(props: { doc: OfferItem; href: string }) {
       <dl className="dcard__facts">
         <div>
           <dt>{WORDS.doc.number}</dt>
-          <dd className="nowrap">{doc.numberDisplay}</dd>
+          <dd>
+            <DocNumber text={doc.numberDisplay ?? "–"} />
+          </dd>
         </div>
         <div>
           <dt>{WORDS.doc.version}</dt>
@@ -66,15 +70,9 @@ export function DocCard(props: { doc: OfferItem; href: string }) {
 export function MoreButton(props: { onMore: () => void; busy: boolean }) {
   return (
     <div className="more">
-      <button
-        type="button"
-        className="btn btn--secondary"
-        onClick={props.onMore}
-        disabled={props.busy}
-        aria-busy={props.busy || undefined}
-      >
+      <BusyButton type="button" className="btn btn--secondary" onClick={props.onMore} busy={props.busy}>
         {PENDING.showMore}
-      </button>
+      </BusyButton>
     </div>
   );
 }

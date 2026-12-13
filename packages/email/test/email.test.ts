@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   escapeHtml,
   formatAddress,
+  greetingName,
   leadAcknowledgement,
   leadAlert,
   logTransport,
@@ -53,9 +54,46 @@ describe("templates (docs/07 §8)", () => {
     );
     expect(r.subject).toBe("We've received your request (L-7K3Q9)");
     expect(r.text).toBe(
-      "Hi Asha, thanks for getting in touch about Discovery Sprint. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). Your reference: L-7K3Q9. — TecHaust Technologies\n\nTecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n",
+      // 07-ZX X35: no sign-off (the footer names the company); the footer after "-- " (D-V17)
+      "Hi Asha, thanks for getting in touch about Discovery Sprint. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). Your reference: L-7K3Q9.\n\n-- \nTecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n",
     );
     expect(r.html).not.toContain("pick a call time");
+    expect(r.html).not.toContain("— TecHaust Technologies");
+  });
+
+  it("portal-10 D-C2: a first name that is a link, a domain or an address, or over 40 characters, is never echoed: 'Hi,' instead", () => {
+    for (const bad of [
+      "https://spam.example/x",
+      "http://x",
+      "hxxp://spam",
+      "www.spam",
+      "WWW.Spam",
+      "spam.example",
+      "spam.in/",
+      "spam.example/path",
+      "user@spam.example",
+      "@handle",
+      "A".repeat(41),
+      "ক".repeat(41),
+    ]) {
+      expect(greetingName(bad), bad).toBe("");
+      const r = leadAcknowledgement(
+        { first_name: bad, service_name: "Discovery Sprint", ref: "L-7K3Q9" },
+        OPTS,
+      );
+      expect(r.text.startsWith("Hi, thanks for getting in touch about Discovery Sprint.")).toBe(true);
+      expect(r.html).toContain(">Hi, thanks for getting in touch about Discovery Sprint.</p>");
+      expect(r.text).not.toContain(bad);
+      expect(r.html).not.toContain(escapeHtml(bad));
+    }
+    // ordinary names, Indic names and names up to 40 characters are kept
+    for (const ok of ["Asha", "Ánh", "অনন্যা", "O'Brien", "Mary-Jane", "J.", "A".repeat(40), "ক".repeat(40)])
+      expect(greetingName(ok), ok).toBe(ok);
+    expect(greetingName("  Asha  ")).toBe("Asha");
+    expect(greetingName("")).toBe("");
+    const empty = leadAcknowledgement({ first_name: "", service_name: "S", ref: "L-7K3Q9" }, OPTS);
+    expect(empty.text.startsWith("Hi, thanks for getting in touch about S.")).toBe(true);
+    expect(empty.text).not.toContain("Hi ,");
   });
 
   it("acknowledgement: the cal link appears when set; visitor text is escaped in HTML", () => {
@@ -85,7 +123,25 @@ describe("templates (docs/07 §8)", () => {
     expect(r.subject).toBe("New lead L-7K3Q9: Fractional CTO Bcc: x@y.z · 1l-3l · IN");
     expect(r.subject).not.toMatch(/[\r\n]/);
     expect(r.text).not.toContain("Phone:");
-    expect(r.text).toContain("Open in admin: https://admin.example/");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example/");
+  });
+
+  it("portal-10 R-D3: a \"--\" line in the lead's message stays in the message; the footer follows the template's own separator", () => {
+    const message = "Hello there, a long enough message.\n\n--\nAsha\nSent from my phone";
+    const r = renderEmail(
+      "lead.alert",
+      { ref: "L-7K3Q9", service_name: "S", name: "Asha", message, admin_url: "https://admin.example/" },
+      OPTS,
+    );
+    const parts = r.text.split("\n\n-- \n");
+    expect(parts).toHaveLength(2);
+    const [head = "", foot = ""] = parts;
+    expect(head).toContain(`Message: ${message}`);
+    expect(head.endsWith("Open in admin:\nhttps://admin.example/")).toBe(true);
+    expect(foot).not.toMatch(/Asha|Sent from my phone/);
+    expect(
+      foot.endsWith("TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com\n"),
+    ).toBe(true);
   });
 
   it("renderEmail picks hello@ with Reply-To hello@ and rejects unknown templates", () => {
@@ -135,6 +191,19 @@ describe("SES transport", () => {
     expect(body.ReplyToAddresses).toEqual(["hello@techaust.com"]);
     expect(body.Destination.ToAddresses).toEqual(["asha@example.com"]);
     spy.mockRestore();
+  });
+
+  it("portal-10 D-C14: a 2xx with no MessageId (or an empty or non-string one, or no JSON) is sent with a null message id, never ''", async () => {
+    for (const answer of [
+      () => Response.json({}),
+      () => Response.json({ MessageId: "" }),
+      () => Response.json({ MessageId: 42 }),
+      () => new Response("not json", { status: 200 }),
+    ]) {
+      const spy = fetcher(answer);
+      expect(await sesTransport(cfg).send(input)).toEqual({ kind: "sent", messageId: null });
+      spy.mockRestore();
+    }
   });
 
   it("derives the signing key once per day for all transports, and again when the date changes (CPU)", async () => {

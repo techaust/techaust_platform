@@ -2,12 +2,13 @@
 // layout of the M2.4 and M2.4b emails (the verdigris rule under the logo, the subject as the heading, label and value rows, the 48 px
 // verdigris button with the plain address under it, light and dark), each with its plain-text twin.
 // Words: 07 §8 (subjects and core sentences, "Review and accept" per docs/13), 07-O (approval emails name the document by title and
-// version) and 07-N §4 (the fact labels, the PDF note, `next_step` and the TecHaust-side body; PENDING the owner's approval). A line that
+// version) and 07-N §4 (the fact labels, the PDF note, `next_step` and the TecHaust-side body; approved with 07-Q, all M3.4 to M4.5 copy). A line that
 // 07-N doesn't have is in 07-Q (approved 2026-10-26). Every variable is escaped before it reaches HTML. T6 (07-ZE lines 1, 3 and 4, approved
 // 2026-10-31): the validity date says "(IST)", version 2 onwards says which version it replaces, and the closing line says how to accept; the
 // words come from @techaust/core/offers, shared with the PDF, the portal and the admin preview.
 import { OFFER_EMAIL_CLOSING, offerReplacesLine, validityDateIst } from "@techaust/core/offers";
 import { headerValue } from "./headers.ts";
+import { hi, sentence } from "./pieces.ts";
 import { type LayoutOptions, type Para, para, type Rendered, securityEmail } from "./templates.ts";
 
 export type OfferSentData = {
@@ -30,6 +31,12 @@ export type OfferSentData = {
 
 const isEstimate = (kind: string) => kind === "estimate";
 
+/**
+ * "{title} ({number} v{version})" in a subject; with no title, "{number} v{version}" alone (portal-10 D-C20: never "Proposal:  (…)").
+ */
+const titled = (title: string | undefined, number: string, version: string): string =>
+  title?.trim() ? `${title.trim()} (${number} v${version})` : `${number} v${version}`;
+
 /** 07-N §4: the PDF note, with or without the attachment. */
 export const PDF_NOTE = {
   attached: "The PDF is attached.",
@@ -40,14 +47,14 @@ export const PDF_NOTE = {
 export function offerSent(d: OfferSentData, opts: LayoutOptions): Rendered {
   const estimate = isEstimate(d.kind);
   const subject = headerValue(
-    `${estimate ? "Estimate" : "Proposal"}: ${d.title} (${d.number} v${d.version})`,
+    `${estimate ? "Estimate" : "Proposal"}: ${titled(d.title, d.number, d.version)}`,
   );
   // 07-Y item 14 (owner 2026-10-29): the proposal's line no longer says it covers scope and timeline (those sections can be hidden); the
   // estimate's line is unchanged. 07-ZE line 1: the date says "(IST)" here and in the facts (OPEN (08-C RB-35(a)) answered by naming IST).
   const validUntil = validityDateIst(d.valid_until);
   const lead = estimate
-    ? `Hi ${d.first_name}, your estimate is ready. It covers the line items, price and payment terms, and it's valid until ${validUntil}.`
-    : `Hi ${d.first_name}, your proposal is ready, with the price and payment schedule. It's valid until ${validUntil}.`;
+    ? `${hi(d.first_name)}your estimate is ready. It covers the line items, price and payment terms, and it's valid until ${validUntil}.`
+    : `${hi(d.first_name)}your proposal is ready, with the price and payment schedule. It's valid until ${validUntil}.`;
   const rows: [string, string][] = [
     ["Number", `${d.number} v${d.version}`],
     ["Total", d.total],
@@ -85,7 +92,7 @@ export type OfferAcceptedData = {
 };
 
 const acceptedSubject = (d: OfferAcceptedData) =>
-  headerValue(`Accepted: ${d.title} (${d.number} v${d.version})`);
+  headerValue(`Accepted: ${titled(d.title, d.number, d.version)}`);
 
 /** The next step without a final full stop (07 §8 adds its own). */
 const step = (s: string) => s.trim().replace(/\.$/, "");
@@ -96,7 +103,8 @@ export function offerAcceptedClient(d: OfferAcceptedData, opts: LayoutOptions): 
     before: [
       para(
         // 07-Y item 13 (owner 2026-10-29): "estimate" when the document is an estimate.
-        `Thank you, ${d.typed_name}. Your acceptance was recorded on ${d.accepted_at_ist}. Links to the accepted ${d.kind === "estimate" ? "estimate" : "proposal"} and the acceptance certificate are below.`,
+        // 07-ZX X33 (approved 2026-12-12): one button, so the sentence says where the downloads are
+        `Thank you, ${d.typed_name}. Your acceptance was recorded on ${d.accepted_at_ist}. You can download the accepted ${d.kind === "estimate" ? "estimate" : "proposal"} and its acceptance certificate in your client portal.`,
       ),
     ],
     // 07-N has no label for this button yet (the link opens the accepted version, with both downloads).
@@ -128,13 +136,9 @@ export type OfferDeclinedData = {
   url: string;
 };
 
-/** A typed note as a sentence: the full stop is added only when the note does not already end in one. */
-const sentence = (text: string): string =>
-  /[.!?]$/.test(text.trimEnd()) ? text.trimEnd() : `${text.trimEnd()}.`;
-
 /** The decline to TecHaust (the sender and the active owners): 07 §8 style subject, 07-N §4 "Declined email, TecHaust side". */
 export function offerDeclinedStaff(d: OfferDeclinedData, opts: LayoutOptions): Rendered {
-  const subject = headerValue(`Declined: ${d.title ?? ""} (${d.number} v${d.version})`);
+  const subject = headerValue(`Declined: ${titled(d.title, d.number, d.version)}`);
   const note = d.note ? ` Note: ${sentence(d.note)}` : "";
   return securityEmail(subject, opts, {
     before: [para(`${d.name} declined ${d.number} v${d.version}. Reason: ${d.reason}.${note}`)],

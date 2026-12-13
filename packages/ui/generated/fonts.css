@@ -49,6 +49,42 @@
 }
 
 @font-face {
+  font-family: "Archivo Fallback Roboto";
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 98.82%;
+  ascent-override: 88.85%;
+  descent-override: 21.25%;
+  line-gap-override: 0.00%;
+}
+
+@font-face {
+  font-family: "Archivo Expanded Fallback Roboto";
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 120.29%;
+  ascent-override: 72.99%;
+  descent-override: 17.46%;
+  line-gap-override: 0.00%;
+}
+
+@font-face {
+  font-family: "Archivo Fallback Helvetica Neue";
+  src: local("Helvetica Neue");
+  size-adjust: 97.69%;
+  ascent-override: 89.88%;
+  descent-override: 21.50%;
+  line-gap-override: 0.00%;
+}
+
+@font-face {
+  font-family: "Archivo Expanded Fallback Helvetica Neue";
+  src: local("Helvetica Neue");
+  size-adjust: 118.91%;
+  ascent-override: 73.84%;
+  descent-override: 17.66%;
+  line-gap-override: 0.00%;
+}
+
+@font-face {
   font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 400;

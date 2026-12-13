@@ -54,7 +54,11 @@ export type SendInput = {
 };
 
 export type SendResult =
-  | { kind: "sent"; messageId: string }
+  /**
+   * `messageId`: SES's id of the accepted email; null when a 2xx answer carried none (portal-10 D-C14: stored as NULL, never `''`, so no bounce or complaint is
+   * ever matched to it by mistake; the email consumer logs the case).
+   */
+  | { kind: "sent"; messageId: string | null }
   | { kind: "permanent"; error: string }
   | { kind: "retry"; error: string };
 
@@ -180,7 +184,12 @@ export function sesTransport(config: SesConfig): Transport {
       } catch {
         // not JSON: keep the status only
       }
-      if (res.ok) return { kind: "sent", messageId: parsed.MessageId ?? "" };
+      if (res.ok)
+        return {
+          kind: "sent",
+          messageId:
+            typeof parsed.MessageId === "string" && parsed.MessageId !== "" ? parsed.MessageId : null,
+        };
       const type = (res.headers.get("x-amzn-ErrorType") ?? parsed.__type ?? "").split(":")[0] ?? "";
       // Error text from SES names the problem, never the recipient's message; keep it short.
       const error = `${res.status} ${type}`.trim().slice(0, 200);

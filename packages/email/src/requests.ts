@@ -13,11 +13,13 @@ import { type LayoutOptions, para, type Rendered, securityEmail } from "./templa
 export const REQUEST_RECEIVED_KEYS = ["kind_label", "date", "due_date", "rule9"] as const;
 export type RequestReceivedData = Record<(typeof REQUEST_RECEIVED_KEYS)[number], string>;
 
-/** `request.received`: C2 as the subject, C3, the Rule 9 block, C4. */
+/**
+ * `request.received`: C2 as the subject, C3, the Rule 9 block. C4's sign-off ("— TecHaust Technologies") is no longer printed: 07-ZX X35 (approved
+ * 2026-12-12) drops the sign-offs, as the footer already names the company.
+ */
 export function requestReceived(d: RequestReceivedData, opts: LayoutOptions): Rendered {
   const C = REQUEST_RECEIVED_COPY;
   return securityEmail(headerValue(C.subject), opts, {
     before: [para(C.body(d.kind_label, d.date, d.due_date)), para(d.rule9)],
-    after: [para(C.closing)],
   });
 }

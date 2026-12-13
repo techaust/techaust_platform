@@ -1,7 +1,9 @@
 // M7.5 D1 (Q4 A): `usage.daily` (one GraphQL fetch, one batch into `stats_daily`) and the 09:00 IST usage bells at 50 % and 80 % of a daily Free limit.
 // Failure paths: a GraphQL error, a timeout, a 5xx, partial data, no token, and no alert without data. Nothing here reaches Cloudflare: fetch is a fake
 // that builds workerd's own Request (so a refused option fails, #168).
+
 import { env } from "cloudflare:workers";
+import { readTextCapped } from "@techaust/core/body";
 import {
   parseUsage,
   USAGE_HOUR_IST,
@@ -14,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ringUsageBells } from "../src/alerts.ts";
 import { cronBranchOf, HOURLY_CRON, hourlyMessages } from "../src/billing.ts";
 import { PURGE_CRON } from "../src/purge.ts";
-import { GRAPHQL_URL, MAX_ANSWER_BYTES, processUsage, readCapped } from "../src/usage.ts";
+import { GRAPHQL_URL, MAX_ANSWER_BYTES, processUsage } from "../src/usage.ts";
 
 const DAY = "2026-11-06";
 const MSG = { v: 1, kind: "usage.daily", day: DAY } as const;
@@ -246,6 +248,8 @@ describe("usage.daily (M7.5 D1)", () => {
           c.enqueue(chunk);
         },
       });
+    // D-Q3: the shared reader (`@techaust/core/body`) with this answer's cap
+    const readCapped = (res: Response, cap = MAX_ANSWER_BYTES) => readTextCapped(res, cap);
     expect(await readCapped(new Response(endless()))).toBeNull();
     // it stopped just past the cap: never read the whole (endless) answer
     expect(pulled).toBeLessThanOrEqual(MAX_ANSWER_BYTES / chunk.byteLength + 2);

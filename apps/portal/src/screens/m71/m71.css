@@ -21,13 +21,6 @@
   align-items: center;
 }
 
-.m71-more-problem {
-  margin: var(--space-3) 0 0;
-  color: var(--color-danger);
-  font-size: var(--text-sm);
-  font-weight: 560;
-}
-
 /* A row's Download button and its own message under it. */
 .m71-dl {
   display: inline-grid;
@@ -61,10 +54,6 @@
 
 .m71-money__col {
   min-width: 0;
-}
-
-.m71-money__col .block__title .icon {
-  color: var(--color-text-accent);
 }
 
 .m71-rows {
@@ -359,6 +348,12 @@
   }
 }
 
+/* P-V18: a file's row centres on its Download button, so the name, size and day sit level with it. */
+.m71-files td,
+.m71-files tbody th {
+  vertical-align: middle;
+}
+
 .m71-files__name {
   display: inline-flex;
   align-items: flex-start;
@@ -377,6 +372,11 @@
 @media (min-width: 48rem) {
   .m71-plist__row {
     grid-template-columns: minmax(0, 1fr) 11rem 16rem;
+  }
+
+  /* three columns from md here (the shared decided row waits for lg) */
+  .m71-plist__row .drow__main {
+    grid-column: auto;
   }
 }
 
@@ -537,11 +537,6 @@
   max-width: 36rem;
 }
 
-.m71-panel .block__title .icon,
-.m71-requests .block__title .icon {
-  color: var(--color-text-accent);
-}
-
 .m71-readonly__pair {
   display: grid;
   gap: var(--space-1);
@@ -574,6 +569,10 @@
 .m71-saved {
   color: var(--color-text-muted);
   font-weight: 560;
+}
+
+.m71-save-hint {
+  margin: var(--space-2) 0 0;
 }
 
 .m71-people {
@@ -732,4 +731,14 @@
 
 .m71-reqform .radios {
   margin-bottom: var(--space-5);
+}
+
+.m71-panel .block__title .icon,
+.m71-requests .block__title .icon {
+  color: var(--color-text-accent);
+}
+
+/* Last in the file (P-Q1): kept after every lower-specificity `.icon` rule so none sits below it. */
+.m71-money__col .block__title .icon {
+  color: var(--color-text-accent);
 }

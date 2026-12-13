@@ -3,10 +3,13 @@
 // then exactly one POST. A missing token and a refused link (401) read the same, with a way to request a new one.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { BusyButton } from "../components/busy-button.tsx";
 import { ArrowRight } from "../components/icons.tsx";
 import { Card, Notice, Reference } from "../components/ui.tsx";
 import { COPY, waitText } from "../copy.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { type ContinueResult, capturedToken, createContinue, forgetToken } from "../lib/link.ts";
+import { localStore, takeReturn } from "../lib/return-to.ts";
 
 type View = "ready" | "busy" | Exclude<ContinueResult, { kind: "signed_in" }>;
 
@@ -30,7 +33,8 @@ export function Callback() {
     const r = await press();
     if (r.kind === "signed_in") {
       forgetToken();
-      navigate("/", { replace: true });
+      // P-V17 (ADM-PROP-07): back to the page the link was asked for from (validated again, read once), else Home.
+      navigate(takeReturn(localStore(), Date.now()) ?? "/", { replace: true });
       return;
     }
     setView(r);
@@ -38,8 +42,8 @@ export function Callback() {
 
   if (typeof view === "object" && view.kind === "invalid") {
     return (
-      <Card title={COPY.callback.invalidTitle} titleRef={titleRef} focusTitle={!token}>
-        <p>{COPY.callback.invalidBody}</p>
+      <Card title={ZX_COPY.badSignInTitle} titleRef={titleRef} focusTitle={!token}>
+        <p>{ZX_COPY.badSignInBody}</p>
         <Link to="/" className="btn btn--primary btn--block">
           {COPY.callback.requestNew}
         </Link>
@@ -69,13 +73,7 @@ export function Callback() {
           {COPY.server}
         </Notice>
       )}
-      <button
-        type="button"
-        className="btn btn--primary btn--block"
-        onClick={onContinue}
-        disabled={busy}
-        aria-busy={busy || undefined}
-      >
+      <BusyButton type="button" className="btn btn--primary btn--block" onClick={onContinue} busy={busy}>
         {busy ? (
           COPY.callback.busy
         ) : (
@@ -84,7 +82,7 @@ export function Callback() {
             <ArrowRight size={20} />
           </>
         )}
-      </button>
+      </BusyButton>
       <p className="hint hint--foot">{COPY.callback.why}</p>
     </Card>
   );

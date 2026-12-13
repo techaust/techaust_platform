@@ -2,7 +2,7 @@
 // certificate downloaded. The same screen serves a signed-in contact (`/proposals/:id`, the session) and an email link (`/o`, the
 // link's token in each request body); `OfferSource` is the only difference. Every figure and word of the document is the server's
 // `PdfView`; the record after a decision is the server's answer.
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   type AcceptRecord,
   type DeclineAnswer,
@@ -15,9 +15,13 @@ import type { DecisionModel } from "../components/decision/decision-panel.tsx";
 import type { DeclineReason } from "../components/decision/decline-dialog.tsx";
 import { Alert } from "../components/icons.tsx";
 import { PageTitle } from "../components/shell/portal-shell.tsx";
+import { Reference } from "../components/ui.tsx";
 import { COPY } from "../copy.ts";
 import { N } from "../copy-documents.ts";
+import { ZX_COPY } from "../copy-zx.ts";
 import { errorText, FINAL, pdfName, saveDownload } from "../lib/offers.ts";
+import { problemText } from "../lib/problem.ts";
+import { useRequestSeq } from "../lib/request-seq.ts";
 import { DocumentPage } from "../screens/document-page.tsx";
 import { NotFoundScreen, ScreenSkeleton } from "../screens/home.tsx";
 
@@ -51,7 +55,8 @@ export function OfferScreen(props: {
    * offer's newest version, so it answers false and the page reloads in place with the 07-N line.
    */
   onSuperseded: (latestId: string) => boolean;
-  notices?: ReactNode | undefined;
+  /** Notices above the document; a function gets whether the version can still be accepted (07-ZX X15: the link's line says so). */
+  notices?: ReactNode | ((acceptOpen: boolean) => ReactNode) | undefined;
   /** What a 404 shows: "Page not found" in the portal; the emailed link says it has ended, with the way to sign in (finding 7). */
   missing?: ReactNode | undefined;
   /** T11: a card under the summary for this version (the signed-in route's signed deed, once the version is accepted). */
@@ -63,50 +68,61 @@ export function OfferScreen(props: {
   const [problem, setProblem] = useState<string | null>(null);
   const [alert, setAlert] = useState<{ at: "top" | "sheet"; text: string } | null>(null);
   const [downloading, setDownloading] = useState<"pdf" | "accepted" | "certificate" | null>(null);
-  const alive = useRef(true);
+  // P-C17: only the newest read's answer sets state; leaving the page ends them all.
+  const seq = useRequestSeq();
 
   const load = useCallback(
     async (quiet: boolean) => {
+      const n = seq.next();
       if (!quiet) setState({ phase: "loading" });
       try {
         const r = await source.load();
-        if (!alive.current) return;
+        if (!seq.isCurrent(n)) return;
         if ("superseded" in r) {
           if (!(r.superseded.latestId && onSuperseded(r.superseded.latestId))) setState({ phase: "missing" });
           return;
         }
         setState({ phase: "ready", page: r });
       } catch (e) {
-        if (!alive.current) return;
+        if (!seq.isCurrent(n)) return;
         if (e instanceof RequestError && e.status === 404) setState({ phase: "missing" });
         else if (e instanceof RequestError && e.status === 401)
           return; // the session provider shows sign-in
         else setState({ phase: "failed", error: e });
       }
     },
-    [source, onSuperseded],
+    [source, onSuperseded, seq],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads again only for another document (loadKey)
   useEffect(() => {
-    alive.current = true;
     setProblem(null);
     setAlert(null);
     setAcceptedHere(false);
     load(false);
-    return () => {
-      alive.current = false;
-    };
   }, [props.loadKey]);
 
   if (state.phase === "loading") return <ScreenSkeleton label={COPY.loading} />;
   if (state.phase === "missing") return props.missing ?? <NotFoundScreen homeHref={props.homeHref} />;
   if (state.phase === "failed") {
     const e = state.error;
-    if (e instanceof RequestError && e.status === 429)
-      return <ProblemScreen title={COPY.failed.title} text={errorText(e)} onRetry={() => load(false)} />;
+    // P-C4: "couldn't reach the portal" only when no answer came; a server answer (a 500, a 429) says what it was, with its reference. A link page's 429
+    // says to open the link again; a signed-in one 07-ZX X25.
+    if (!(e instanceof RequestError) || e.code === "network")
+      return (
+        <ProblemScreen
+          title={COPY.unreachableTitle}
+          text={COPY.unreachableBody}
+          onRetry={() => load(false)}
+        />
+      );
     return (
-      <ProblemScreen title={COPY.unreachableTitle} text={COPY.unreachableBody} onRetry={() => load(false)} />
+      <ProblemScreen
+        title={COPY.failed.title}
+        text={problemText(e, { link: props.me === null })}
+        requestId={e.requestId}
+        onRetry={() => load(false)}
+      />
     );
   }
 
@@ -194,7 +210,13 @@ export function OfferScreen(props: {
     } catch (e) {
       setAlert({
         at,
-        text: e instanceof RequestError && e.code === "pdf_pending" ? N.pdfPreparing : errorText(e),
+        text:
+          e instanceof RequestError && e.code === "pdf_pending"
+            ? N.pdfPreparing
+            : // P-C11 (07-ZX X19): a PDF or certificate that can't be found, never "There's nothing at this address"
+              e instanceof RequestError && e.status === 404
+              ? ZX_COPY.offerDocGone
+              : errorText(e),
       });
     } finally {
       setDownloading(null);
@@ -209,7 +231,9 @@ export function OfferScreen(props: {
       replacedBy={props.replaced || page.link?.supersededFrom ? doc.version : null}
       notices={
         <>
-          {props.notices}
+          {typeof props.notices === "function"
+            ? props.notices(model.status === "sent" || model.status === "viewed")
+            : props.notices}
           {alert?.at === "top" && <AlertLine text={alert.text} />}
         </>
       }
@@ -236,7 +260,12 @@ function AlertLine({ text }: { text: string }) {
 }
 
 /** The document didn't load: the server couldn't be reached, or the link view is refused for a while (429). */
-function ProblemScreen(props: { title: string; text: string; onRetry: () => void }) {
+function ProblemScreen(props: {
+  title: string;
+  text: string;
+  requestId?: string | null;
+  onRetry: () => void;
+}) {
   return (
     <div className="screen screen--narrow">
       <header className="screen__head">
@@ -245,6 +274,11 @@ function ProblemScreen(props: { title: string; text: string; onRetry: () => void
         </PageTitle>
       </header>
       <p>{props.text}</p>
+      {props.requestId ? (
+        <p className="hint">
+          <Reference id={props.requestId} />
+        </p>
+      ) : null}
       <button type="button" className="btn btn--secondary" onClick={props.onRetry}>
         {COPY.reload}
       </button>

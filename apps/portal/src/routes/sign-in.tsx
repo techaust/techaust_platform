@@ -7,11 +7,13 @@
 import type { TurnstileWidget } from "@techaust/auth/client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
+import { BusyButton } from "../components/busy-button.tsx";
 import { Mail } from "../components/icons.tsx";
 import { TurnstileBox } from "../components/turnstile.tsx";
 import { Card, Field, Notice, Reference } from "../components/ui.tsx";
 import { COPY, checkFailed, emailProblem, type LinkOutcome, linkOutcome } from "../copy.ts";
 import { NOTICES } from "../copy-documents.ts";
+import { localStore, rememberReturn } from "../lib/return-to.ts";
 import { useSession } from "../session.tsx";
 
 export function SignIn() {
@@ -51,6 +53,8 @@ export function SignIn() {
     }
     try {
       await api.requestLink(email.trim(), token);
+      // P-V17 (ADM-PROP-07): the page the client was on, so the link's callback (a new tab) can take them back there; only a section path is kept.
+      rememberReturn(localStore(), window.location.pathname, Date.now());
       setOutcome(linkOutcome());
     } catch (err) {
       setOutcome(linkOutcome(err));
@@ -120,14 +124,9 @@ export function SignIn() {
           inputRef={emailRef}
         />
         <TurnstileBox action="portal_link" widgetRef={widget} />
-        <button
-          type="submit"
-          className="btn btn--primary btn--block"
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
+        <BusyButton type="submit" className="btn btn--primary btn--block" busy={busy}>
           {busy ? COPY.signIn.busy : COPY.signIn.submit}
-        </button>
+        </BusyButton>
         <p className="hint signin-notice">
           {NOTICES.signIn} {NOTICES.signInSee}{" "}
           <a href={`${__WEBSITE_ORIGIN__}/privacy`}>{NOTICES.privacyNotice}</a>.

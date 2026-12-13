@@ -1,9 +1,61 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { freeInspectorPort, portOffset, shiftLocalUrl } from "../../scripts/dev-ports.mjs";
 import { siteKeyForApp } from "../../scripts/turnstile-site-key.mjs";
 import { websiteOriginForApp } from "../../scripts/website-origin.mjs";
+import { firstPaintProblems, preloadFontFile, withFontPreload } from "./src/build/first-paint.ts";
+
+// P-F1 (NFR-3, portal-10): after the client build, index.html preloads the body face (the built archivo-latin woff2) and is checked: one
+// render-blocking stylesheet (the entry's, without the screens' styles), only named chunks modulepreloaded, the font preload in place
+// (src/build/first-paint.ts). A problem fails the build. The Worker's environment has no index.html and is left alone.
+function firstPaint(): Plugin {
+  return {
+    name: "portal-first-paint",
+    apply: "build",
+    // React, ReactDOM and React Router (with their two helpers) form the chunk index.html modulepreloads, named for what it holds; left
+    // to itself Rolldown named that shared chunk after one of its app modules ("markdown"). Set here for the client environment only (the
+    // Worker stays one bundle), so the environments block keeps its plain `client: { build: { assetsInlineLimit: 0 } }` (FX-2's test).
+    configEnvironment(name) {
+      if (name !== "client") return;
+      return {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "react",
+                    test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|@remix-run[\\/]route-pattern|cookie-es)[\\/]/,
+                  },
+                  // The portal's own first-visit modules that the lazy screens use too (api.ts, the shared components, the copy): one chunk
+                  // the entry loads, named for that.
+                  { name: "portal-common", tags: ["$initial"], minShareCount: 2 },
+                ],
+              },
+            },
+          },
+        },
+      };
+    },
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const html = bundle["index.html"];
+        if (html === undefined || html.type !== "asset") return;
+        const font = preloadFontFile(Object.keys(bundle));
+        const text = withFontPreload(String(html.source), `/${font}`);
+        html.source = text;
+        const cssOf = (file: string) => {
+          const css = bundle[file];
+          return css?.type === "asset" ? String(css.source) : null;
+        };
+        const problems = firstPaintProblems(text, cssOf);
+        if (problems.length > 0) this.error(`portal first paint (P-F1):\n- ${problems.join("\n- ")}`);
+      },
+    },
+  };
+}
 
 // Local D1/R2 state is shared by every app in ../../.wrangler/state, so admin, portal and jobs see one database
 // (`pnpm db:migrate:local` applies the migrations there).
@@ -26,6 +78,7 @@ export default defineConfig(async ({ command }) => ({
   },
   plugins: [
     react(),
+    firstPaint(),
     cloudflare({
       persistState: { path: "../../.wrangler/state" },
       inspectorPort: command === "serve" ? await freeInspectorPort("portal", portOffset()) : undefined,

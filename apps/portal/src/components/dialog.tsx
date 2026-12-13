@@ -3,7 +3,21 @@
 // dialog pattern without a library. Focus goes back to the control that opened it.
 import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { COPY } from "../copy.ts";
+import { BusyButton } from "./busy-button.tsx";
 import { Notice } from "./ui.tsx";
+
+/**
+ * Closes the dialog and gives focus back to its opener, unless the screen has already moved focus out of the dialog on purpose (a success line that
+ * takes focus as the dialog closes; P-C16): that move is kept. A screen that moves focus as its dialog closes does it on the next frame
+ * (`requestAnimationFrame`), when the page behind is no longer inert.
+ */
+function closeAndReturn(d: HTMLDialogElement, opener: Element | null) {
+  d.close();
+  const now = document.activeElement;
+  const moved = now !== null && now !== document.body && now !== opener && !d.contains(now);
+  if (moved) return;
+  if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+}
 
 /**
  * A modal for content with its own steps (M4.5: decline with a reason, then confirm). The same native <dialog> pattern
@@ -31,8 +45,7 @@ export function Modal(props: {
       opener.current = document.activeElement;
       d.showModal();
     } else if (!open && d.open) {
-      d.close();
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
+      closeAndReturn(d, opener.current);
     }
   }, [open]);
 
@@ -92,8 +105,7 @@ export function ConfirmDialog(props: {
       opener.current = document.activeElement;
       d.showModal();
     } else if (!open && d.open) {
-      d.close();
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
+      closeAndReturn(d, opener.current);
     }
   }, [open]);
 
@@ -137,15 +149,9 @@ export function ConfirmDialog(props: {
             <button type="button" className="btn btn--secondary" onClick={close} disabled={busy}>
               {props.cancelLabel ?? COPY.home.cancel}
             </button>
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={confirm}
-              disabled={busy}
-              aria-busy={busy || undefined}
-            >
+            <BusyButton type="button" className="btn btn--primary" onClick={confirm} busy={busy}>
               {busy ? props.busyLabel : props.confirmLabel}
-            </button>
+            </BusyButton>
           </div>
         </>
       )}

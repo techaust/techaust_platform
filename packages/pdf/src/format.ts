@@ -1,5 +1,5 @@
 // Small formatters for the view. Pure text work: quantities and rates are written by slicing digit strings, not by dividing.
-import { parseIsoDate, toIst } from "@techaust/core/dates";
+import { parseIsoDate } from "@techaust/core/dates";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -9,9 +9,6 @@ type Ymd = { year: number; month: number; day: number };
 /** "06 Oct 26". */
 export const shortDate = ({ year, month, day }: Ymd): string =>
   `${pad2(day)} ${MONTHS[month - 1]} ${String(year).slice(-2)}`;
-
-/** The IST date of a UTC instant, as "06 Oct 26". */
-export const shortIstDate = (utcMs: number): string => shortDate(toIst(utcMs));
 
 /** "2026-10-06" as "06 Oct 26"; anything else is returned as it came. */
 export function shortIsoDate(iso: string): string {
@@ -25,11 +22,18 @@ export function longIsoDate(iso: string): string {
   return d ? `${pad2(d.day)} ${MONTHS[d.month - 1]} ${d.year}` : iso;
 }
 
+/** A digit string without its trailing zeros, by an index walk ("2500" is "25"): linear on any input (portal-10 CodeQL: `/0+$/` backtracks on a long run of zeros). */
+export function withoutTrailingZeros(digits: string): string {
+  let end = digits.length;
+  while (end > 0 && digits.charCodeAt(end - 1) === 48) end -= 1;
+  return end === digits.length ? digits : digits.slice(0, end);
+}
+
 /** Milli-units as a decimal text: 1000 is "1", 1500 is "1.5", 250 is "0.25". */
 export function formatQty(qtyMilli: number): string {
   const s = String(Math.abs(qtyMilli)).padStart(4, "0");
   const whole = s.slice(0, -3);
-  const frac = s.slice(-3).replace(/0+$/, "");
+  const frac = withoutTrailingZeros(s.slice(-3));
   return `${qtyMilli < 0 ? "-" : ""}${whole}${frac === "" ? "" : `.${frac}`}`;
 }
 
@@ -37,7 +41,7 @@ export function formatQty(qtyMilli: number): string {
 export function formatMicros(micros: number): string {
   const s = String(micros).padStart(7, "0");
   const whole = s.slice(0, -6);
-  const frac = s.slice(-6).replace(/0+$/, "").padEnd(2, "0");
+  const frac = withoutTrailingZeros(s.slice(-6)).padEnd(2, "0");
   return `${whole}.${frac}`;
 }
 

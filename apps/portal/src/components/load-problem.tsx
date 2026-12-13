@@ -3,17 +3,16 @@
 import type { ReactNode } from "react";
 import { RequestError } from "../api.ts";
 import { COPY } from "../copy.ts";
+import { problemText } from "../lib/problem.ts";
 import { PageTitle } from "./shell/portal-shell.tsx";
-import { Notice } from "./ui.tsx";
-
-/** The words of a failed request: the network, or our side. */
-export const problemText = (e: unknown) =>
-  e instanceof RequestError && e.code !== "network" ? COPY.server : COPY.network;
+import { Notice, Reference } from "./ui.tsx";
 
 export function LoadProblemScreen(props: {
   title: string;
   error: unknown;
   onRetry: () => void;
+  /** P-C9: a page opened from an emailed link (its 429 says to open the link again). */
+  link?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -24,7 +23,17 @@ export function LoadProblemScreen(props: {
         </PageTitle>
       </header>
       {props.children}
-      <Notice tone="error">{problemText(props.error)}</Notice>
+      {/* P-V19: a server answer carries its request reference, as the sign-in screens show it, so a client can quote it to us */}
+      <Notice
+        tone="error"
+        more={
+          props.error instanceof RequestError && props.error.requestId ? (
+            <Reference id={props.error.requestId} />
+          ) : undefined
+        }
+      >
+        {problemText(props.error, { link: props.link === true })}
+      </Notice>
       <button type="button" className="btn btn--secondary" onClick={props.onRetry}>
         {COPY.reload}
       </button>

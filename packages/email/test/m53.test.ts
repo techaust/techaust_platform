@@ -45,7 +45,7 @@ describe("approval.requested for a note [ADM-INV-11, ADM-APR-01]", () => {
     expect(r.text).toContain(
       "Sample Staff asked you to issue a draft credit note for Sample Client, total ₹9,440.00, against invoice TH/INV/2627/0007. Open the approvals queue to issue or reject it.",
     );
-    expect(r.text).toContain("Open in admin: https://admin.example.test/approvals/apr_sample_1?kind=issue");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/approvals/apr_sample_1?kind=issue");
   });
 
   it("a debit note", () => {

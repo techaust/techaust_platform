@@ -49,6 +49,51 @@ export const SYSTEM_FONTS: Readonly<Record<string, string>> = {
   Arial: "C:/Windows/Fonts/arial.ttf",
   "Arial Bold": "C:/Windows/Fonts/arialbd.ttf",
 };
+
+/**
+ * System fonts we have no file of, so their metrics come from Capsize's metrics collection (perf-10 finding 5: Android has no Arial and falls back to
+ * Roboto; Apple devices have Helvetica Neue). `xWidthAvg` is Capsize's weighted average advance (weightings in `capsize-weightings.ts`), so the generator
+ * compares it with the web font measured by the same weightings (`capsizeWidth` in fonts/metrics.json `web`), never with our `LETTER_WEIGHTS` average.
+ *
+ * Source of every number below: Astro 7.4.7, `dist/assets/fonts/infra/system-fallbacks-provider.js` `SYSTEM_METRICS` ("Extracted from
+ * seek-oss/capsize packages/metrics/src/entireMetricsCollection.json"), read 2026-12-13 from node_modules. The same table holds Arial (2048, 1854, -434,
+ * 67, xWidthAvg 913) and Arial Bold (983); Capsize's own weightings over the Windows 11 arial.ttf and arialbd.ttf give exactly 913 and 983 (2026-12-13,
+ * @capsizecss/unpack 4.0.1 `fromBuffer`), so the table and the weightings agree. The table has no bold instance of either font: only the regular faces
+ * are matched (finding 5, designer's report).
+ */
+export const CAPSIZE_SYSTEM_FONTS: Readonly<
+  Record<
+    string,
+    {
+      unitsPerEm: number;
+      ascent: number;
+      descent: number;
+      lineGap: number;
+      xWidthAvg: number;
+      source: string;
+    }
+  >
+> = {
+  // Roboto 2048 / 1900 / -500 / 0: also the hhea and units of Roboto 2.137 (fontverter 2.0.0 testdata/Roboto-400.ttf, a subset without "e", so its
+  // advances can't be averaged here); its name table gives the full name "Roboto" and the PostScript name "Roboto-Regular" used as `local()` names.
+  // Helvetica Neue: `local("Helvetica Neue")`, the name Astro 7.4.7 writes for this entry (dist/assets/fonts/utils.js); no file here to read more names.
+  Roboto: {
+    unitsPerEm: 2048,
+    ascent: 1900,
+    descent: -500,
+    lineGap: 0,
+    xWidthAvg: 911,
+    source: "Capsize metrics collection via Astro 7.4.7 system-fallbacks-provider.js",
+  },
+  "Helvetica Neue": {
+    unitsPerEm: 1000,
+    ascent: 952,
+    descent: -213,
+    lineGap: 28,
+    xWidthAvg: 450,
+    source: "Capsize metrics collection via Astro 7.4.7 system-fallbacks-provider.js",
+  },
+};
 export type Face = {
   id: string;
   family: string;
@@ -101,6 +146,30 @@ export const FACES: readonly Face[] = [
         sizeAdjust: 1.0345,
       },
       { family: "Archivo Expanded Fallback", local: "Arial", instance: { wght: 560, wdth: 116 } },
+      // perf-10 finding 5: the same two instances on the phones' own fonts, each its own family so a phone without Arial skips "Archivo Fallback"
+      // and takes the next family in the stack (tokens.json `metricFallback` order: Arial, Roboto, Helvetica Neue). Metrics: `CAPSIZE_SYSTEM_FONTS`.
+      {
+        family: "Archivo Fallback Roboto",
+        local: "Roboto",
+        aliases: ["Roboto-Regular"],
+        instance: { wght: 400, wdth: 100 },
+      },
+      {
+        family: "Archivo Expanded Fallback Roboto",
+        local: "Roboto",
+        aliases: ["Roboto-Regular"],
+        instance: { wght: 560, wdth: 116 },
+      },
+      {
+        family: "Archivo Fallback Helvetica Neue",
+        local: "Helvetica Neue",
+        instance: { wght: 400, wdth: 100 },
+      },
+      {
+        family: "Archivo Expanded Fallback Helvetica Neue",
+        local: "Helvetica Neue",
+        instance: { wght: 560, wdth: 116 },
+      },
     ],
   },
   {

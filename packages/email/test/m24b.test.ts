@@ -75,7 +75,12 @@ describe("what the bodies carry", () => {
   it("names the organisation only when the request made two or more links (07-G)", () => {
     const one = renderEmail("portal.magic_link", { ...data.link, org_name: "Acme Ltd", accounts: "1" }, opts);
     expect(one.text).not.toContain("This link signs you in to");
-    expect(one.text).not.toContain("Acme Ltd");
+    // the body doesn't name it; only the footer's "why" line does (07-ZX X36: the contact of that client)
+    const body = one.text.slice(0, one.text.indexOf("\n\n-- \n"));
+    expect(body).not.toContain("Acme Ltd");
+    expect(one.text).toContain(
+      "You're receiving this because you're a contact of Acme Ltd in the TecHaust client portal.",
+    );
     const two = renderEmail("portal.magic_link", { ...data.link, org_name: "Acme Ltd", accounts: "2" }, opts);
     expect(two.text).toContain("This link signs you in to Acme Ltd.");
     expect(two.html).toContain("This link signs you in to Acme Ltd.");
@@ -93,7 +98,8 @@ describe("what the bodies carry", () => {
     const r = renderEmail("staff.new_device", data.newDevice, opts);
     for (const part of [time, "Kolkata, India", "Chrome on Windows"]) {
       expect(r.text).toContain(part);
-      expect(r.html).toContain(part);
+      // the HTML keeps the date and the time each on one line (non-breaking spaces, portal-10 D-V15)
+      expect(r.html.replaceAll("&nbsp;", " ")).toContain(part);
     }
     expect(r.text).toContain("Not you? Contact the owner immediately.");
     expect(r.text).toContain("Hi Asha");

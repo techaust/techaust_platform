@@ -1,7 +1,9 @@
 // The statement of account's view and content hash [ADM-CLI-04, JOB-PDF-01; M5.5b, LD79; Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28) for what a statement lists]: pure formatting from integers into the designer's layout contract
 // (`StatementLayoutView`), a content hash that ignores the day it was made but not the data or the layout, and the page the designer's layout makes from it. All names, numbers and amounts are invented.
 import { STATEMENT_REFUND_RETURNED_NOTE } from "@techaust/core/copy-zu";
+import { AGEING_BUCKETS } from "@techaust/core/reports";
 import { describe, expect, it } from "vitest";
+import { STATEMENT_PDF_COPY } from "../src/layout/copy.ts";
 import { renderStatementHtml, statementViewSha256 } from "../src/render.ts";
 import {
   STATEMENT_LAYOUT_ID,
@@ -86,8 +88,10 @@ describe("statementView", () => {
     expect(v.email).toBe("billing@example.test");
     expect(v.footerBrand).toBe("TecHaust Technologies · techaust.com · billing@example.test");
     expect(v.logo).toBe("logo-primary-color.svg");
+    // portal-10 R-D5 (D-C13): the trade name heads the block, the legal name labelled as the invoices label it
+    expect(v.company.name).toBe("TecHaust Technologies");
     expect(v.company.lines).toEqual([
-      "TecHaust Technologies (Sample)",
+      "Proprietor: TecHaust Technologies (Sample)",
       "1 Sample Road, Balurghat, West Bengal",
       "GSTIN 19AAAAA0000A1Z5",
       "State West Bengal (19)",
@@ -106,7 +110,33 @@ describe("statementView", () => {
     expect(usd.opening).toBe("$5,000.00");
     expect(usd.amountDue).toBeNull();
     expect(statementView(input({ closingMinor: -1_00 })).amountDue).toBeNull();
-    expect(statementView(input({ closingMinor: -1_00 })).closing).toBe("−₹1.00");
+    // 07-ZX X38: a balance in credit reads "{amount} (in credit)", never with a minus sign
+    expect(statementView(input({ closingMinor: -1_00 })).closing).toBe("₹1.00 (in credit)");
+  });
+
+  it("07-ZX X38: every balance below zero (opening, entries, closing) reads in credit; zero and above keep their figure", () => {
+    const v = statementView(input({ openingMinor: -2_500_00, closingMinor: -1_00 }));
+    expect(v.opening).toBe("₹2,500.00 (in credit)");
+    expect(v.closing).toBe("₹1.00 (in credit)");
+    expect(JSON.stringify(v)).not.toContain("−");
+    expect(statementView(input({ closingMinor: 0 })).closing).toBe("₹0.00");
+  });
+
+  it("07-ZX X46 to X51 (Q8 C): the ageing summary is five figures in core AGEING_BUCKETS order, formatted by core, printed only while something is due", () => {
+    // the view's tuple, the layout's columns and core's buckets keep one order
+    expect(AGEING_BUCKETS).toEqual(["not_due", "d1_30", "d31_60", "d61_90", "d90_plus"]);
+    expect(STATEMENT_PDF_COPY.ageing.columns).toHaveLength(AGEING_BUCKETS.length);
+    const ageingMinor = { not_due: 1_00, d1_30: 10_000_00, d31_60: 5_000_00, d61_90: 2_00, d90_plus: 3_00 };
+    const due = statementView(input({ closingMinor: 15_006_00, ageingMinor }));
+    expect(due.ageing).toEqual(["₹1.00", "₹10,000.00", "₹5,000.00", "₹2.00", "₹3.00"]);
+    expect(statementView(input({ currency: "USD", closingMinor: 15_006_00, ageingMinor })).ageing?.[1]).toBe(
+      "$10,000.00",
+    );
+    const none = { not_due: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 };
+    expect(statementView(input({ closingMinor: 0, ageingMinor: none })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: -1_00, ageingMinor: none })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: 15_000_00 })).ageing).toBeNull();
+    expect(statementView(input({ closingMinor: 15_000_00, ageingMinor: null })).ageing).toBeNull();
   });
 
   it("a company without a separate legal name, address or GSTIN prints only what it has; a client without an address prints none", () => {
@@ -146,12 +176,12 @@ describe("statementViewSha256", () => {
   });
 
   it("the layout id is part of the hash: the same view under another layout id would be another object", async () => {
-    expect(STATEMENT_LAYOUT_ID).toBe("statement-5");
+    expect(STATEMENT_LAYOUT_ID).toBe("statement-6");
     const v = statementView(input());
     const content = v;
     const { canonicalJson, sha256Hex } = await import("../src/hash.ts");
     expect(await statementViewSha256(v)).toBe(
-      await sha256Hex(canonicalJson({ layout: "statement-5", ...content })),
+      await sha256Hex(canonicalJson({ layout: "statement-6", ...content })),
     );
     expect(await statementViewSha256(v)).not.toBe(
       await sha256Hex(canonicalJson({ layout: "statement-1", ...content })),
@@ -276,7 +306,7 @@ describe("AU45: a refund that came back", () => {
       againstNumber: null,
       debit: null,
       credit: "₹200.00",
-      balance: "−₹500.00",
+      balance: "₹500.00 (in credit)",
     });
     expect(v.entries[0]?.debit).toBe("₹200.00");
     expect(v.amountDue).toBeNull();

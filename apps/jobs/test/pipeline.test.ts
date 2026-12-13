@@ -5,7 +5,7 @@ import { type EmailMessage, generateLeadRef, type LeadMessage } from "@techaust/
 import type { SendInput, SendResult, Transport } from "@techaust/email";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CLAIM_TIMEOUT_MS, emailLogId, processDeadLetter, processEmail } from "../src/email.ts";
-import { processLead } from "../src/leads.ts";
+import { leadId, processLead } from "../src/leads.ts";
 import { dlqRetryDelay, emailRetryDelay, handleQueue } from "../src/queue.ts";
 import { wipe } from "./wipe.ts";
 
@@ -156,6 +156,26 @@ describe("lead pipeline [ADM-LEAD-01, FRM-05, FRM-06]", () => {
       ["lead.alert", "sent", m.ref],
     ]);
     expect(log[0]?.ses_message_id).toBe("m-1");
+  });
+
+  it("portal-10 D-C15: the lead alert's 'Open in admin' opens the lead's own page (the bell's link)", async () => {
+    const m = contactMessage();
+    expect(await processLead(makeEnv(), m, T0)).toBe("created");
+    const alert = queued.find((q) => q.template === "lead.alert");
+    expect(alert?.data.admin_url).toBe(`https://admin.example/leads/${leadId(m)}`);
+    const [lead] = await rows<{ id: string }>("SELECT id FROM leads");
+    expect(alert?.data.admin_url).toBe(`https://admin.example/leads/${lead?.id}`);
+    // an ADMIN_URL without the trailing slash gives the same link
+    queued = [];
+    const n = contactMessage({}, "ravi@example.com");
+    expect(await processLead(makeEnv({ ADMIN_URL: "https://admin.example" }), n, T0 + 1)).toBe("created");
+    expect(queued.find((q) => q.template === "lead.alert")?.data.admin_url).toBe(
+      `https://admin.example/leads/${leadId(n)}`,
+    );
+    // the acknowledgement to the visitor carries no admin link
+    expect(JSON.stringify(queued.find((q) => q.template === "lead.acknowledgement"))).not.toContain(
+      "admin.example",
+    );
   });
 
   it("stores a quote with its service, budget, tools and call window, and names the service in the emails", async () => {
@@ -397,6 +417,20 @@ describe("email consumer [FRM-07]", () => {
     expect(perm.sent).toHaveLength(1);
   });
 
+  it("portal-10 D-C14: SES accepted the email but named no message id: the row is sent with ses_message_id NULL (never ''), and a line is logged", async () => {
+    const lines = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { transport } = recorder([{ kind: "sent", messageId: null }]);
+    expect(await processEmail(makeEnv(), msg("c@example.com", "L-NOMID"), transport, T0)).toBe("sent");
+    const [r] = await rows<{ status: string; ses_message_id: string | null }>(
+      "SELECT status, ses_message_id FROM email_log WHERE to_email = 'c@example.com'",
+    );
+    expect(r).toEqual({ status: "sent", ses_message_id: null });
+    const logged = lines.mock.calls.flat().join("\n");
+    expect(logged).toContain("email.sent_without_message_id");
+    expect(logged).not.toContain("c@example.com");
+    lines.mockRestore();
+  });
+
   it("an unknown template or a malformed message is dropped as invalid (retrying cannot help)", async () => {
     const { transport } = recorder();
     const odd = { ...msg("c@example.com", "L-FFFFF"), template: "lead.alert" as const, data: {} };
@@ -621,6 +655,25 @@ describe("dead-letter queues [FRM-07]", () => {
     expect(logged).not.toContain("meera");
     expect(logged).not.toContain("Meera");
     lines.mockRestore();
+  });
+
+  it("portal-10 D-C15: the dead-letter alert carries the environment tag; a dead lead opens its page only when it was stored", async () => {
+    const quiet = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { sent, transport } = recorder();
+    expect(await processDeadLetter(makeEnv(), "techaust-local-email-dlq", {}, transport)).toBe(true);
+    expect(sent[0]?.tags).toEqual({ env: "local" });
+    // a lead that never reached the table: the admin itself
+    const lost = quoteMessage();
+    expect(await processDeadLetter(makeEnv(), "techaust-local-leads-dlq", lost, transport)).toBe(true);
+    expect(sent[1]?.tags).toEqual({ env: "local" });
+    expect(sent[1]?.text).toContain("https://admin.example/\n");
+    expect(sent[1]?.text).not.toContain("/leads/");
+    // a lead that was stored (its emails failed later): its own page
+    const kept = quoteMessage();
+    expect(await processLead(makeEnv(), kept, T0)).toBe("created");
+    expect(await processDeadLetter(makeEnv(), "techaust-local-leads-dlq", kept, transport)).toBe(true);
+    expect(sent[2]?.text).toContain(`https://admin.example/leads/${leadId(kept)}`);
+    quiet.mockRestore();
   });
 
   it("a dead-lettered email names its template and lead reference, not the address", async () => {

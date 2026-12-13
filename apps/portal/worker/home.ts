@@ -5,24 +5,30 @@
 import { formatMoney, money } from "@techaust/core/money";
 import { effectiveOfferStatus, todayIst } from "@techaust/core/offers";
 import { sharedFilesFor, sharedNotesFor } from "@techaust/db/portal-shared";
-import { NOTICE_OPEN_STATUSES_SQL, NOTICE_PROFORMA_STATUSES_SQL } from "@techaust/db/sql-rules";
+import {
+  gatewayPaymentPendingSql,
+  NOTICE_OPEN_STATUSES_SQL,
+  NOTICE_PROFORMA_STATUSES_SQL,
+  proformaOnlinePendingSql,
+} from "@techaust/db/sql-rules";
 import { Hono } from "hono/tiny";
 import type { AppEnv } from "./context.ts";
-import { listItemOf, type SummaryRow } from "./invoice-summary.ts";
-import { bound } from "./offer-core.ts";
+import { listItemOf, type PendingCols, type SummaryRow } from "./invoice-summary.ts";
 import { AWAITING_SQL } from "./offer-sql.ts";
 import { type ProjectRow, projectOf } from "./projects.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { type FileRow, fileOf, type NoteRow, noteOf } from "./shared.ts";
 
 /** How many rows each block of Home shows. */
 export const HOME_ROWS = 5;
 
 /**
- * ?1 client: what the client still has to pay, soonest due first: an issued, part-paid or part-credited invoice or debit note, or a proforma issued or
+ * ?1 client: what the client still has to pay, soonest due first (Q4 A: with the list's money-on-its-way flags, read as on the Invoices list): an issued, part-paid or part-credited invoice or debit note, or a proforma issued or
  * converted (part-paid through its first tax invoice), with a balance, never void or withdrawn (a withdrawn proforma is void).
  */
-export const TO_PAY_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at
+export const TO_PAY_SQL = `SELECT d.id, d.type, d.status, d.number_display, d.issue_date, d.due_date, d.currency, d.total_minor, d.balance_minor, d.voided_at,
+     CASE WHEN d.balance_minor > 0 THEN ${gatewayPaymentPendingSql("d")} ELSE 0 END AS payment_pending,
+     CASE WHEN d.balance_minor > 0 AND d.type = 'proforma' THEN ${proformaOnlinePendingSql("d", "?1")} ELSE 0 END AS proforma_pending
    FROM documents d
    WHERE d.client_id = ?1 AND d.frozen_at IS NOT NULL AND d.voided_at IS NULL AND d.balance_minor > 0
      AND ((d.type IN ('tax_invoice', 'export_invoice', 'debit_note') AND d.status IN ${NOTICE_OPEN_STATUSES_SQL})
@@ -86,19 +92,17 @@ export const home = new Hono<AppEnv>().get("/", async (c) => {
   const db = c.env.DB;
   const today = todayIst(Date.now());
   const base = [
-    bound(db, AWAITING_SQL, [s.clientId, today]),
-    bound(db, ACTIVE_PROJECTS_SQL, [s.clientId]),
+    bound(db, s, AWAITING_SQL, [today]),
+    bound(db, s, ACTIVE_PROJECTS_SQL),
     sharedNotesFor(db, s.clientId, HOME_ROWS),
     sharedFilesFor(db, s.clientId, HOME_ROWS),
   ];
   // Finance-only statements are not run at all for a contact without finance (the SQL never selects a money column for them).
-  const finance = s.canSeeFinance
-    ? [bound(db, TO_PAY_SQL, [s.clientId]), bound(db, RECENT_RECEIPTS_SQL, [s.clientId])]
-    : [];
+  const finance = s.canSeeFinance ? [bound(db, s, TO_PAY_SQL), bound(db, s, RECENT_RECEIPTS_SQL)] : [];
   const [offers, projects, notes, files, toPay, receipts] = await db.batch([...base, ...finance]);
   return c.json({
     awaiting: ((offers?.results ?? []) as OfferRow[]).map((r) => awaitingOf(r, today)),
-    toPay: s.canSeeFinance ? ((toPay?.results ?? []) as SummaryRow[]).map(listItemOf) : null,
+    toPay: s.canSeeFinance ? ((toPay?.results ?? []) as (SummaryRow & PendingCols)[]).map(listItemOf) : null,
     receipts: s.canSeeFinance ? ((receipts?.results ?? []) as ReceiptRow[]).map(recentReceiptOf) : null,
     projects: ((projects?.results ?? []) as ProjectRow[]).map(projectOf),
     notes: ((notes?.results ?? []) as NoteRow[]).map(noteOf),

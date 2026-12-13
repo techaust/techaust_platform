@@ -6,8 +6,7 @@
 import { Hono } from "hono/tiny";
 import { type AppEnv, BAD_REQUEST, err } from "./context.ts";
 import { STATUSES_SQL, TYPES_SQL } from "./invoice-summary.ts";
-import { bound } from "./offer-core.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 
 const LIMIT = /^\d{1,2}$/;
 /** The cursor: the last row's issue day and id. */
@@ -90,8 +89,8 @@ export const receiptList = new Hono<AppEnv>().get("/", async (c) => {
   const at = after?.indexOf(":") ?? -1;
   const rows = (
     await (after
-      ? bound(c.env.DB, RECEIPTS_AFTER_SQL, [s.clientId, after.slice(0, at), after.slice(at + 1), take + 1])
-      : bound(c.env.DB, RECEIPTS_SQL, [s.clientId, take + 1])
+      ? bound(c.env.DB, s, RECEIPTS_AFTER_SQL, [after.slice(0, at), after.slice(at + 1), take + 1])
+      : bound(c.env.DB, s, RECEIPTS_SQL, [take + 1])
     ).all<ReceiptListRow>()
   ).results;
   const page = rows.slice(0, take);

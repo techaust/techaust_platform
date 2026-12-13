@@ -64,10 +64,20 @@ export const reductionsSql = (alias: string): string =>
 
 /**
  * RA-38 (L38): a confirmed card or PayPal payment (Stripe, PayPal) that holds money on export invoice row `alias` has no proof yet: no proof file and no advice
- * link now. Read from `payments_proof_awaited` (only the card and PayPal payments still without a proof file: a short list the advice archive keeps near empty), so
- * an export settled by bank transfer reads nothing here; then a seek of `realisation_advice_payments_active` and of the payment's holding on the invoice.
+ * link now. perf-10 (early check F1): read from the invoice's own allocations (`payment_allocations_document`, the `allocate` rows; a payment holding money net on
+ * it has at least one), then each payment by its key (`CROSS JOIN` keeps that order), then a seek of `realisation_advice_payments_active` and of the payment's
+ * holding on the invoice. So an export settled by bank transfer reads only its own allocations here. (Until perf-10 this walked `payments_proof_awaited`
+ * whole for every export read: a payment proven by an advice alone never leaves that index, since linking an advice sets no `proof_r2_key`.) The same
+ * predicate as before, proved by `packages/db/test/realisation-twin.test.ts` and perf10-indexes.test.ts.
  */
 export const proofMissingSql = (alias: string): string =>
+  `EXISTS (SELECT 1 FROM payment_allocations pma INDEXED BY payment_allocations_document CROSS JOIN payments rp
+     WHERE pma.document_id = ${alias}.id AND pma.kind = 'allocate' AND rp.id = pma.payment_id
+       AND rp.provider IN ('stripe', 'paypal') AND rp.proof_r2_key IS NULL AND rp.status = 'confirmed' AND rp.kind = 'payment' AND rp.client_id = ${alias}.client_id
+       AND NOT ${paymentHasAdviceSql("rp")} AND ${paymentNetSql("rp.id", `${alias}.id`)} > 0)`;
+
+/** The reference twin of `proofMissingSql` (tests only): its text before perf-10, a walk of `payments_proof_awaited` for each export. */
+export const proofMissingWalkSql = (alias: string): string =>
   `EXISTS (SELECT 1 FROM payments rp INDEXED BY payments_proof_awaited
      WHERE rp.provider IN ('stripe', 'paypal') AND rp.proof_r2_key IS NULL AND rp.status IN ('pending_verification', 'confirmed')
        AND rp.status = 'confirmed' AND rp.kind = 'payment' AND rp.client_id = ${alias}.client_id

@@ -227,6 +227,9 @@ export type InvoiceView = {
     legalName: string | null;
     lines: string[];
     registrationAt: number;
+    /** portal-10 (D-V12): the registration line's two values, for layouts that print them as label and value rows (null: no GSTIN). */
+    gstin: string | null;
+    state: string;
     udyam: string | null;
   };
   /** The recipient block: name, address, GSTIN when registered, the State name and code. */

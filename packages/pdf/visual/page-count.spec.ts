@@ -180,10 +180,9 @@ test.describe("the owner's staging case (an export invoice for a payment receive
   });
 
   // The longest variant: the Q37 sentence (IGST because no LUT was in place for the receipt's FY) adds a line under the title, and the fixture's client has a
-  // delivery address too. It runs to two pages, and the tax summary goes over with the integrity line.
-  test("with the Q37 sentence it is two pages, the tax summary going over with the integrity line", async ({
-    page,
-  }) => {
+  // delivery address too. It ran to two pages; since portal-10 (07-ZX X37) a paid invoice sets its INR values in the empty "How to pay" column, so it fits
+  // on one page with the amount received and the zero balance.
+  test("with the Q37 sentence it is still one page, the integrity line on it", async ({ page }) => {
     const { envelope } = await buildInvoiceLayoutFixture("advance-export-igst");
     const header = envelope.snapshot.header;
     if (!header.advance) throw new Error("fixture has no advance header");
@@ -196,7 +195,7 @@ test.describe("the owner's staging case (an export invoice for a payment receive
     };
     const html = invoiceHtml(withSentence);
     expect(html).toContain("no LUT was in place for FY 2026-27");
-    await checkDocument(page, html, 2, INTEGRITY);
+    await checkDocument(page, html, 1, INTEGRITY);
   });
 
   // The sweeps: the block before the closing line is pushed down a few millimetres at a time, so the end of the document crosses the foot of a page at

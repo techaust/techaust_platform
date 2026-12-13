@@ -3,8 +3,11 @@ Hi Sample, we've signed the deed that assigns the copyright in the work under pr
 Deed number: TH/DA/2627/0001
 For: Proposal TH/PRP/2627/0001 v1
 
-Open in the portal: https://example.test/sample
+Open in the portal:
+https://example.test/sample
 
 Keep a copy with your records. Questions? Just reply to this email.
 
+-- 
+You're receiving this because you're a contact of Sample Company in the TecHaust client portal.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

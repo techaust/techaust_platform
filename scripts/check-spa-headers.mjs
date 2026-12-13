@@ -45,20 +45,22 @@ const REQUIRED_HEADERS = [
 ];
 
 /**
- * Headers one app must send beyond the shared set, as exact values (case-insensitive): a per-app rule the other SPAs join by adding
- * their own entry. admin-10 S-M1: the admin sends `X-Frame-Options: DENY` beside CSP `frame-ancestors 'none'`, for browsers and
- * scanners that read only the older header.
+ * Headers one app must also set (P-S1, portal-10; security stream row M1): the portal sends `X-Frame-Options: DENY` beside the CSP's
+ * `frame-ancestors 'none'`, for older browsers and the header scanners. The admin sends it too (admin-10 S-M1).
  */
-export const APP_HEADERS = {
-  admin: { "x-frame-options": "DENY" },
-  portal: {},
+export const REQUIRED_BY_APP = {
+  admin: ["x-frame-options"],
+  portal: ["x-frame-options"],
 };
+
+/** Every header that is set once, on `/*`: the shared set and each app's own. */
+const ROOT_ONLY_HEADERS = [...REQUIRED_HEADERS, "x-frame-options"];
 
 /**
  * A required header set or detached (`! Name`) anywhere but the `/*` block: Cloudflare applies every matching block, so a narrower
  * path with a weaker value, or a `! Content-Security-Policy` on `/index.html`, would serve the SPA without the policy the guard checked.
  */
-function outsideRootBlock(text, required = REQUIRED_HEADERS) {
+function outsideRootBlock(text) {
   const out = [];
   let block = null;
   for (const raw of text.split(/\r?\n/)) {
@@ -70,7 +72,7 @@ function outsideRootBlock(text, required = REQUIRED_HEADERS) {
     const line = raw.trim();
     const detached = line.startsWith("!");
     const name = (detached ? line.slice(1) : (line.split(":")[0] ?? "")).trim().toLowerCase();
-    if (!required.includes(name)) continue;
+    if (!ROOT_ONLY_HEADERS.includes(name)) continue;
     if (detached) out.push(`${block ?? "(no path)"} detaches ${name}`);
     else if (block !== "/*") out.push(`${block ?? "(no path)"} sets ${name} outside the /* block`);
   }
@@ -81,8 +83,7 @@ function outsideRootBlock(text, required = REQUIRED_HEADERS) {
 export function checkSpaHeaders(app, text) {
   const p = (m) => `${app} _headers: ${m}`;
   const h = parseHeaders(text);
-  const own = APP_HEADERS[app] ?? {};
-  const problems = outsideRootBlock(text, [...REQUIRED_HEADERS, ...Object.keys(own)]).map((m) =>
+  const problems = outsideRootBlock(text).map((m) =>
     p(`${m}: the security headers are set once, on /*, for every path`),
   );
 
@@ -105,10 +106,13 @@ export function checkSpaHeaders(app, text) {
     problems.push(p("Cross-Origin-Resource-Policy must be same-site (or same-origin)"));
   if (!/\bnoindex\b/i.test(h["x-robots-tag"] ?? ""))
     problems.push(p("X-Robots-Tag must say noindex (the admin and the portal are never indexed)"));
-
-  for (const [name, value] of Object.entries(own))
-    if ((h[name] ?? "").toLowerCase() !== value.toLowerCase())
-      problems.push(p(`${name.replace(/(^|-)([a-z])/g, (_, d, c) => d + c.toUpperCase())} must be ${value}`));
+  if (
+    (REQUIRED_BY_APP[app] ?? []).includes("x-frame-options") &&
+    (h["x-frame-options"] ?? "").toUpperCase() !== "DENY"
+  )
+    problems.push(
+      p("X-Frame-Options must be DENY (no site may frame it; beside CSP frame-ancestors 'none')"),
+    );
 
   const raw = h["content-security-policy"];
   if (!raw) return [...problems, p("no Content-Security-Policy")];
@@ -132,8 +136,9 @@ export function checkSpaHeaders(app, text) {
   // Both SPAs show the widget at sign-in (the portal always, the admin after 3 failures; M2.4b), so a policy without it would block
   // sign-in while the build stayed green (FX-2 review, finding 5).
   const turnstile = "https://challenges.cloudflare.com";
+  // Exact source tokens (parseCsp splits on whitespace), never a substring test of a URL (CodeQL js/incomplete-url-substring-sanitization).
   for (const dir of ["script-src", "frame-src"])
-    if (!(csp[dir] ?? []).includes(turnstile))
+    if (!(csp[dir] ?? []).some((source) => source === turnstile))
       problems.push(p(`CSP ${dir} must list ${turnstile} (the Turnstile widget at sign-in)`));
   const all = Object.values(csp).flat();
   for (const bad of FORBIDDEN_SOURCES[app] ?? [])

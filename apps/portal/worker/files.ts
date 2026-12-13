@@ -7,8 +7,7 @@ import { downloadHeaders } from "@techaust/core/file-types";
 import { SHARED_FILE_SQL, sharedFilesFor, sharedFilesForProject } from "@techaust/db/portal-shared";
 import { Hono } from "hono/tiny";
 import { type AppEnv, err, NOT_FOUND } from "./context.ts";
-import { bound } from "./offer-core.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { type FileRow, fileOf, nextOf, sharedPage } from "./shared.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -25,7 +24,7 @@ export const files = new Hono<AppEnv>()
     const s = scope(c);
     const id = c.req.param("id");
     if (!ID.test(id)) return err(c, NOT_FOUND, 404);
-    const row = await bound(c.env.DB, SHARED_FILE_SQL, [s.clientId, id]).first<DownloadRow>();
+    const row = await bound(c.env.DB, s, SHARED_FILE_SQL, [id]).first<DownloadRow>();
     if (!row) return err(c, NOT_FOUND, 404);
     const object = await c.env.FILES.get(row.r2_key);
     if (!object) {

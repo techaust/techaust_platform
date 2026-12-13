@@ -2,7 +2,7 @@
 // the money (invoices to pay with a Pay link to each one's page, and the recent receipts with their PDFs; only for a contact who can see finance: the API
 // sends null otherwise and the blocks aren't drawn), the projects, and the notes and files shared with the client. Loading is the quiet skeleton; a failed
 // read keeps the page's title and offers to reload; every block has its own empty line. Nothing here is a view of a document (RA-10). Words: copy-zp.ts
-// (C2 to C5, marked until approved), 07-N, 07-U, 07-ZI line 1.
+// (C2 to C5, approved), 07-N, 07-U, 07-ZX X1 to X4 and X13.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { type HomeData, type HomeReceipt, invoicesApi, portalApi, RequestError } from "../../api.ts";
@@ -12,11 +12,12 @@ import { PageTitle } from "../../components/shell/portal-shell.tsx";
 import { COPY } from "../../copy.ts";
 import { N, WORDS } from "../../copy-documents.ts";
 import { INV } from "../../copy-invoices.ts";
-import { PAY_ZI } from "../../copy-zi.ts";
 import { ZP } from "../../copy-zp.ts";
+import { ZX_COPY } from "../../copy-zx.ts";
 import { clientStatus, todayIst, typeLabel } from "../../lib/invoices.ts";
-import { formatMoneyOf } from "../../lib/m71.ts";
-import { dateText } from "../../lib/offers.ts";
+import { startText } from "../../lib/m71.ts";
+import { moneyText } from "../../lib/money.ts";
+import { dateText, offerHref } from "../../lib/offers.ts";
 import { useMe } from "../../session.tsx";
 import { Awaiting, ScreenSkeleton } from "../home.tsx";
 import { InvoiceStatusPill, invoiceHref } from "../invoices.tsx";
@@ -30,8 +31,6 @@ import {
   projectHref,
   useDownloads,
 } from "./shared.tsx";
-
-export const offerHref = (id: string) => `/proposals/${encodeURIComponent(id)}`;
 
 type State = { phase: "loading" } | { phase: "ready"; data: HomeData } | { phase: "failed"; error: unknown };
 
@@ -98,7 +97,7 @@ export function HomeScreen(props: { org: string; contactName: string; data: Home
           {ZP.projectsTitle}
         </h2>
         {d.projects.length === 0 ? (
-          <EmptyLine icon={<FolderKanban size={24} />}>{N.soon.projects}</EmptyLine>
+          <EmptyLine icon={<FolderKanban size={24} />}>{ZX_COPY.projectsEmpty}</EmptyLine>
         ) : (
           <ul className="m71-pcards">
             {d.projects.map((p) => (
@@ -111,7 +110,7 @@ export function HomeScreen(props: { org: string; contactName: string; data: Home
                   <span className="m71-pcard__name">{p.name}</span>
                   {(p.startDate || p.targetDate) && (
                     <span className="m71-pcard__dates">
-                      {p.startDate && <span>{ZP.started(dateText(p.startDate))}</span>}
+                      {p.startDate && <span>{startText(p.startDate, todayIst(props.now), dateText)}</span>}
                       {p.targetDate && <span>{ZP.target(dateText(p.targetDate))}</span>}
                     </span>
                   )}
@@ -122,7 +121,7 @@ export function HomeScreen(props: { org: string; contactName: string; data: Home
         )}
         <p className="block__more">
           <Link to="/projects" className="textlink">
-            {WORDS.nav.projects}
+            {ZX_COPY.allProjects}
             <ArrowRight size={16} />
           </Link>
         </p>
@@ -201,13 +200,20 @@ function ToPay(props: { items: NonNullable<HomeData["toPay"]>; now?: number | un
                     {d.dueDate && <span className="nowrap">{`, ${INV.dueOn(dateText(d.dueDate))}`}</span>}
                   </span>
                 </span>
+                {/* Q4 A (07-ZX X13): money on the way reads "Processing", the balance as the quiet after-we-confirm line */}
                 <span className="m71-row__figure">
-                  <span className="m71-row__label">{INV.balanceDue}</span>
-                  <span className="m71-row__amount">{d.balance}</span>
-                  {(s === "overdue" || s === "due") && <InvoiceStatusPill status={s} />}
+                  {s === "processing" ? (
+                    <span className="m71-row__label">{ZX_COPY.balanceAfterConfirm(d.balance ?? "")}</span>
+                  ) : (
+                    <>
+                      <span className="m71-row__label">{INV.balanceDue}</span>
+                      <span className="m71-row__amount">{d.balance}</span>
+                    </>
+                  )}
+                  {(s === "overdue" || s === "due" || s === "processing") && <InvoiceStatusPill status={s} />}
                 </span>
                 <Link to={invoiceHref(d.id)} className="btn btn--primary m71-row__act">
-                  {PAY_ZI.payNow}
+                  {ZX_COPY.viewAndPay}
                   <span className="visually-hidden">{` ${d.numberDisplay ?? ""}`}</span>
                 </Link>
               </li>
@@ -217,7 +223,7 @@ function ToPay(props: { items: NonNullable<HomeData["toPay"]>; now?: number | un
       )}
       <p className="block__more">
         <Link to="/invoices" className="textlink">
-          {INV.title}
+          {ZX_COPY.allInvoices}
           <ArrowRight size={16} />
         </Link>
       </p>
@@ -234,7 +240,7 @@ function RecentReceipts(props: { items: HomeReceipt[]; downloads: Downloads }) {
         {ZP.receiptsTitle}
       </h2>
       {props.items.length === 0 ? (
-        <EmptyLine icon={<FileCheck size={24} />}>{ZP.receiptsEmpty}</EmptyLine>
+        <EmptyLine icon={<FileCheck size={24} />}>{ZX_COPY.receiptsEmpty}</EmptyLine>
       ) : (
         <ul className="m71-rows">
           {props.items.map((r) => (
@@ -244,7 +250,7 @@ function RecentReceipts(props: { items: HomeReceipt[]; downloads: Downloads }) {
                 <span className="m71-row__meta">{r.issueDate ? dateText(r.issueDate) : ""}</span>
               </span>
               <span className="m71-row__figure">
-                <span className="m71-row__amount">{formatMoneyOf(r.amountMinor, r.currency)}</span>
+                <span className="m71-row__amount">{moneyText(r.amountMinor, r.currency)}</span>
               </span>
               <DownloadButton
                 id={r.id}
@@ -256,7 +262,8 @@ function RecentReceipts(props: { items: HomeReceipt[]; downloads: Downloads }) {
                     r.id,
                     () => invoicesApi.receiptPdf(r.id),
                     `${(r.numberDisplay ?? "receipt").replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`,
-                    COPY.server,
+                    // P-C11 (07-ZX X18): signed in, a PDF that can't be found
+                    ZX_COPY.pdfMissing,
                   )
                 }
               />

@@ -886,7 +886,8 @@ describe("every new statement runs, is served by its index, and reads no table e
       "ageing page",
       AGEING_PAGE_SQL(true),
       ["2026-12-15", "x"],
-      [/documents_client_type_status/, /payments_client/],
+      // perf-10: the page's clients from `documents_owed_client`
+      [/documents_owed_client/, /documents_client_type_status/, /payments_client/],
     ],
     ["ageing totals", AGEING_TOTALS_SQL, ["2026-12-15"], [/documents_status_due/]],
     ["cohort", LEAD_COHORT_SQL, [0, T], [/leads_created/]],

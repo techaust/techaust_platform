@@ -101,7 +101,7 @@ const { steps, class: cls } = Astro.props;
   .step :global(.step__text) {
     color: var(--color-text-muted);
     text-wrap: pretty;
-    max-inline-size: 36ch;
+    max-inline-size: 20.628em; /* 36ch in Archivo 400 (perf-10) */
   }
 
   /* Wide screens: one row, a line across the top joining a square per step. */

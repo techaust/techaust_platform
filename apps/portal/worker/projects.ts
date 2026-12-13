@@ -10,8 +10,7 @@ import { sharedFilesForProject, sharedNotesForProject } from "@techaust/db/porta
 import { Hono } from "hono/tiny";
 import { type AppEnv, BAD_REQUEST, type Ctx, err, NOT_FOUND } from "./context.ts";
 import { STATUSES_SQL, TYPES_SQL } from "./invoice-summary.ts";
-import { bound } from "./offer-core.ts";
-import { scope } from "./scope.ts";
+import { bound, scope } from "./scope.ts";
 import { type FileRow, fileOf, type NoteRow, nextOf, noteOf, pageOf } from "./shared.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -119,13 +118,8 @@ export const projects = new Hono<AppEnv>()
     if (!page) return err(c, BAD_REQUEST, 400);
     const rows = (
       await (page.after
-        ? bound(c.env.DB, PROJECTS_AFTER_SQL, [
-            s.clientId,
-            page.after.createdAt,
-            page.after.id,
-            page.take + 1,
-          ])
-        : bound(c.env.DB, PROJECTS_SQL, [s.clientId, page.take + 1])
+        ? bound(c.env.DB, s, PROJECTS_AFTER_SQL, [page.after.createdAt, page.after.id, page.take + 1])
+        : bound(c.env.DB, s, PROJECTS_SQL, [page.take + 1])
       ).all<ProjectRow>()
     ).results;
     const shown = rows.slice(0, page.take);
@@ -146,9 +140,8 @@ export const projects = new Hono<AppEnv>()
     // The follow-up read (finding 6): the project (its existence, under the session's client) and the next page of milestones, ONE batch of two.
     if (rawAfter !== undefined) {
       const [project, more] = await db.batch([
-        bound(db, PROJECT_SQL, [s.clientId, id]),
-        bound(db, finance ? MILESTONES_FINANCE_AFTER_SQL : MILESTONES_AFTER_SQL, [
-          s.clientId,
+        bound(db, s, PROJECT_SQL, [id]),
+        bound(db, s, finance ? MILESTONES_FINANCE_AFTER_SQL : MILESTONES_AFTER_SQL, [
           id,
           Number(rawAfter),
           MILESTONE_PAGE + 1,
@@ -159,8 +152,8 @@ export const projects = new Hono<AppEnv>()
       return c.json({ milestones: page.milestones, milestonesNext: page.next });
     }
     const [project, milestones, notes, files] = await db.batch([
-      bound(db, PROJECT_SQL, [s.clientId, id]),
-      bound(db, finance ? MILESTONES_FINANCE_SQL : MILESTONES_SQL, [s.clientId, id, MILESTONE_PAGE + 1]),
+      bound(db, s, PROJECT_SQL, [id]),
+      bound(db, s, finance ? MILESTONES_FINANCE_SQL : MILESTONES_SQL, [id, MILESTONE_PAGE + 1]),
       sharedNotesForProject(db, s.clientId, id, PROJECT_PAGE_ITEMS),
       sharedFilesForProject(db, s.clientId, id, PROJECT_PAGE_ITEMS),
     ]);

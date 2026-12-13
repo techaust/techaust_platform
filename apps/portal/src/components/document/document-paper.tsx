@@ -5,14 +5,17 @@
 // under the masthead and the mark's 45° cut on its top-right corner. Every value arrives formatted; this file adds nothing up.
 // The fixed words are the PDF's (07-P §1, `@techaust/pdf/copy`) and 07-N §2.
 import { coverLines } from "@techaust/core/markdown";
-import { PDF_COPY as C } from "@techaust/pdf/copy";
+import { PDF_COPY as C, unitWord } from "@techaust/pdf/copy";
 import logoColor from "@techaust/ui/brand/logo-primary-color.svg?url";
 import logoDark from "@techaust/ui/brand/logo-primary-dark.svg?url";
 import { Fragment, type ReactNode } from "react";
 import type { PdfView } from "../../api.ts";
 import { N, WORDS } from "../../copy-documents.ts";
+import { BusyButton } from "../busy-button.tsx";
+import { DocNumber, keepDate } from "../doc-number.tsx";
 import { Download } from "../icons.tsx";
 import { PageTitle } from "../shell/portal-shell.tsx";
+import { ThemedImage } from "../ui.tsx";
 import { Markdown } from "./markdown.tsx";
 import { type Column, RTable } from "./rtable.tsx";
 
@@ -53,7 +56,10 @@ function contactParts(line: string): { name: string; email: string | null } {
   return email.includes("@") ? { name: line.slice(0, at), email } : { name: line, email: null };
 }
 
-/** A line such as "GSTIN … · State …" wraps only between its parts (as on the PDF). */
+/**
+ * A line such as "GSTIN … · State …": on the screen each part has a line of its own, as an address block (P-V18: wrapped between parts, a narrow
+ * column left a dangling "·" at a line's end). The middle dots are kept for a screen reader only, so it still reads one line.
+ */
 function PartsLine({ text, className }: { text: string; className?: string }) {
   const parts = text.split(" · ");
   if (parts.length < 2) return <p className={className}>{text}</p>;
@@ -61,8 +67,8 @@ function PartsLine({ text, className }: { text: string; className?: string }) {
     <p className={className}>
       {parts.map((p, i) => (
         <Fragment key={p}>
-          <span className="keep">{p}</span>
-          {i < parts.length - 1 ? " · " : ""}
+          <span className="keep parts__part">{p}</span>
+          {i < parts.length - 1 ? <span className="visually-hidden"> · </span> : null}
         </Fragment>
       ))}
     </p>
@@ -72,20 +78,31 @@ function PartsLine({ text, className }: { text: string; className?: string }) {
 function Masthead({ view }: { view: PdfView }) {
   return (
     <div className="mast">
-      <picture>
-        <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-        <img src={logoColor} alt="TecHaust Technologies" className="mast__logo" width="200" height="28" />
-      </picture>
+      <ThemedImage
+        light={logoColor}
+        dark={logoDark}
+        alt="TecHaust Technologies"
+        className="mast__logo"
+        width="200"
+        height="28"
+      />
       <p className="mast__kind">{view.docLabel}</p>
     </div>
   );
 }
 
 function Parties({ view }: { view: PdfView }) {
-  const facts: [string, string][] = [
-    [C.document.number, `${view.numberDisplay} v${view.version}`],
-    [C.document.date, view.issueDate],
-    [C.document.validUntil, view.validUntil],
+  // P-V2: the number breaks only after a "/", "v{n}" stays with its last part, dates keep their own spaces.
+  const facts: [string, ReactNode][] = [
+    [
+      C.document.number,
+      <>
+        <DocNumber text={view.numberDisplay} />
+        {`\u00a0v${view.version}`}
+      </>,
+    ],
+    [C.document.date, keepDate(view.issueDate)],
+    [C.document.validUntil, keepDate(view.validUntil)],
     [C.document.currency, view.currency],
   ];
   return (
@@ -118,7 +135,7 @@ function Parties({ view }: { view: PdfView }) {
           {facts.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd className="nowrap">{v}</dd>
+              <dd>{v}</dd>
             </div>
           ))}
         </dl>
@@ -155,7 +172,9 @@ function Cover({ view }: { view: PdfView }) {
       <dl className="facts cover__facts">
         <div>
           <dt>{WORDS.doc.number}</dt>
-          <dd className="nowrap">{view.numberDisplay}</dd>
+          <dd>
+            <DocNumber text={view.numberDisplay} />
+          </dd>
         </div>
         <div>
           <dt>{WORDS.doc.version}</dt>
@@ -163,11 +182,11 @@ function Cover({ view }: { view: PdfView }) {
         </div>
         <div>
           <dt>{N.date}</dt>
-          <dd className="nowrap">{view.issueDate}</dd>
+          <dd>{keepDate(view.issueDate)}</dd>
         </div>
         <div>
           <dt>{WORDS.doc.validUntil}</dt>
-          <dd className="nowrap">{view.validUntil}</dd>
+          <dd>{keepDate(view.validUntil)}</dd>
         </div>
         <div className="cover__contact">
           <dt>{N.contactAtTecHaust}</dt>
@@ -225,8 +244,15 @@ function LinesTable({ view }: { view: PdfView }) {
         </span>
       ),
     },
-    { key: "qty", label: L.qty, num: true, cell: (l) => l.qty, cardCell: (l) => `${l.qty} ${l.unit}` },
-    { key: "unit", label: L.unit, cell: (l) => l.unit, hideOnCard: true },
+    // P-C6 (P-V4): units in words as the PDF prints them (`unitWord`; the stored code never shows)
+    {
+      key: "qty",
+      label: L.qty,
+      num: true,
+      cell: (l) => l.qty,
+      cardCell: (l) => `${l.qty} ${unitWord(l.unit, l.qty)}`,
+    },
+    { key: "unit", label: L.unit, cell: (l) => unitWord(l.unit, l.qty), hideOnCard: true },
     { key: "rate", label: L.rate, num: true, cell: (l) => l.rate },
     ...(withDiscount
       ? [{ key: "disc", label: L.discount, num: true, cell: (l: Line) => l.discount ?? "" } as Column<Line>]
@@ -423,16 +449,15 @@ export function DocumentPaper(props: {
                   {props.acceptOpen && (
                     <div className="validity">
                       <p className="validity__line">{view.validityNote}</p>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn btn--secondary"
                         onClick={props.onDownload}
-                        disabled={props.downloading}
-                        aria-busy={props.downloading || undefined}
+                        busy={props.downloading}
                       >
                         <Download size={20} />
                         {WORDS.downloadPdf}
-                      </button>
+                      </BusyButton>
                     </div>
                   )}
                   {props.decision}
