@@ -76,13 +76,23 @@ describe("Content-Security-Policy of the admin SPA [ADM-AUTH-01, docs/08 3.1]", 
   });
 
   it("index.html needs no inline script (the policy has no hash): the blocking theme script, then the one module", () => {
-    const scripts = [...indexHtml.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    // every script tag, whatever its case (CodeQL js/bad-tag-filter): opening tags read case-insensitively, then compared as exact strings
+    const scriptTags = [...indexHtml.matchAll(/<script\b[^>]*>/gi)];
+    const scripts = scriptTags.map((m) => m[0]);
     expect(scripts).toEqual(['<script src="/theme-boot.js">', '<script type="module" src="/src/main.tsx">']);
     // The theme script sits in <head>, before anything is painted (sweep finding 16: no white flash in the dark in-app theme).
     expect(indexHtml.indexOf('<script src="/theme-boot.js">')).toBeLessThan(indexHtml.indexOf("</head>"));
     expect(themeBoot).toContain('localStorage.getItem("ta-admin-theme")');
     expect(themeSource).toContain('const KEY = "ta-admin-theme";'); // the same key as the app's theme switch
-    expect(indexHtml).not.toMatch(/<script[^>]*>[^<]+<\/script>/);
+    // no inline script: each script tag is closed at once, with nothing between it and its end tag (checked on the tags found above, not by a filter)
+    for (const m of scriptTags)
+      expect(
+        indexHtml
+          .slice((m.index ?? 0) + m[0].length)
+          .toLowerCase()
+          .startsWith("</script>"),
+        m[0],
+      ).toBe(true);
     expect(indexHtml).not.toMatch(/\son[a-z]+=/i);
   });
 

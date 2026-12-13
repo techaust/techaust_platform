@@ -1,5 +1,6 @@
 // admin-10 b3 (NFR-3: the first visit's JavaScript at most 250 KB gzipped): the parts a screen loads only when shown stay behind `lazyNamed`. A static
 // import of one of them would put its code (and everything it imports) back into the screen's first load, so this test fails on it.
+import { escapeRegExp } from "@techaust/core/text";
 import { describe, expect, it } from "vitest";
 import documentScreen from "../routes/documents/document.tsx?raw";
 import proformaParts from "../routes/invoices/proforma-parts.tsx?raw";
@@ -13,7 +14,7 @@ import settingsScreen from "../routes/settings.tsx?raw";
 
 // a type-only import is erased from the build, so it never loads the module
 const staticFrom = (src: string, mod: string) =>
-  new RegExp(`^import (?!type )[^;]*from "${mod.replace(/[.]/g, "\\.")}";`, "m").test(src);
+  new RegExp(`^import (?!type )[^;]*from "${escapeRegExp(mod)}";`, "m").test(src);
 const lazyFrom = (src: string, mod: string) => src.includes(`import("${mod}")`);
 
 const CASES: [string, string, string[]][] = [
