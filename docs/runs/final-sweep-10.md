@@ -121,3 +121,33 @@ First SPA visit, gzipped: admin 240,048, portal 152,220.
 **Content and SEO:** 37 pages; titles and descriptions unique and within length; canonicals; valid JSON-LD; sitemap 34 URLs; redirects right.
 
 **Not checked:** securityheaders.com, the production robots.txt, staging (behind Access), clean start-up timings, CodeQL, gitleaks and e2e locally, browser gates (reviewer W).
+
+## Cloudflare audit (lead, 2026-12-13, read-only through the Cloudflare connector; owner's request)
+Zone techaust.com: Free plan, active.
+
+**Holds (no change needed)**
+- **TLS:** SSL Full (strict); TLS 1.2 minimum, 1.3 on; HTTP/2 and HTTP/3; Encrypted Client Hello and post-quantum key exchange on; Always Use HTTPS. 0-RTT is off, rightly, since replayed POSTs are a risk.
+- **Certificates:** Universal SSL (Google, Let's Encrypt as backup), plus advanced certificates for each Custom Domain. CAA lists Cloudflare's four CAs, with `iodef` to `security@`. DNSSEC is active.
+- **Redirects and rate limit:** www → apex and http → https redirects. The free plan's one rate-limit rule: 60 `/api/` requests per address and data centre in 10 s on web, admin and portal, with hooks excluded.
+- **Firewall and bots:** the Cloudflare Free managed ruleset, L7 DDoS and normalisation are on. Bot Fight Mode is off by design (the webhooks). The managed robots.txt disallows AI training. Security level medium, browser integrity check on, email obfuscation off.
+- **Workers:** the four Custom Domains map to their production Workers. Workers Logs are on for every production Worker at 100 % sampling, with no Logpush or tail Workers.
+- **Workers CPU, last 7 days (production):**
+
+  | Worker | Requests | p50 | p99 | p99.9 |
+  |---|---|---|---|---|
+  | jobs | 1,856 | 1.4 ms | 6.0 ms | 9.5 ms |
+  | web | 226 | 1.4 ms | 5.6 ms | 6.4 ms |
+  | portal | 50 | 0.5 ms | 1.3 ms | – |
+  | admin finance | 14 | 2.9 ms | 5.9 ms | – |
+  | admin front | 9 | 0.8 ms | 2.2 ms | – |
+
+  0 errors. **The open "Finding 1 (CPU)" is settled: stay on the Workers Free plan.** Watch jobs' p99.9 (9.5 ms against the 10 ms cap) after the deploy.
+- **Web Analytics:** manual snippet, collecting (3–57 page loads a day).
+
+**Speed from real visitors (Web Analytics, 14 days, the code from before project-10):** LCP p75 3.16 s and FCP p75 3.16 s (the target is under 2.5 s); TTFB p75 0.61 s; CLS 0; INP 0 (too few interactions). Perf-10's font and size fixes aren't live yet. Re-measure a week after the production deploy. No zone setting would change this: Early Hints, tiered cache and Polish don't act on Worker-served responses, and Speed Brain is already on.
+
+**Recommended changes (each needs the owner's yes)**
+1. DMARC `p=none` → `p=quarantine`. SES signs aligned DKIM (the three `amazonses` CNAMEs) and Zoho signs `zmail`, so no legitimate mail should fail.
+2. Turn on DMARC Management reports. It reads as disabled, and the `rua` in DNS differs from the zone's current report address.
+3. Remove the redundant "Redirect from HTTP to HTTPS" rule, which Always Use HTTPS already covers.
+4. Outside Cloudflare (the owner, in Zoho Mail admin): the Zoho DKIM key is 1024-bit; make a 2048-bit one.
