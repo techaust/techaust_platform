@@ -29,6 +29,7 @@ const year = new Date().getFullYear();
 const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
 /** "Phone" (owner, 2026-11-01): the icon says it on screen, this says it to assistive technology. */
 const phoneLabel = contactPage.panel.phone;
+const [emailLocal, emailDomain] = site.email.split("@");
 // "Blog" joins Company once the first post is published (owner, 2026-12-12; audit W-15).
 const blog = await hasPublishedPosts();
 const columns = [
@@ -49,9 +50,10 @@ const columns = [
         <h2 class="visually-hidden">{draft.contactTitle}</h2>
         <ul role="list" class="site-footer__contact">
           <li>
-            <a href={`mailto:${site.email}`}>
+            <a class="site-footer__mail" href={`mailto:${site.email}`}>
               <Icon name="mail" />
-              <span>{site.email}</span>
+              {/* final-sweep-10 W-4: when the address must wrap (wider text spacing), it breaks after the @ first */}
+              <span class="site-footer__email">{emailLocal}@<wbr />{emailDomain}</span>
             </a>
             <span class="site-footer__note">{f.notes.email}</span>
           </li>
@@ -295,6 +297,17 @@ const columns = [
   /* "+91 98830 23931" never breaks inside (375 px included). */
   .site-footer__number {
     white-space: nowrap;
+  }
+
+  /* The email address may wrap inside its own cell, never past it: with wider text spacing (WCAG 1.4.12) at 80rem and up it is
+     wider than the contact column (final-sweep-10 W-4). The link stays within the cell and the address breaks only when it must. */
+  .site-footer__mail {
+    max-inline-size: 100%;
+  }
+
+  .site-footer__email {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /* The links: two columns on a phone, four from 48rem. */

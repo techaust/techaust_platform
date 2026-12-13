@@ -15,6 +15,7 @@ import { EmptyState } from "../../components/display.tsx";
 import { Download, FileText } from "../../components/icons.tsx";
 import { LoadFailed } from "../../components/states.tsx";
 import { Notice } from "../../components/ui.tsx";
+import { figureFit, moneyText } from "../../lib/format.ts";
 import {
   documentHref,
   GST_ERRORS,
@@ -23,6 +24,7 @@ import {
   STATEMENT_POLL_MS,
   STATEMENT_WAIT_MS,
   statementDetailsText,
+  statementDocCell,
   statementErrorText,
   statementLineIsDocument,
   statementReturnedNote,
@@ -241,25 +243,25 @@ export function StatementTab(props: {
             <dl className="statement-balances">
               <div>
                 <dt>{STATEMENT_COPY.openingLabel(isoDayText(page.first.from))}</dt>
-                <dd>
+                <dd style={figureFit(moneyText(page.first.range.openingMinor, cur))}>
                   <Amount minor={page.first.range.openingMinor} currency={cur} />
                 </dd>
               </div>
               <div>
                 <dt>{STATEMENT_COPY.debits}</dt>
-                <dd>
+                <dd style={figureFit(moneyText(page.first.range.debitMinor, cur))}>
                   <Amount minor={page.first.range.debitMinor} currency={cur} />
                 </dd>
               </div>
               <div>
                 <dt>{STATEMENT_COPY.credits}</dt>
-                <dd>
+                <dd style={figureFit(moneyText(page.first.range.creditMinor, cur))}>
                   <Amount minor={page.first.range.creditMinor} currency={cur} />
                 </dd>
               </div>
               <div className="statement-balances__closing">
                 <dt>{STATEMENT_COPY.closingLabel(isoDayText(page.first.to))}</dt>
-                <dd>
+                <dd style={figureFit(moneyText(page.first.range.closingMinor, cur))}>
                   <Amount minor={page.first.range.closingMinor} currency={cur} />
                 </dd>
               </div>
@@ -295,7 +297,17 @@ export function StatementTab(props: {
                         {r.number}
                       </Link>
                     ) : (
-                      <span className="docno">{r.number}</span>
+                      // core-10 (D-V13), final-sweep-10 S-L3: a receipt line shows its receipt number with its reference (an advance's invoice or the bank reference)
+                      // under it, as the statement PDF prints it
+                      (() => {
+                        const doc = statementDocCell(r);
+                        return (
+                          <>
+                            <span className="docno">{doc.number}</span>
+                            {doc.ref && <span className="statement-doc-ref">{doc.ref}</span>}
+                          </>
+                        );
+                      })()
                     ),
                 },
                 { key: "details", header: C.details, cell: (r) => statementDetailsText(r) },

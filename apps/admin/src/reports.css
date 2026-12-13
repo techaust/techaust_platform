@@ -801,6 +801,7 @@
 }
 
 .statement-balances > div {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
@@ -818,9 +819,11 @@
 .statement-balances dd {
   min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  /* final-sweep-10 W-1: a figure never breaks inside the number: one line, its full size wherever it fits, a step down only as far as its length needs
+     (`--chars`, lib/format.ts `figureFit`). */
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-h4);
+  font-size: min(var(--text-h4), calc(100cqi / (var(--chars, 16) * 0.66)));
   line-height: var(--text-h4--line-height);
   font-weight: 600;
 }
@@ -832,7 +835,7 @@
 }
 
 /* admin-10 L8: four tiles only where a crore amount fits in each (the content area is about 60rem from 1280 px with the rail); two from 768 px.
-   A figure never runs under its neighbour: it wraps at its own width (tabular, so the digits keep their columns; .statement-balances dd above). */
+   A figure never runs under its neighbour: it steps down to its tile's width, never breaking inside the number (.statement-balances dd above). */
 
 @media (min-width: 48rem) {
   .statement-balances {
@@ -844,6 +847,16 @@
   .statement-balances {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* core-10 (D-V13), final-sweep-10 S-L3: a receipt line's reference under its receipt number, as on the statement PDF. A bank reference can be 60
+   characters with no break opportunity, so it wraps inside the Document column instead of widening the table. */
+.statement-doc-ref {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  overflow-wrap: anywhere;
 }
 
 .statement-actions {

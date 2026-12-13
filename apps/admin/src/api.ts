@@ -1033,6 +1033,8 @@ export type StatementEntryView = {
   number: string;
   /** A credit or debit note's invoice number (07-V §6 "Credit note against {number}", FX-4 "Debit note against {number}"); null for every other kind. */
   againstNumber?: string | null;
+  /** core-10 (D-V13): a receipt line's payment receipt number once the receipt is issued and not void (the route's `receiptNumber`); null otherwise. */
+  receiptNumber?: string | null;
   amountMinor: number;
   debitMinor: number;
   creditMinor: number;

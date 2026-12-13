@@ -34,6 +34,8 @@ export default defineConfig(async () => ({
   test: {
     include: ["worker/**/*.test.ts", "src/**/*.test.ts"],
     setupFiles: ["./worker/test-setup.ts"],
+    // final-sweep-10 W-1: src/money-figures.test.ts reads portal.css as text (`?raw`); Vitest empties every other stylesheet it is not told to keep.
+    css: { include: [/\/src\/portal\.css/] },
     // One React for the SPA tests that render (components/portal-styles.test.ts): react and react-dom are pre-bundled together, so react-dom's
     // server renderers and the component's `use` share one module instance. Without it, a checkout path that needs URL encoding (spaces, as on the
     // owner's Windows PC) loads `react` twice (Vite's encoded id and workerd's fallback path) and `use` reads a null dispatcher (portal-10, #235).

@@ -14,6 +14,7 @@ import {
 } from "@techaust/core/offers";
 import { RequestError } from "../api.ts";
 import { isErased } from "./copy-zg.ts";
+import { NUMBERED_WHEN_SENT } from "./copy-zw.ts";
 import { docErrorText } from "./doc-shared.ts";
 import type { DocumentView } from "./documents-api.ts";
 import { REASON_LABEL, reasonText } from "./offer-words.ts";
@@ -171,6 +172,8 @@ export const EMAIL_PREVIEW = {
   linked: "You can download the PDF from the same page.",
   /** 07-ZE line 4 (it replaced "Questions? Just reply to this email."). */
   questions: OFFER_EMAIL_CLOSING,
+  /** 07-ZW S36: the number in the preview, or "(numbered when sent)" before the document has one (it had shown "…"). */
+  number: (number: string | null): string => number ?? NUMBERED_WHEN_SENT,
 } as const;
 
 // ---- the staff reply to an acceptance by email (07-ZE line 5; owner's Q2 answer, 2026-10-31) -------------------------------------

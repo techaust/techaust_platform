@@ -357,6 +357,40 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     pdfReady: true,
   }),
   finish({
+    // final-sweep-10 W-1: a balance in crores (15 characters), so the slip's large figure is seen at 320 px never breaking inside the number
+    id: "inv-crore",
+    type: "tax_invoice",
+    status: "issued",
+    numberDisplay: "TH/INV/2627/0011",
+    issueDate: day(-1),
+    dueDate: day(14),
+    currency: "INR",
+    parentNumber: null,
+    totals: totals({
+      taxableMinor: 1_162_330_000,
+      cgstMinor: 104_609_700,
+      sgstMinor: 104_609_700,
+      totalMinor: 1_371_549_400,
+    }),
+    paidMinor: 0,
+    creditedMinor: 0,
+    balanceMinor: 1_371_549_400,
+    lines: [
+      line(1, "Dealer platform rebuild, phase one (sample)", 1000, "project", 1_000_000_000, 1_000_000_000, {
+        cgst: 90_000_000,
+        sgst: 90_000_000,
+        rateBp: 1800,
+      }),
+      line(2, "Data migration and training (sample)", 1000, "project", 162_330_000, 162_330_000, {
+        cgst: 14_609_700,
+        sgst: 14_609_700,
+        rateBp: 1800,
+      }),
+    ],
+    bank: INR_BANK,
+    pdfReady: true,
+  }),
+  finish({
     // FX-4 (A5 5): a payment request sealed before FX-4 has no estimate marker, so its tax head stays plain "IGST" (as its PDF)
     id: "pro-old",
     type: "proforma",
