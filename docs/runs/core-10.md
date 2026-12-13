@@ -94,6 +94,92 @@ Skills loaded: `cloudflare:workers-best-practices` (no Worker config or binding 
 
 **Commands and results (interim):** `pnpm --filter @techaust/core test` 2,770 passed (coverage: statements 98.09 %, lines 98.47 %); `@techaust/pdf` 464 passed; `@techaust/db` 1,150 passed; `@techaust/jobs` 849 passed; `@techaust/admin` 5,488 passed (204 files); typecheck of core, db, pdf, jobs, admin and portal: no errors; `biome check` on every changed file: clean. Each ran through `tools/heavy.sh`, one at a time. Not run yet: the builds, `pnpm check`, the full `pnpm lint` and the Worker bytes. Those are for the final report.
 
+### Final report (builder, 2026-12-13)
+Skills: as in the interim note (`cloudflare:workers-best-practices`: one read batch and one write batch per send, no new binding; `cloudflare:wrangler`: no config change). `workers-profiling` not loaded (no new route; the changed SQL adds one join or one primary-key seek to existing reads), `frontend-design` not loaded (no screens).
+
+**Early-check changes (lead decisions 2026-12-13), done:**
+- **Item 3, option (b):** `receiptIssueStatements` binds `?14`, the JSON list `[documentId, balanceMinor, heldMinor]` of every document the read saw (balance 0 included; `receiptLedgerReadOf` in `packages/db/src/receipts.ts`). The INSERT's WHERE refuses unless the payment's count of distinct documents equals the list's length and every listed document still has that balance and that holding (`IS NOT`, a missing document refuses too). A refusal is the existing `changed` path: no row, no number burnt, one `receipt_failures` count. `apps/admin/worker/receipt-issue.ts` passes the list. Tests: db `refund-statements.test.ts` (a ledger moved between read and batch refuses; a fresh read issues), admin `receipt-issue.test.ts` (a second payment confirmed between the read and the write: `{result: "not_eligible", why: "changed"}`, no `rct_` row, the counter unchanged, `receipt_failures` 1; the next issue seals the new balance). The core free-money guard's allow-list for `packages/db/src/receipts.ts` goes from 1 to 2, with the reason given.
+- **L1:** core `isReceiptOfVersion` (only `(1, receipt-1)`, or `(2, receipt-2)` with an array `remaining`). Jobs `receiptPlan` refuses anything else as `receipt_seal`. Tests: core (+1) and jobs (six bad shapes refused, a good `receipt-2` printed).
+- **L2:** a literal `receipt-1` object and its seal `ddccc2cd…b7c8`, computed with main's `canonicalJson` + SHA-256, pinned in `apps/jobs/test/receipts-refunds.test.ts`. The seed renders, prints its Applied-to number and prints no balance line. The jobs seeds now use that object (the old minimal seed would now be refused).
+- **Item 6, H1:** `PROFORMA_NOTICE` is `proformaSealBlock().notice` (V2). Admin SPA: `INVT_COPY.proformaNotice` (dead) deleted, and `invoice-types.test.ts:443` expects V2's sentence. Nothing else in `apps/admin/src` was touched.
+- **L4:** `invoice-view.ts` shows `sealedProformaNotice(sealed.proforma) ?? sealed.proforma?.notice` on an issued proforma; a draft still shows `PROFORMA_NOTICE`.
+- **M1:** the RA-28 row of 08-C gains the line, word for word.
+- **M2:** the portal summary reads the notice from the `header_extras` it already selects (`proformaNoticeOfHeaderExtras` → `sealedProformaNotice`). The screen prints it only when non-null and hides it when withdrawn. The portal's warm routes (health, magic verify, me, home, invoices list) don't include the invoice detail, so its fixtures are unchanged.
+- **M3:** core `sealedProformaNotice(proformaSealBlock()) === PROFORMA_NOTICE`. An admin worker test issues a proforma through the route: the stored `header_extras.proforma` passes `sealedProformaNotice` as V2, and `sealCheck` (`invoiceSealOf` over the stored parts) matches `snapshot_sha256`.
+- **M4:** `PROFORMA_V2_SPECS` (INR and USD, V2 + markers) in `packages/pdf/test/fixtures/invoice-layout.ts`, pinned at 1 page each in `visual/page-count.spec.ts` and added to `layout-audit.spec.ts` (`proforma-inr-notice-v2`, `proforma-usd-notice-v2`, 1 page each). **Not run locally:** this PC has no Chromium for Playwright (`ms-playwright` holds only webkit), and installing a browser is the owner's call. CI runs the page-count spec after its browser setup. The two new pins are the base proforma's 1 page; V2's sentence is about 20 characters longer than V1's.
+- **L3:** the email sentence equals the second sentence of `PROFORMA_NOTICE_V2` (email `m54.test.ts`, both a payment request with money owed and a settled one). In admin, `invoice-types.test.ts` reads `apps/admin/src/lib/invoice-send.ts` read-only (`?raw`) and finds the same sentence.
+
+**Item 1 (X34), done:** `REFUND_EMAIL_COPY.buttonList: "View invoices"`. `refund-notify` sends `button`, which is "View invoices" when the link is the list and "View invoice" for one invoice. The template prints only those two. Tests: jobs `m72-jobs.test.ts` (+1), email `m72-templates.test.ts` (+1).
+
+**Item 2 (D-V13), done:**
+- `statementSource`'s page and entries forms add `receipt`: the receipt's number for a payment line, while the receipt is issued and not void. It is one primary-key seek from `payments.receipt_document_id`.
+  - TDS lines, invoices, refunds and payments with no receipt yet read NULL.
+  - The balance, totals and count forms are unchanged.
+  - The keyset `(sk, id)` and `date|ord` are unchanged.
+  - Rows read rise by at most one per receipt line on a page (≤ 50), only on the page and PDF reads. No admin warm fixture holds the statement SQL, and `reports-stress` pins no statement route.
+- Core `StatementRow.receiptNumber`. Admin `statements.ts` returns `receiptNumber`, and jobs `statement-pdf.ts` maps it.
+- `statement-view.ts` keeps it on receipt lines only, and `STATEMENT_LAYOUT_ID` is `statement-7`.
+- The layout's Document column prints the receipt number, then the reference on its own line under it (`stm-doc-ref`, styled as `stm-in-credit`). No new words.
+- Tests: db (+1, AU45 expectation gains `receipt: null`), pdf `statement.test.ts` (+1, layout id pin) and `statement-layout.test.ts` (+3), jobs `statement-b.test.ts` (+1, the rendered cell), admin `reports.test.ts` (the route returns it once the receipt exists).
+- **Not done (fenced):** the admin statement screen (`apps/admin/src`, admin-10's) doesn't print `receiptNumber` yet; the API returns it. The portal has no statement screen. The layout audit's statement cases still have no receipt numbers. A designer pass with Chromium should add one and pin its page count.
+
+**Item 4 (X36 = R-D2), done:**
+- `client_name` is in core `DOCUMENT_KEYS` (all five document emails), with the brief's doc comment. It is also in `RECEIPT_SENT_KEYS`, `REFUND_SENT_KEYS`, `REFUND_REVERSED_KEYS`, `DEED_SIGNED_KEYS` and `REQUEST_RECEIVED_KEYS`.
+- Offers fill it on `offer.sent` and on `offer.accepted.client` only; the staff copy of the acceptance carries none.
+- Jobs: `clientNameText` (`apps/jobs/src/client-name.ts`) maps an anonymised client to `ANONYMISED_CLIENT`; no name gives "", so no line.
+- Senders, with no extra D1 call:
+  - `invoice-send.ts`, `receipts.ts`, `refund-notify.ts` and `portal-alerts.ts` read the client row they already join;
+  - `reminders.ts`, `offers.ts` (send and acceptance) and `deed-pdf.ts` gain a `LEFT JOIN clients` in their existing statement (the deed's EXISTS became that join).
+- Warm samples carry it.
+- Tests: email `all-templates.test.ts` (+1: every list holds it and is a client template) and `deeds.test.ts`; jobs `client-name.test.ts` (new, 2), plus value assertions in `invoice-send`, `reminders`, `receipts-refunds`, `m72-jobs`, `audit-money-jobs`, `deed-pdf`, `offers` and `m74-dp`; core `billing-messages.test.ts` key pin.
+
+**Item 5, done:** `greetingOf` in `copy-zq.ts` ("Hi {first}," or "Hi,"; the rule of `hi` in `@techaust/email`) is used by the refund, unfinished sign-in and refund-came-back bodies. `REQUEST_RECEIVED_COPY.closing` is removed (unused since 07-ZX X35). Test: core `copy-greeting.test.ts` (new, 3).
+
+**Files changed since the interim note:**
+- `packages/core/src/`: `receipts.ts`, `export-invoice.ts`, `statement.ts`, `invoice-email.ts`, `copy-zq.ts`, `copy-zr.ts`, `copy-zt.ts`.
+- `packages/db/src/`: `receipts.ts`, `reports.ts`.
+- `packages/pdf/src/`: `statement-view.ts`, `layout/statement.ts`.
+- `packages/email/src/`: `deeds.ts`, `notifications.ts`, `receipts.ts`, `requests.ts`.
+- `apps/jobs/src/`: `receipts.ts`, `client-name.ts` (new), `invoice-mail.ts`, `invoice-send.ts`, `reminders.ts`, `refund-notify.ts`, `deed-pdf.ts`, `offers.ts`, `portal-alerts.ts`, `statement-pdf.ts`, `warm.ts`.
+- `apps/admin/worker/`: `receipt-issue.ts`, `invoice-view.ts`, `statements.ts`.
+- `apps/admin/src/lib/`: `invoice-types.ts` (the dead key only), `invoice-types.test.ts` (line 443 only).
+- `docs/08-research-appendix/C-research-register.md` (RA-28).
+- Tests and fixtures as listed per item.
+- No migration.
+
+**Final commands and results** (each through `tools/heavy.sh`, one at a time):
+
+| Check | Result |
+|---|---|
+| `pnpm --filter @techaust/core test` | 2,775 passed (138 files), coverage gate met |
+| `@techaust/db` | 1,152 passed (66 files) |
+| `@techaust/pdf` | 468 passed (29 files) |
+| `@techaust/email` | 238 passed (18 files) |
+| `@techaust/jobs` | 855 passed (56 files) |
+| `@techaust/admin` (worker and SPA tests) | 5,491 passed (204 files), its warm-route tests included |
+| `@techaust/portal` | 1,076 passed, 2 failed; see below |
+| `pnpm --filter @techaust/admin build` | admin 123,612 / 150,000 bytes, 31.0 ms; adminApi 574,444 / 800,000, 74.7 ms; adminFinance 440,732 / 800,000, 70.8 ms; adminInvoices 584,474 / 800,000, 87.1 ms. The SPA first-visit note (339,884 gzipped) is admin-10's dated allowance. |
+| `pnpm --filter @techaust/jobs build` | 921,477 / 1,000,000 bytes, 79.2 ms |
+| `pnpm --filter @techaust/portal build` | 169,729 / 200,000 bytes, 25.2 ms |
+| `pnpm check` | passes (lint over the whole repository, typecheck of every package, the binding, content, Worker-config, SPA-header, migration and CSS guards). The first two runs failed on a formatting miss in `apps/jobs/src/warm.ts` and on the email package's typecheck (the receipt and deed renders built their data by hand; they now `pick` the key lists, and a test fixture gained `client_name`); both are fixed and committed. The repository-wide lint ran inside `pnpm check`; the last run was clean, so it was not run a separate time. |
+| Warm fixtures | Only `apps/admin/worker/warm-fixtures/invoices-rpc.ts` was regenerated, for the V2 proforma seal (`f884c287`). After the later SQL changes (the receipt freeze guard, the statement column, the jobs joins) the admin `warm-routes` tests still pass, so no fixture is stale. Jobs and portal have no SQL fixtures for the changed reads. |
+
+**Portal failures:**
+- `worker/doc-token.test.ts` was mine (the summary now returns `proformaNotice`). It is fixed in `297dfa31` and passes.
+- `src/components/portal-styles.test.ts` ("a loaded stylesheet draws the screen at once") fails the same way on this branch's base `origin/fix/core-10`. I changed neither the test nor `portal-styles.tsx`, `ui.tsx` or React. `main` has since changed that test and `apps/portal/vitest.config.ts`, so it should pass once `main` is taken in. Not fixed here (fenced, not this task's).
+
+**Not verified:**
+- The V2 proforma page counts in `visual/page-count.spec.ts` and `layout-audit.spec.ts`: no Chromium on this PC; CI runs the page-count spec.
+- The statement's two-line Document cell in a printed PDF: no Chromium. The HTML is pinned by unit tests.
+
+**Open questions and follow-ups for the lead:**
+1. The admin statement screen (admin-10's `apps/admin/src`) should print `receiptNumber`, which the route now returns. The admin SPA type `StatementEntry` in `apps/admin/src/api.ts` lacks the field.
+2. A designer pass with Chromium should add a statement audit case with receipt numbers and pin its page count.
+3. The portal preview (`apps/portal/src/preview/routes.tsx`, M5.4 email samples) doesn't carry `client_name`; it's a dev-only screen, so left alone.
+4. No migration was added.
+
+No dev server was started.
+
 ## Early check (analyst)
 
 ## Review
