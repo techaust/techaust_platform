@@ -15,6 +15,7 @@ import { useToast } from "../../components/toast.tsx";
 import { CodeField, Notice, useFieldError } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { ZR_HOLD } from "../../lib/copy-zr.ts";
+import { HOLD_LIFT_HINT } from "../../lib/copy-zw.ts";
 import { type HoldEntity, m74Api } from "../../lib/m74-api.ts";
 import { dayText } from "../../lib/requests.ts";
 import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
@@ -258,7 +259,12 @@ function HoldChangeForm(props: {
     <>
       <div className="dialog__body dp-hold-form">
         <p>{on ? ZR_HOLD.setBody : ZR_HOLD.liftBody}</p>
-        <FormField id={`${id}-reason`} label={ZR_HOLD.reason} hint={ZR_HOLD.reasonHint} error={reasonError}>
+        <FormField
+          id={`${id}-reason`}
+          label={ZR_HOLD.reason}
+          hint={on ? ZR_HOLD.reasonHint : HOLD_LIFT_HINT}
+          error={reasonError}
+        >
           {(a) => (
             <textarea
               {...a}

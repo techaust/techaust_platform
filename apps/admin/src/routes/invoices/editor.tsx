@@ -25,6 +25,7 @@ import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { UnsavedChangesGuard } from "../../components/unsaved.tsx";
 import { allowed } from "../../lib/access.ts";
+import { PRINTED_ON_PROFORMA } from "../../lib/copy-zw.ts";
 import {
   DOC_COPY,
   DOC_PENDING,
@@ -439,7 +440,7 @@ export function InvoiceEditor({ view, reload }: { view: InvoiceView; reload: () 
               canOpenPlan={allowed(user.role, "carePlans.read")}
             />
           )}
-          {v.proforma?.notice && <StatutoryBand line={v.proforma.notice} />}
+          {v.proforma?.notice && <StatutoryBand label={PRINTED_ON_PROFORMA} line={v.proforma.notice} />}
           {extraError && <Notice tone="error">{extraError}</Notice>}
 
           <section className="lead-panel doc-details" aria-labelledby="inv-details-h">

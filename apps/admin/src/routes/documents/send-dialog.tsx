@@ -124,7 +124,8 @@ export function SendDialog(props: {
   const numberOrTitle = props.number ?? props.title;
   const title =
     props.mode === "send" ? OFFER_COPY.sendTitle(numberOrTitle, props.version) : OFFER_PENDING.sendAgain;
-  const subject = EMAIL_PREVIEW.subject(props.type, props.title, props.number ?? "…", props.version);
+  const shownNumber = EMAIL_PREVIEW.number(props.number);
+  const subject = EMAIL_PREVIEW.subject(props.type, props.title, shownNumber, props.version);
   const total = props.totalMinor !== null ? moneyText(props.totalMinor, props.currency) : null;
   // 07-ZE line 3: from version 2, the paragraph the email puts right after its lead sentence (null for version 1).
   const replaces = EMAIL_PREVIEW.replaces(props.version);
@@ -253,7 +254,7 @@ export function SendDialog(props: {
               <div>
                 <dt>{EMAIL_PREVIEW.facts.number}</dt>
                 <dd>
-                  {props.number ?? "…"} v{props.version}
+                  {shownNumber} v{props.version}
                 </dd>
               </div>
               {total && (
