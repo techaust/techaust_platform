@@ -209,6 +209,8 @@ describe("the M5.4 email templates", () => {
       "sender_name",
       "reason",
       "parent_balance",
+      // core-10 (07-ZX X36, R-D2): the client's display name for the "why you got this" line
+      "client_name",
     ]);
   });
   it("the note keys: `reason` and `parent_balance` are in every document email; noteReasonWords prints the label then the text in brackets, 'other' its text alone, an unknown code as it is", () => {

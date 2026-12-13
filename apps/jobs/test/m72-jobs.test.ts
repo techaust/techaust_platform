@@ -28,6 +28,7 @@ import {
 } from "../src/unsubscribe.ts";
 import {
   all,
+  clientNameOf,
   fakes,
   logs,
   makeEnv,
@@ -544,6 +545,8 @@ describe("the refund email (Q4 A; C.2 recipient rule)", () => {
       url: `https://portal.example/invoices/${r.doc.id}`,
       // 07-ZX X34: one invoice, "View invoice"
       button: "View invoice",
+      // core-10 (07-ZX X36): the client's display name for the "why" line
+      client_name: await clientNameOf(r.clientId),
     });
   });
 

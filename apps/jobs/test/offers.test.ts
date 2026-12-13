@@ -229,6 +229,8 @@ describe("offer.send: one recipient, the link and the email [ADM-PROP-07]", () =
       total: "₹2,95,000.00",
       attached: "1",
       sender_name: w.sender.name,
+      // core-10 (07-ZX X36): the client's display name, from the send's own read
+      client_name: "Sample Traders",
     });
     const url = new URL(m.data.url ?? "");
     expect(url.origin + url.pathname).toBe("https://portal.example/o");
@@ -595,7 +597,10 @@ describe("offer.accepted: the confirmation, after the certificate [ADM-PROP-08]"
       title: "Website rebuild",
       number: w.number,
       version: "1",
+      // core-10 (07-ZX X36): the client's own email names the client; the staff email carries no client_name (its why line is the staff one)
+      client_name: "Sample Traders",
     });
+    for (const t of team) expect(t.data).not.toHaveProperty("client_name");
     expect(team[0]?.data.url).toBe(`https://admin.example/documents/${w.doc}`);
     const token = tokenOf(client[0] as EmailMessage);
     const link = await one<Record<string, unknown>>("SELECT * FROM offer_links WHERE acceptance_id = ?", a);

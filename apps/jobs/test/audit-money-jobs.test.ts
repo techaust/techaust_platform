@@ -16,7 +16,18 @@ import {
   refundReversedCopyGate,
   refundRowSql,
 } from "../src/refund-notify.ts";
-import { all, fakes, makeEnv, mkClient, mkContact, mkDoc, run, staff, useFakes } from "./billing-fixtures.ts";
+import {
+  all,
+  clientNameOf,
+  fakes,
+  makeEnv,
+  mkClient,
+  mkContact,
+  mkDoc,
+  run,
+  staff,
+  useFakes,
+} from "./billing-fixtures.ts";
 
 useFakes();
 
@@ -234,6 +245,8 @@ describe("AU1: the email about a refund that came back (`refund.reversed`, 07-ZT
       amount: "₹500.00",
       document_number: r.doc.numberDisplay,
       url: `https://portal.example/invoices/${r.doc.id}`,
+      // core-10 (07-ZX X36)
+      client_name: await clientNameOf(r.clientId),
     });
   });
 

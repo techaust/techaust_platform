@@ -25,6 +25,7 @@ import {
 } from "@techaust/core/notifications";
 import { firstNameOf } from "@techaust/core/offers";
 import { portalBase, storedValue, TERMS_READ } from "./billing-shared.ts";
+import { clientNameText } from "./client-name.ts";
 import { erasureHashOf } from "./erasure.ts";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
@@ -45,7 +46,8 @@ export const refundRowSql = (
   status: string,
 ): string => `SELECT r.id, r.client_id, r.amount_minor, r.currency, r.settled_on, r.settled_at,
      coalesce(d.number_display, ad.number_display, cd.number_display, rc.number_display) AS document_number, coalesce(d.id, ad.id, cd.id) AS invoice_id,
-     CASE WHEN cn.status <> 'draft' AND cn.number_display IS NOT NULL THEN cn.number_display END AS credit_note_number
+     CASE WHEN cn.status <> 'draft' AND cn.number_display IS NOT NULL THEN cn.number_display END AS credit_note_number,
+     k.display_name AS client_name
    FROM payment_refunds r
    JOIN clients k ON k.id = r.client_id AND k.anonymised_at IS NULL
    LEFT JOIN documents d ON d.id = r.document_id
@@ -103,6 +105,8 @@ type RefundRow = {
   document_number: string | null;
   invoice_id: string | null;
   credit_note_number: string | null;
+  /** core-10 (07-ZX X36): the client's display name (the row reads only a client that is not anonymised). */
+  client_name: string | null;
 };
 
 export type RefundNotifyResult = "queued" | "none" | "invalid" | "delayed" | "held";
@@ -169,6 +173,7 @@ export async function processRefundNotify(
       url,
       // 07-ZX X34: "View invoices" when the button opens the invoices list, "View invoice" when it opens the refunded invoice
       button: row.invoice_id ? REFUND_EMAIL_COPY.button : REFUND_EMAIL_COPY.buttonList,
+      client_name: clientNameText(row.client_name, false),
     },
     entity: { type: "refund", id: row.id },
   }));
@@ -257,7 +262,13 @@ export async function processRefundReversed(
   const messages: EmailMessage[] = contacts.map((c) => ({
     template: "refund.reversed",
     to: c.email,
-    data: { first_name: firstNameOf(c.name), amount, document_number: row.document_number as string, url },
+    data: {
+      first_name: firstNameOf(c.name),
+      amount,
+      document_number: row.document_number as string,
+      url,
+      client_name: clientNameText(row.client_name, false),
+    },
     entity: { type: "refund_reversal", id: row.id },
   }));
   await sendChunked(env.EMAIL_QUEUE, messages);

@@ -15,7 +15,17 @@ import {
   receiptRow,
 } from "../src/receipts.ts";
 import { processRefundDeadLetter, processRefundFamily } from "../src/refunds.ts";
-import { fakes, logs, makeEnv, mkClient, mkContact, mkDoc, staff, useFakes } from "./billing-fixtures.ts";
+import {
+  clientNameOf,
+  fakes,
+  logs,
+  makeEnv,
+  mkClient,
+  mkContact,
+  mkDoc,
+  staff,
+  useFakes,
+} from "./billing-fixtures.ts";
 
 useFakes();
 
@@ -308,6 +318,10 @@ describe("review part 1, findings 5 and 7: no unapproved words stored outside lo
       expect((fakes.email[0]?.body as { data?: { url?: string } } | undefined)?.data?.url).toMatch(
         /\/receipts$/,
       );
+      // core-10 (07-ZX X36): the client's display name, from the receipt's own row
+      expect(
+        (fakes.email[0]?.body as { data?: { client_name?: string } } | undefined)?.data?.client_name,
+      ).toBe(await clientNameOf(clientId));
       expect((await pdfOf(id))?.pdf_sha256).toMatch(/^[0-9a-f]{64}$/);
     } finally {
       gate.mockRestore();

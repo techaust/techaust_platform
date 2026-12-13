@@ -11,6 +11,7 @@ import { emailLogId } from "../src/email.ts";
 import { processReminderScan, processReminderSend } from "../src/reminders.ts";
 import {
   all,
+  clientNameOf,
   DAY,
   type DocOver,
   db,
@@ -146,6 +147,8 @@ describe("reminder.send: the email, the links and the log id", () => {
       expect(m.entity).toEqual({ type: "reminder", id });
       expect(Object.keys(m.data).sort()).toEqual([...INVOICE_EMAIL_DATA["reminder.sent"]].sort());
       expect(m.data).toMatchObject({
+        // core-10 (07-ZX X36): the client's display name, read in the reminder's own row
+        client_name: await clientNameOf(w.clientId),
         offset_days: "3",
         when: "before",
         kind: "invoice",

@@ -36,6 +36,8 @@ const DOCUMENT_KEYS = [
   "reason",
   /** A credit note only (empty otherwise): the parent invoice's balance after the note, formatted with the currency. */
   "parent_balance",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
 ] as const;
 
 /**

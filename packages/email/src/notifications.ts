@@ -59,11 +59,20 @@ export const REFUND_SENT_KEYS = [
   "credit_note_number",
   "url",
   "button",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
 ] as const;
 export type RefundSentData = Record<(typeof REFUND_SENT_KEYS)[number], string>;
 
 /** M6–M7 audit AU1 (07-ZT C1 to C3; the builder's plain template, behind `APPROVED_07ZT`). */
-export const REFUND_REVERSED_KEYS = ["first_name", "amount", "document_number", "url"] as const;
+export const REFUND_REVERSED_KEYS = [
+  "first_name",
+  "amount",
+  "document_number",
+  "url",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
+] as const;
 export type RefundReversedData = Record<(typeof REFUND_REVERSED_KEYS)[number], string>;
 
 /** `refund.reversed` (07-ZT C1 to C3): the refund came back to us, the amount is the client's credit again, the portal button. */
