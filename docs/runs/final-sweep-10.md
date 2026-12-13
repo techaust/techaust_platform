@@ -151,3 +151,11 @@ Zone techaust.com: Free plan, active.
 2. Turn on DMARC Management reports. It reads as disabled, and the `rua` in DNS differs from the zone's current report address.
 3. Remove the redundant "Redirect from HTTP to HTTPS" rule, which Always Use HTTPS already covers.
 4. Outside Cloudflare (the owner, in Zoho Mail admin): the Zoho DKIM key is 1024-bit; make a 2048-bit one.
+
+**Applied (owner's yes, 2026-12-13):** 1, 2 and 3 above, through the connector. Checked from outside:
+- `http://techaust.com/` → 301 `https://techaust.com/`;
+- `http://www.techaust.com/pricing` → 301 https, then 301 `https://techaust.com/pricing` (query kept);
+- admin http → 301 https;
+- `_dmarc` resolves `p=quarantine`.
+
+Item 4 (the Zoho 2048-bit DKIM key) is the owner's.
