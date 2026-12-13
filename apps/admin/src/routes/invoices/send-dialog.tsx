@@ -88,6 +88,10 @@ export function InvoiceSendDialog(props: {
     parentNumber: v.parentLink?.number ?? null,
     reason: v.noteOf?.reason ?? null,
     parentBalanceMinor: v.type === "credit_note" ? (v.parentLink?.balanceMinor ?? null) : null,
+    balanceMinor: v.balanceMinor,
+    paidMinor: v.paidMinor,
+    tdsMinor: v.tdsMinor ?? 0,
+    issuer: v.issuer,
   });
   const body = previewBody(facts, firstName || "…", attach);
 

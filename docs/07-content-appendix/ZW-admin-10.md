@@ -142,6 +142,11 @@ Each line: where it shows, the current text (if any), the proposed text, and the
 - **S48** (b5 question 1; batch 8) The audit log's line for a two-step change where a recovery code was used to sign in (today the general "changed two-step sign-in").
   - Proposed: "{name} signed in with a recovery code"
   - Recommendation: approve.
+- **S49** (review 2 T3; batch 8) A picked file that is empty is refused at once (the server refuses it anyway, `empty_file`, in its own unworded "The file is empty").
+  - Proposed: "The file is empty. Choose the file again."
+  - Shown on: payment proofs, bank letters, remittance advices and the signed deed.
+  - Recommendation: approve.
+- **Batch 8 for the main session (2026-12-13):** S48, S49. (S49 is in the code now; until approved it is the only unapproved line on screen, and the lead replaces it if the main session changes it.)
 - Lead decisions with no new words: the h1 of `/proposals` and `/estimates` follows the menu item ("Proposals" or "Estimates", the list filtered to that type), live C2; the Emails log's breadcrumb follows the menu: "Emails" alone, live C8; live C9 (change your own password) is S-M2, decided by the owner.
 - The optional-fields line (C20) reuses the approved "All fields are needed unless marked optional." in one form, with its full stop, on every form that has an optional field. No new words.
 

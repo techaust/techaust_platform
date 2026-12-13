@@ -184,6 +184,8 @@ export type InvoiceView = {
   paidMinor: number;
   creditedMinor: number;
   balanceMinor: number;
+  /** M6.1: TDS recorded on the ledger (it settles the balance; the email counts it as paid, 07-ZX X29). Absent from an older API. */
+  tdsMinor?: number;
   overdue: boolean;
   errors: Issue[];
   warnings: Issue[];

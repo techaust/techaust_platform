@@ -25,7 +25,7 @@ import {
   STATUS_PILLS,
 } from "../../lib/payments.ts";
 import { CODE_MISSING, isWrongCode } from "../../lib/step-up.ts";
-import { PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
+import { EMPTY_FILE_LINE, PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
 
 /**
  * Which dialog is open, for a screen that mounts its dialogs only while open: focus goes back to the control that opened one when it closes (WCAG 2.4.3;
@@ -158,7 +158,7 @@ export function FilePick(props: {
               const f = e.target.files?.[0] ?? null;
               e.target.value = "";
               const problem = f ? uploadProblem(f, PROOF_UPLOAD) : null;
-              setPicked(problem ? PAY_ERRORS[problem] : null);
+              setPicked(problem === "empty_file" ? EMPTY_FILE_LINE : problem ? PAY_ERRORS[problem] : null);
               props.onFile(problem ? null : f);
             }}
           />

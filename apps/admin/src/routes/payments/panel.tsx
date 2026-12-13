@@ -105,13 +105,15 @@ export function PaymentsPanel(props: {
   // admin-10 D4: a change to the invoice reads the panel again quietly, so an open dialog stays open and gets the new version (keyed on the invoice's id; a
   // new `updatedAt` reloads in place instead of unmounting the panel through its loading state).
   const panel = useLoad(() => paymentsApi.invoicePanel(v.id), v.id);
-  const seenVersion = useRef(v.updatedAt);
+  // admin-10 review 2 T1: one quiet read per change. The page reads the invoice again after every action (`props.onChanged`), and that new view object is
+  // the one signal: the panel reads once when it arrives, whether or not the action moved `updatedAt` (a proof upload or a link doesn't).
+  const seenView = useRef(v);
   const reloadPanel = panel.reload;
   useEffect(() => {
-    if (seenVersion.current === v.updatedAt) return;
-    seenVersion.current = v.updatedAt;
+    if (seenView.current === v) return;
+    seenView.current = v;
     reloadPanel(true);
-  }, [v.updatedAt, reloadPanel]);
+  }, [v, reloadPanel]);
   if (panel.state === "loading")
     return (
       <section className="lead-panel pay-panel" aria-labelledby="pay-h" aria-busy="true">
@@ -143,10 +145,7 @@ export function PaymentsPanel(props: {
       panel={p}
       role={props.role}
       onConfirm={props.onConfirmByAdvance}
-      onChanged={() => {
-        panel.reload(true);
-        props.onChanged();
-      }}
+      onChanged={props.onChanged}
     />
   ) : (
     <LedgerPanel
@@ -154,10 +153,7 @@ export function PaymentsPanel(props: {
       panel={p}
       role={props.role}
       onCreditNote={props.onCreditNote}
-      onChanged={() => {
-        panel.reload(true);
-        props.onChanged();
-      }}
+      onChanged={props.onChanged}
     />
   );
 }

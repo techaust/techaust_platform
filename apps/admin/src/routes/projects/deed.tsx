@@ -68,7 +68,7 @@ import {
 import { typeLabel } from "../../lib/invoices.ts";
 import { PDF_POLL_MS } from "../../lib/pdf.ts";
 import { withCode } from "../../lib/step-up.ts";
-import { DEED_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
+import { DEED_UPLOAD, EMPTY_FILE_LINE, uploadProblem } from "../../lib/upload-limits.ts";
 import "../../deeds.css";
 
 /** The deed's one-line status under the heading, by stage. */
@@ -1103,7 +1103,15 @@ function UploadSigned({
                   setErrors((x) => {
                     const { file: _old, ...rest } = x;
                     return problem
-                      ? { ...rest, file: problem === "file_too_large" ? C.upload.tooLarge : C.upload.notPdf }
+                      ? {
+                          ...rest,
+                          file:
+                            problem === "empty_file"
+                              ? EMPTY_FILE_LINE
+                              : problem === "file_too_large"
+                                ? C.upload.tooLarge
+                                : C.upload.notPdf,
+                        }
                       : rest;
                   });
                   setFile(problem ? null : f);

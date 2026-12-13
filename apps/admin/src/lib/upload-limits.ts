@@ -18,9 +18,14 @@ export const DEED_UPLOAD: UploadLimit = { maxBytes: 10 * 1024 * 1024, extensions
 export function uploadProblem(
   file: { name: string; size: number },
   limit: UploadLimit = PROOF_UPLOAD,
-): "file_too_large" | "file_type_not_allowed" | null {
+): "empty_file" | "file_too_large" | "file_type_not_allowed" | null {
+  // admin-10 review 2 T3: the server refuses an empty file (400 `empty_file`), so it is refused here before it is hashed or sent
+  if (file.size === 0) return "empty_file";
   if (file.size > limit.maxBytes) return "file_too_large";
   const dot = file.name.lastIndexOf(".");
   const ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
   return limit.extensions.includes(ext) ? null : "file_type_not_allowed";
 }
+
+/** 07-ZW S49: an empty file, refused when picked (the server's `empty_file`). */
+export const EMPTY_FILE_LINE = "The file is empty. Choose the file again.";

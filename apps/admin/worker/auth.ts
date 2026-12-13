@@ -486,7 +486,7 @@ export const CURRENT_PASSWORD_WRONG: ApiError = {
 };
 export const SAME_PASSWORD: ApiError = {
   code: "same_password",
-  message: "Choose a password you haven't used here before.",
+  message: "Choose a password that's different from your current one.",
 };
 export const PASSWORD_NOT_SET: ApiError = {
   code: "password_not_set",
