@@ -50,3 +50,74 @@ Website, all pages; admin, every area; portal, every screen; the documents:
   - `pnpm build`;
   - every Worker's bytes and start-up against its ceiling (`scripts/worker-budget.mjs`);
   - D1 budgets (`reports-stress.test.ts`, the counting env).
+
+## Reviewer S (no browser): APPROVE (copied by the lead; the reviewer had no write tools)
+Base `origin/main` f16d1a64; diff range `cb074fea..f16d1a64` (the parent of #231), 818 files. Skills: security-review (by hand, no finding at confidence ≥ 8), code-review (high, on #237), cloudflare:workers-best-practices, cloudflare:wrangler.
+
+**Findings (no critical or high)**
+- **M1:** "Send receipt again" (`apps/admin/worker/receipt-send.ts:141-149`) sends `receipt.sent` with no `client_name`, so the 07-ZX X36 "why" line is dropped (jobs' first send has it). Fix: read `k.display_name`; move `clientNameText` to core and share it.
+- **M2:** three approved 07-ZW lines in `apps/admin/src/lib/copy-zw.ts` are never used:
+  - S35 `HOLD_LIFT_HINT`: `routes/clients/legal-hold.tsx:261` reuses the set hint;
+  - S36 `NUMBERED_WHEN_SENT`: `routes/documents/send-dialog.tsx:127,256` show "…";
+  - S39 `PRINTED_ON_PROFORMA`: `routes/invoices/editor.tsx:442`, `proforma-parts.tsx:111` have no label.
+
+  Fix: use each line, with a test.
+- **L1:** `packages/email/src/fixtures.ts:215` and the other client fixtures have no `client_name`, and the refund fixtures have no `button`, so the test send and the previews never show them.
+- **L2:** a ledger-race `changed` refusal (`packages/db/src/receipts.ts:78-85`, `apps/admin/worker/receipt-issue.ts:213-218`) counts toward `RECEIPT_ISSUE_MAX_FAILURES`. Fix: don't count `changed`, or count it apart.
+- **L3:** `apps/admin/worker/statements.ts:62` returns `receiptNumber`, but the admin statement screen doesn't show it (the core-10 review's finding 9).
+- **L4:** `apps/admin/worker/receipt-send.ts:148` hand-rolls `/\/+$/`. Share jobs' `withoutTrailingSlashes`.
+- **L5:** `packages/core/src/receipts.ts:21` `ReceiptLayoutId` is unused.
+- **L6:** docs drift:
+  - the staff password change (`GET`/`POST /api/v1/auth/password`) is missing from CLAUDE.md "Staff login", docs/05 §6 and docs/08 §3.2/§3.6;
+  - CLAUDE.md "Client login" lacks `LinkScope`, `issueLinkScope` and the shared `bound()`;
+  - the CLAUDE.md budget lacks the web Worker's 220,000 and NFR-3's 250,000.
+- **L7:** CHANGELOG lacks #231–#237 (done by the lead, e3f0b9bf's parent).
+- **L8:** `apps/web/src/lib/catalogue.ts:26` has a Biome `useTemplate` info (predates project-10).
+- **L9:** start-up times measured under load from reviewer W's browser: jobs 190.1 ms, invoices 186.3 ms (stream runs had 84–93 ms). Re-measure on an idle PC and take the staging cold reading before the production deploy.
+
+**Security:** no vulnerability found. Re-checked:
+- the staff password change (order of checks, counter, one guarded batch, sessions ended, alert);
+- portal `bound()` scoping;
+- portal PDF view-after-read;
+- the shared capped reader in every hook and form;
+- refund-id shape and encoding;
+- the receipt guard.
+
+Dependency audit: 0 critical, 0 high. Production headers (read-only GET, old code) match the merged `_headers`, except `X-Frame-Options`, which the deploy adds.
+
+**Checks**
+- `pnpm check` exit 0: lint 2,124 files, 1 info (L8); typecheck clean; 91 migrations.
+- `pnpm build` exit 0.
+- Tests, 14,274 passed, 0 failed:
+
+  | Package | Passed |
+  |---|---|
+  | core | 2,775 (statements 98.09 %) |
+  | auth | 156 |
+  | db | 1,153 |
+  | email | 240 |
+  | pdf | 468 |
+  | testing | 4 |
+  | ui | 484 |
+  | web | 1,276 |
+  | portal | 1,079 |
+  | jobs | 856 |
+  | admin | 5,783 |
+
+**Worker bytes and start-up (fastest of 7, under load)**
+
+| Worker | Bytes | Start-up |
+|---|---|---|
+| front | 126,958 | 58.0 ms |
+| API | 575,236 | 114.1 ms |
+| finance | 441,613 | 156.5 ms |
+| invoices | 589,057 | 186.3 ms |
+| portal | 169,729 | 53.3 ms |
+| jobs | 921,590 | 190.1 ms |
+| web | 145,905 | 26.1 ms |
+
+First SPA visit, gzipped: admin 240,048, portal 152,220.
+
+**Content and SEO:** 37 pages; titles and descriptions unique and within length; canonicals; valid JSON-LD; sitemap 34 URLs; redirects right.
+
+**Not checked:** securityheaders.com, the production robots.txt, staging (behind Access), clean start-up timings, CodeQL, gitleaks and e2e locally, browser gates (reviewer W).
