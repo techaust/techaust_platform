@@ -85,6 +85,8 @@ type Spec = {
   usd?: boolean;
   /** FX-4: the proforma's "(estimate)" marker, as every proforma issued since carries it. */
   gstEstimate?: boolean;
+  /** core-10 (R-D6, 07-ZX X31): the proforma's notice version 2 with its marker, as every proforma issued from core-10 on carries it. */
+  noticeV2?: boolean;
   /** The layout audit: notes pinned at issue that run over several paragraphs and a list (instead of the two-item sample). */
   longTerms?: boolean;
 };
@@ -98,6 +100,9 @@ export const LAYOUT_ENDORSEMENT = {
 } as const;
 export const LAYOUT_PROFORMA_NOTICE =
   "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+/** core-10 (07-ZX X31): notice version 2 (a literal here too). */
+export const LAYOUT_PROFORMA_NOTICE_V2 =
+  "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
 export const LAYOUT_ARN = "AD1910260000017";
 export const LAYOUT_EXPORT_NOTE =
   "Sample extra export note: the services were delivered online from India to the recipient abroad.";
@@ -532,6 +537,26 @@ export type InvoiceLayoutBuilt = {
   signature: VerifiedSignature | null;
 };
 
+/**
+ * core-10 (early check M4): proformas sealed with notice version 2 and its marker (with the estimate marker), INR and USD, as every proforma issued from core-10
+ * on is; pinned in `visual/page-count.spec.ts` and audited in `visual/layout-audit.spec.ts` (`test/fixtures/audit.ts`).
+ */
+export const PROFORMA_V2_SPECS = {
+  "proforma-v2-inr": { ...SPECS.proforma, gstEstimate: true, noticeV2: true },
+  "proforma-v2-usd": {
+    recipient: us,
+    type: "proforma",
+    usd: true,
+    route: "lut",
+    bank: true,
+    gstEstimate: true,
+    noticeV2: true,
+    country: { code: "US", name: "United States" },
+    lines: [usdLines[0] as LineSpec],
+  },
+} as const satisfies Record<string, Spec>;
+export type ProformaV2Fixture = keyof typeof PROFORMA_V2_SPECS;
+
 /** One sealed invoice envelope (tax, export or proforma) for a layout fixture, made the way the issue route and the snapshot step make it. */
 export async function buildInvoiceLayoutFixture(name: InvoiceLayoutFixture): Promise<InvoiceLayoutBuilt> {
   const built = await buildInvoiceLayoutSpec(name, SPECS[name]);
@@ -725,8 +750,9 @@ export async function buildInvoiceLayoutSpec(
     ...(type === "proforma"
       ? {
           proforma: {
-            notice: LAYOUT_PROFORMA_NOTICE,
+            notice: spec.noticeV2 ? LAYOUT_PROFORMA_NOTICE_V2 : LAYOUT_PROFORMA_NOTICE,
             ...(spec.gstEstimate ? { gstEstimate: true as const } : {}),
+            ...(spec.noticeV2 ? { noticeV: 2 as const } : {}),
           },
         }
       : {}),

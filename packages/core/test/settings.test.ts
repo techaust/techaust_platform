@@ -409,7 +409,7 @@ describe("M3.1 settings fields", () => {
       expect(existsSync(join(import.meta.dirname, "../../ui/brand", name)), name).toBe(true);
   });
 
-  it("flags: Cal.com is https, WhatsApp is E.164, GA4 has its shape", () => {
+  it("flags: Cal.com is https, WhatsApp is E.164, GA4 has its shape [ADM-SET-10]", () => {
     const f = (patch: Record<string, unknown>) => S.flags.safeParse({ ...SETTINGS_DEFAULTS.flags, ...patch });
     expect(f({ calComUrl: "https://cal.com/techaust" }).success).toBe(true);
     expect(f({ calComUrl: "http://cal.com/techaust" }).success).toBe(false);

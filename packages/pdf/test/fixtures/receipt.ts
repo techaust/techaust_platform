@@ -19,6 +19,8 @@ const inv = (n: number, amountMinor: number) => ({
   number: `TH/INV/2627/${String(n).padStart(4, "0")}`,
   type: "tax_invoice",
   amountMinor,
+  // core-10 (X43): every fixture invoice is settled, so the pinned pages are unchanged; the balance line has its own audit case and layout test
+  balanceMinor: 0,
 });
 
 /** One receipt fixture as the layout receives it. */

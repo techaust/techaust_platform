@@ -1,6 +1,15 @@
 // Font metrics → @font-face CSS (pure; font parsing via fontkitten, which is pure JS).
 import { create } from "fontkitten";
-import { FACES, type Face, fontFileName, LETTER_WEIGHTS, unicodeRange } from "./config.ts";
+import { CAPSIZE_LATIN_WEIGHTS } from "./capsize-weightings.ts";
+import {
+  FACES,
+  type Face,
+  fallbackKey,
+  fontFileName,
+  LETTER_WEIGHTS,
+  type MetricFallback,
+  unicodeRange,
+} from "./config.ts";
 
 export type Metrics = {
   unitsPerEm: number;
@@ -10,10 +19,15 @@ export type Metrics = {
   avgWidth: number;
 };
 
+/** A web font at one instance: `capsizeWidth` is its average advance by Capsize's weightings, compared only with a Capsize-sourced system font. */
+export type WebMetrics = Metrics & { capsizeWidth: number };
+/** A system font: measured from its file (`avgWidth` by `LETTER_WEIGHTS`), or, with `weighting: "capsize"`, Capsize's `xWidthAvg` as `avgWidth`. */
+export type SystemMetrics = Metrics & { source: string; weighting?: "capsize" };
+
 /** fonts/metrics.json: web-font metrics per fallback face (measured at its instance) + system-font metrics. */
 export type MetricsFile = {
-  web: Record<string, Metrics>;
-  system: Record<string, Metrics & { source: string }>;
+  web: Record<string, WebMetrics>;
+  system: Record<string, SystemMetrics>;
 };
 
 type FontLike = {
@@ -45,15 +59,35 @@ export function measure(font: FontLike): Metrics {
   };
 }
 
+/** Capsize's `xWidthAvg` of a font (`avgWidthForSubset` in @capsizecss/unpack 4.0.1: Σ advance × weight, not normalised; marks skipped, none in the
+ * latin weightings), to two decimals rather than Capsize's whole units so the web side adds no rounding. */
+export function capsizeWidth(font: FontLike): number {
+  let total = 0;
+  for (const [ch, w] of Object.entries(CAPSIZE_LATIN_WEIGHTS)) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (!font.hasGlyphForCodePoint(cp)) throw new Error(`font lacks U+${cp.toString(16)}`);
+    total += font.glyphForCodePoint(cp).advanceWidth * w;
+  }
+  return Math.round(total * 100) / 100;
+}
+
 const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-/** Metric-matched fallback face so the swap from system font to web font barely moves text (CLS). */
-export function fallbackFace(family: string, local: string, web: Metrics, sys: Metrics): string {
-  const sizeAdjust = web.avgWidth / web.unitsPerEm / (sys.avgWidth / sys.unitsPerEm);
+/** Metric-matched fallback face so the swap from system font to web font barely moves text (CLS). A measured `sizeAdjust` replaces the computed scale.
+ * The two widths are always averaged by the same weightings: ours for a system font measured from its file, Capsize's for one from its collection. */
+export function fallbackFace(
+  fb: Pick<MetricFallback, "family" | "local" | "aliases" | "weight" | "sizeAdjust">,
+  web: WebMetrics,
+  sys: Metrics & { weighting?: "capsize" },
+): string {
+  const webWidth = sys.weighting === "capsize" ? web.capsizeWidth : web.avgWidth;
+  const sizeAdjust = fb.sizeAdjust ?? webWidth / web.unitsPerEm / (sys.avgWidth / sys.unitsPerEm);
+  const src = [fb.local, ...(fb.aliases ?? [])].map((name) => `local("${name}")`).join(", ");
   return [
     "@font-face {",
-    `  font-family: "${family}";`,
-    `  src: local("${local}");`,
+    `  font-family: "${fb.family}";`,
+    ...(fb.weight ? [`  font-weight: ${fb.weight};`] : []),
+    `  src: ${src};`,
     `  size-adjust: ${pct(sizeAdjust)};`,
     `  ascent-override: ${pct(web.ascent / web.unitsPerEm / sizeAdjust)};`,
     `  descent-override: ${pct(Math.abs(web.descent) / web.unitsPerEm / sizeAdjust)};`,
@@ -86,10 +120,10 @@ export function renderFontsCss(metrics: MetricsFile): string {
   for (const face of FACES) {
     parts.push(...webFaces(face));
     for (const fb of face.fallbacks ?? []) {
-      const web = metrics.web[fb.family];
+      const web = metrics.web[fallbackKey(fb)];
       const sys = metrics.system[fb.local];
-      if (!web || !sys) throw new Error(`fonts/metrics.json lacks ${fb.family} / ${fb.local}`);
-      parts.push(fallbackFace(fb.family, fb.local, web, sys));
+      if (!web || !sys) throw new Error(`fonts/metrics.json lacks ${fallbackKey(fb)} / ${fb.local}`);
+      parts.push(fallbackFace(fb, web, sys));
     }
   }
   return `${parts.join("\n\n")}\n`;

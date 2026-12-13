@@ -12,6 +12,7 @@ const data = {
   offer_number: "TH/PRP/2627/0007",
   offer_version: "2",
   url: "https://portal.example.test/proposals/abc",
+  client_name: "Sample Client Pvt Ltd",
 };
 const mark = (s: string) => (APPROVED_07ZJ_EMAIL ? s : `[Placeholder] ${s}`);
 
@@ -27,7 +28,7 @@ describe("deed.signed [T11]", () => {
     );
     expect(r.text).toContain(`${mark("Deed number")}: TH/DA/2627/0001`);
     expect(r.text).toContain(`${mark("For")}: Proposal TH/PRP/2627/0007 v2`);
-    expect(r.text).toContain("Open in the portal: https://portal.example.test/proposals/abc");
+    expect(r.text).toContain("Open in the portal:\nhttps://portal.example.test/proposals/abc");
     expect(r.text).toContain(mark("Keep a copy with your records. Questions? Just reply to this email."));
     expect(r.html).toContain('href="https://portal.example.test/proposals/abc"');
     expect(DEED_SIGNED_KEYS).toEqual(Object.keys(data));

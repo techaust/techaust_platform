@@ -9,10 +9,10 @@ import { RequestError } from "../api.ts";
 import { ACTION_LABELS } from "./audit.ts";
 import { sentenceStart, ZQ_ERRORS, ZQ_UI, zqErrorText } from "./copy-zq.ts";
 import {
+  emailCrumbs,
   emailRecordHref,
   emailStatusLook,
   isAddress,
-  logCrumbs,
   receiptResendable,
   sentShown,
   sinceOf,
@@ -82,9 +82,8 @@ describe("the email log", () => {
       expect(isAddress(bad), bad).toBe(false);
   });
 
-  it("shows Settings › Email in the breadcrumbs only to a role that can open them", () => {
-    expect(logCrumbs(true).map((c) => c.label)).toEqual(["Settings", "Email"]);
-    expect(logCrumbs(false)).toEqual([]);
+  it('admin-10 live C8: an email\'s trail follows the menu, "Emails" alone; the log has none', () => {
+    expect(emailCrumbs()).toEqual([{ label: "Emails", to: "/emails" }]);
   });
 });
 

@@ -5,14 +5,56 @@
       "ascent": 878,
       "descent": -210,
       "lineGap": 0,
-      "avgWidth": 431.78
+      "avgWidth": 431.78,
+      "capsizeWidth": 439.59
+    },
+    "Archivo Fallback 600 700": {
+      "unitsPerEm": 1000,
+      "ascent": 878,
+      "descent": -210,
+      "lineGap": 0,
+      "avgWidth": 448.21,
+      "capsizeWidth": 456.11
     },
     "Archivo Expanded Fallback": {
       "unitsPerEm": 1000,
       "ascent": 878,
       "descent": -210,
       "lineGap": 0,
-      "avgWidth": 527.93
+      "avgWidth": 527.93,
+      "capsizeWidth": 535.09
+    },
+    "Archivo Fallback Roboto": {
+      "unitsPerEm": 1000,
+      "ascent": 878,
+      "descent": -210,
+      "lineGap": 0,
+      "avgWidth": 431.78,
+      "capsizeWidth": 439.59
+    },
+    "Archivo Expanded Fallback Roboto": {
+      "unitsPerEm": 1000,
+      "ascent": 878,
+      "descent": -210,
+      "lineGap": 0,
+      "avgWidth": 527.93,
+      "capsizeWidth": 535.09
+    },
+    "Archivo Fallback Helvetica Neue": {
+      "unitsPerEm": 1000,
+      "ascent": 878,
+      "descent": -210,
+      "lineGap": 0,
+      "avgWidth": 431.78,
+      "capsizeWidth": 439.59
+    },
+    "Archivo Expanded Fallback Helvetica Neue": {
+      "unitsPerEm": 1000,
+      "ascent": 878,
+      "descent": -210,
+      "lineGap": 0,
+      "avgWidth": 527.93,
+      "capsizeWidth": 535.09
     }
   },
   "system": {
@@ -23,6 +65,32 @@
       "lineGap": 67,
       "avgWidth": 901.4,
       "source": "Windows 11 arial.ttf"
+    },
+    "Arial Bold": {
+      "unitsPerEm": 2048,
+      "ascent": 1854,
+      "descent": -434,
+      "lineGap": 67,
+      "avgWidth": 974.93,
+      "source": "Windows 11 arialbd.ttf"
+    },
+    "Roboto": {
+      "unitsPerEm": 2048,
+      "ascent": 1900,
+      "descent": -500,
+      "lineGap": 0,
+      "source": "Capsize metrics collection via Astro 7.4.7 system-fallbacks-provider.js",
+      "avgWidth": 911,
+      "weighting": "capsize"
+    },
+    "Helvetica Neue": {
+      "unitsPerEm": 1000,
+      "ascent": 952,
+      "descent": -213,
+      "lineGap": 28,
+      "source": "Capsize metrics collection via Astro 7.4.7 system-fallbacks-provider.js",
+      "avgWidth": 450,
+      "weighting": "capsize"
     }
   }
 }

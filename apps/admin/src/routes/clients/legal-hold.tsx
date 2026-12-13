@@ -17,10 +17,9 @@ import { allowed } from "../../lib/access.ts";
 import { ZR_HOLD } from "../../lib/copy-zr.ts";
 import { type HoldEntity, m74Api } from "../../lib/m74-api.ts";
 import { dayText } from "../../lib/requests.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 import { useUser } from "../../session.tsx";
 
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 const REASON_MAX = 500;
 
 /** The band at the top of a held record's page (S1): the lock and the rule in the warning colour, the words in the text colour (AA in both themes). */

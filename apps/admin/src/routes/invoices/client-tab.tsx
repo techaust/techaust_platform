@@ -4,8 +4,9 @@ import { useState } from "react";
 import { DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { Plus, Receipt } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { INV_COPY, invErrorText } from "../../lib/invoices.ts";
 import { type InvoiceListRow, invoicesApi } from "../../lib/invoices-api.ts";
@@ -15,27 +16,18 @@ import { invoiceColumns } from "./parts.tsx";
 
 export function ClientInvoices({ clientId, readOnly }: { clientId: string; readOnly?: boolean }) {
   const user = useUser();
-  const toast = useToast();
   const canDraft = allowed(user.role, "invoices.draft") && !readOnly;
   const first = useLoad(() => invoicesApi.clientList(clientId), clientId);
-  const [more, setMore] = useState<{ invoices: InvoiceListRow[]; next: string | null } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-  const rows = [...(first.data?.invoices ?? []), ...(more?.invoices ?? [])];
-  const next = more ? more.next : (first.data?.next ?? null);
-
-  async function showMore() {
-    if (!next) return;
-    setBusy(true);
-    try {
-      const r = await invoicesApi.clientList(clientId, next);
-      setMore((m) => ({ invoices: [...(m?.invoices ?? []), ...r.invoices], next: r.next }));
-    } catch (e) {
-      toast("error", invErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, the failure on its own line with Try again)
+  const pager = useShowMore({
+    key: clientId,
+    first: first.data ? { items: first.data.invoices, next: first.data.next } : undefined,
+    load: (c) => invoicesApi.clientList(clientId, c).then((r) => ({ items: r.invoices, next: r.next })),
+    idOf: (r: InvoiceListRow) => r.id,
+    errorText: invErrorText,
+  });
+  const rows = pager.rows;
 
   if (first.state === "failed") return <LoadFailed error={first.error} onRetry={() => first.reload()} />;
   const newButton = (primary: boolean) => (
@@ -76,17 +68,7 @@ export function ClientInvoices({ clientId, readOnly }: { clientId: string; readO
           }
         />
       </div>
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={showMore}
-          disabled={busy}
-          aria-busy={busy || undefined}
-        >
-          {busy ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
       {canDraft && (
         <NewInvoiceDialog open={creating} clientId={clientId} onClose={() => setCreating(false)} />
       )}

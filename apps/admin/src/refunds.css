@@ -18,6 +18,22 @@
   white-space: nowrap;
 }
 
+/* admin-10 R2: in a 320 px card the receipt number may wrap (its `.docno.break`) rather than run past the card; the icon stays at its start */
+.rf-receipt__link {
+  max-width: 100%;
+}
+
+.rf-receipt__link .docno {
+  min-width: 0;
+}
+
+/* admin-10 R2: in a phone's card the waiting line ("Receipt being prepared") wraps inside the card's value column; at table width it keeps one line */
+@media (max-width: 47.99rem) {
+  .rf-receipt__wait {
+    white-space: normal;
+  }
+}
+
 /* the refunds under the entries: the same ledger lines, their own heading */
 .rf-block {
   margin-top: var(--space-5);
@@ -35,7 +51,7 @@
 }
 
 /* the same inside a narrow Payments panel, where the refunds stack as cards too (payments.css, the pay-panel container) */
-@container pay-panel (max-width: 43.99rem) {
+@container pay-panel (max-width: 51.99rem) {
   .rf-lines .rf-lines__acts {
     grid-column: 1 / -1;
   }
@@ -442,25 +458,17 @@
   font-size: var(--text-sm);
 }
 
-/* The foot of a list read past empty pages (components/keyset-foot.tsx; AU32, AU50): "Show more" first, its live line beside it (under it on a phone).
-   Nothing to show (the list ended, no line): no space taken. */
-.keyset-foot {
-  display: flex;
-  flex-wrap: wrap;
+/* admin-10 L6: the refund's date opens its payment: a 44 px target, as every row link */
+a.rf-date {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-4);
+  min-height: var(--target-min);
 }
 
-.keyset-foot:not(:has(.btn)):has(.keyset-foot__line:empty) {
-  margin-top: 0;
-}
-
-.keyset-foot__line {
-  flex: 1 1 18rem;
-  max-width: var(--container-lede);
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
+/* admin-10 M7 (07-ZW S41): the refund said once more above the final button, in ink with a rule beside it, so it is read before the press */
+.rf-review {
+  margin: 0 var(--space-6) var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-border-control);
+  font-weight: 560;
 }

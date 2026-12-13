@@ -22,6 +22,7 @@ import {
   type RequestKind,
   staffBelled,
 } from "@techaust/core/portal";
+import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 
 export type PortalAlertResult = "belled" | "missing" | "ignored" | "invalid";
@@ -209,6 +210,8 @@ export async function processPortalAlert(env: Env, body: unknown): Promise<Porta
         date: formatDate(istDate(request.received_at as number)),
         due_date: formatDate(istDate(request.due_at as number)),
         rule9: RULE9_BLOCK(POSTAL_ADDRESS),
+        // core-10 (07-ZX X36): the client's name for the "why" line (the request row already reads it; the email goes only to a live client)
+        client_name: clientNameText(request.client_name, request.client_gone === 1),
       },
       entity: { type: "client_request", id: request.id },
     });

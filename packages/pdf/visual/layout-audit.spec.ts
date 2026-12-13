@@ -2,11 +2,11 @@
 // case, printed by Chromium as Browser Run is asked to print it:
 //   - its page count is the pinned one (`PAGES`), so a layout change that adds or drops a page is seen;
 //   - no page is blank, no page holds only the closing line, no heading ends a page with its content overleaf, and no block that must stay whole
-//     (`WHOLE`: the totals with the signature, the tax summary, the acceptance box, the statement's figures and last lines, the deed's signature block, the
+//     (`WHOLE`: the totals with the signature, the tax summary, the acceptance box, the statement's figures, ageing row and last lines, the deed's signature block, the
 //     certificate's "Accepted by" box, the header blocks) is split over two pages, and no table cell's text runs out of its cell (the unit words);
 //   - the sweep: the content is pushed down a few millimetres at a time (a spacer under the header blocks) through most of a page, so the end of the
 //     document and every block boundary crosses the foot of a page at every height; at every step the same rules hold (the whole-block rule for the
-//     totals, the acceptance box, the deed's signature and the statement's last lines, the blocks nearest the end).
+//     totals, the acceptance box, the deed's signature, the statement's ageing row and last lines, the blocks nearest the end).
 // How a block's pages are read: everything else is made `visibility: hidden` (the layout does not change) and the pages that still carry marked content
 // are the block's. AUDIT_OUT=<folder> also writes each case's PDF there (for looking at by eye; never commit them). Sample data only.
 // Run: bash tools/heavy.sh --log pdf-audit pnpm --filter @techaust/pdf exec playwright test -c playwright.config.ts visual/layout-audit.spec.ts
@@ -22,6 +22,9 @@ const PAGES: Record<string, number> = {
   "proposal-short": 3,
   "proposal-every-unit-word": 3,
   "proposal-long": 9,
+  // portal-10 D-V1: a long cover runs on over the next pages, its facts kept whole after the text
+  "proposal-cover-1500-characters": 4,
+  "proposal-cover-6000-characters": 6,
   "proposal-usd": 2,
   "proposal-long-names": 3,
   "estimate-intra": 2,
@@ -47,6 +50,9 @@ const PAGES: Record<string, number> = {
   "proforma-inr-long": 4,
   "proforma-usd-short": 1,
   "proforma-usd-long-igst-route": 4,
+  // core-10 (early check M4): notice version 2
+  "proforma-inr-notice-v2": 1,
+  "proforma-usd-notice-v2": 1,
   "invoice-for-a-payment-received-inr": 1,
   "invoice-for-a-payment-received-export-lut": 1,
   "invoice-for-a-payment-received-export-igst-owner-s-case": 1,
@@ -66,6 +72,18 @@ const PAGES: Record<string, number> = {
   "statement-long-names": 1,
   // AU45: a refund that came back, with its note in the last lines
   "statement-refund-returned": 1,
+  // portal-10 (statement-6): 22/27-character references and ₹10 crore figures with the ageing summary; a client in credit throughout
+  "statement-long-references-crore-amounts-ageing": 1,
+  "statement-in-credit": 1,
+  // portal-10 D2 (X46–X51): the five-column ageing row with every bucket filled (₹12 crore the widest), and with only "Not yet due"
+  "statement-ageing-every-bucket-filled": 1,
+  "statement-ageing-only-not-yet-due": 1,
+  // portal-10 (receipt-page-2): the receipts, here as well as in page-count.spec.ts, and one with what is still due on two invoices (07-ZX X43)
+  "receipt-inr-one": 1,
+  "receipt-usd-credit": 1,
+  "receipt-long-ten": 1,
+  "receipt-longest": 3,
+  "receipt-balance-remaining": 1,
   "deed-short-inr": 2,
   "deed-long-inr": 2,
   "deed-usd": 2,
@@ -74,17 +92,27 @@ const PAGES: Record<string, number> = {
 /** The blocks that must never be split over two pages (each checked where the document has one). */
 const WHOLE = [
   ".parties",
+  ".cover__facts",
   ".inv-band",
   ".totals",
   ".inv-summary-block",
   ".sec--acceptance",
   ".stm-band",
+  ".stm-ageing",
   ".stm-foot",
   ".deed .sign",
   ".cert__who",
+  ".rct-close",
 ];
 /** The ones the sweep checks at every step (the blocks nearest the end of a document, where a page break lands). */
-const WHOLE_IN_SWEEP = [".totals", ".sec--acceptance", ".stm-foot", ".deed .sign"];
+const WHOLE_IN_SWEEP = [
+  ".totals",
+  ".sec--acceptance",
+  ".stm-ageing",
+  ".stm-foot",
+  ".deed .sign",
+  ".rct-close",
+];
 
 async function print(page: Page, html: string, css = ""): Promise<{ pdf: PDFDocument; bytes: Buffer }> {
   await page.emulateMedia({ media: "print" });
@@ -126,7 +154,6 @@ function faults(pdf: PDFDocument, alone: number): string[] {
   return out;
 }
 
-/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 /**
  * The table cells whose text runs out of the cell (print media at the 178 mm text width): a unit word wider than its column, an amount over its
  * neighbour. Cells whose text may wrap never overflow; this catches the ones held on one line.
@@ -141,10 +168,15 @@ async function overflowingCells(page: Page, html: string): Promise<string[]> {
     for (const td of document.querySelectorAll("table td, table th")) {
       if (td.scrollWidth > td.clientWidth + 1) out.push("cell overflows: " + td.textContent.trim().slice(0, 40));
     }
+    // anything wider than the text width (a transformed bar counts) makes Chromium shrink every page to fit, and the page's clip then shaves what sits
+    // on its right edge (portal-10 D-V7: the acceptance box's cut)
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) out.push("the document is wider than the page: " + root.scrollWidth + " > " + root.clientWidth);
     return out;
   })()`)) as string[];
 }
 
+/** The blocks of `selectors` the document has, each split over two pages or not (the first match of each; layout unchanged, everything else invisible). */
 async function splitBlocks(page: Page, html: string, selectors: string[], css = ""): Promise<string[]> {
   await page.setContent(html, { waitUntil: "load" });
   const present: string[] = [];

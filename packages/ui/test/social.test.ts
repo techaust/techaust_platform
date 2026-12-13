@@ -26,6 +26,8 @@ import {
 import { fitMark } from "../src/brand/wallpapers.ts";
 import { tokens } from "../src/tokens/model.ts";
 
+const STATUS_KEY = /^(success|warning|danger|info)-/;
+
 const root = join(import.meta.dirname, "..");
 const dir = join(root, "brand", "social");
 const brand = createBrand(parseMaster(readFileSync(join(root, "brand/source/techaust-master.svg"), "utf8")));
@@ -145,7 +147,13 @@ describe("the platform table (the brief, plus Threads: owner addition 2026-10-16
 });
 
 describe("drawing rules", () => {
-  const palette = new Set(Object.values(tokens.palette).map((h) => h.toUpperCase()));
+  // Brand art uses the brand palette only: the status colours (success, warning, danger, info) live in `palette` for the
+  // print layer, but a logo, social image or wallpaper painted in one of them must still fail here.
+  const palette = new Set(
+    Object.entries(tokens.palette)
+      .filter(([key]) => !STATUS_KEY.test(key))
+      .map(([, h]) => h.toUpperCase()),
+  );
 
   it.each(plan.map((f) => [f.file, f.svg] as const))("%s: palette colours only, flat", (_, svg) => {
     for (const m of svg.matchAll(/#[0-9A-Fa-f]{6}\b/g))
@@ -183,8 +191,8 @@ describe("drawing rules", () => {
         const [, p1, fill1, d1] = parts[i] as RegExpMatchArray;
         const [, p2, fill2, d2] = parts[i + 1] as RegExpMatchArray;
         expect([p1, p2], f.file).toEqual(["base", "accent"]);
-        // the shapes are geometry.ts's, fitted at the mark's size (the base path ends "V<size>H<s1>Z")
-        const size = Number(/V(\d+)H\d+Z$/.exec(d1 ?? "")?.[1]);
+        // the shapes are geometry.ts's, fitted at the mark's size (one outline: the stem's foot is "…V<size>H<s1>V<h>H0Z")
+        const size = Number(/V(\d+)H\d+V\d+H0Z$/.exec(d1 ?? "")?.[1]);
         expect(d1, `${f.file} base shape`).toBe(fitMark(size).fill.base);
         expect(d2, `${f.file} accent shape`).toBe(fitMark(size).fill.accent);
         expect(want.base.has(fill1 ?? ""), `${f.file} base ${fill1}`).toBe(true);

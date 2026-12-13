@@ -18,7 +18,11 @@ import { type DeedFixtureName, deedFixture } from "../test/fixtures/deed.ts";
 import { buildFixture, type FixtureName } from "../test/fixtures/index.ts";
 import {
   buildInvoiceLayoutFixture,
+  buildInvoiceLayoutSpec,
   type InvoiceLayoutFixture,
+  LAYOUT_PROFORMA_NOTICE_V2,
+  PROFORMA_V2_SPECS,
+  type ProformaV2Fixture,
   SAMPLE_SIGNATURE_PNG,
 } from "../test/fixtures/invoice-layout.ts";
 import { buildNoteFixture, type NoteFixtureName } from "../test/fixtures/notes.ts";
@@ -43,6 +47,11 @@ const INVOICE_PAGES: Record<InvoiceLayoutFixture, number> = {
   "advance-export": 1,
   "advance-export-igst": 1,
   udyam: 1,
+};
+/** core-10 (early check M4): proformas sealed with notice version 2 (07-ZX X31), INR and USD. */
+const PROFORMA_V2_PAGES: Record<ProformaV2Fixture, number> = {
+  "proforma-v2-inr": 1,
+  "proforma-v2-usd": 1,
 };
 const NOTE_PAGES: Record<NoteFixtureName, number> = {
   credit_lines: 1,
@@ -151,6 +160,14 @@ test.describe("page counts, and the closing line never alone on a page", () => {
       await checkDocument(page, await invoiceFixtureHtml(name), pages, INTEGRITY);
     });
 
+  for (const [name, pages] of Object.entries(PROFORMA_V2_PAGES) as [ProformaV2Fixture, number][])
+    test(`invoice ${name}: ${pages} page(s)`, async ({ page }) => {
+      const { envelope } = await buildInvoiceLayoutSpec(name, PROFORMA_V2_SPECS[name]);
+      const html = invoiceHtml(envelope);
+      expect(html).toContain(LAYOUT_PROFORMA_NOTICE_V2);
+      await checkDocument(page, html, pages, INTEGRITY);
+    });
+
   for (const [name, pages] of Object.entries(NOTE_PAGES) as [NoteFixtureName, number][])
     test(`note ${name}: ${pages} page(s)`, async ({ page }) => {
       const { envelope } = await buildNoteFixture(name);
@@ -180,10 +197,9 @@ test.describe("the owner's staging case (an export invoice for a payment receive
   });
 
   // The longest variant: the Q37 sentence (IGST because no LUT was in place for the receipt's FY) adds a line under the title, and the fixture's client has a
-  // delivery address too. It runs to two pages, and the tax summary goes over with the integrity line.
-  test("with the Q37 sentence it is two pages, the tax summary going over with the integrity line", async ({
-    page,
-  }) => {
+  // delivery address too. It ran to two pages; since portal-10 (07-ZX X37) a paid invoice sets its INR values in the empty "How to pay" column, so it fits
+  // on one page with the amount received and the zero balance.
+  test("with the Q37 sentence it is still one page, the integrity line on it", async ({ page }) => {
     const { envelope } = await buildInvoiceLayoutFixture("advance-export-igst");
     const header = envelope.snapshot.header;
     if (!header.advance) throw new Error("fixture has no advance header");
@@ -196,7 +212,7 @@ test.describe("the owner's staging case (an export invoice for a payment receive
     };
     const html = invoiceHtml(withSentence);
     expect(html).toContain("no LUT was in place for FY 2026-27");
-    await checkDocument(page, html, 2, INTEGRITY);
+    await checkDocument(page, html, 1, INTEGRITY);
   });
 
   // The sweeps: the block before the closing line is pushed down a few millimetres at a time, so the end of the document crosses the foot of a page at

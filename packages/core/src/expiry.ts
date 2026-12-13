@@ -1,7 +1,7 @@
 // The nightly expiry of proposals and estimates (M4.3 item 9, JOB-CRON-01): the queue message that asks for it. A sent or viewed offer is
 // acceptable through its `valid_until` day (inclusive, IST) and expires when the IST date has passed it. Pure, no zod: the jobs Worker
 // imports this file, and its own small module so the jobs bundle does not carry the documents code.
-import { istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { istIsoDay, parseIsoDate } from "./dates.ts";
 
 export const EXPIRE_KIND = "documents.expire";
 /** A message expires at most this many documents; more due ones are carried on by a continuation message. */
@@ -13,7 +13,7 @@ export type ExpireMessage = { kind: typeof EXPIRE_KIND; asOf: string; after?: st
 /** The message the cron sends: the IST date of the run (the cron fires at 22:00 UTC, 03:30 IST of the next day, so a `valid_until` of yesterday is due). */
 export const expireMessage = (scheduledTime: number): ExpireMessage => ({
   kind: EXPIRE_KIND,
-  asOf: toIsoDate(istDate(scheduledTime)),
+  asOf: istIsoDay(scheduledTime),
 });
 
 /** True for a body that says `kind: "documents.expire"` (a malformed one is acknowledged and logged, never a lead). */

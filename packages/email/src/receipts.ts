@@ -13,7 +13,15 @@ import { RECEIPT_COPY, RECEIPT_EMAIL_COPY } from "@techaust/core/copy-zo";
 import { headerValue } from "./headers.ts";
 import { type LayoutOptions, para, type Rendered, securityEmail } from "./templates.ts";
 
-export type ReceiptSentData = { number: string; amount: string; date: string; attached: string; url: string };
+export type ReceiptSentData = {
+  number: string;
+  amount: string;
+  date: string;
+  attached: string;
+  url: string;
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  client_name: string;
+};
 /** The keys a `receipt.sent` message carries (the jobs Worker fills each; the warm-up sends the same). */
 export const RECEIPT_SENT_KEYS = [
   "number",
@@ -21,6 +29,7 @@ export const RECEIPT_SENT_KEYS = [
   "date",
   "attached",
   "url",
+  "client_name",
 ] as const satisfies readonly (keyof ReceiptSentData)[];
 
 /** 07 §8's portal button (approved; the deed email's too). */

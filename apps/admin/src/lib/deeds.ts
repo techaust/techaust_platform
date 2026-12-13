@@ -194,7 +194,7 @@ export const DEED_COPY = {
     blankS1: ZJ("Fill in this field."),
     blankS2: ZJ("Fill in this field, or choose None."),
     tooLong: (max: number) => ZJ(`Use at most ${max.toLocaleString("en-IN")} characters.`),
-    allNeeded: "All fields are needed unless marked optional",
+    allNeeded: "All fields are needed unless marked optional.",
   },
   read: {
     heading: ZJ("Read the deed"),
@@ -238,6 +238,9 @@ export const DEED_COPY = {
     badTime: ZJ("Enter the time as HH:MM, for example 14:05."),
     noTxn: ZJ("Enter the transaction ID."),
     noDate: ZJ("Enter the eSign date."),
+    // admin-10 D7: the server's own words for a file it refuses (`worker/deeds.ts` SIGNED_TOO_LARGE, SIGNED_NOT_PDF), said before the upload
+    tooLarge: "The signed PDF can be up to 10 MB",
+    notPdf: "Upload the signed deed as a PDF",
     done: ZJ("Signed deed uploaded. The client's portal contacts are being emailed."),
   },
   signed: {

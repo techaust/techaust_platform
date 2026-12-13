@@ -8,6 +8,7 @@
 // The data (every value a string, formatted by the jobs Worker): `first_name`, `number` (the deed number), `offer_type` ("proposal" or "estimate"),
 // `offer_number`, `offer_version`, `url` (the accepted version's page in the portal; the client signs in, no token in it).
 import { headerValue } from "./headers.ts";
+import { capital, hi } from "./pieces.ts";
 import { type LayoutOptions, para, type Rendered, securityEmail } from "./templates.ts";
 
 export type DeedSignedData = {
@@ -17,6 +18,8 @@ export type DeedSignedData = {
   offer_number: string;
   offer_version: string;
   url: string;
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  client_name: string;
 };
 
 /** The keys a `deed.signed` message carries (the jobs Worker fills each; the warm-up and the Settings test send use the same). */
@@ -27,6 +30,7 @@ export const DEED_SIGNED_KEYS = [
   "offer_number",
   "offer_version",
   "url",
+  "client_name",
 ] as const satisfies readonly (keyof DeedSignedData)[];
 
 /** 07-ZJ lines 8 to 11: APPROVED by the lead under the owner's delegation, 2026-11-01. */
@@ -35,7 +39,6 @@ const ZJ = (line: string): string => (APPROVED_07ZJ_EMAIL ? line : `[Placeholder
 
 /** "proposal" or "estimate" as the sentence says it (anything else reads as "proposal": the API only sends these two). */
 const kindOf = (t: string): "proposal" | "estimate" => (t === "estimate" ? "estimate" : "proposal");
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The words of `deed.signed`, exported for the tests and the admin preview. */
 export const DEED_SIGNED_COPY = {
@@ -43,7 +46,7 @@ export const DEED_SIGNED_COPY = {
   lead: (d: DeedSignedData) => {
     const k = kindOf(d.offer_type);
     return ZJ(
-      `Hi ${d.first_name}, we've signed the deed that assigns the copyright in the work under ${k} ${d.offer_number} v${d.offer_version} to you. It's on that ${k}'s page in the portal, ready to download.`,
+      `${hi(d.first_name)}we've signed the deed that assigns the copyright in the work under ${k} ${d.offer_number} v${d.offer_version} to you. It's on that ${k}'s page in the portal, ready to download.`,
     );
   },
   facts: (d: DeedSignedData): [string, string][] => [

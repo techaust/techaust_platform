@@ -15,6 +15,20 @@ export const JS_BUDGET_BYTES = 50 * 1024;
 /** Pages that carry noindex (and no canonical link or description): the 404 and the form's thank-you page. */
 export const NOINDEX_PAGES = new Set(["404.html", "thanks.html"]);
 
+/**
+ * The noindex pages of a build, from its page files: NOINDEX_PAGES, and the blog index while no post is built (owner,
+ * 2026-12-12; audit W-15: an empty, indexed dead end).
+ */
+export function noindexPages(builtNames) {
+  const out = new Set(NOINDEX_PAGES);
+  if (builtNames.includes("blog.html") && !builtNames.some((n) => /^blog\/[^/]+\.html$/.test(n)))
+    out.add("blog.html");
+  return out;
+}
+
+/** Every title but the home page's ends with this (owner, 2026-12-12; audit W-17). */
+export const TITLE_SUFFIX = " | TecHaust";
+
 const strip = (html) =>
   html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, " ");
 const textOf = (html) =>
@@ -25,19 +39,27 @@ const alnum = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 // ── SEO tags ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** WEB-G-09 on one built page; `name` is the file ("services/app-rescue.html"). */
-export function checkSeoTags(name, html) {
+/**
+ * WEB-G-09 on one built page; `name` is the file ("services/app-rescue.html"); `noindexSet` the build's noindex pages
+ * (noindexPages).
+ */
+export function checkSeoTags(name, html, noindexSet = NOINDEX_PAGES) {
   const problems = [];
-  const noindex = NOINDEX_PAGES.has(name);
+  const noindex = noindexSet.has(name);
   const title = titleOf(html);
   if (!title) problems.push(`${name}: no <title>`);
   else if ([...title].length > TITLE_MAX)
     problems.push(`${name}: <title> is ${[...title].length} characters (at most ${TITLE_MAX})`);
+  if (title && name !== "index.html" && !title.endsWith(TITLE_SUFFIX))
+    problems.push(`${name}: <title> "${title}" must end "${TITLE_SUFFIX}"`);
+  if (title && /\.\s*\|/.test(title)) problems.push(`${name}: <title> has a full stop before "|"`);
   const robots = metaContent(html, "robots");
   const hasNoindex = robots !== undefined && /\bnoindex\b/i.test(robots);
   if (noindex && !hasNoindex) problems.push(`${name}: must be noindex`);
-  if (!noindex && hasNoindex)
-    problems.push(`${name}: noindex is only for ${[...NOINDEX_PAGES].join(" and ")}`);
+  if (!noindex && hasNoindex) problems.push(`${name}: noindex is only for ${[...noindexSet].join(", ")}`);
+  // A noindex page has no description (owner, 2026-12-12; audit W-17).
+  if (noindex && metaContent(html, "description") !== undefined)
+    problems.push(`${name}: a noindex page has no meta description`);
   const canonical = /<link\b[^>]*\brel="canonical"[^>]*>/i.exec(html);
   const href = canonical ? /\bhref="([^"]*)"/i.exec(canonical[0])?.[1] : undefined;
   if (!noindex) {
@@ -50,9 +72,18 @@ export function checkSeoTags(name, html) {
     "og:title": metaContent(html, "og:title"),
     "og:url": metaContent(html, "og:url"),
     "og:image": metaContent(html, "og:image"),
+    "og:image:alt": metaContent(html, "og:image:alt"),
+    "og:site_name": metaContent(html, "og:site_name"),
+    "og:locale": metaContent(html, "og:locale"),
     "twitter:card": metaContent(html, "twitter:card"),
+    "twitter:image:alt": metaContent(html, "twitter:image:alt"),
   };
   for (const [k, v] of Object.entries(og)) if (!v) problems.push(`${name}: no ${k}`);
+  // code-10 finding 10: the share image's size, and its alt text is the page's own title.
+  if (metaContent(html, "og:image:width") !== "1200" || metaContent(html, "og:image:height") !== "630")
+    problems.push(`${name}: og:image:width and og:image:height must be 1200 and 630`);
+  for (const k of ["og:image:alt", "twitter:image:alt"])
+    if (og[k] && title && og[k] !== title) problems.push(`${name}: ${k} differs from <title>`);
   if (!noindex && !metaContent(html, "og:description")) problems.push(`${name}: no og:description`);
   if (og["og:title"] && title && og["og:title"] !== title)
     problems.push(`${name}: og:title differs from <title>`);
@@ -132,7 +163,12 @@ export function visibleCrumbs(html, path) {
   if (nav === undefined) return null;
   return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((li) => {
     const href = /<a\b[^>]*\bhref="([^"]*)"/i.exec(li[1])?.[1];
-    return { name: textOf(li[1]), item: `${ORIGIN}${href ?? path}`.replace(/(.)\/$/, "$1") };
+    const to = href ?? path;
+    // The home page is "https://techaust.com/" (its canonical URL); every other page has no trailing slash.
+    return {
+      name: textOf(li[1]),
+      item: to === "/" ? `${ORIGIN}/` : `${ORIGIN}${to}`.replace(/(.)\/$/, "$1"),
+    };
   });
 }
 
@@ -316,6 +352,7 @@ export function parseSitemap(xml) {
 
 /** The sitemap lists exactly the built indexable pages, each with an absolute URL and an ISO lastmod. */
 export function checkSitemap(xml, builtNames) {
+  const noindex = noindexPages(builtNames);
   const problems = [];
   const entries = parseSitemap(xml);
   const locs = new Set(entries.map((e) => e.loc));
@@ -327,7 +364,7 @@ export function checkSitemap(xml, builtNames) {
       problems.push(`sitemap.xml: ${e.loc} has no ISO lastmod ("${e.lastmod}")`);
   }
   const expected = builtNames
-    .filter((n) => !NOINDEX_PAGES.has(n))
+    .filter((n) => !noindex.has(n))
     .map((n) => (pagePath(n) === "/" ? `${ORIGIN}/` : `${ORIGIN}${pagePath(n)}`));
   for (const loc of expected)
     if (!locs.has(loc)) problems.push(`sitemap.xml: the built page ${loc} is missing`);

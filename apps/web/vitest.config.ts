@@ -34,10 +34,13 @@ export default defineConfig({
       },
       {
         // A path that never exists: tests read the seed, never a developer's own catalogue-snapshot.json.
+        // 30 s (code-10 finding 4): some build checks start a subprocess (the backup scripts, OpenSSL) or read the whole built site, which can pass
+        // Vitest's 5 s default on a loaded machine.
         test: {
           name: "node",
           include: ["test/*.test.ts"],
           env: { CATALOGUE_SNAPSHOT: "test/.no-such-snapshot.json" },
+          testTimeout: 30_000,
         },
       },
     ],

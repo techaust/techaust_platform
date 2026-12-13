@@ -10,13 +10,15 @@ import {
   pdfPhase,
   pdfReadChanged,
   pdfRetryText,
-  SIGNATURE_ACCEPT,
   SIGNATURE_COPY,
+} from "./pdf.ts";
+import {
+  SIGNATURE_ACCEPT,
   SIGNATURE_INPUT_MAX,
   SIGNATURE_MAX,
   signatureErrorIsWrongFile,
   signatureFileOk,
-} from "./pdf.ts";
+} from "./signature-scale.ts";
 
 describe("pdfPhase", () => {
   const t0 = 1_800_000_000_000;

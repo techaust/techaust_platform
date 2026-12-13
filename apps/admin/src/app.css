@@ -220,6 +220,27 @@ code {
   }
 }
 
+/* admin-10 T6 (the rail's L9/C5 rule, shell.css): forced colours (Windows High Contrast) paint the card in the OS's Canvas, while the lockup follows
+   the in-app theme, so an in-app theme against the OS theme would leave ink on black or the on-dark lockup on white. The card's lockup keeps its own
+   ground, chosen by the same selectors that choose the lockup above: paper behind the colour lockup, ink behind the on-dark one, with clear space. */
+@media (forced-colors: active) {
+  .logo-pair {
+    forced-color-adjust: none;
+    padding: var(--space-2);
+    background: var(--color-white);
+  }
+
+  :root[data-theme="dark"] .logo-pair {
+    background: var(--color-ink-900);
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo-pair {
+    background: var(--color-ink-900);
+  }
+}
+
 .back {
   display: inline-flex;
   align-items: center;
@@ -1343,4 +1364,27 @@ input[readonly] {
   .scroll-cue::after {
     transition: none;
   }
+}
+
+/* admin-10 d1: a lazily loaded part that didn't load (components/lazy.tsx): its line and Reload, in the part's own box. */
+.lazy-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.lazy-failed p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+/* admin-10 C12, D26: a live region waiting for its words (components/ui.tsx LiveRegion) takes no room and no gap. */
+.live-region:empty {
+  position: absolute;
 }

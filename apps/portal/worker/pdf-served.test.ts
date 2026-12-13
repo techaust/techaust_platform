@@ -201,7 +201,14 @@ describe("the portal serves the rebuilt PDF when the original is gone [JOB-PDF-0
       spy.stop();
     }
     expect(spy.lines.filter((l) => l.includes("rebuilt pdf object missing"))).toHaveLength(1);
-    expect(spy.lines.some((l) => l.includes(inv.key) || l.includes(newKey))).toBe(false);
+    expect(spy.lines.some((l) => l.includes(inv.key) || l.includes(newKey))).toBe(false); // P-C13 (RA-10): the original was read, so the view is written
+    expect(
+      (
+        await env.DB.prepare("SELECT viewed_at AS v FROM documents WHERE id = ?1")
+          .bind(inv.id)
+          .first<{ v: number | null }>()
+      )?.v,
+    ).not.toBeNull();
   });
 
   it("no rebuild: the original, as before", async () => {

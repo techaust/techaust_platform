@@ -2,12 +2,20 @@
 // HIBP check work without 'unsafe-eval' or 'unsafe-inline', and the cache rules (hashed /assets/* immutable for a year,
 // the page itself always re-checked). The file is public/_headers, which Cloudflare's static assets read at deploy time.
 import { describe, expect, it } from "vitest";
+import {
+  checkEntryScripts,
+  checkSpaHeaders,
+  HASHED_ENTRY_APPS,
+  REQUIRED_BY_APP,
+  // @ts-expect-error plain .mjs without types
+} from "../../../scripts/check-spa-headers.mjs";
 import indexHtml from "../index.html?raw";
 import headersFile from "../public/_headers?raw";
-import themeBoot from "../public/theme-boot.js?raw";
 import passwordPolicy from "../src/lib/password-policy.ts?raw";
 import themeSource from "../src/lib/theme.ts?raw";
 import mainSource from "../src/main.tsx?raw";
+import themeBoot from "../theme-boot.js?raw";
+import viteConfig from "../vite.config.ts?raw";
 
 type Rule = Record<string, string[]>;
 /** The rules of a `_headers` file: a path line, then indented `Name: value` lines (comments and blank lines skipped). */
@@ -68,14 +76,55 @@ describe("Content-Security-Policy of the admin SPA [ADM-AUTH-01, docs/08 3.1]", 
   });
 
   it("index.html needs no inline script (the policy has no hash): the blocking theme script, then the one module", () => {
-    const scripts = [...indexHtml.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    // every script tag, whatever its case (CodeQL js/bad-tag-filter): opening tags read case-insensitively, then compared as exact strings
+    const scriptTags = [...indexHtml.matchAll(/<script\b[^>]*>/gi)];
+    const scripts = scriptTags.map((m) => m[0]);
     expect(scripts).toEqual(['<script src="/theme-boot.js">', '<script type="module" src="/src/main.tsx">']);
     // The theme script sits in <head>, before anything is painted (sweep finding 16: no white flash in the dark in-app theme).
     expect(indexHtml.indexOf('<script src="/theme-boot.js">')).toBeLessThan(indexHtml.indexOf("</head>"));
     expect(themeBoot).toContain('localStorage.getItem("ta-admin-theme")');
     expect(themeSource).toContain('const KEY = "ta-admin-theme";'); // the same key as the app's theme switch
-    expect(indexHtml).not.toMatch(/<script[^>]*>[^<]+<\/script>/);
+    // no inline script: each script tag is closed at once, with nothing between it and its end tag (checked on the tags found above, not by a filter)
+    for (const m of scriptTags)
+      expect(
+        indexHtml
+          .slice((m.index ?? 0) + m[0].length)
+          .toLowerCase()
+          .startsWith("</script>"),
+        m[0],
+      ).toBe(true);
     expect(indexHtml).not.toMatch(/\son[a-z]+=/i);
+  });
+
+  it("the theme script ships as a hashed, immutable /assets/ file and stays a classic blocking script (admin-10 F3, NFR-3)", () => {
+    // The source sits beside index.html, not in public/ (a public file is copied under its own name and revalidated on every visit).
+    const publicFiles = Object.keys(import.meta.glob("../public/*", { query: "?raw" }));
+    expect(publicFiles.some((f) => f.endsWith("theme-boot.js"))).toBe(false);
+    // The build treats a classic script's src as an asset (hashed under /assets/); module scripts keep Vite's own handling.
+    expect(viteConfig).toMatch(
+      /additionalAssetSources:\s*\{\s*script:\s*\{\s*srcAttributes:\s*\["src"\],\s*filter:\s*\(\{ attributes \}\) => attributes\.type !== "module"/,
+    );
+    expect(rules.get("/assets/*")?.["cache-control"]).toEqual(["public, max-age=31536000, immutable"]);
+    // The build guard (check-spa-headers.mjs, run after every admin build) refuses a built page whose own script is not a hashed /assets/ file.
+    const check = checkEntryScripts as (app: string, html: string) => string[];
+    expect(
+      check(
+        "admin",
+        '<script src="/assets/theme-boot-AbC123_x.js"></script><script type="module" crossorigin src="/assets/index-x.js"></script>',
+      ),
+    ).toEqual([]);
+    expect(check("admin", '<script src="/theme-boot.js"></script>').join("\n")).toContain(
+      '<script src="/theme-boot.js"> is not a hashed /assets/ file',
+    );
+    expect(check("admin", "<script src=theme-boot.js></script>")).toHaveLength(1);
+    expect(
+      check("admin", '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'),
+    ).toEqual([]);
+    expect(check("admin", '<script data-src="/x.js"></script>')).toEqual([]);
+    // the built-page check holds the admin today (the portal's own theme script joins in portal-10's follow-up)
+    expect(HASHED_ENTRY_APPS as readonly string[]).toContain("admin");
+    // S-M1, on main's per-app rule (#233): the admin must send X-Frame-Options: DENY
+    expect((REQUIRED_BY_APP as Record<string, string[]>).admin).toContain("x-frame-options");
   });
 
   it("the other security headers are there on every response", () => {
@@ -86,6 +135,24 @@ describe("Content-Security-Policy of the admin SPA [ADM-AUTH-01, docs/08 3.1]", 
     expect(all["cross-origin-opener-policy"]).toEqual(["same-origin"]);
     expect(all["cross-origin-resource-policy"]).toEqual(["same-site"]); // audit A1 finding 2
     expect(all["x-robots-tag"]?.[0]).toMatch(/noindex/);
+    expect(all["x-frame-options"]).toEqual(["DENY"]); // admin-10 S-M1, beside frame-ancestors 'none'
+  });
+
+  it("the build guard requires X-Frame-Options: DENY for the admin (and the portal, #233), on /* and nowhere else (admin-10 S-M1)", () => {
+    const check = checkSpaHeaders as (app: string, text: string) => string[];
+    expect(check("admin", headersFile)).toEqual([]);
+    const without = headersFile.replace(/^\s+X-Frame-Options: DENY\r?\n/m, "");
+    expect(parse(without).get("/*")?.["x-frame-options"]).toBeUndefined();
+    expect(check("admin", without).join("\n")).toContain("X-Frame-Options must be DENY");
+    expect(
+      check("admin", headersFile.replace("X-Frame-Options: DENY", "X-Frame-Options: SAMEORIGIN")).join("\n"),
+    ).toContain("X-Frame-Options must be DENY");
+    // set on a narrower path too: refused like every required header
+    expect(check("admin", `${headersFile}\n/index.html\n  X-Frame-Options: DENY\n`).join("\n")).toContain(
+      "/index.html sets x-frame-options outside the /* block",
+    );
+    // the portal holds the same rule since #233 (main's REQUIRED_BY_APP, which the admin joined)
+    expect(check("portal", without).join("\n")).toContain("X-Frame-Options must be DENY");
   });
 });
 

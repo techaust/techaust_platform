@@ -41,7 +41,9 @@ import {
 } from "@techaust/core/offers";
 import type { OfferSweepMessage, PdfCertificateMessage } from "@techaust/core/pdf-jobs";
 import { markNotSent, portalBase } from "./billing-shared.ts";
+import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** The jobs Env (PORTAL_URL arrived with M4.4 phase 2). */
 type OfferEnv = Env;
@@ -60,7 +62,7 @@ const percentText = (bp: number) => {
     .replace(/0+$/, "");
   return frac ? `${Math.trunc(bp / 100)}.${frac}` : String(Math.trunc(bp / 100));
 };
-const adminBase = (env: Env) => env.ADMIN_URL.replace(/\/+$/, "");
+const adminBase = (env: Env) => withoutTrailingSlashes(env.ADMIN_URL);
 const fileName = (numberDisplay: string, version: number) =>
   `${numberDisplay.replace(/[^A-Za-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "") || "document"}-v${version}.pdf`;
 const dateText = (iso: string | null) => {
@@ -82,7 +84,7 @@ const issuerOf = (json: string | null): { senderId: string | null; senderName: s
 // ---- offer.send ---------------------------------------------------------------------------------------------------------------
 
 const SEND_READ =
-  "SELECT s.id, s.document_id, s.version_group_id, s.client_id, s.contact_id, s.attach_pdf, s.queued_at, s.cancelled_at, d.status, d.valid_until, d.type, d.title, d.number_display, d.version, d.total_minor, d.currency, d.pdf_sha256, d.pdf_r2_key, d.issuer, d.redacted_at, c.id AS live_contact, c.name AS contact_name, lower(c.email) AS contact_email FROM document_sends s JOIN documents d ON d.id = s.document_id LEFT JOIN contacts c ON c.id = s.contact_id AND c.client_id = s.client_id AND c.portal_access = 1 AND c.anonymised_at IS NULL WHERE s.id = ?1";
+  "SELECT s.id, s.document_id, s.version_group_id, s.client_id, s.contact_id, s.attach_pdf, s.queued_at, s.cancelled_at, d.status, d.valid_until, d.type, d.title, d.number_display, d.version, d.total_minor, d.currency, d.pdf_sha256, d.pdf_r2_key, d.issuer, d.redacted_at, c.id AS live_contact, c.name AS contact_name, lower(c.email) AS contact_email, cl.display_name AS client_name, (cl.anonymised_at IS NOT NULL) AS client_gone FROM document_sends s JOIN documents d ON d.id = s.document_id LEFT JOIN contacts c ON c.id = s.contact_id AND c.client_id = s.client_id AND c.portal_access = 1 AND c.anonymised_at IS NULL LEFT JOIN clients cl ON cl.id = s.client_id WHERE s.id = ?1";
 
 type SendRow = {
   id: string;
@@ -108,6 +110,9 @@ type SendRow = {
   live_contact: string | null;
   contact_name: string | null;
   contact_email: string | null;
+  /** core-10 (07-ZX X36): the client's display name and whether it is anonymised. */
+  client_name: string | null;
+  client_gone: number | null;
 };
 
 export async function processOfferSend(
@@ -203,6 +208,7 @@ export async function processOfferSend(
       url: offerLinkUrl(portalBase(env), token),
       attached: attach ? "1" : "0",
       sender_name: issuerOf(row.issuer).senderName,
+      client_name: clientNameText(row.client_name, row.client_gone === 1),
     },
     entity: { type: "document_send", id: sendId },
     ...(attach ? { attachment: { key: row.pdf_r2_key, filename: fileName(number, row.version) } } : {}),
@@ -297,7 +303,7 @@ export async function processOfferDecided(env: OfferEnv, body: unknown): Promise
 // ---- offer.accepted ------------------------------------------------------------------------------------------------------------
 
 const ACCEPTED_READ =
-  "SELECT a.id, a.document_id, a.contact_id, a.typed_name, a.email, a.accepted_at, d.type, d.title, d.number_display, d.version, d.version_group_id, d.client_id, d.issuer, c.id AS live_contact, c.portal_access, ce.rendered_at FROM acceptances a JOIN documents d ON d.id = a.document_id LEFT JOIN contacts c ON c.id = a.contact_id AND c.anonymised_at IS NULL LEFT JOIN acceptance_certificates ce ON ce.acceptance_id = a.id WHERE a.id = ?1";
+  "SELECT a.id, a.document_id, a.contact_id, a.typed_name, a.email, a.accepted_at, d.type, d.title, d.number_display, d.version, d.version_group_id, d.client_id, d.issuer, c.id AS live_contact, c.portal_access, ce.rendered_at, cl.display_name AS client_name, (cl.anonymised_at IS NOT NULL) AS client_gone FROM acceptances a JOIN documents d ON d.id = a.document_id LEFT JOIN contacts c ON c.id = a.contact_id AND c.anonymised_at IS NULL LEFT JOIN acceptance_certificates ce ON ce.acceptance_id = a.id LEFT JOIN clients cl ON cl.id = d.client_id WHERE a.id = ?1";
 const STAFF_READ =
   "SELECT id, email, name FROM staff_users WHERE status = 'active' AND (role = 'owner' OR id = ?1) ORDER BY id";
 
@@ -329,6 +335,8 @@ export async function processOfferAccepted(
     live_contact: string | null;
     portal_access: number | null;
     rendered_at: number | null;
+    client_name: string | null;
+    client_gone: number | null;
   } | null;
   if (!a) {
     logEvent("offer_accepted.missing");
@@ -362,11 +370,15 @@ export async function processOfferAccepted(
   const entity = { type: "acceptance", id: acceptanceId };
   const messages: EmailMessage[] = [];
   const told = new Set<string>();
+  // core-10 (07-ZX X36): the client's own email carries the client's name for its "why" line; the staff email doesn't (its line is the staff one)
+  const clientName = clientNameText(a.client_name, a.client_gone === 1);
   const add = (to: string, template: EmailMessage["template"], url: string) => {
     const key = to.toLowerCase();
     if (told.has(key)) return;
     told.add(key);
-    messages.push({ template, to, data: { ...common, url }, entity });
+    const data =
+      template === "offer.accepted.client" ? { ...common, url, client_name: clientName } : { ...common, url };
+    messages.push({ template, to, data, entity });
   };
 
   // The person who accepted (unless their details were removed since): a confirmation link when they can still use the portal.

@@ -227,3 +227,17 @@ Production (Phase 7) gets its own IAM user and key, rotated the same way on the 
 **If a screen doesn't match:** stop and tell me what you see; don't pick another option. If you saved something else by mistake, open the same panel, set it as in steps 6–8 (or untick **Override account level settings** to go back to the default), save, and tell me.
 
 **Production (Phase 7):** the production SES setup gets the same `techaust-marketing` setting when it is made.
+
+## Part 10. Local only: pretend SES sent a delivery, bounce or complaint (developers; nothing reaches AWS)
+
+`scripts/ses-event-simulate.mjs` (M7.2) posts an SES event in the EventBridge envelope to the **local** jobs Worker's `POST /ses`, with the local token from `apps/jobs/.dev.vars` (written by `pnpm dev:secrets`). The hook applies it as it would on staging: the email log row moves, and a Permanent bounce or a complaint stops the address and rings the owners. It only ever talks to localhost.
+
+1. Start the local stack with `pnpm dev` and send an email locally (the log transport writes a made-up SES message id).
+2. Read the `email_log` row (status `sent`): its `ses_message_id` and the address.
+3. Run, with your own values:
+
+```bash
+node scripts/ses-event-simulate.mjs --type bounce --message-id <email_log.ses_message_id> --to <the address> --bounce-type Permanent
+```
+
+`--type` is `delivery`, `bounce` or `complaint`; `--bounce-type` (bounces only) is `Permanent` (the default), `Transient` or `Undetermined`. `TECHAUST_PORT_OFFSET` moves the port as it does for `pnpm dev`. The script prints the hook's status and answer only.

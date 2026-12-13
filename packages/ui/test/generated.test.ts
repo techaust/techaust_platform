@@ -22,6 +22,20 @@ describe("generated token files are up to date", () => {
 });
 
 describe("token outputs", () => {
+  it("each status colour's light value has a palette name, declared once in :root, so a print block can map the status colours to it (website review finding 5)", () => {
+    const css = read("generated/tokens.css");
+    for (const name of ["success", "warning", "danger", "info"]) {
+      const semantic = tokens.semantic[name];
+      expect(semantic, name).toEqual({ light: `${name}-700`, dark: `${name}-300` });
+      const declared = [...css.matchAll(new RegExp(`--color-${name}-700: (#[0-9a-f]{6});`, "g"))].map(
+        (m) => m[1],
+      );
+      expect(declared, name).toEqual([tokens.palette[`${name}-700`]?.toLowerCase()]);
+      // the light theme's status colour is that palette colour
+      expect(css).toContain(`--color-${name}: ${declared[0]};`);
+    }
+  });
+
   it("fluid type hits the documented min and max at the 360/1280 px viewports", () => {
     const at = (css: string, vw: number) => {
       const m = /clamp\(([\d.]+)rem, ([\d.]+)rem \+ ([\d.]+)vw, ([\d.]+)rem\)/.exec(css);

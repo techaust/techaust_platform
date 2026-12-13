@@ -31,8 +31,9 @@ import {
 } from "./context.ts";
 import { buildNewDraft, type ClientFacts, newDraftStatements } from "./document-draft.ts";
 import { offerSection, offerStatements, startPlanOf } from "./document-offer.ts";
-import { documentView } from "./document-view.ts";
+import { type ConvertedStatus, type ConvertedType, documentView } from "./document-view.ts";
 import { body, idParam, isUnique, limitOf, param, query, refusedWith, STALE_VERSION, text } from "./http.ts";
+import { invoiceTypeFor } from "./invoice-type-for.ts";
 import { type Direction, decodeCursor, keysetSql, pageOf } from "./keyset.ts";
 import {
   ALREADY_ACCEPTED,
@@ -274,8 +275,12 @@ export async function listDocuments(
 }
 
 /** The invoice draft or care plan an accepted estimate was converted into (at most one: the conversions exclude each other). */
-export const CONVERTED_TO_SQL = `SELECT 'invoice' AS kind, i.id FROM documents i WHERE i.source_document_id = ?1 AND i.source_step = 1
-  UNION ALL SELECT 'care_plan', p.id FROM care_plans p WHERE p.source_document_id = ?1 LIMIT 1`;
+// admin-10 M12: the invoice's own type (a proforma in the advance mode `proforma`), so every role's line names what the estimate became. 07-ZW S46 (b5): and
+// whether it is still a draft or has been issued, read in the same probe; only those two words, never its ledger status (a role that can't open invoices,
+// Sales, reads this too).
+export const CONVERTED_TO_SQL = `SELECT 'invoice' AS kind, i.id, i.type, CASE WHEN i.status = 'draft' THEN 'draft' ELSE 'issued' END AS status
+  FROM documents i WHERE i.source_document_id = ?1 AND i.source_step = 1
+  UNION ALL SELECT 'care_plan', p.id, NULL, NULL FROM care_plans p WHERE p.source_document_id = ?1 LIMIT 1`;
 
 // ---- reading one -------------------------------------------------------------------------------------------------------------------------
 
@@ -506,20 +511,41 @@ export const documents = new Hono<AppEnv>()
       role: actor(c).role,
       plan: accepted ? startPlanOf(ctx) : null,
     });
-    const conv = ctx.extra[4]?.results[0] as { kind: "invoice" | "care_plan"; id: string } | undefined;
+    const conv = ctx.extra[4]?.results[0] as
+      | {
+          kind: "invoice" | "care_plan";
+          id: string;
+          type: ConvertedType | null;
+          status: ConvertedStatus | null;
+        }
+      | undefined;
+    const settings = readSettings(ctx.settingsRows);
+    const d = ctx.bundle.document;
+    // admin-10 M12 (07-ZW S34): what "Convert to invoice" would make now, for an estimate that can still be converted (the route re-checks it all).
+    const convertsTo =
+      d.type === "estimate" && d.status === "accepted" && !conv && ctx.client.anonymised_at === null
+        ? invoiceTypeFor(settings.tax.advanceMode, ctx.client.gst_status === "overseas")
+        : null;
     const view = await documentView({
       bundle: ctx.bundle,
       client: ctx.client,
       contact: ctx.contact,
       newestTermsId: ctx.newestTermsId,
       newestTermsVersion: ctx.newestTerms?.version ?? null,
-      settings: readSettings(ctx.settingsRows),
+      settings,
       today: todayIst(),
-      convertedTo: conv ? { kind: conv.kind, id: conv.id } : null,
+      convertedTo: conv
+        ? {
+            kind: conv.kind,
+            id: conv.id,
+            type: conv.kind === "invoice" ? conv.type : null,
+            status: conv.kind === "invoice" ? conv.status : null,
+          }
+        : null,
       catalogueItems: (ctx.extra[5]?.results ?? []) as ItemRow[],
     });
     // The send path applies the client's own setting when the body omits attachPdf; the dialog shows that same value even to a role that can't read the client.
-    return c.json({ ...view, ...offer, attachPdfDefault: ctx.client.attach_pdf === 1 });
+    return c.json({ ...view, ...offer, convertsTo, attachPdfDefault: ctx.client.attach_pdf === 1 });
   })
 
   // ---- discard a draft (ADM-PROP-05: only an unsent draft can go) ----

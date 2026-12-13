@@ -18,6 +18,7 @@ import { PROFORMA_TAX_INVOICE_DUE_SQL } from "@techaust/db/issue";
 import { firstName, moneyText } from "./invoice-mail.ts";
 import { logEvent } from "./log.ts";
 import { decideLut, ringLutBell } from "./lut-check.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 const CHUNK = 100;
 
@@ -59,7 +60,7 @@ export type AlertsResult = {
   continued: boolean;
 };
 
-const adminBase = (env: Env) => env.ADMIN_URL.replace(/\/+$/, "");
+const adminBase = (env: Env) => withoutTrailingSlashes(env.ADMIN_URL);
 
 /** M7.5 D1: the recorded daily totals of the last few UTC days (`?1` the oldest day read). Indexed by `stats_daily_metric` (metric, date). */
 export const USAGE_TOTALS_SQL = `SELECT date, metric, value FROM stats_daily WHERE metric IN (${USAGE_METRICS.map((m) => `'${m}'`).join(", ")}) AND dimension = '' AND date >= ?1`;

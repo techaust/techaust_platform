@@ -7,6 +7,7 @@ import { footerLine } from "../../src/footer.ts";
 import type { InvoiceEnvelope, VerifiedSignature } from "../../src/invoice-types.ts";
 import { toInvoiceView } from "../../src/invoice-view.ts";
 import type { CertificateView } from "../../src/layout/certificate-skeleton.ts";
+import { renderReceiptHtml } from "../../src/layout/receipt.ts";
 import type { StatementLayoutView } from "../../src/layout/statement.ts";
 import {
   renderCertificateHtml,
@@ -23,9 +24,11 @@ import {
   buildInvoiceLayoutSpec,
   type InvoiceLayoutFixture,
   type InvoiceLayoutSpec,
+  PROFORMA_V2_SPECS,
   SAMPLE_SIGNATURE_PNG,
 } from "./invoice-layout.ts";
 import { buildNoteFixture, buildNoteSpec, type NoteFixtureName, type NoteSpec } from "./notes.ts";
+import { type ReceiptFixtureName, receiptFixture } from "./receipt.ts";
 
 /** One case of the audit: the PDF kind, the case, the closing line's selector, and its HTML. */
 export type AuditCase = {
@@ -127,6 +130,7 @@ const oneLine = (description: string, rateMinor: number): InvoiceLayoutSpec["lin
 ];
 
 const INVOICE_SPECS: Record<string, InvoiceLayoutSpec> = {
+  ...PROFORMA_V2_SPECS,
   // every catalogue unit at a long quantity and at 1, so the unit words ("12.5 lump sums", "1 connector") are seen in the Qty cell
   "tax-units": {
     recipient: wb,
@@ -294,6 +298,7 @@ function statementView(entries: number, longNames = false): StatementLayoutView 
     credits: "₹23,600.00",
     closing: "₹1,18,000.00",
     amountDue: "₹1,18,000.00",
+    ageing: ["₹0.00", "₹59,000.00", "₹59,000.00", "₹0.00", "₹0.00"],
     entries: rows,
     returnedNote: null,
     generatedOn: "28 Oct 26",
@@ -301,6 +306,40 @@ function statementView(entries: number, longNames = false): StatementLayoutView 
     footerBrand: footerLine("billing@techaust.com"),
   };
 }
+
+/** The company, client and range of the statements built through the jobs Worker's view (sample data). */
+const STATEMENT_INPUT_BASE: Parameters<typeof statementViewOf>[0] = {
+  company: {
+    tradeName: "TecHaust Technologies",
+    legalName: null,
+    address: "Sample address line (fake), Balurghat, West Bengal 733101",
+    gstin: "19ABCDE1234F1ZX",
+    stateCode: "19",
+    logo: "logo-primary-color.svg",
+  },
+  client: {
+    code: "SAMPLE01",
+    legalName: "Sample client A (fake)",
+    address: {
+      line1: "1 Sample Road",
+      city: "Kolkata",
+      state: "West Bengal",
+      postalCode: "700001",
+      country: "IN",
+    },
+    gstin: "19ABCDE1234F1ZX",
+  },
+  currency: "INR",
+  from: "2026-11-01",
+  to: "2026-12-31",
+  openingMinor: 0,
+  entries: [],
+  debitMinor: 0,
+  creditMinor: 0,
+  closingMinor: 0,
+  billingEmail: "billing@techaust.com",
+  generatedOn: "2026-12-31",
+};
 
 /**
  * AU45: an overpayment refunded on 06 Nov that the card network returned on 05 Dec, between two invoices, a payment and a TDS line; built through the
@@ -364,6 +403,123 @@ function statementRefundReturned(): StatementLayoutView {
   });
 }
 
+/**
+ * portal-10 (D-V2, D-V6, X44): bank and gateway references of 22 and 27 characters in the Document column, and crore-scale figures in the band (₹10
+ * crore), with the ageing summary; through the jobs Worker's own view. Made-up references and amounts.
+ */
+function statementCrore(): StatementLayoutView {
+  const e = (
+    kind: StatementInputEntry["kind"],
+    date: string,
+    number: string,
+    side: "debit" | "credit",
+    amountMinor: number,
+    balanceMinor: number,
+  ): StatementInputEntry => ({
+    kind,
+    date,
+    number,
+    amountMinor,
+    debitMinor: side === "debit" ? amountMinor : 0,
+    creditMinor: side === "credit" ? amountMinor : 0,
+    balanceMinor,
+  });
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries: [
+      e("tax_invoice", "2026-11-02", "TH/INV/2627/0007", "debit", 10_00_00_000_00, 10_00_00_000_00),
+      e("receipt", "2026-11-04", "SBINR52026110412345678", "credit", 1_00_00_000_00, 9_00_00_000_00),
+      e("receipt", "2026-11-06", "pi_3QaBcDeFgHiJkLmNoPqRsTu", "credit", 50_00_000_00, 8_50_00_000_00),
+      e("refund", "2026-11-08", "re_3QaBcDeFgHiJkLmNoPqRsTu", "debit", 1_000_00, 8_50_01_000_00),
+      e("tax_invoice", "2026-11-18", "TH/INV/2627/0009", "debit", 1_50_03_999_99, 10_00_04_999_99),
+    ],
+    debitMinor: 11_50_04_999_99,
+    creditMinor: 1_50_00_000_00,
+    closingMinor: 10_00_04_999_99,
+    ageingMinor: { not_due: 1_50_03_999_99, d1_30: 8_50_01_000_00, d31_60: 0, d61_90: 0, d90_plus: 0 },
+  });
+}
+
+/**
+ * portal-10 D2 (X46–X51): the five-column ageing row with every bucket filled, the widest at ₹12 crore, through the jobs Worker's own view. Five invoices,
+ * nothing paid, so the five figures add up to the closing balance (the rule the jobs Worker prints it under). Made-up numbers.
+ */
+function statementAgeingEveryBucket(): StatementLayoutView {
+  const amounts = [47_200_00, 5_90_000_00, 12_34_56_789_01, 99_12_345_67, 1_18_00_000_00] as const;
+  const dates = ["2026-11-02", "2026-11-09", "2026-11-16", "2026-12-01", "2026-12-24"] as const;
+  let balance = 0;
+  const entries = amounts.map((amountMinor, i): StatementInputEntry => {
+    balance += amountMinor;
+    return {
+      kind: "tax_invoice",
+      date: dates[i] as string,
+      number: `TH/INV/2627/${String(21 + i).padStart(4, "0")}`,
+      amountMinor,
+      debitMinor: amountMinor,
+      creditMinor: 0,
+      balanceMinor: balance,
+    };
+  });
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries,
+    debitMinor: balance,
+    creditMinor: 0,
+    closingMinor: balance,
+    ageingMinor: {
+      d90_plus: amounts[0],
+      d61_90: amounts[1],
+      d31_60: amounts[2],
+      d1_30: amounts[3],
+      not_due: amounts[4],
+    },
+  });
+}
+
+/** portal-10 D2 (X46–X51): one invoice, not yet due: the ageing row with only "Not yet due" filled and four zeros. Made-up numbers. */
+function statementAgeingNotDueOnly(): StatementLayoutView {
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    entries: [
+      {
+        kind: "tax_invoice",
+        date: "2026-12-24",
+        number: "TH/INV/2627/0031",
+        amountMinor: 2_95_000_00,
+        debitMinor: 2_95_000_00,
+        creditMinor: 0,
+        balanceMinor: 2_95_000_00,
+      },
+    ],
+    debitMinor: 2_95_000_00,
+    creditMinor: 0,
+    closingMinor: 2_95_000_00,
+    ageingMinor: { not_due: 2_95_000_00, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 },
+  });
+}
+
+/** portal-10 (X38): a client in credit from the opening balance to the end (an overpayment held), every balance with its words. */
+function statementInCredit(): StatementLayoutView {
+  return statementViewOf({
+    ...STATEMENT_INPUT_BASE,
+    openingMinor: -20_000_00,
+    entries: [
+      {
+        kind: "tax_invoice",
+        date: "2026-11-02",
+        number: "TH/INV/2627/0007",
+        amountMinor: 11_800_00,
+        debitMinor: 11_800_00,
+        creditMinor: 0,
+        balanceMinor: -8_200_00,
+      },
+    ],
+    debitMinor: 11_800_00,
+    creditMinor: 0,
+    closingMinor: -8_200_00,
+  });
+}
+
 // ---- the acceptance certificate -----------------------------------------------------------------------------------------------------------
 
 const certificate: CertificateView = {
@@ -398,6 +554,34 @@ const certificateLong: CertificateView = {
   userAgent:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0 (sample, long)",
 };
+
+// ---- the proposal cover at length (portal-10 D-V1) -----------------------------------------------------------------------------------------
+
+/** A cover of about `chars` characters (core's SECTION_BODY_MAX is 6,000): sample paragraphs, as a long typed cover reads. */
+const coverText = (chars: number): string => {
+  const p = (i: number) =>
+    `Sample cover paragraph ${i + 1}. It explains what the work is for, who it serves and what changes for the client once it is done, in plain words and at the length a real cover sometimes has.`;
+  const out: string[] = [];
+  for (let i = 0; out.join("\n\n").length < chars; i++) out.push(p(i));
+  return out.join("\n\n").slice(0, chars);
+};
+
+/** A proposal whose cover carries `chars` characters (the envelope edited after building, as the unit-word case does: the view reads it as stored). */
+const longCover = (chars: number): AuditCase => ({
+  kind: "proposal",
+  case: `cover ${chars} characters`,
+  closing: INTEGRITY,
+  html: async () => {
+    const { envelope } = await buildFixture("short-intra-inr");
+    const e = JSON.parse(JSON.stringify(envelope)) as typeof envelope;
+    // the short proposal has the required sections only: the cover goes first, as the editor places it
+    e.snapshot.sections = [
+      { kind: "cover", title: null, bodyMd: coverText(chars), hidden: false },
+      ...e.snapshot.sections.filter((s) => s.kind !== "cover"),
+    ];
+    return renderDocumentHtml(toPdfView(e));
+  },
+});
 
 // ---- every case ---------------------------------------------------------------------------------------------------------------------------
 
@@ -467,6 +651,8 @@ export const AUDIT_CASES: AuditCase[] = [
     },
   },
   fromDocument("proposal", "long", "long-inter-inr"),
+  longCover(1500),
+  longCover(6000),
   fromDocument("proposal", "usd", "usd-export"),
   fromDocument("proposal", "long names", "long-names"),
   fromDocument("estimate", "intra", "intra-estimate"),
@@ -502,6 +688,9 @@ export const AUDIT_CASES: AuditCase[] = [
   fromSpec("proforma INR", "long", "proforma-inr-long"),
   fromSpec("proforma USD", "short", "proforma-usd-short"),
   fromSpec("proforma USD", "long (IGST route)", "proforma-usd-igst-long"),
+  // core-10 (early check M4): the notice version 2 (07-ZX X31) every proforma issued from core-10 on carries
+  fromSpec("proforma INR", "notice v2", "proforma-v2-inr"),
+  fromSpec("proforma USD", "notice v2", "proforma-v2-usd"),
   fromFixture("invoice for a payment received", "INR", "advance"),
   fromFixture("invoice for a payment received", "export LUT", "advance-export"),
   fromFixture("invoice for a payment received", "export IGST (owner's case)", "advance-export-igst"),
@@ -539,6 +728,52 @@ export const AUDIT_CASES: AuditCase[] = [
     case: "refund returned",
     closing: ".stm-foot",
     html: async () => renderStatementHtml(statementRefundReturned()),
+  },
+  {
+    kind: "statement",
+    case: "long references, crore amounts, ageing",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementCrore()),
+  },
+  {
+    kind: "statement",
+    case: "in credit",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementInCredit()),
+  },
+  {
+    kind: "statement",
+    case: "ageing, every bucket filled",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementAgeingEveryBucket()),
+  },
+  {
+    kind: "statement",
+    case: "ageing, only not yet due",
+    closing: ".stm-foot",
+    html: async () => renderStatementHtml(statementAgeingNotDueOnly()),
+  },
+  // the receipt (receipt-page-2): each fixture, and one with what is still due on two invoices (07-ZX X43)
+  ...(["inr-one", "usd-credit", "long-ten", "longest"] as ReceiptFixtureName[]).map(
+    (name): AuditCase => ({
+      kind: "receipt",
+      case: name,
+      closing: "[data-testid=receipt-notice]",
+      html: async () => renderReceiptHtml(receiptFixture(name)),
+    }),
+  ),
+  {
+    kind: "receipt",
+    case: "balance remaining",
+    closing: "[data-testid=receipt-notice]",
+    html: async () =>
+      renderReceiptHtml({
+        ...receiptFixture("long-ten"),
+        remaining: [
+          { number: "TH/INV/2627/0007", amount: "₹5,900.00" },
+          { number: "TH/INV/2627/0009", amount: "₹1,18,000.00" },
+        ],
+      }),
   },
   {
     kind: "deed",

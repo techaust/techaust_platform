@@ -41,7 +41,7 @@ import {
 } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { EmptyState, PageHeader, Skeleton, StatusPill, When } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import {
   ArrowRight,
   Building,
@@ -228,6 +228,10 @@ function LeadView({
   };
   const note = drafts.note;
   const setNote = (text: string) => draft({ type: "note", text });
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const notePosting = useRef(false);
   const [lost, setLost] = useState(false);
   const [replying, setReplying] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -355,6 +359,11 @@ function LeadView({
       document.getElementById("lead-note")?.focus();
       return;
     }
+    // admin-10 C19: one note per press (a double click or a second Enter would post it twice: notes are append-only)
+    if (notePosting.current) return;
+    notePosting.current = true;
+    setNoteBusy(true);
+    setNoteError(null);
     try {
       await api.addLeadNote(lead.id, text);
       setNote("");
@@ -363,7 +372,14 @@ function LeadView({
       toast("success", "Note added.");
       reload();
     } catch (err) {
-      toast("error", `The note wasn't saved. ${errorText(err)}`);
+      // C17: the text stays in the box and the reason stays under it (the toast is its echo)
+      const said = `The note wasn't saved. ${errorText(err)}`;
+      setNoteError(said);
+      toast("error", said);
+      focusLater("lead-note");
+    } finally {
+      notePosting.current = false;
+      setNoteBusy(false);
     }
   }
 
@@ -372,12 +388,16 @@ function LeadView({
       setLost(true);
       return;
     }
+    setStageError(null);
     try {
       await api.setLeadStage(lead.id, to);
       toast("success", `Moved to ${STAGE_LABELS[to]}.`);
       reload();
     } catch (err) {
-      toast("error", `The stage wasn't changed. ${errorText(err)}`);
+      // admin-10 C17: the reason stays beside the stage (the toast is its echo)
+      const said = `The stage wasn't changed. ${errorText(err)}`;
+      setStageError(said);
+      toast("error", said);
     }
   }
 
@@ -462,9 +482,11 @@ function LeadView({
               </div>
               {canWrite && <MoveMenu lead={lead} onMove={moveStage} />}
             </div>
+            {stageError && <Notice tone="error">{stageError}</Notice>}
             {canWrite ? (
               <form className="lead-follow" onSubmit={saveFollow} noValidate>
                 {error?.where === "follow" && <Notice tone="error">{error.text}</Notice>}
+                <FormNote />
                 <FormField id="lead-owner" label="Owner">
                   {(a) => (
                     <select
@@ -577,6 +599,7 @@ function LeadView({
             {editing ? (
               <form className="lead-contact" onSubmit={saveContact} noValidate>
                 {error?.where === "contact" && <Notice tone="error">{error.text}</Notice>}
+                <FormNote />
                 <FormField id="lead-name" label="Name" error={contact.name.trim() ? null : "Enter a name."}>
                   {(a) => (
                     <input
@@ -718,7 +741,7 @@ function LeadView({
             noteForm={
               canWrite ? (
                 <form className="lead-note" onSubmit={addNote} noValidate>
-                  <FormField id="lead-note" label="Add a note">
+                  <FormField id="lead-note" label="Add a note" error={noteError}>
                     {(a) => (
                       <textarea
                         {...a}
@@ -729,7 +752,12 @@ function LeadView({
                       />
                     )}
                   </FormField>
-                  <button type="submit" className="btn btn--secondary" disabled={!note.trim()}>
+                  <button
+                    type="submit"
+                    className="btn btn--secondary"
+                    disabled={!note.trim() || noteBusy}
+                    aria-busy={noteBusy || undefined}
+                  >
                     <Plus />
                     Add note
                   </button>

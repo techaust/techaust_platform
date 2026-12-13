@@ -7,7 +7,7 @@ import { type FormEvent, useState } from "react";
 import { api, RequestError, type TimeEntry, type TimePatch } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { Search } from "../../components/icons.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
@@ -163,6 +163,7 @@ function EntryFormBody(
   return (
     <form onSubmit={submit} noValidate className="entry-form">
       <div className="dialog__body">
+        <FormNote />
         {props.override && <Notice tone="info">{TIME_COPY.ownerOverride}</Notice>}
         {failure && <Notice tone="error">{failure}</Notice>}
         {props.canWriteAny && !props.entry && others.length > 0 && (

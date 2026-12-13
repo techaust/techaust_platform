@@ -20,8 +20,6 @@ import { decodeCursor, encodeCursor } from "./keyset.ts";
 import { taxOf } from "./refund-facts.ts";
 import type { StoredSetting } from "./settings-cache.ts";
 
-export const CREDIT_HELD_PAGE = 50;
-
 const creditHeldQuery = z.object({
   period: z.optional(z.string().check(z.maxLength(10))),
   cursor: z.optional(z.string().check(z.maxLength(200))),

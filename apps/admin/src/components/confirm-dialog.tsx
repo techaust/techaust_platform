@@ -26,6 +26,8 @@ export function ConfirmDialog(props: {
   resultTitle?: string | undefined;
   /** The way out, when the copy names it (07-R "Keep it"); "Cancel" otherwise. */
   cancelLabel?: string | undefined;
+  /** admin-10 D21: the dialog's own fields, checked first; false keeps it open with the field's own error (and focus), and nothing runs. */
+  validate?: (() => boolean) | undefined;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function ConfirmDialog(props: {
   }
 
   async function confirm() {
+    if (props.validate && !props.validate()) return;
     if (props.stepUp && code.length !== 6) {
       setCodeError("Enter the 6-digit code from your authenticator app.");
       document.getElementById("confirm-code")?.focus();

@@ -44,8 +44,9 @@ const RAW_NET_ALLOWED: Record<string, { count: number; reason: string }> = {
       "the ledger panel of a document: what each payment holds on that document (`held`), never its free money",
   },
   "packages/db/src/receipts.ts": {
-    count: 1,
-    reason: "the receipt's 'Applied to' lines: what the payment holds on each document",
+    count: 3,
+    reason:
+      "the receipt's 'Applied to' lines: what the payment holds on each document; and (core-10, early check option (b)) the issue's freeze re-reads that same holding per document to refuse a ledger that moved since the read, counting only the documents it still holds money on (review finding 2: `HAVING` the holding `<> 0`)",
   },
   "packages/db/src/reports.ts": {
     count: 1,

@@ -816,7 +816,10 @@
 }
 
 .statement-balances dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-h4);
   line-height: var(--text-h4--line-height);
   font-weight: 600;
@@ -828,7 +831,16 @@
   border-bottom: 3px double var(--color-text);
 }
 
-@media (min-width: 768px) {
+/* admin-10 L8: four tiles only where a crore amount fits in each (the content area is about 60rem from 1280 px with the rail); two from 768 px.
+   A figure never runs under its neighbour: it wraps at its own width (tabular, so the digits keep their columns; .statement-balances dd above). */
+
+@media (min-width: 48rem) {
+  .statement-balances {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 80rem) {
   .statement-balances {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

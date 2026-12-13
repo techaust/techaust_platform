@@ -10,12 +10,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { RequestError, stepUpActive } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Pencil } from "../../components/icons.tsx";
-import { useLoad } from "../../components/states.tsx";
+import { useScrollRegion } from "../../components/scroll-region.ts";
+import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { CodeField, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
-import { lineColumns } from "../../lib/documents.ts";
+import { CodeField, FieldError, Notice, SkeletonRows, useFieldError } from "../../components/ui.tsx";
+import { lineColumns } from "../../lib/doc-shared.ts";
 import { INV_COPY, moneyText } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
 import {
@@ -41,7 +42,9 @@ import {
   noteIssuedToast,
   rateLine,
   reasonHint,
+  reasonLine,
   reasonsOf,
+  reasonText,
   taxToAddHint,
 } from "../../lib/notes.ts";
 import {
@@ -52,10 +55,8 @@ import {
   notesApi,
 } from "../../lib/notes-api.ts";
 import { moneyInput } from "../../lib/settings-form.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 import { NoteBlockerList, NoteTotals } from "./notes-parts.tsx";
-
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
 
 export function NoteDialog(props: {
   open: boolean;
@@ -128,14 +129,14 @@ function NoteDialogBody(props: {
 
   // A draft left open is read once and its request put back in the form.
   const existing = useLoad(
-    () => (props.draftId ? invoicesApi.get(props.draftId) : Promise.resolve(null)),
+    () => (props.draftId ? notesApi.draft(props.draftId) : Promise.resolve(null)),
     props.draftId ?? "",
   );
   const filled = useRef(false);
   useEffect(() => {
     if (filled.current || existing.state !== "ready" || !existing.data) return;
     filled.current = true;
-    const d = existing.data as InvoiceWithNotes;
+    const d = existing.data;
     setDraft({ id: d.id, updatedAt: d.updatedAt });
     if (d.noteOf) setForm(noteFormOf(d.noteOf, currency));
   }, [existing.state, existing.data, currency]);
@@ -294,6 +295,15 @@ function NoteDialogBody(props: {
         <p className="visually-hidden" role="status">
           Loading…
         </p>
+        <SkeletonRows n={2} />
+      </div>
+    );
+  // admin-10 C27: the open draft couldn't be read. A blank form would only meet the server's one-open-draft rule on submit, so the dialog says it didn't load
+  // and offers Try again (the shared failed state).
+  if (props.draftId && existing.state === "failed")
+    return (
+      <div className="dialog__body">
+        <LoadFailed error={existing.error} onRetry={() => existing.reload()} headingLevel={3} />
       </div>
     );
 
@@ -402,9 +412,10 @@ function NoteDialogBody(props: {
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.amount}
@@ -452,9 +463,10 @@ function NoteDialogBody(props: {
           >
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={form.tax}
@@ -506,6 +518,12 @@ function NoteDialogBody(props: {
   ) : (
     <>
       <div className="dialog__body note-dialog__body note-confirm">
+        {/* admin-10 M6: the reason printed on the note is shown with what is signed off (07-T §1's "Reason: {reason}") */}
+        {form.reasonCode && (
+          <p className="note-preview__reason">
+            {reasonLine(reasonText({ code: form.reasonCode, text: form.reasonText }))}
+          </p>
+        )}
         {saved && <NotePreview kind={kind} parent={p} saved={saved} />}
         <p className="note-final">{NOTE_COPY.finalStatement}</p>
         {blockers.length > 0 && (
@@ -605,15 +623,15 @@ function LinePicker(props: {
                   {props.kind === "credit" ? NOTE_COPY.creditColumn : DEBIT_LINE_LABEL}
                 </span>
                 <div className="money-in">
-                  <span aria-hidden="true">{sign}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={sign} />
                   <input
                     id={id}
                     aria-labelledby={`${head} ${desc}`}
-                    aria-describedby={
-                      [props.kind === "credit" ? hint : null, err ? `${id}-error` : null]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
+                    aria-describedby={describedWith(
+                      `${id}-cur`,
+                      props.kind === "credit" ? hint : null,
+                      err ? `${id}-error` : null,
+                    )}
                     aria-invalid={err ? true : undefined}
                     inputMode="decimal"
                     autoComplete="off"
@@ -644,10 +662,11 @@ function NotePreview(props: { kind: NoteKind; parent: InvoiceWithNotes; saved: N
   const pv = saved.preview;
   const descOf = (line: number) => p.lines[line]?.description ?? "";
   const rate = p.currency === "USD" ? (p.fx?.value?.rate ?? null) : null;
+  // admin-10 C26: a Tab stop only while it scrolls sideways (WCAG 2.1.1)
+  const [linesBox, linesRegion] = useScrollRegion<HTMLElement>(INV_COPY.lines);
   return (
     <div className="note-preview">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that may scroll sideways on a phone is a Tab stop of its own (WCAG 2.1.1) */}
-      <section className="read-lines notes-lines" aria-label={INV_COPY.lines} tabIndex={0}>
+      <section ref={linesBox} className="read-lines notes-lines" {...linesRegion}>
         <table>
           <caption className="visually-hidden">{INV_COPY.lines}</caption>
           <thead>

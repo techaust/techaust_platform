@@ -9,7 +9,7 @@ import {
   type IssueFacts,
   issueBlockers,
   lutFor,
-  PROFORMA_NOTICE,
+  proformaSealBlock,
   signatureRequired,
   udyamPrintedOn,
   type WithdrawBlockerCode,
@@ -80,8 +80,6 @@ export const ISSUE_APPROVAL_REQUIRED = e(
   "Issuing an invoice needs the owner's approval",
 );
 export const ISSUE_DIRECTLY = e("issue_directly", "The owner issues an invoice directly");
-export const NOT_A_DRAFT = e("not_draft", "Only a draft can be changed");
-export const NOT_AN_INVOICE = e("not_an_invoice", "That is not an invoice");
 export const MILESTONE_NOT_READY = e("milestone_not_ready", "That milestone is not ready to bill");
 export const MILESTONE_HAS_INVOICE = e("milestone_has_invoice", "That milestone already has an invoice");
 export const MILESTONE_NOT_FOUND = e("milestone_not_found", "That milestone does not belong to this client");
@@ -946,7 +944,7 @@ export function headerExtrasOf(a: {
     };
   // FX-4 (A5 5): every proforma issued from now on seals the estimate marker with its notice, so its tax heads print "(estimate)"; one sealed before
   // has none and prints as it was (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma's GST is shown as an estimate).
-  if (state.type === "proforma") out.proforma = { notice: PROFORMA_NOTICE, gstEstimate: true };
+  if (state.type === "proforma") out.proforma = proformaSealBlock();
   if (a.advance) out.advance = a.advance;
   return out;
 }

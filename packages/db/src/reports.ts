@@ -22,6 +22,7 @@ import {
   istDayEndMsSql,
   istDayOfMsSql,
   paymentFreeSql,
+  paymentHasAdviceSql,
   refundOutAtSql,
   refundReturnedSql,
   refundsOutSql,
@@ -40,6 +41,43 @@ const GST_TYPES = "('tax_invoice', 'export_invoice', 'credit_note', 'debit_note'
 /** The partial-index predicates, written exactly as the index definitions are (SQLite needs the query to imply them for `INDEXED BY`). */
 const ISSUED_GST = `d.frozen_at IS NOT NULL AND d.type IN ${GST_TYPES}`;
 const ISSUED_EXPORT = "d.frozen_at IS NOT NULL AND d.type = 'export_invoice'";
+
+/**
+ * perf-10 (NFR-2; ADM-DASH-01, ADM-REP-07): an issued, not voided export invoice `d` with something still outstanding or paid short of its total: the predicate of
+ * `documents_export_open`, written as the index is (SQLite needs the query to imply it for `INDEXED BY`).
+ */
+const OPEN_EXPORT = `${ISSUED_EXPORT} AND d.voided_at IS NULL AND (d.balance_minor > 0 OR d.paid_minor < d.total_minor)`;
+/**
+ * The documents a confirmed card or PayPal payment still without its proof holds money on (RA-38): the payments of `payments_proof_awaited` (its own predicate,
+ * written as the index is, then confirmed payments with no active remittance advice, as `proofMissingSql`), each seeking its allocations through
+ * `payment_allocations_payment`. The index keeps every card or PayPal payment without a proof file, those proven by an advice alone included (linking an advice
+ * sets no `proof_r2_key`), so the walk reads about three rows for each of them (the index entry, the payment, its advice seek) and goes on only for the
+ * unproven; `DISTINCT` makes each document one row however many such payments it has.
+ */
+const PROOF_AWAITED_DOCUMENTS = `SELECT DISTINCT pa.document_id FROM payments rp INDEXED BY payments_proof_awaited JOIN payment_allocations pa INDEXED BY payment_allocations_payment ON pa.payment_id = rp.id
+     WHERE rp.provider IN ('stripe', 'paypal') AND rp.proof_r2_key IS NULL AND rp.status IN ('pending_verification', 'confirmed')
+       AND rp.status = 'confirmed' AND rp.kind = 'payment' AND NOT ${paymentHasAdviceSql("rp")} AND pa.kind = 'allocate'`;
+
+/**
+ * perf-10: the exports a stage reader (the dashboard's counts and next five) or the realisation list's "open" page must look at, as two disjoint arms joined by
+ * `UNION ALL`; `arm(from, where)` writes one arm's SELECT over documents `d` (`from`, with its index) filtered by `where`.
+ *   1. `documents_export_open`: the exports with something outstanding or paid short of their total (`OPEN_EXPORT`); and
+ *   2. the rest of the LUT exports (settled in full: nothing outstanding and paid in full) that a proof-awaited card or PayPal payment holds money on, by id from
+ *      `PROOF_AWAITED_DOCUMENTS` (`CROSS JOIN` keeps that order: left to itself, SQLite walks every export by type and tests the list per row).
+ * Why it is every export that can be anything but `realised` (and so every row `stageOpenSql` or `notRealisedSql` keeps that matters): an export outside arm 1 has
+ * `balance_minor <= 0` and `paid_minor >= total_minor`, so with reductions ≥ 0 neither `reduction_pending` nor "paid plus reductions short" can hold, and it is
+ * realised unless it is an LUT export with a confirmed proof-awaited payment holding money on it (`proofMissingSql`), which needs an allocation of that payment
+ * on it: arm 2. The columns are NOT NULL, so `NOT (…)` is exactly "outside arm 1" and the arms never share a row. Each arm still applies the full stage or
+ * not-realised rule, so arm 2 being a superset (a payment of another document's client, a released allocation) changes nothing.
+ * Their cost follows the open exports and the proof-awaited payments, never every export ever issued (packages/db/test/perf10-indexes.test.ts).
+ */
+export const openExportArms = (arm: (from: string, where: string) => string): string =>
+  `${arm("documents d INDEXED BY documents_export_open", OPEN_EXPORT)}
+   UNION ALL
+   ${arm(
+     `(${PROOF_AWAITED_DOCUMENTS}) pd CROSS JOIN documents d`,
+     `d.id = pd.document_id AND ${ISSUED_EXPORT} AND d.voided_at IS NULL AND d.supply_type = 'export_lut' AND NOT (d.balance_minor > 0 OR d.paid_minor < d.total_minor)`,
+   )}`;
 
 /** A sum of a line field in INR over `json_each` rows: NULL (never a silent zero) when any line of the group lacks its INR view. */
 const inrSum = (field: string): string => {
@@ -128,14 +166,34 @@ export const EDF_MONTH_SQL = (after: boolean): string =>
    WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL AND d.issue_date >= ?1 AND d.issue_date <= ?2 ${after ? KEYSET : ""}
    ORDER BY d.issue_date, d.id LIMIT ${REPORT_PAGE_SIZE + 1}`;
 
+const REALISATION_KEYSET = "AND (d.issue_date > ?1 OR (d.issue_date = ?1 AND d.id > ?2))";
+
 /**
- * The realisation list: every non-voided export invoice (`open`: with an amount still outstanding), oldest first; the keyset is `?1` and `?2`. The first page
+ * The realisation list: every non-voided export invoice (`open`: not realised, `notRealisedSql`), oldest first; the keyset is `?1` and `?2`. The first page
  * has no cursor, so `?1`/`?2` are only there for a next page.
+ * perf-10: `open` reads the two arms of `openExportArms`, each its own ordered page of at most 51 with the full columns (so arm 1 stops at 51 rows of its index
+ * however many exports were realised before them), merged oldest first into one page of 51; `all` walks `documents_export_issued` as before. The reference twin
+ * of `open` is `REALISATION_OPEN_FULL_SQL` (tests only).
  */
 export const REALISATION_PAGE_SQL = (show: "open" | "all", after: boolean): string =>
+  show === "open"
+    ? `${openExportArms(
+        (from, where) => `SELECT * FROM (SELECT ${REGISTER_COLUMNS}, ${REALISATION_FACT_COLUMNS}
+   FROM ${from} JOIN clients c ON c.id = d.client_id
+   WHERE ${where} AND ${notRealisedSql("d")} ${after ? REALISATION_KEYSET : ""}
+   ORDER BY d.issue_date, d.id LIMIT ${REPORT_PAGE_SIZE + 1})`,
+      )}
+   ORDER BY issue_date, id LIMIT ${REPORT_PAGE_SIZE + 1}`
+    : `SELECT ${REGISTER_COLUMNS}, ${REALISATION_FACT_COLUMNS}
+   FROM documents d INDEXED BY documents_export_issued JOIN clients c ON c.id = d.client_id
+   WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL  ${after ? REALISATION_KEYSET : ""}
+   ORDER BY d.issue_date, d.id LIMIT ${REPORT_PAGE_SIZE + 1}`;
+
+/** The reference twin of `REALISATION_PAGE_SQL("open", after)` (tests only): today's text before perf-10, one walk of every export in `documents_export_issued`. */
+export const REALISATION_OPEN_FULL_SQL = (after: boolean): string =>
   `SELECT ${REGISTER_COLUMNS}, ${REALISATION_FACT_COLUMNS}
    FROM documents d INDEXED BY documents_export_issued JOIN clients c ON c.id = d.client_id
-   WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL ${show === "open" ? `AND ${notRealisedSql("d")}` : ""} ${after ? "AND (d.issue_date > ?1 OR (d.issue_date = ?1 AND d.id > ?2))" : ""}
+   WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL AND ${notRealisedSql("d")} ${after ? REALISATION_KEYSET : ""}
    ORDER BY d.issue_date, d.id LIMIT ${REPORT_PAGE_SIZE + 1}`;
 
 /**
@@ -213,27 +271,36 @@ const LINE_DEBIT_KINDS = "('tax_invoice', 'export_invoice', 'debit_note', 'refun
  * `ord` orders one day: 1 a debit document, 2 a credit note, 3 a receipt, 4 a TDS line, 5 a refund, 6 a refund that came back; `sk` is `date|ord`, the keyset key
  * with `id` (a returned refund's two lines share the refund's `id`; their `sk` differs, so `(sk, id)` stays unique). Proformas are not here
  * (LD78: not a tax document; their payment shows through the tax invoice). `cond` is a SQL fragment over a date expression, e.g. `x BETWEEN ?3 AND ?4`. With
- * `withParent`, a credit or debit note carries the number of the invoice it is against (`parent`; FX-4, full audit A5 7: debit notes too); every other line NULL.
+ * `withParent`, a credit or debit note carries the number of the invoice it is against (`parent`; FX-4, full audit A5 7: debit notes too); every other line NULL;
+ * and (core-10, D-V13) a receipt line carries its payment receipt's number (`receipt`, TH/RCT/…, so a client can match the line to the receipt PDF) while the
+ * receipt is issued and not void, beside `number` (the invoice or bank reference, unchanged); every other line, a TDS line and a payment with no receipt yet NULL.
+ * The receipt is one seek of the primary key from `payments.receipt_document_id`, only in the page and entries forms (never in the balance, totals or count
+ * forms), so the keyset (`sk`, `id`) and every other form read the same rows as before.
  */
 const statementSource = (cond: (dateExpr: string) => string, withParent = false): string =>
   `(SELECT d.id AS id, d.type AS kind, d.issue_date AS date, CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS ord, d.number_display AS number, d.total_minor AS amount,
-           d.issue_date || '|' || CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS sk${withParent ? ", CASE WHEN d.type IN ('credit_note', 'debit_note') THEN (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) END AS parent" : ""}
+           d.issue_date || '|' || CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS sk${withParent ? ", CASE WHEN d.type IN ('credit_note', 'debit_note') THEN (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) END AS parent, NULL AS receipt" : ""}
       FROM documents d INDEXED BY documents_client_issued
       WHERE d.frozen_at IS NOT NULL AND d.type IN ${GST_TYPES} AND d.client_id = ?1 AND d.currency = ?2 AND d.voided_at IS NULL AND d.status <> 'void' AND ${cond("d.issue_date")}
     UNION ALL
     SELECT r.id, CASE r.kind WHEN 'tds' THEN 'tds' ELSE 'receipt' END, r.received_on, CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END,
            CASE r.kind WHEN 'tds' THEN coalesce((SELECT td.number_display FROM payment_allocations ta JOIN documents td ON td.id = ta.document_id WHERE ta.payment_id = r.id AND ta.kind = 'allocate' LIMIT 1), '')
              ELSE coalesce((SELECT inv.number_display FROM advance_receipts ar JOIN documents inv ON inv.id = ar.invoice_id WHERE ar.id = r.advance_receipt_id), r.reference_norm, '') END,
-           r.amount_minor, r.received_on || '|' || CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END${withParent ? ", NULL" : ""}
+           r.amount_minor, r.received_on || '|' || CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END${
+             withParent
+               ? `, NULL, CASE WHEN r.kind = 'payment' AND r.receipt_document_id IS NOT NULL THEN (SELECT rd.number_display FROM documents rd WHERE rd.id = r.receipt_document_id
+                    AND rd.type = 'receipt' AND rd.frozen_at IS NOT NULL AND rd.voided_at IS NULL) END`
+               : ""
+           }
       FROM payments r INDEXED BY payments_client
       WHERE r.client_id = ?1 AND r.currency = ?2 AND r.status = 'confirmed' AND ${cond("r.received_on")}
     UNION ALL
-    SELECT f.id, 'refund', f.settled_on, 5, coalesce(f.reference_norm, f.provider_refund_id, ''), f.amount_minor, f.settled_on || '|5'${withParent ? ", NULL" : ""}
+    SELECT f.id, 'refund', f.settled_on, 5, coalesce(f.reference_norm, f.provider_refund_id, ''), f.amount_minor, f.settled_on || '|5'${withParent ? ", NULL, NULL" : ""}
       FROM payment_refunds f INDEXED BY payment_refunds_client JOIN payments fp ON fp.id = f.payment_id
       WHERE f.client_id = ?1 AND f.currency = ?2 AND ${refundWentOutSql("f")} AND fp.status = 'confirmed' AND ${cond("f.settled_on")}
     UNION ALL
     SELECT g.id, 'refund_returned', ${istDayOfMsSql("g.reversed_at")}, 6, coalesce(g.reference_norm, g.provider_refund_id, ''), g.amount_minor,
-           ${istDayOfMsSql("g.reversed_at")} || '|6'${withParent ? ", NULL" : ""}
+           ${istDayOfMsSql("g.reversed_at")} || '|6'${withParent ? ", NULL, NULL" : ""}
       FROM payment_refunds g INDEXED BY payment_refunds_client JOIN payments gp ON gp.id = g.payment_id
       WHERE g.client_id = ?1 AND g.currency = ?2 AND ${refundReturnedSql("g")} AND gp.status = 'confirmed' AND ${cond(istDayOfMsSql("g.reversed_at"))}) u`;
 
@@ -242,7 +309,7 @@ const statementSource = (cond: (dateExpr: string) => string, withParent = false)
  * At most 51 rows, oldest first.
  */
 export const STATEMENT_PAGE_SQL = (after: boolean): string =>
-  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
+  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent, u.receipt FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
    ${after ? "WHERE (u.sk > ?5 OR (u.sk = ?5 AND u.id > ?6))" : ""}
    ORDER BY u.sk, u.id LIMIT ${REPORT_PAGE_SIZE + 1}`;
 
@@ -263,7 +330,7 @@ export const STATEMENT_BALANCE_BEFORE_SQL = (after: boolean): string =>
  * maximum plus one, so a longer statement is told apart from one that exactly fits). The same lines, order and parent numbers as the pages.
  */
 export const STATEMENT_ENTRIES_SQL = (limit: number): string =>
-  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
+  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent, u.receipt FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
    ORDER BY u.sk, u.id LIMIT ${Math.trunc(limit)}`;
 
 /** The range's debits, credits and number of lines (`?1` client, `?2` currency, `?3` and `?4` the range). */
@@ -589,6 +656,8 @@ export const SETTINGS_TAX_SQL = "SELECT s.value FROM settings s WHERE s.key = 't
 /**
  * How many open exports are in each stage today (`?1` today, IST), the rule values being the `tax` row's own: one row per stage that has any, by stage. M6.5: the
  * exports read are those with a balance or still open for another reason (`stageOpenSql`: RA-38's proof, RB-43's reduction), and `realised` is never a row.
+ * perf-10: read as the two arms of `openExportArms` (every export `stageOpenSql` keeps that can be in a stage other than `realised`), so a settled export is never
+ * read; `LIMIT -1` sits on the compound.
  * The stage of each export is worked out once, in a subquery (`sg`) that `LIMIT -1` keeps from being flattened into the aggregate (flattened, the stage expression,
  * with its correlated extension seeks, would be copied into every stage's column); the counts are one aggregate row with a column per stage
  * (`EXPORT_STAGES`), no GROUP BY (L33). The twin of `EXPORT_STAGE_COUNTS_GROUPED_SQL`.
@@ -598,9 +667,7 @@ export const EXPORT_STAGE_COUNTS_SQL = /* @__PURE__ */ (() => {
   const pick = `CASE st.stage ${EXPORT_STAGES.map((s) => `WHEN '${s}' THEN t.n_${s}`).join(" ")} END`;
   return `SELECT st.stage, ${pick} AS n
    FROM (SELECT ${EXPORT_STAGES.map((s) => `count(CASE sg.stage WHEN '${s}' THEN 1 END) AS n_${s}`).join(", ")}
-         FROM (SELECT ${stageSql("d", settingsBinds("?1"))} AS stage
-               FROM documents d INDEXED BY documents_export_issued
-               WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL AND ${stageOpenSql("d")} LIMIT -1) sg) t
+         FROM (${openExportArms((from, where) => `SELECT ${stageSql("d", settingsBinds("?1"))} AS stage FROM ${from} WHERE ${where}`)} LIMIT -1) sg) t
    JOIN (${stageRows}) st
    WHERE ${pick} > 0 AND st.stage <> 'realised' ORDER BY st.stage`;
 })();
@@ -611,8 +678,26 @@ export const EXPORT_STAGE_COUNTS_GROUPED_SQL =
    WHERE ${ISSUED_EXPORT} AND d.voided_at IS NULL AND ${stageOpenSql("d")}
    GROUP BY stage HAVING stage <> 'realised'`)();
 
-/** The five exports nearest a deadline: in one of the four alert stages, the earliest deadline of the stage first (an overdue one before one that is approaching). */
+/**
+ * The five exports nearest a deadline: in one of the four alert stages, the earliest deadline of the stage first (an overdue one before one that is approaching).
+ * perf-10: the stage of each export of `openExportArms` is worked out once, in `nx` (`LIMIT -1` on the compound keeps it from being flattened), and the due date
+ * only for the exports in an alert stage. Never alias it `x`: `femaDueSql` reads `realisation_extensions x`, whose own `x` would hide it (`x.document_id = x.id`).
+ * The reference twin is `EXPORT_NEXT_FULL_SQL` (tests only).
+ */
 export const EXPORT_NEXT_SQL = /* @__PURE__ */ (() => {
+  const p = settingsBinds("?1");
+  return `SELECT nx.id, nx.number_display, nx.issue_date, nx.currency, nx.balance_minor, nx.client_id, c.code AS client_code, nx.stage,
+       CASE WHEN nx.stage IN ('gst_approaching', 'gst_overdue') THEN ${gstDueSql("nx", p)} ELSE ${femaDueSql("nx", p)} END AS due
+   FROM (${openExportArms(
+     (from, where) =>
+       `SELECT d.id, d.number_display, d.issue_date, d.currency, d.balance_minor, d.client_id, ${stageSql("d", p)} AS stage FROM ${from} WHERE ${where}`,
+   )} LIMIT -1) nx
+   JOIN clients c ON c.id = nx.client_id
+   WHERE nx.stage IN (${ALERT_STAGE_LIST})
+   ORDER BY due, nx.id LIMIT 5`;
+})();
+/** The reference twin of `EXPORT_NEXT_SQL` (tests only): today's text before perf-10, one walk of every export in `documents_export_issued`. */
+export const EXPORT_NEXT_FULL_SQL = /* @__PURE__ */ (() => {
   const p = settingsBinds("?1");
   return `SELECT d.id, d.number_display, d.issue_date, d.currency, d.balance_minor, d.client_id, c.code AS client_code, ${stageSql("d", p)} AS stage,
        CASE WHEN ${stageSql("d", p)} IN ('gst_approaching', 'gst_overdue') THEN ${gstDueSql("d", p)} ELSE ${femaDueSql("d", p)} END AS due
@@ -1135,7 +1220,13 @@ export const revenueClientsBinds = (
 
 // ---- C9: outstanding and ageing as at today (L7) ----------------------------------------------------------------------------------------------------------
 
-const OWED_ROW = `d.type IN ${DEBIT_DOCS} AND d.status IN ${OPEN_STATUSES} AND d.balance_minor > 0 AND d.voided_at IS NULL`;
+/**
+ * An open debit document row `a` (the `OWED_SQL` set: a tax invoice, export invoice or debit note issued, part-paid or part-credited, with a balance, not voided).
+ * perf-10: also the predicate of `documents_owed_client`, the IN lists in the order of `DEBIT_DOCS` and `OPEN_STATUSES` (pinned by packages/db/test/perf10-indexes.test.ts).
+ */
+export const owedRow = (a: string): string =>
+  `${a}.type IN ${DEBIT_DOCS} AND ${a}.status IN ${OPEN_STATUSES} AND ${a}.balance_minor > 0 AND ${a}.voided_at IS NULL`;
+const OWED_ROW = owedRow("d");
 /** `[count, balance]` per bucket of the open documents `d` that match `is`, as at `?1` (10 arguments, under D1's 32). */
 const ageingJson = (is: string) =>
   `json_array(${SQL_AGEING_BUCKETS.flatMap((b) => {
@@ -1151,8 +1242,30 @@ const ageingJson = (is: string) =>
  * invoices and debit notes (the `OWED_SQL` set; proformas and receipts never, LD78) in each bucket per currency, and the client's credit held in that currency
  * (`paymentFreeSql`, M6.5's free money), shown apart and never netted (RA-36, C13). At most 51 clients, a row per client and currency. Each client costs a probe
  * and a read of its open documents through `documents_client_type_status`; credit is read for the page's clients only.
+ * perf-10 (Q3): the page's clients come from a walk of `documents_owed_client` (the open debit documents by client, `DISTINCT`, at most 51 clients), each then read
+ * from `clients` by its key, so the cost follows the open documents, never every client ever; `LIMIT -1` keeps `y` a subquery (flattened, its `a` would be read
+ * again for every column that reads it); the rest is unchanged. The reference twin is `AGEING_PAGE_WALK_SQL`
+ * (tests only), which walks every client by id.
  */
 export const AGEING_PAGE_SQL = (after: boolean): string => {
+  const at = (i: number) => `coalesce(json_extract(y.a, '$.' || cur.currency || '[${i}]'), 0)`;
+  return `SELECT y.id AS client_id, y.code AS client_code, y.display_name AS client_name, y.anonymised_at, cur.currency,
+       ${SQL_AGEING_BUCKETS.flatMap((b, i) => [`${at(2 * i)} AS n_${b}`, `${at(2 * i + 1)} AS b_${b}`]).join(", ")},
+       ${SQL_AGEING_BUCKETS.map((_, i) => at(2 * i + 1)).join(" + ")} AS total,
+       (SELECT coalesce(sum(${paymentFreeSql("p")}), 0) FROM payments p INDEXED BY payments_client
+         WHERE p.client_id = y.id AND p.currency = cur.currency AND p.status = 'confirmed' AND p.kind = 'payment') AS credit
+   FROM (SELECT c.id, c.code, c.display_name, c.anonymised_at,
+           (SELECT ${perCurrency((is) => ageingJson(is), "d.currency")} FROM documents d INDEXED BY documents_client_type_status WHERE d.client_id = c.id AND ${OWED_ROW}) AS a
+         FROM (SELECT DISTINCT o.client_id FROM documents o INDEXED BY documents_owed_client
+               WHERE ${owedRow("o")}${after ? " AND o.client_id > ?2" : ""} ORDER BY o.client_id LIMIT ${REPORT_PAGE_SIZE + 1}) w
+         JOIN clients c ON c.id = w.client_id LIMIT -1) y
+   JOIN (${currencyRows}) cur
+   WHERE ${SQL_AGEING_BUCKETS.map((_, i) => at(2 * i)).join(" + ")} > 0
+   ORDER BY y.id, cur.currency`;
+};
+
+/** The reference twin of `AGEING_PAGE_SQL` (tests only): today's text before perf-10, a walk of every client by id until 51 have an open document. */
+export const AGEING_PAGE_WALK_SQL = (after: boolean): string => {
   const at = (i: number) => `coalesce(json_extract(y.a, '$.' || cur.currency || '[${i}]'), 0)`;
   return `SELECT y.id AS client_id, y.code AS client_code, y.display_name AS client_name, y.anonymised_at, cur.currency,
        ${SQL_AGEING_BUCKETS.flatMap((b, i) => [`${at(2 * i)} AS n_${b}`, `${at(2 * i + 1)} AS b_${b}`]).join(", ")},

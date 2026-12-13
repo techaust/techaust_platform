@@ -28,7 +28,7 @@ import {
   RECEIPT_SWEEP_AFTER_MS,
   type ReceiptRenderMessage,
 } from "@techaust/core/pdf-jobs";
-import { type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
+import { isReceiptOfVersion, type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
 import { RECEIPT_PDF_PENDING_SQL, RECEIPTS_DUE_SQL } from "@techaust/db/receipts";
 import {
   pdfOptionsFor,
@@ -40,6 +40,7 @@ import {
 import { billingJobs } from "./billing-rpc.ts";
 import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
+import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
@@ -50,8 +51,10 @@ import {
   HALF_BELL_SQL,
   type PdfPage,
   putPdfOnce,
+  REFUSED_MARK_SQL,
   STAT_ADD_SQL,
   STOPPED_BELL_SQL,
+  STOPPED_MARK_SQL,
   SWEEP_ATTEMPT_SQL,
   SWEEP_MAX_FAILED_NIGHTS,
   sha256Bytes,
@@ -76,7 +79,7 @@ const rendersAllowed = (env: Env): boolean => {
 };
 
 const ROW_SQL = `SELECT d.id, d.client_id, d.currency, d.fy, d.number, d.number_display, d.header_extras, d.snapshot_sha256, d.pdf_sha256, d.frozen_at, d.status,
-     k.anonymised_at, k.attach_pdf, p.verified_at
+     k.anonymised_at, k.attach_pdf, k.display_name AS client_name, p.verified_at
    FROM documents d JOIN clients k ON k.id = d.client_id LEFT JOIN payments p ON p.id = substr(d.id, 5)
    WHERE d.id = ?1 AND d.type = 'receipt'`;
 const CONTACTS_SQL = `SELECT lower(c.email) AS email FROM contacts c
@@ -101,6 +104,8 @@ type Row = {
   status: string;
   anonymised_at: number | null;
   attach_pdf: number | null;
+  /** core-10 (07-ZX X36): the client's display name, for the email's "why" line. */
+  client_name: string | null;
   verified_at: number | null;
 };
 
@@ -188,8 +193,10 @@ export async function receiptPlan(
   if (!rendersAllowed(env)) return { ok: false, code: "copy_unapproved", skip: true };
   const receiptOf = receiptOfRow(row.header_extras);
   const label = row.fy ? fyLabelOfToken(row.fy) : null;
+  // Early check L1 (core-10): only a version ever written (`receipt-1`, or `receipt-2` with its `remaining` list) is printed, whatever its hash
   const sealed =
     receiptOf !== null &&
+    isReceiptOfVersion(receiptOf) &&
     row.snapshot_sha256 !== null &&
     (await sha256Hex(canonicalJson(receiptOf))) === row.snapshot_sha256 &&
     row.number_display !== null &&
@@ -228,12 +235,15 @@ async function renderReceipt(
   const plan = await receiptPlan(env, row);
   if (!plan.ok && plan.skip) return skip(plan.code);
   if (!plan.ok) {
+    // portal-10 D-C8: the refusal is also marked in `pdf_failures` (the pdf.ts pattern, AU10), so a receipt whose bell was cleaned away is never picked
+    // again by the hourly sweep once `RECEIPT_PDF_PENDING_SQL` reads the mark (the PC's `refused_at IS NULL`, fix/pc-10-core 4a703c45)
     await env.DB.batch([
       env.DB.prepare(REFUSED_BELL_SQL).bind(
         row.id,
         RECEIPT_REFUSED_BELL(row.number_display ?? "Untitled"),
         "/payments",
       ),
+      env.DB.prepare(REFUSED_MARK_SQL).bind(row.id, now),
     ]);
     logEvent("pdf.refused", { stage: "render", code: "receipt_seal", family: "receipt" });
     return "refused";
@@ -310,6 +320,8 @@ export async function processReceiptDeadLetter(env: Env, body: unknown, now = Da
       RECEIPT_STOPPED_BELL(row.number_display ?? "Untitled"),
       "/payments",
     ),
+    // portal-10 D-C8: at the third failed day the receipt is marked stopped too (bell or no bell), as pdf.ts does for the other documents
+    env.DB.prepare(STOPPED_MARK_SQL).bind(row.id, now),
   ]);
   logEvent("receipt.dead_letter", { kind: body.kind });
 }
@@ -330,6 +342,7 @@ async function mailReceipt(env: Env, row: Row, r: ReceiptOf, key: string, now: n
     date: received ? formatDate(received) : r.receivedOn,
     attached: attach ? "1" : "0",
     url: `${portalBase(env)}/receipts`, // full audit AU13 (B3 L1): the receipts page, where the receipt is listed
+    client_name: clientNameText(row.client_name, row.anonymised_at !== null),
   };
   const messages: EmailMessage[] = contacts.map((c) => ({
     template: "receipt.sent",

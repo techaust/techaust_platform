@@ -5,21 +5,25 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api, errorText, hashPassword, RequestError, type User } from "../api.ts";
+import { useRefusalFocus } from "../components/dialog.tsx";
 import { QrCode } from "../components/qr-code.tsx";
 import { RecoveryCodes } from "../components/recovery-codes.tsx";
+import { StrengthMeter, useStrength } from "../components/strength-meter.tsx";
 import { Card, CodeField, CopyButton, Field, Notice, useFocusOnChange } from "../components/ui.tsx";
-import { groupSecret, inviteTokenFromHash, ROLE_LABELS } from "../lib/format.ts";
+import { INVITE_LINK_INCOMPLETE } from "../lib/copy-zw.ts";
+import {
+  groupSecret,
+  inviteLinkRefused,
+  inviteStartFailure,
+  inviteTokenFromHash,
+  ROLE_LABELS,
+} from "../lib/format.ts";
 import {
   evaluatePassword,
   lengthProblem,
   MIN_LENGTH,
-  MIN_SCORE,
-  passwordLength,
   personalWords,
   preloadStrength,
-  STRENGTH_LABELS,
-  type Strength,
-  zxcvbnStrength,
 } from "../lib/password-policy.ts";
 import { useSession } from "../session.tsx";
 
@@ -41,6 +45,11 @@ export function Component() {
   const [token] = useState(() => inviteTokenFromHash(location.hash));
   const [invite, setInvite] = useState<Invite | null>(null);
   const [invalid, setInvalid] = useState<string | null>(token ? null : "This invite link is incomplete.");
+  // Review 1 R5: the link wasn't refused, the check failed (rate limit, server, connection): its line, never "ask for a new invite".
+  const [failed, setFailed] = useState<string | null>(null);
+  // admin-10 d2 (after R5): "Try again" starts the check again without a reload; a second failure moves focus to its line.
+  const [attempt, setAttempt] = useState(0);
+  const retryRefusal = useRefusalFocus();
   const [step, setStep] = useState<Step>("details");
   const [enrol, setEnrol] = useState<Enrolment | null>(null);
   const [done, setDone] = useState<{ user: User; codes: string[] } | null>(null);
@@ -49,15 +58,44 @@ export function Component() {
   const heading = useFocusOnChange<HTMLHeadingElement>(step);
   const { user } = useSession();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `retryRefusal.show` only bumps a counter (a new function each render); `attempt` starts a retry
   useEffect(() => {
     if (!token) return;
-    api.inviteStart(token).then(setInvite, (err) => setInvalid(errorText(err)));
-  }, [token]);
+    // admin-10 L17: a cut-short or mistyped link says so (07-ZW S14), never the generic "Check the form and try again"; review 1 R5: a rate limit, a
+    // server failure or no answer keeps its own line and the setup card (the link may still work)
+    api.inviteStart(token).then(setInvite, (err) => {
+      const e = err instanceof RequestError ? err : null;
+      const text = inviteStartFailure(e, errorText(err), INVITE_LINK_INCOMPLETE);
+      if (inviteLinkRefused(e)) setInvalid(text);
+      else {
+        setFailed(text);
+        if (attempt > 0) retryRefusal.show();
+      }
+    });
+  }, [token, attempt]);
 
   // No token (e.g. a reload after setup took it out of the address bar): someone signed in goes home.
   if (!token && user) return <Navigate to="/" replace />;
   if (!token && user === undefined) return null;
   if (invalid) return <InviteInvalid reason={invalid} />;
+  if (failed)
+    return (
+      <Card title="Set up your account">
+        <Notice tone="error" ref={retryRefusal.ref}>
+          <p>{failed}</p>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => {
+              setFailed(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </Notice>
+      </Card>
+    );
   if (!invite || !token) {
     return (
       <Card title="Set up your account" busy>
@@ -147,33 +185,15 @@ function DetailsStep(props: {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const [strength, setStrength] = useState<Strength | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(props.notice ?? null);
+  const refusal = useRefusalFocus();
   const [phase, setPhase] = useState<"idle" | "checking" | "hashing">("idle");
   const inputs = personalWords(name, props.invite.email);
-  const inputsKey = inputs.join(" ");
 
-  // The meter: re-scored shortly after typing stops, once the dictionaries have loaded.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: inputsKey stands for inputs
-  useEffect(() => {
-    if (!password) {
-      setStrength(null);
-      return;
-    }
-    let live = true;
-    const t = setTimeout(() => {
-      zxcvbnStrength(password, inputs).then(
-        (s) => live && setStrength(s),
-        () => live && setStrength(null),
-      );
-    }, 150);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [password, inputsKey]);
+  // The meter: re-scored shortly after typing stops, once the dictionaries have loaded (components/strength-meter.tsx).
+  const strength = useStrength(password, inputs);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -183,6 +203,8 @@ function DetailsStep(props: {
     const short = lengthProblem(password);
     if (short || n) {
       setPwError(short);
+      // admin-10 D12: the first field with an error takes the focus, so its line is read
+      document.getElementById(n ? "name" : "new-password")?.focus();
       return;
     }
     setPhase("checking");
@@ -190,6 +212,7 @@ function DetailsStep(props: {
       const verdict = await evaluatePassword(password, inputs);
       if (!verdict.ok) {
         setPwError(verdict.problems.join(" "));
+        document.getElementById("new-password")?.focus();
         return;
       }
       setPwError(null);
@@ -200,6 +223,7 @@ function DetailsStep(props: {
       props.onDone(enrol);
     } catch (err) {
       setError(errorText(err));
+      refusal.show();
     } finally {
       setPhase("idle");
     }
@@ -211,7 +235,11 @@ function DetailsStep(props: {
       <p>
         You're setting up <strong>{props.invite.email}</strong>.
       </p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error" ref={refusal.ref}>
+          {error}
+        </Notice>
+      )}
       <Field
         id="name"
         label="Your name"
@@ -224,6 +252,8 @@ function DetailsStep(props: {
         autoComplete="name"
         error={nameError}
         maxLength={100}
+        // admin-10 L19: the first step starts in its first field, as the later steps start at their heading
+        autoFocus
       />
       <Field
         id="new-password"
@@ -232,10 +262,11 @@ function DetailsStep(props: {
         type={show ? "text" : "password"}
         value={password}
         onChange={(v) => {
+          // admin-10 F4: the dictionaries (about 838 KB gzipped) load on the first keystroke, not on focus (a Tab through the form loaded them)
+          if (v) preloadStrength();
           setPassword(v);
           setPwError(null);
         }}
-        onFocus={preloadStrength}
         autoComplete="new-password"
         spellCheck={false}
         autoCapitalize="none"
@@ -268,36 +299,6 @@ function DetailsStep(props: {
   );
 }
 
-function StrengthMeter({ password, strength }: { password: string; strength: Strength | null }) {
-  if (!password) return null;
-  const length = passwordLength(password);
-  const short = length < MIN_LENGTH;
-  const score = strength?.score ?? null;
-  const level = score === null ? 0 : score;
-  const good = !short && score !== null && score >= MIN_SCORE;
-  return (
-    <div className="meter" data-good={good || undefined}>
-      <div className="meter__bar" aria-hidden="true">
-        {[1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className={
-              score !== null && i <= Math.max(level, 1) ? `meter__seg meter__seg--${level}` : "meter__seg"
-            }
-          />
-        ))}
-      </div>
-      <p className="meter__text" aria-live="polite">
-        {short
-          ? `${length} of ${MIN_LENGTH} characters`
-          : score === null
-            ? "Checking strength…"
-            : `Strength: ${STRENGTH_LABELS[score]}${score < MIN_SCORE ? " (needs to be Good or Strong)" : ""}`}
-      </p>
-    </div>
-  );
-}
-
 function AppStep(props: {
   enrol: Enrolment;
   email: string;
@@ -309,11 +310,14 @@ function AppStep(props: {
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // admin-10 L3: a refusal takes the focus once drawn (the busy button let go of it)
+  const refusal = useRefusalFocus();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (code.length !== 6) {
       setFieldError("Enter the 6 digits your authenticator app shows for TecHaust.");
+      document.getElementById("enrol-code")?.focus();
       return;
     }
     setBusy(true);
@@ -329,6 +333,7 @@ function AppStep(props: {
         return;
       }
       setError(errorText(err));
+      refusal.show();
     } finally {
       setBusy(false);
     }
@@ -368,7 +373,11 @@ function AppStep(props: {
           <CopyButton text={props.enrol.secret} label="Copy key" />
         </div>
       </details>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && (
+        <Notice tone="error" ref={refusal.ref}>
+          {error}
+        </Notice>
+      )}
       <CodeField
         id="enrol-code"
         label="Code from the app"

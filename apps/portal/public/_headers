@@ -10,6 +10,7 @@
 #  - frame-ancestors 'none': no other site can frame Accept or Continue (clickjacking).
 # Cross-Origin-Resource-Policy same-site: the portal's files are for the portal (and its sibling hosts) only.
 # X-Robots-Tag keeps the portal out of search in every environment: it is never meant to be indexed.
+# X-Frame-Options DENY says the same as frame-ancestors 'none' for older browsers and header scanners (P-S1, portal-10).
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
@@ -19,6 +20,7 @@
   Cross-Origin-Resource-Policy: same-site
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
   X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
 
 # The page itself is always re-checked, so a new deploy shows at once.
 /

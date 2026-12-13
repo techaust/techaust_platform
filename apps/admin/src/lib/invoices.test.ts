@@ -29,6 +29,7 @@ import {
   INV_ERRORS,
   INV_NO_MATCH,
   initInvoiceEditor,
+  invAutosaves,
   invErrorText,
   invoiceEditor,
   issueBody,
@@ -143,9 +144,9 @@ const view = (over: Partial<InvoiceView> = {}): InvoiceView => ({
 });
 
 describe("07-R copy", () => {
-  it("keeps the list, editor, issue and void lines word for word", () => {
+  it("keeps the list, editor, issue and void lines word for word (the intro is 07-ZW S12)", () => {
     expect(INV_COPY.intro).toBe(
-      "Tax invoices you've drafted or issued. A number is given only when an invoice is issued, and an issued invoice can't be changed.",
+      "Invoices, proformas, and credit and debit notes you've drafted or issued. A number is given only when one is issued, and an issued one can't be changed.",
     );
     expect(INV_COPY.notIssued).toBe("Not issued yet");
     expect(INV_COPY.deleteBody).toBe(
@@ -164,8 +165,12 @@ describe("07-R copy", () => {
     expect(fromMilestone("Design", "Rebuild")).toBe(
       'Created from the milestone "Design" of Rebuild. The total matches the milestone amount, GST included.',
     );
-    expect(issueBody("TH/INV/2627/…", "TH/INV/2627/0001", "27 Oct 2026")).toBe(
-      "This invoice will get the next number in the series (TH/INV/2627/…, for example TH/INV/2627/0001) and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
+    // 07-ZW S13: the number only when read with certainty, else the fallback line; never an example number
+    expect(issueBody("TH/INV/2627/0003", "27 Oct 2026")).toBe(
+      "This invoice gets the next number in its series, TH/INV/2627/0003 unless another invoice is issued first, and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
+    );
+    expect(issueBody(null, "27 Oct 2026")).toBe(
+      "This invoice gets the next number in its series and the date 27 Oct 2026. Once issued it can't be edited or deleted. Corrections are made with a credit note or a debit note.",
     );
     expect(requestRow("Asha", "Client A", "₹1.00")).toBe(
       "Asha asked to issue a draft invoice for Client A: ₹1.00.",
@@ -398,6 +403,42 @@ describe("errors", () => {
 });
 
 describe("autosave", () => {
+  it("admin-10 C7: stops after a refused save or an invalid input until the next edit; never while saving, stale, issued or read-only", () => {
+    let s = initInvoiceEditor(view());
+    expect(invAutosaves(s, true)).toBe(false); // nothing to save
+    s = invoiceEditor(s, { type: "fields", patch: { disc: "10" } });
+    expect(invAutosaves(s, true)).toBe(true);
+    expect(invAutosaves(s, false)).toBe(false);
+    expect(invAutosaves(invoiceEditor(s, { type: "saving" }), true)).toBe(false);
+    const refused = invoiceEditor(invoiceEditor(s, { type: "saving" }), {
+      type: "failed",
+      status: "error",
+      error: "Refused.",
+    });
+    expect(invAutosaves(refused, true)).toBe(false); // the same body would be refused every few seconds
+    expect(invAutosaves(invoiceEditor(s, { type: "invalid", error: "Enter a description." }), true)).toBe(
+      false,
+    );
+    expect(invAutosaves(invoiceEditor(refused, { type: "fields", patch: { disc: "11" } }), true)).toBe(true);
+    for (const status of ["stale", "frozen"] as const) {
+      const stopped = invoiceEditor(s, { type: "failed", status, error: "x" });
+      expect(invAutosaves(stopped, true)).toBe(false);
+      expect(invAutosaves(invoiceEditor(stopped, { type: "fields", patch: { disc: "12" } }), true)).toBe(
+        false,
+      );
+    }
+  });
+
+  it("admin-10 C8: the editor waits for every request in flight, clears only its own, and registers the extra fields' PATCH", () => {
+    expect(editorSource).toContain("if (!invAutosaves(s, canWrite)) return;");
+    expect(editorSource).not.toContain("if (inflight.current) await inflight.current");
+    expect(editorSource.match(/await waitForInflight\(inflight\);/g)?.length).toBe(3); // save, prepare, delete
+    expect(editorSource).not.toMatch(/\n\s+inflight\.current = null;/); // never another request's slot
+    expect(editorSource.match(/if \(inflight\.current === p\) inflight\.current = null;/g)?.length).toBe(2); // save, saveExtra
+    expect(editorSource).toMatch(
+      /const p = invoicesApi\.save\(ready\.id, \{ expectedUpdatedAt: ref\.current\.updatedAt, fields \}\);\n\s+inflight\.current = p;/,
+    );
+  });
   it("sends nothing for a clean draft, and the fields once when forced (an out-of-date draft)", () => {
     const s = initInvoiceEditor(view());
     expect(buildInvoicePatch(s)).toEqual({ ok: true, patch: null });

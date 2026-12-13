@@ -33,6 +33,8 @@
 - **English (India/UK spelling):** organisation, optimise, colour, programme (but "program" for software).
 - **"and", never "&"** in website text (owner, 2026-10-22: Archivo's ampersand reads like a reversed "3" at menu sizes). URLs and code keep "&". The web build fails on "&" in page text (`scripts/web-dist-checks.mjs`).
 - **Currency switches use codes:** "INR" / "USD", never "$" alone (owner, 2026-10-22: "$" is also AUD, CAD, SGD). Prices keep their symbols ("₹3,00,000", "$12,000").
+- **Arrows in text** (owner, 2026-12-12, audit W-09): where copy uses → or ↔ ("Tally ↔ Zoho", "order → invoice"), the page draws an icon and screen readers hear "to" for → and "with" for ↔.
+- **Breadcrumbs** (audit W-14, 2026-12-12; the label "Home" as in §5.12): every trail, on the page and in its JSON-LD, starts with "Home" (`/`).
 
 ### 1.2 Honesty rules (audit C-1, C-2, H-3; [08-B §14](08-research-appendix/B-dpdp-legal.md))
 1. No metric without evidence on file (the claims register, §1.4).
@@ -87,9 +89,10 @@
 - **Columns:**
   - **Services** (the 6 headline services + "All services")
   - **Industries** (3)
-  - **Company:** About · How we work · How we build AI · Work · Blog · Pricing
+  - **Company:** About · How we work · How we build AI · Work · Blog · Pricing (Blog appears once the first post is published; until then `/blog` is noindex and out of the sitemap; owner, 2026-12-12, audit W-15)
   - **Help:** Contact · Get a quote · Security · Cookie settings
 - **Contact block:** contact@techaust.com · the phone **+91 98830 23931** (a `tel:` link; "Phone" for screen readers, owner 2026-11-01) with the hours under it · WhatsApp (the chat link, number 919883023931) with the hours under it · Balurghat, West Bengal, India. The hours show in the visitor's own clock (§1 "Times").
+- **Lines under the contact items** (owner, 2026-12-12; the same style as the hours): email "We reply within one business day" · LinkedIn "Company news and updates" · the address "We work remotely, and visit clients in India when it helps".
 - **Phone, written form** (owner, 2026-11-01): always **"+91 98830 23931"** wherever it is shown or printed (footer, contact page, business card, letterhead); dialled as `+919883023931` (`tel:` links and the organisation's structured data).
 - **Social:** LinkedIn (company) ✅ `https://www.linkedin.com/company/techaust-technologies` (2026-11-04). The footer shows company links only (owner, 2026-10-23); the founder's LinkedIn is on About only
 - **Legal row:** © {{year}} TecHaust Technologies · Privacy · Terms · Refunds and cancellations · Delivery policy · Cookies · Accessibility
@@ -463,7 +466,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **CTA:** Start a pilot
 
 ### 5.7 About (`/about`)
-- **Meta:** "About TecHaust Technologies | Senior software studio, India" · "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad."
+- **Meta:** "About: senior software studio, India | TecHaust" (title: owner, 2026-12-12; was "About TecHaust Technologies | Senior software studio, India") · "A small senior software and AI automation studio in Balurghat, West Bengal, working with clients across India and abroad."
 - **H1:** "A small senior team, by design"
 - **Story (draft, 🟧 OWNER reviews):** "TecHaust Technologies is a software and AI automation studio in Balurghat, West Bengal. We've delivered 20+ projects (business web apps, SaaS products, automations and mobile apps) for clients in India and abroad. We stay deliberately small: a few senior people who build carefully, explain clearly, and look after what they ship."
 - **Founder:** headshot ✅ (2026-11-04) · "**Rupak Sarkar**, Founder and CEO" · bio ✅ (approved 2026-11-07; `site.founderBio`) · LinkedIn link ✅ (2026-10-23)
@@ -477,17 +480,18 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **CTA:** Talk to us
 
 ### 5.8 Contact (`/contact`)
-- **Meta:** "Contact TecHaust Technologies" · "Email, WhatsApp or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
+- **Meta:** "Contact us | TecHaust" (title: owner, 2026-12-12; was "Contact TecHaust Technologies") · "Email, WhatsApp or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **Meta while there is no WhatsApp number** (07-ZA item 2, owner 2026-10-30): "Email us or send a message. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **H1:** "Talk to us"
 - **Lede:** "Tell us a little about what you need. We reply within one business day (Mon–Sat, 10:00–19:00 IST)."
 - **Form labels:** Your name · Work email · Company (optional) · Phone or WhatsApp (optional) · How can we help? (hint: "A few sentences is plenty.") · Submit: "Send message"
 - **Side panel:**
-  - Email contact@techaust.com
+  - Email contact@techaust.com, with "We reply within one business day" under it (owner, 2026-12-12)
   - **Phone** (label: owner, 2026-11-01) +91 98830 23931 (a `tel:` link), the hours under it
   - WhatsApp {{whatsapp}} ("Chat on WhatsApp"), the hours under it
   - "Prefer a call? Book a time" → Cal.com 🟧 OWNER URL
   - Address: **{{postal_address}}** 🟧 OWNER provides the exact postal address for this page and the legal pages
+    - under it (owner, 2026-12-12): "We work remotely, and visit clients in India when it helps"
 - **Consent notice** (beside submit): "We use these details only to reply to your enquiry and, if you go ahead, to prepare a proposal. See our [privacy notice](/privacy). You can ask us to delete them at any time." Optional checkbox (unticked): "Also send me occasional updates (about one email a month). You can unsubscribe at any time."
 
 ### 5.9 Get a quote (`/get-a-quote`)
@@ -497,9 +501,11 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Step 2, "What should it achieve?":** "What would you like to achieve?" (textarea; hint: "e.g. 'Stop retyping 400 invoices a month into Tally'") · "Which tools do you use today?" (Tally, Zoho, Excel/Sheets, QuickBooks, Xero, Shopify, WhatsApp Business, Other)
 - **Step 3, "Budget and timing":** budget bands (INR or USD by the currency toggle; [04 FRM-QUOTE](04-prd.md)) with a hint: "This helps us suggest the right approach. It isn't a commitment." · timeline (As soon as possible · 1–3 months · 3–6 months · Just exploring)
 - **Step 4, "Your details":** name · work email · company · country · phone/WhatsApp (optional) · "Best time for a call" (each window in the visitor's own clock only, e.g. "04:30–07:30 GMT", "23:30–02:30 next day PST"; IST in India and without scripts; the value sent is always the IST window, so staff read IST; owner 2026-11-01, "your time:" removed) · consent notice and optional updates checkbox (as §5.8) · Submit: "Send request"
+- **When the form can't reach our server** (contact and quote forms; owner, 2026-12-12, audit W-16): "We couldn't reach our server. Check your connection and try again, or email contact@techaust.com." The address is a `mailto:` link, as in the general error line "Something went wrong. Please try again, or email contact@techaust.com."
 - **Errors** (examples): "Enter your name" · "Enter an email address like name@company.com" · "Tell us a little more: at least 20 characters" · "Please choose a service, or ‘Not sure: recommend something’"
 
 ### 5.10 Thanks (`/thanks`)
+- **Title** (owner, 2026-12-12): "Thanks, we've got it | TecHaust" (noindex, no meta description)
 - **H1:** "Thanks, we've got it."
 - **Text:** "Your reference is **{{ref}}**. We'll reply within one business day (Mon–Sat, 10:00–19:00 IST). If it's urgent, message us on WhatsApp and quote your reference."
 - "Want to pick a time now?" → Cal.com link
@@ -510,6 +516,7 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **Copy:** see [07-A §6](07-content-appendix/A-legal-pages.md).
 
 ### 5.12 404
+- **Title** (owner, 2026-12-12): "Page not found | TecHaust" (noindex, no meta description)
 - **H1:** "We couldn't find that page"
 - **Text:** "It may have moved, or the link may be wrong. Here are some useful places:" · Services · Pricing · Contact · Home
 

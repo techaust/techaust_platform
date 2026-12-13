@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Package, Pencil, Plus, Trash } from "../../componen
 import { MenuButton } from "../../components/popover.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
-import { COPY as CAT_COPY, milliToQty, UNIT_LABELS, UNITS } from "../../lib/catalogue.ts";
+import { LINE_HINTS as CAT_COPY, UNIT_LABELS, UNIT_KEYS as UNITS } from "../../lib/catalogue-labels.ts";
 import {
   DOC_COPY,
   DOC_ERRORS,
@@ -21,14 +21,15 @@ import {
   type LineErrors,
   lineColumns,
   lineErrors,
-  lineTaxText,
   moneyText,
   moved,
   uid,
 } from "../../lib/documents.ts";
 import type { Issue, LineFigures, QuoteType, Supply } from "../../lib/documents-api.ts";
+import { milliToQty } from "../../lib/qty.ts";
 import { moneyInput } from "../../lib/settings-form.ts";
 import { MoneyIn } from "../projects/parts.tsx";
+import { LineTax } from "./money.tsx";
 
 export const LINES_MAX = 100;
 
@@ -378,14 +379,26 @@ const LineRow = memo(function LineRow(p: RowProps) {
         <div>
           <dt>{lineColumns.taxable}</dt>
           <dd className="tnum">
-            {f?.taxableMinor === null || f?.taxableMinor === undefined
-              ? ""
-              : moneyText(f.taxableMinor, p.currency)}
+            {/* admin-10 L14: a line the server hasn't figured yet (just added, on its way) shows a placeholder bar, not an empty cell */}
+            {f === undefined ? (
+              <span className="skeleton qledger__wait" aria-hidden="true" />
+            ) : f.taxableMinor === null ? (
+              ""
+            ) : (
+              moneyText(f.taxableMinor, p.currency)
+            )}
           </dd>
         </div>
         <div>
           <dt>{lineColumns.tax}</dt>
-          <dd className="tnum">{lineTaxText(f, p.currency, p.supply)}</dd>
+          <dd className="tnum">
+            {f === undefined ? (
+              <span className="skeleton qledger__wait" aria-hidden="true" />
+            ) : (
+              // admin-10 L13: an intra-state line names its two halves (CGST, SGST) on screen too, as the read-only table does for screen readers
+              <LineTax figures={f} currency={p.currency} supply={p.supply} shown />
+            )}
+          </dd>
         </div>
       </dl>
       <p className="qledger__meta">

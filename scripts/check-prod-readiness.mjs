@@ -54,9 +54,11 @@ export function checkSiteConfig(siteTs, companyTs = "") {
 }
 
 /**
- * The launch day (site.launchDate) must be set, and no legal page's `effective` in content/legal.ts may be before it
- * (owner, 2026-10-22: the effective date is the launch day). A page changed after launch takes its change day as its
- * effective date (Lead, 2026-12-12), so a later date passes. `legalTs` is the text of apps/web/src/content/legal.ts.
+ * The launch day (site.launchDate) must be set as YYYY-MM-DD, and every legal page's `effective` in content/legal.ts must
+ * be exactly the later of the launch day (owner, 2026-10-22) and the date of its current version's `changes` row (a page
+ * changed after launch takes the day of that change; Lead, 2026-12-12; review of #225). So a page forgotten at launch,
+ * a future or mistyped date, and a date earlier than its own change all fail. `legalTs` is the text of
+ * apps/web/src/content/legal.ts: each page's `version` and `effective` sit together, its `changes` rows follow.
  */
 export function checkLaunchDate(siteTs, legalTs) {
   const launch = readSiteString(siteTs, "launchDate").trim();
@@ -64,18 +66,31 @@ export function checkLaunchDate(siteTs, legalTs) {
     return [
       "The launch date is not set: the lead sets site.launchDate and every legal page's `effective` date (apps/web/src/content/legal.ts) to the launch day, together, before production.",
     ];
-  const dates = [...legalTs.matchAll(/\beffective:\s*"([^"]*)"/g)].map((m) => m[1]);
-  if (dates.length === 0)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(launch)) return [`site.launchDate "${launch}" is not a YYYY-MM-DD date.`];
+  const heads = [...legalTs.matchAll(/\bversion:\s*"([^"]+)",\s*effective:\s*"([^"]*)"/g)];
+  if (heads.length === 0)
     return [
       "No `effective` dates found in apps/web/src/content/legal.ts (the readiness check cannot read them).",
     ];
-  // ISO dates (YYYY-MM-DD) compare correctly as strings; a malformed one is caught by the web build's schema.
-  const wrong = [...new Set(dates.filter((d) => d < launch))];
-  return wrong.length
-    ? [
-        `Legal page effective date(s) ${wrong.join(", ")} are before site.launchDate ${launch}: the lead sets each to the launch day, or to the day of a later change.`,
-      ]
-    : [];
+  const problems = [];
+  heads.forEach((head, i) => {
+    const [, version, effective] = head;
+    const rows = legalTs.slice((head.index ?? 0) + head[0].length, heads[i + 1]?.index ?? legalTs.length);
+    const changed = new RegExp(
+      `\\bversion:\\s*"${version.replaceAll(".", "\\.")}",\\s*date:\\s*"([^"]*)"`,
+    ).exec(rows)?.[1];
+    if (!changed) {
+      problems.push(`A legal page at version ${version} has no "changes" row for that version.`);
+      return;
+    }
+    // ISO dates (YYYY-MM-DD) compare correctly as strings.
+    const want = changed > launch ? changed : launch;
+    if (effective !== want)
+      problems.push(
+        `A legal page at version ${version} is effective ${effective}; it must be ${want} (the launch day ${launch}, or the day of a change made after it).`,
+      );
+  });
+  return problems;
 }
 
 /** Problems in one built page: a Placeholder component or the postal-address placeholder is still on it. */

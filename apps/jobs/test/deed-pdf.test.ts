@@ -15,6 +15,7 @@ import type { Clock } from "../src/pacer.ts";
 import { handleQueue } from "../src/queue.ts";
 import {
   all,
+  clientNameOf,
   emailsQueued,
   fakes,
   makeEnv,
@@ -296,6 +297,8 @@ describe("deed.signed [T11 L4, POR-05]", () => {
         offer_number: d.proposal.numberDisplay,
         offer_version: "1",
         url: `${PORTAL.replace(/\/$/, "")}/proposals/${d.proposal.id}`,
+        // core-10 (07-ZX X36): the client's display name, read in the deed's own row
+        client_name: await clientNameOf(d.clientId),
       },
     });
     // A redelivered expansion queues the same emails again; the email consumer sends each once.

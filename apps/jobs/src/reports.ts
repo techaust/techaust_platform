@@ -33,6 +33,7 @@ import {
 import { firstName, moneyText } from "./invoice-mail.ts";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 const TAX_READ = "SELECT value FROM settings WHERE key = 'tax'";
 const OWNERS_READ =
@@ -54,7 +55,7 @@ type ScanRow = {
 };
 type BellRow = { user_id: string; kind: string; entity_id: string };
 
-const adminBase = (env: Env) => env.ADMIN_URL.replace(/\/+$/, "");
+const adminBase = (env: Env) => withoutTrailingSlashes(env.ADMIN_URL);
 
 /** The date of an ISO text as "03 Aug 2027" (the dates are SQL's, so they always parse). */
 const dateText = (iso: string): string => {

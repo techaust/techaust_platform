@@ -3,8 +3,10 @@
 // (approved, unmarked), 07-S §5 (the LUT email). The data is exactly core's `INVOICE_EMAIL_DATA`.
 import { EMAIL_TEMPLATES } from "@techaust/core/email-templates";
 import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
+import { PROFORMA_NOTICE_V2 } from "@techaust/core/invoices";
 import { describe, expect, it } from "vitest";
 import { NO_REPLY_REPLY_TO, reminderStage, renderEmail, SENDERS } from "../src/index.ts";
+import { htmlWords } from "./html-text.ts";
 
 const opts = { assetBase: "https://assets.example.test/brand/" };
 /** No line carries a placeholder mark any more (07-U approved by the lead on 2026-10-28): kept as the empty prefix the expectations below were written with. */
@@ -23,22 +25,13 @@ const doc = {
   sender_name: "Sample Owner",
   reason: "",
   parent_balance: "",
+  paid: "",
+  settled: "",
+  bank: "1",
 };
 
 /** The words of the HTML body, tags and entities out, spaces collapsed (to compare with the text twin). */
-const words = (html: string) =>
-  html
-    .replace(/<style[\s\S]*?<\/style>/g, "")
-    .replace(/<title>[\s\S]*?<\/title>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\/?strong[^>]*>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const words = (html: string) => htmlWords(html);
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 
 describe("07-U is approved: no placeholder mark and no switch", () => {
@@ -67,9 +60,9 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.replyTo).toBe("billing@techaust.com");
     expect(r.subject).toBe("Invoice TH/INV/2627/0007 from TecHaust Technologies: ₹23,600.00 due 12 Nov 2026");
     expect(r.text).toContain(
-      `${M}Hi Asha, please find invoice TH/INV/2627/0007 for ₹23,600.00, issued on 5 Nov 2026 and due on 12 Nov 2026. You can pay by bank transfer; the bank details are on the invoice.`,
+      `${M}Hi Asha, here is invoice TH/INV/2627/0007 for ₹23,600.00, issued on 5 Nov 2026 and due on 12 Nov 2026. You can pay by bank transfer; the bank details are on the invoice.`,
     );
-    expect(r.text).toContain(`${M}View invoice: https://portal.example.test/i#t=SAMPLE`);
+    expect(r.text).toContain(`${M}View invoice:\nhttps://portal.example.test/i#t=SAMPLE`);
     expect(r.text).toContain(`${M}The invoice is attached as a PDF, and it's also in your client portal.`);
     // the closing sentence ends the body (07-U §1), the button comes under it ("with the button below")
     expect(r.text.indexOf("is attached as a PDF")).toBeLessThan(r.text.indexOf("View invoice:"));
@@ -78,11 +71,12 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.html).toContain('<strong style="font-weight:600;white-space:nowrap;">₹23,600.00</strong>');
   });
 
-  it("link only: the other closing sentence", () => {
+  it("link only: the other closing sentence (07-ZX X32: 'link' in the plain text, 'button' in the HTML)", () => {
     const r = renderEmail("invoice.sent", { ...doc, attached: "" }, opts);
     expect(r.text).toContain(
-      `${M}You can view and download it with the button below or in your client portal.`,
+      `${M}You can view and download it with the link below or in your client portal.`,
     );
+    expect(r.html).toContain("You can view and download it with the button below or in your client portal.");
     expect(r.text).not.toContain("attached as a PDF");
   });
 
@@ -91,9 +85,9 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.from).toEqual(SENDERS.billing);
     expect(r.subject).toBe("Payment request TH/PRO/2627/0002: ₹23,600.00");
     expect(r.text).toContain(
-      `${M}Hi Asha, please find payment request TH/PRO/2627/0002 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. A tax invoice will be issued when payment is received.`,
+      `${M}Hi Asha, here is payment request TH/PRO/2627/0002 for ₹23,600.00, valid until 12 Nov 2026. You can pay by bank transfer; the bank details are on the payment request. Your client portal shows any other ways to pay. A tax invoice will follow once payment is received or the work is delivered.`,
     );
-    expect(r.text).toContain(`${M}View payment request: `);
+    expect(r.text).toContain(`${M}View payment request:\n`);
     const attached = renderEmail("proforma.sent", { ...doc, attached: "1" }, opts);
     expect(attached.text).toContain(
       `${M}The payment request is attached as a PDF, and it's also in your client portal.`,
@@ -121,7 +115,7 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.text).toContain(`${M}Reason: Price correction: rate typed wrong.`);
     expect(r.text).toContain(`${M}The amount due on the invoice is now ₹11,800.00.`);
     expect(r.html).toContain("Reason: Price correction: rate typed wrong.");
-    expect(r.text).toContain(`${M}View credit note: `);
+    expect(r.text).toContain(`${M}View credit note:\n`);
     expect(r.text).toContain(`${M}The credit note is attached as a PDF`);
     // the order of 07-U §1: opening, reason, new balance, closing
     const at = (t: string) => r.text.indexOf(t);
@@ -157,6 +151,8 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
         ...doc,
         number: "TH/DN/2627/0001",
         total: "₹1,180.00",
+        // nothing paid on the note yet: its balance is its total (X55 asks for the balance only once part is paid)
+        balance: "₹1,180.00",
         parent_number: "TH/INV/2627/0007",
         attached: "",
         reason: "Price correction",
@@ -171,12 +167,29 @@ describe("invoice.sent and the other document emails [ADM-INV-15, POR-06]", () =
     expect(r.text).toContain(`${M}Please pay ₹1,180.00 by 12 Nov 2026.`);
     expect(r.text.indexOf("Reason:")).toBeLessThan(r.text.indexOf("Please pay"));
     expect(r.text).not.toContain("The amount due on the invoice is now");
-    expect(r.text).toContain(`${M}View debit note: `);
+    expect(r.text).toContain(`${M}View debit note:\n`);
   });
 
   it("no first name: 'Hi, ' rather than 'Hi , '", () => {
     const r = renderEmail("invoice.sent", { ...doc, first_name: "" }, opts);
-    expect(r.text).toContain(`${M}Hi, please find invoice`);
+    expect(r.text).toContain(`${M}Hi, here is invoice`);
+  });
+
+  it("07-ZX X28: a resend with part of the invoice paid says what is still due, by when; a zero or full balance keeps the usual sentence", () => {
+    const part = renderEmail("invoice.sent", { ...doc, balance: "₹10,000.00" }, opts);
+    expect(part.text).toContain(
+      "Hi Asha, here is invoice TH/INV/2627/0007 for ₹23,600.00, issued on 5 Nov 2026. ₹10,000.00 is still due, by 12 Nov 2026.",
+    );
+    expect(part.html).toContain(
+      '<strong style="font-weight:600;white-space:nowrap;">₹10,000.00</strong> is still due',
+    );
+    const full = renderEmail("invoice.sent", { ...doc, balance: doc.total }, opts);
+    expect(full.text).toContain("issued on 5 Nov 2026 and due on 12 Nov 2026.");
+    // a zero or empty balance never reads "₹0.00 is still due"; a paid or settled invoice has its own words (the `paid` and `settled` flags: X29, X45)
+    expect(renderEmail("invoice.sent", { ...doc, balance: "₹0.00" }, opts).text).not.toContain(
+      "is still due",
+    );
+    expect(renderEmail("invoice.sent", { ...doc, balance: "" }, opts).text).not.toContain("is still due");
   });
 });
 
@@ -227,9 +240,9 @@ describe("reminder.sent [ADM-INV-13, Q47, Q48, Q50]", () => {
     for (const r of [before, on, after, second, final]) {
       expect(r.from).toEqual(SENDERS.billing);
       expect(r.replyTo).toBe("billing@techaust.com");
-      expect(r.text).toContain(`${M}View invoice: `);
+      expect(r.text).toContain(`${M}View invoice:\n`);
       expect(r.text).toContain(
-        `${M}You can view and download it with the button below or in your client portal.`,
+        `${M}You can view and download it with the link below or in your client portal.`,
       );
       // 07 §8: approved, no mark; it is the last paragraph
       expect(r.text).toContain("\n\nIf you've already paid, thank you, and please ignore this.\n\n");
@@ -241,7 +254,7 @@ describe("reminder.sent [ADM-INV-13, Q47, Q48, Q50]", () => {
     const before = rem("proforma", "before", "3");
     expect(before.subject).toBe(`${M}Payment request TH/INV/2627/0007 is due on 12 Nov 2026`);
     expect(before.text).toContain("a friendly reminder that payment request TH/INV/2627/0007");
-    expect(before.text).toContain(`${M}View payment request: `);
+    expect(before.text).toContain(`${M}View payment request:\n`);
     const after = rem("proforma", "after", "3");
     expect(after.text).toContain(
       `${M}Hi Asha, payment request TH/INV/2627/0007 was requested by 12 Nov 2026 and shows ₹23,600.00 outstanding. If there's a problem with the payment request, reply to this email and we'll sort it out.`,
@@ -262,7 +275,7 @@ describe("reminder.sent [ADM-INV-13, Q47, Q48, Q50]", () => {
     const r = rem("debit_note", "after", "7");
     expect(r.subject).toBe(`${M}Second reminder: debit note TH/INV/2627/0007`);
     expect(r.text).toContain("Hi Asha, debit note TH/INV/2627/0007 was due on 12 Nov 2026 and");
-    expect(r.text).toContain(`${M}View debit note: `);
+    expect(r.text).toContain(`${M}View debit note:\n`);
   });
 
   it("a client's own days: the number of days is the data's, with 1 day singular", () => {
@@ -291,7 +304,7 @@ describe("the staff alerts, to the owners from no-reply@ [ADM-INV-19, ADM-INV-10
     expect(r.text).toContain(
       `${M}Hi Rupa, Phase 1 delivery for Kestrel Distributors (sample) was delivered on 1 Oct 2026, 25 days ago, and has no invoice yet.`,
     );
-    expect(r.text).toContain("Open in admin: https://admin.example.test/projects/prj_sample");
+    expect(r.text).toContain("Open in admin:\nhttps://admin.example.test/projects/prj_sample");
   });
 
   it("alert.proforma_due", () => {
@@ -382,8 +395,11 @@ describe("every M5.4 template, with exactly the data the jobs Worker queues", ()
       ).toBe(true);
       // every paragraph of the text (bar the button lines, which print the address) is in the HTML's words
       const html = words(r.html);
-      for (const p of r.text.split("\n\n").map(flat).filter(Boolean)) {
-        const shown = p.includes(": https://") ? p.slice(0, p.indexOf(": https://")) : p;
+      // (the footer after "-- " is the HTML's footer; the link-only sentence says "link" in the text and "button" in the HTML, 07-ZX X32)
+      const body = r.text.slice(0, r.text.indexOf("\n\n-- \n"));
+      for (const p of body.split("\n\n").map(flat).filter(Boolean)) {
+        const raw = p.includes(": https://") ? p.slice(0, p.indexOf(": https://")) : p;
+        const shown = raw.replace("with the link below", "with the button below");
         expect(html, `${template}: ${shown}`).toContain(shown);
       }
       // a value with markup is escaped
@@ -398,5 +414,88 @@ describe("every M5.4 template, with exactly the data the jobs Worker queues", ()
   it("a subject never carries a line break from the data", () => {
     const r = renderEmail("invoice.sent", { ...doc, number: "TH/INV\r\nBcc: x@example.test" }, opts);
     expect(r.subject).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("part paid (07-ZX X54, X55; approved by the owner 2026-12-12)", () => {
+  it("X54: a part-paid invoice resend names the balance still due in its subject and heading; an unpaid one keeps today's subject", () => {
+    const part = renderEmail("invoice.sent", { ...doc, balance: "₹10,000.00" }, opts);
+    expect(part.subject).toBe(
+      "Invoice TH/INV/2627/0007 from TecHaust Technologies: ₹10,000.00 still due by 12 Nov 2026",
+    );
+    expect(part.html).toMatch(
+      /<h1[^>]*>Invoice TH\/INV\/2627\/0007 from TecHaust Technologies: ₹10,000.00 still due by 12 Nov 2026<\/h1>/,
+    );
+    expect(part.subject).not.toContain("₹23,600.00");
+    const unpaid = renderEmail("invoice.sent", doc, opts);
+    expect(unpaid.subject).toBe(
+      "Invoice TH/INV/2627/0007 from TecHaust Technologies: ₹23,600.00 due 12 Nov 2026",
+    );
+  });
+
+  it("X55: a part-paid debit note asks for its balance; while nothing is paid it asks for the full amount", () => {
+    const note = { ...doc, number: "TH/DN/2627/0002", parent_number: "TH/INV/2627/0001" };
+    const part = renderEmail("debit_note.sent", { ...note, balance: "₹1,000.00" }, opts);
+    expect(part.text).toContain("Please pay ₹1,000.00 by 12 Nov 2026.");
+    expect(part.text).not.toContain("Please pay ₹23,600.00");
+    const unpaid = renderEmail("debit_note.sent", note, opts);
+    expect(unpaid.text).toContain("Please pay ₹23,600.00 by 12 Nov 2026.");
+  });
+});
+
+describe("paid, settled and bank (07-ZX X29, X30, X45; the core contract of 2026-12-12)", () => {
+  it("X30: with sealed bank details, the bank sentence and the portal line; without, the portal line alone", () => {
+    const withBank = renderEmail("invoice.sent", doc, opts);
+    expect(withBank.text).toContain(
+      "You can pay by bank transfer; the bank details are on the invoice. Your client portal shows any other ways to pay.",
+    );
+    const noBank = renderEmail("invoice.sent", { ...doc, bank: "" }, opts);
+    expect(noBank.text).toContain("Your client portal shows the ways to pay.");
+    expect(noBank.text).not.toContain("bank transfer");
+    const pro = renderEmail("proforma.sent", { ...doc, bank: "1" }, opts);
+    expect(pro.text).toContain(
+      "the bank details are on the payment request. Your client portal shows any other ways to pay.",
+    );
+  });
+
+  it("X29: a paid invoice says paid and never due or how to pay", () => {
+    const r = renderEmail("invoice.sent", { ...doc, paid: "1", settled: "1", balance: "₹0.00" }, opts);
+    expect(r.subject).toBe("Invoice TH/INV/2627/0007 from TecHaust Technologies (paid)");
+    expect(r.text).toContain("issued on 5 Nov 2026 for the payment we received. Nothing is due on it.");
+    for (const t of [r.subject, r.text]) {
+      expect(t).not.toMatch(/due on 12|due 12|bank transfer|ways to pay/);
+    }
+  });
+
+  it("X45: settled by credit notes with nothing paid says nothing is due, never paid", () => {
+    const r = renderEmail("invoice.sent", { ...doc, paid: "", settled: "1", balance: "₹0.00" }, opts);
+    expect(r.subject).toBe("Invoice TH/INV/2627/0007 from TecHaust Technologies (nothing due)");
+    expect(r.text).toContain(
+      "issued on 5 Nov 2026. Our credit notes cover it in full, so nothing is due on it.",
+    );
+    expect(r.text).not.toMatch(/\(paid\)|payment we received|bank transfer|ways to pay/);
+  });
+
+  it("core-10 (early check L3): the payment request's last sentence is the sealed notice's second sentence (07-ZX X31)", () => {
+    const second = PROFORMA_NOTICE_V2.slice(PROFORMA_NOTICE_V2.indexOf(". ") + 2);
+    expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");
+    for (const extra of [{}, { settled: "1", paid: "1" }]) {
+      const text = renderEmail("proforma.sent", { ...doc, ...extra }, opts).text;
+      expect(text).toContain(second);
+    }
+  });
+
+  it("a settled payment request or debit note asks for no money", () => {
+    const pro = renderEmail("proforma.sent", { ...doc, settled: "1", paid: "1" }, opts);
+    expect(pro.text).not.toMatch(/bank transfer|ways to pay/);
+    expect(pro.text).toContain(
+      "A tax invoice will follow once payment is received or the work is delivered.",
+    );
+    const debit = renderEmail(
+      "debit_note.sent",
+      { ...doc, parent_number: "TH/INV/2627/0001", settled: "1", paid: "1" },
+      opts,
+    );
+    expect(debit.text).not.toContain("Please pay");
   });
 });

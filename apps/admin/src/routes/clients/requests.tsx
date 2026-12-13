@@ -7,8 +7,9 @@ import { useState } from "react";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { EmptyState, StatusPill } from "../../components/display.tsx";
 import { Inbox } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
-import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { REQUESTS_CHANGED, ZP_UI } from "../../lib/copy-zp.ts";
 import { ZR_REQ } from "../../lib/copy-zr.ts";
 import { m71ErrorText } from "../../lib/m71-errors.ts";
@@ -18,36 +19,25 @@ import { ReplyClock } from "../requests/clock.tsx";
 import { RequestDialog } from "../requests/detail.tsx";
 
 export function ClientRequests(props: { clientId: string }) {
-  const toast = useToast();
   const list = useLoad(() => m74Api.requests({ client: props.clientId }), props.clientId);
-  const [more, setMore] = useState<RequestView[]>([]);
-  const [after, setAfter] = useState<string | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
+  // admin-10 C16–C18: the shared pager; a change made here starts the list again (`tick`)
+  const [tick, setTick] = useState(0);
+  const pager = useShowMore({
+    key: `${props.clientId}|${tick}`,
+    first: list.data,
+    load: (c) => m74Api.requests({ client: props.clientId, after: c }),
+    idOf: (r: RequestView) => r.id,
+    errorText: m71ErrorText,
+  });
   const [opened, setOpened] = useState<string | null>(null);
-  const rows = [...(list.data?.items ?? []), ...more];
-  const next = after === undefined ? (list.data?.next ?? null) : after;
+  const rows = pager.rows;
   const now = Date.now();
   const selected = opened ? (rows.find((r) => r.id === opened) ?? null) : null;
 
   function reload() {
-    setMore([]);
-    setAfter(undefined);
+    setTick((n) => n + 1);
     list.reload(true);
     window.dispatchEvent(new Event(REQUESTS_CHANGED));
-  }
-
-  async function showMore() {
-    if (!next) return;
-    setLoadingMore(true);
-    try {
-      const r = await m74Api.requests({ client: props.clientId, after: next });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setAfter(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", m71ErrorText(e));
-    } finally {
-      setLoadingMore(false);
-    }
   }
 
   const columns: Column<RequestView>[] = [
@@ -142,17 +132,7 @@ export function ClientRequests(props: { clientId: string }) {
           />
         </div>
       )}
-      {next && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loadingMore}
-          aria-busy={loadingMore || undefined}
-        >
-          {loadingMore ? "Loading…" : "Show more"}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label="Show more" buttonClass="notes__more" />
       {selected && (
         <RequestDialog request={selected} now={now} onClose={() => setOpened(null)} onChanged={reload} />
       )}

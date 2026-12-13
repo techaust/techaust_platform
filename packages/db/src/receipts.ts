@@ -38,6 +38,14 @@ export type ReceiptIssueArgs = {
   sealSha256: string;
   /** What the header was made from (the payment's amount, currency, client): the INSERT freezes only while they still hold. */
   amountMinor: number;
+  /**
+   * core-10 (early check, lead option (b)): every document the payment holds a non-zero amount on at the allocations read, with its balance and that holding
+   * (`receiptLedgerReadOf`; balance 0 included). The INSERT freezes only while each still holds and the payment holds money on no other document, so a payment
+   * confirmed (or a release made) between the read and this batch refuses the issue (`changed`) instead of sealing a stale balance or "applied to" line.
+   * Review finding 2 (core-10, L1): a document the payment holds 0 on (released in full) is on neither side, so other payments and notes on it can no
+   * longer refuse this receipt.
+   */
+  ledgerRead: readonly (readonly [documentId: string, balanceMinor: number, heldMinor: number])[];
   currency: "INR" | "USD";
   clientId: string;
   now: number;
@@ -48,7 +56,9 @@ export type ReceiptIssueStatements = { main: D1PreparedStatement[]; postAudit: D
 /**
  * The receipt's issue batch (L3, L4). The INSERT's WHERE holds every guard: the payment is confirmed money received (never TDS, L5), of this client, currency and
  * amount, not withdrawn, has no receipt yet, the client is not anonymised, the numbering settings did not change since they were read, and the series has room.
- * Binds: counter `?1` series, `?2` FY; INSERT `?1`..`?13`.
+ * core-10: and the ledger the header was made from still holds (`ledgerRead`: each document's balance and the payment's holding on it, and no other document
+ * with a non-zero holding).
+ * Binds: counter `?1` series, `?2` FY; INSERT `?1`..`?14`.
  */
 export function receiptIssueStatements(db: D1Database, a: ReceiptIssueArgs): ReceiptIssueStatements {
   if (!Number.isSafeInteger(a.maxNumber) || a.maxNumber < 1)
@@ -65,7 +75,14 @@ export function receiptIssueStatements(db: D1Database, a: ReceiptIssueArgs): Rec
          AND p.client_id = ?10 AND p.currency = ?11 AND p.amount_minor = ?12 AND k.anonymised_at IS NULL
          AND (SELECT version FROM settings WHERE key = 'numbering') IS ?13
          AND ${nextNo} BETWEEN 1 AND ${a.maxNumber}
-         AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.id = ?1)`,
+         AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.id = ?1)
+         AND (SELECT count(*) FROM (SELECT pa.document_id FROM payment_allocations pa INDEXED BY payment_allocations_payment WHERE pa.payment_id = ?9
+               GROUP BY pa.document_id HAVING sum(CASE pa.kind WHEN 'allocate' THEN pa.amount_minor ELSE -pa.amount_minor END) <> 0)) = json_array_length(?14)
+         AND NOT EXISTS (SELECT 1 FROM json_each(?14) j LEFT JOIN documents d ON d.id = json_extract(j.value, '$[0]')
+           WHERE d.id IS NULL OR d.balance_minor IS NOT json_extract(j.value, '$[1]')
+             OR (SELECT coalesce(sum(CASE pa.kind WHEN 'allocate' THEN pa.amount_minor ELSE -pa.amount_minor END), 0)
+                 FROM payment_allocations pa INDEXED BY payment_allocations_payment WHERE pa.payment_id = p.id AND pa.document_id = d.id)
+               IS NOT json_extract(j.value, '$[2]'))`,
     )
     .bind(
       a.receiptId,
@@ -81,6 +98,7 @@ export function receiptIssueStatements(db: D1Database, a: ReceiptIssueArgs): Rec
       a.currency,
       a.amountMinor,
       a.numberingVersion,
+      JSON.stringify(a.ledgerRead),
     );
   return {
     main: [
@@ -116,10 +134,23 @@ export const RECEIPT_PAYMENT_SQL = `SELECT p.id, p.client_id, p.kind, p.status, 
        (SELECT 1 FROM documents x WHERE x.id = 'rct_' || p.id) AS receipt_exists
    FROM payments p JOIN clients k ON k.id = p.client_id WHERE p.id = ?1`;
 
-/** The payment's net holdings by document at issue (`?1`), with each document's number and type (the receipt's "Applied to" lines). */
-export const RECEIPT_ALLOCATIONS_SQL = `SELECT a.document_id, d.number_display, d.type, sum(CASE a.kind WHEN 'allocate' THEN a.amount_minor ELSE -a.amount_minor END) AS held
+/**
+ * The payment's net holdings by document at issue (`?1`), with each document's number and type (the receipt's "Applied to" lines) and its balance as the ledger
+ * holds it now (`balance_minor`; core-10, 07-ZX X43: the receipt's "Balance remaining on {invoice}" from `receipt-2`). The same join as before: no extra row read.
+ */
+export const RECEIPT_ALLOCATIONS_SQL = `SELECT a.document_id, d.number_display, d.type, d.balance_minor,
+       sum(CASE a.kind WHEN 'allocate' THEN a.amount_minor ELSE -a.amount_minor END) AS held
    FROM payment_allocations a INDEXED BY payment_allocations_payment JOIN documents d ON d.id = a.document_id
-   WHERE a.payment_id = ?1 GROUP BY a.document_id, d.number_display, d.type ORDER BY d.number_display, a.document_id`;
+   WHERE a.payment_id = ?1 GROUP BY a.document_id, d.number_display, d.type, d.balance_minor ORDER BY d.number_display, a.document_id`;
+
+/**
+ * The `ledgerRead` of `receiptIssueStatements` from the rows of `RECEIPT_ALLOCATIONS_SQL`: every document the payment holds a non-zero amount on, as read
+ * (core-10; review finding 2: `held <> 0`, the same filter as the INSERT's live count).
+ */
+export const receiptLedgerReadOf = (
+  rows: readonly { document_id: string; balance_minor: number; held: number }[],
+): [string, number, number][] =>
+  rows.filter((r) => r.held !== 0).map((r) => [r.document_id, r.balance_minor, r.held]);
 
 /** M6–M7 audit AU3 (B0 7, B6 L4): after this many refused issues under the same numbering settings, the sweep leaves a payment out (one owners' bell). */
 export const RECEIPT_ISSUE_MAX_FAILURES = 3;
@@ -193,12 +224,13 @@ export const RECEIPT_OF_PAYMENT_SQL = `SELECT r.id, r.number_display, r.issue_da
  * The receipt PDFs still to render (L39: their own partial index), at most 20: issued receipts of clients not anonymised only (early check 2, findings 4 and 5: a
  * void receipt or an erased client's is never rendered, so neither may hold a place in the sweep). Review part 1, finding 4, as M4.4's `SWEEP_SQL` (jobs `pdf.ts`):
  * only receipts issued at or before `?1` (UTC ms; the sweep binds its instant less `RECEIPT_SWEEP_AFTER_MS`, so a render already queued is never doubled), never one
- * whose PDF failed on `?2` IST nights (`pdf_failures`) or that has a refusal bell (`pdf.refused`: a bad seal is never tried again), the least recently tried
- * first (`pdf_failures.last_attempt_at`, never tried counts as 0), then the oldest.
+ * whose PDF failed on `?2` IST nights (`pdf_failures`) or that was refused (a bad seal is never tried again): the mark `pdf_failures.refused_at`, as M4.4's sweep
+ * reads it since the full audit's AU10 (portal-10 D-C8; the bell alone is not enough, the bell clean-up may delete it), or a `pdf.refused` bell still standing;
+ * the least recently tried first (`pdf_failures.last_attempt_at`, never tried counts as 0), then the oldest.
  */
 export const RECEIPT_PDF_PENDING_SQL = `SELECT r.id FROM documents r INDEXED BY documents_receipt_pdf_pending LEFT JOIN pdf_failures f ON f.document_id = r.id
    WHERE r.frozen_at IS NOT NULL AND r.pdf_sha256 IS NULL AND r.type = 'receipt' AND r.status = 'issued' AND r.frozen_at <= ?1
-     AND coalesce(f.nights, 0) < ?2
+     AND coalesce(f.nights, 0) < ?2 AND f.refused_at IS NULL
      AND NOT EXISTS (SELECT 1 FROM clients k WHERE k.id = r.client_id AND k.anonymised_at IS NOT NULL)
      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.entity_type = 'document' AND n.entity_id = r.id AND n.kind = 'pdf.refused')
    ORDER BY coalesce(f.last_attempt_at, 0), r.frozen_at, r.id LIMIT 20`;

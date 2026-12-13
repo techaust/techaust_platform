@@ -4,10 +4,12 @@
 import { env as realEnv } from "cloudflare:workers";
 import { uuidv7 } from "@techaust/core";
 import { STATEMENT_REFUND_RETURNED_NOTE, STATEMENT_REFUND_RETURNED_WORD } from "@techaust/core/copy-zu";
+import { AGEING_BUCKETS, ageingBucket } from "@techaust/core/reports";
 import { STATEMENT_PDF_MAX_ENTRIES } from "@techaust/core/statement";
 import { recomputeStatement } from "@techaust/db/ledger";
 import { refundReverseStatement } from "@techaust/db/refunds";
 import { describe, expect, it } from "vitest";
+import { budgetProblems, invocation, takeInvocations } from "../../../packages/testing/src/budget.ts";
 import { stubPdf } from "../src/browser.ts";
 import worker from "../src/index.ts";
 import type { Clock } from "../src/pacer.ts";
@@ -25,7 +27,9 @@ import {
   DEFAULT_BILLING_EMAIL,
   processStatementDeadLetter,
   processStatementPdf,
+  STATEMENT_AGEING_SQL,
   STATEMENT_BELL_COPY,
+  statementAgeing,
 } from "../src/statement-pdf.ts";
 import {
   all,
@@ -266,6 +270,56 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     expect(html).not.toContain("null");
   });
 
+  it("core-10 (D-V13): a receipt line prints its receipt number in the Document column, the bank reference under it; a payment with no receipt prints the reference alone", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    await run("UPDATE clients SET country = 'IN', gst_status = 'unregistered' WHERE id = ?1", clientId);
+    const inv = await mkDoc(clientId, null, { issueDate: "2026-10-05", total: 118_000, balance: 118_000 });
+    const withReceipt = uuidv7();
+    const without = uuidv7();
+    for (const [id, ref, day] of [
+      [withReceipt, "UTRCORE10A", "2026-10-10"],
+      [without, "UTRCORE10B", "2026-10-11"],
+    ] as const)
+      await run(
+        `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, received_on, mode, reference_norm, recorded_by, recorded_at, verified_by, verified_at)
+         VALUES (?1, ?2, 'payment', 'manual', 'confirmed', 'INR', 20000, ?4, 'neft', ?5, ?3, 1, ?3, 1)`,
+        id,
+        clientId,
+        owner.id,
+        day,
+        ref,
+      );
+    for (const p of [withReceipt, without])
+      await run(
+        "INSERT INTO payment_allocations (id, payment_id, document_id, amount_minor, kind, created_by, created_at) VALUES (?1, ?2, ?3, 20000, 'allocate', ?4, 1)",
+        uuidv7(),
+        p,
+        inv.id,
+        owner.id,
+      );
+    await recomputeStatement(db, { paymentIds: [withReceipt, without] }, NOW).run();
+    const rct = `rct_${withReceipt}`;
+    await run(
+      `INSERT INTO documents (id, type, status, client_id, currency, series, fy, number, number_display, frozen_at, issue_date, subtotal_minor, taxable_minor, total_minor,
+         balance_minor, content_sha256, snapshot_sha256, header_extras, updated_at)
+       VALUES (?1, 'receipt', 'issued', ?2, 'INR', 'receipt', '9898', 7, 'TH/RCT/9898/0007', 1, '2026-10-10', 20000, 0, 20000, 0, ?3, ?3, '{}', 1)`,
+      rct,
+      clientId,
+      "h".repeat(64),
+    );
+    await run("UPDATE payments SET receipt_document_id = ?2 WHERE id = ?1", withReceipt, rct);
+    const row = await mkStatement(clientId, owner.id);
+    const b = browser();
+    expect(await processStatementPdf(mkEnv(b), message(row.id), NOW, clock)).toBe("rendered");
+    const html = (b.pages[0] as string).replace(/<style>[\s\S]*?<\/style>/, "");
+    expect(html).toContain(
+      '<td class="c-doc">TH/RCT/9898/0007<span class="stm-doc-ref" data-testid="receipt-ref">UTRCORE10A</span></td>',
+    );
+    expect(html).toContain('<td class="c-doc">UTRCORE10B</td>');
+    expect(html).not.toContain("null");
+  });
+
   it("AU45: a refund and its return (a reversed gateway refund) print as a debit and a credit that agree with SQL: rendered, never totals_mismatch", async () => {
     const owner = await staff("owner");
     const clientId = await mkClient();
@@ -336,7 +390,7 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     // the refund id on both lines (the debit on 12 Oct, the credit on 20 Oct)
     expect(html.split(ref).length - 1).toBe(2);
     expect(html).not.toContain("null");
-    // the credit reads 07-ZU U1, and U2 is printed once, in the last lines (layout statement-5)
+    // the credit reads 07-ZU U1, and U2 is printed once, in the last lines (since layout statement-5; statement-6 keeps it)
     expect(html).toContain(
       `<td class="c-doc">${ref}</td><td class="c-details">${STATEMENT_REFUND_RETURNED_WORD}</td>`,
     );
@@ -431,6 +485,255 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     expect((await statementRow(row.id))?.fail_code).toBe("issuer_invalid");
     expect(b.pages).toEqual([]);
     expect(await bells("statement.failed", row.id)).toHaveLength(1);
+  });
+});
+
+// portal-10 (owner's Q8 C, 2026-12-12; 07-ZX X46 to X51): the amount due by days past the due date, by core `ageingBucket` as at the IST day the PDF is made.
+describe("the ageing summary by days overdue [ADM-CLI-04; portal-10 Q8 C]", () => {
+  const TODAY = "2026-11-02"; // NOW's IST day
+
+  it("buckets each due date by core ageingBucket as at today (no due date and due today are not yet due); the five add up to the closing balance", () => {
+    const rows = [
+      { due: null, balance: 1 },
+      { due: "2026-11-02", balance: 2 },
+      { due: "2026-11-01", balance: 30 },
+      { due: "2026-10-03", balance: 40 },
+      { due: "2026-10-02", balance: 500 },
+      { due: "2026-08-04", balance: 600 },
+      { due: "2026-08-03", balance: 7_000 },
+      { due: "2025-01-01", balance: 80_000 },
+    ];
+    const { ageing, why } = statementAgeing(rows, TODAY, 88_173);
+    expect(why).toBeNull();
+    expect(ageing).toEqual({ not_due: 3, d1_30: 70, d31_60: 500, d61_90: 600, d90_plus: 87_000 });
+    // the same rule as core, row by row (no second rule)
+    for (const r of rows)
+      expect(ageingBucket(r.due, TODAY)).toBe(
+        {
+          1: "not_due",
+          2: "not_due",
+          30: "d1_30",
+          40: "d1_30",
+          500: "d31_60",
+          600: "d61_90",
+          7000: "d90_plus",
+          80000: "d90_plus",
+        }[r.balance],
+      );
+    // the five figures, in AGEING_BUCKETS order, sum to the closing balance
+    expect(AGEING_BUCKETS.reduce((s, b) => s + (ageing?.[b] ?? 0), 0)).toBe(88_173);
+  });
+
+  it("prints nothing when nothing is due, when the five don't add up to the closing balance, or on an amount or date it can't read", () => {
+    const rows = [{ due: "2026-10-01", balance: 10_000 }];
+    expect(statementAgeing(rows, TODAY, 0)).toEqual({ ageing: null, why: "none_due" });
+    expect(statementAgeing(rows, TODAY, -5_00)).toEqual({ ageing: null, why: "none_due" });
+    // credit held (closing below the open balances) or a balance moved since the statement's last day
+    expect(statementAgeing(rows, TODAY, 9_999)).toEqual({ ageing: null, why: "not_closing" });
+    expect(statementAgeing(rows, TODAY, 10_001)).toEqual({ ageing: null, why: "not_closing" });
+    expect(statementAgeing([], TODAY, 10_000)).toEqual({ ageing: null, why: "not_closing" });
+    expect(statementAgeing([{ due: "2026-13-40", balance: 10_000 }], TODAY, 10_000)).toEqual({
+      ageing: null,
+      why: "invalid",
+    });
+    expect(statementAgeing([{ due: null, balance: 1.5 }], TODAY, 1)).toEqual({
+      ageing: null,
+      why: "invalid",
+    });
+    expect(statementAgeing([{ due: null, balance: 2 ** 53 }], TODAY, 1)).toEqual({
+      ageing: null,
+      why: "invalid",
+    });
+  });
+
+  it("whenever it prints, the five figures sum exactly to the closing balance (any rows, any closing)", () => {
+    let seed = 7;
+    const rnd = (n: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+      return seed % n;
+    };
+    for (let t = 0; t < 300; t++) {
+      const rows = Array.from({ length: rnd(6) }, () => ({
+        due:
+          rnd(5) === 0
+            ? null
+            : `2026-${String(1 + rnd(12)).padStart(2, "0")}-${String(1 + rnd(28)).padStart(2, "0")}`,
+        balance: 1 + rnd(1_00_00_000),
+      }));
+      const sum = rows.reduce((s, r) => s + r.balance, 0);
+      for (const closing of [sum, sum + 1, sum - 1, 0]) {
+        const { ageing } = statementAgeing(rows, TODAY, closing);
+        if (ageing) {
+          expect(closing).toBe(sum);
+          expect(closing).toBeGreaterThan(0);
+          expect(AGEING_BUCKETS.reduce((s, b) => s + ageing[b], 0)).toBe(closing);
+        } else expect(closing !== sum || closing <= 0).toBe(true);
+      }
+    }
+  });
+
+  /** A client with open invoices due in each bucket; one paid in part through the ledger; a proforma and a void invoice that are never aged. */
+  async function aged() {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    await run("UPDATE clients SET country = 'IN', gst_status = 'unregistered' WHERE id = ?1", clientId);
+    const doc = (issueDate: string, dueDate: string, total: number, o: Record<string, unknown> = {}) =>
+      mkDoc(clientId, null, { issueDate, dueDate, total, balance: total, ...o });
+    await doc("2026-07-01", "2026-07-15", 10_000_00); // 110 days overdue
+    await doc("2026-08-20", "2026-09-01", 20_000_00); // 62
+    await doc("2026-09-10", "2026-09-25", 30_000_00); // 38
+    const part = await doc("2026-10-05", "2026-10-20", 40_000_00); // 13
+    await doc("2026-10-20", "2026-11-02", 50_000_00); // due today: not yet due
+    await doc("2026-11-01", "2026-11-20", 60_000_00); // not yet due
+    await doc("2026-10-10", "2026-09-01", 99_000_00, { type: "proforma" });
+    await doc("2026-10-11", "2026-09-01", 98_000_00, { voided: true, status: "void" });
+    // 25,000.00 received against the 40,000.00 invoice: its balance is 15,000.00 (debits less their credits)
+    const pay = uuidv7();
+    await run(
+      `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, received_on, mode, reference_norm, recorded_by, recorded_at, verified_by, verified_at)
+       VALUES (?1, ?2, 'payment', 'manual', 'confirmed', 'INR', 2500000, '2026-10-25', 'neft', 'UTRAGEING0001', ?3, 1, ?3, 1)`,
+      pay,
+      clientId,
+      owner.id,
+    );
+    await run(
+      "INSERT INTO payment_allocations (id, payment_id, document_id, amount_minor, kind, created_by, created_at) VALUES (?1, ?2, ?3, 2500000, 'allocate', ?4, 1)",
+      uuidv7(),
+      pay,
+      part.id,
+      owner.id,
+    );
+    await recomputeStatement(db, { paymentIds: [pay] }, NOW).run();
+    return { owner, clientId, pay };
+  }
+
+  it("the PDF prints the five figures in the approved words under the figures; they add up to the amount due (statement to today)", async () => {
+    const { owner, clientId } = await aged();
+    const row = await mkStatement(clientId, owner.id, { from: "2026-07-01", to: TODAY });
+    const b = browser();
+    expect(await processStatementPdf(mkEnv(b), message(row.id), NOW, clock)).toBe("rendered");
+    const html = (b.pages[0] as string).replace(/<style>[\s\S]*?<\/style>/, "");
+    // 210,000.00 issued less 25,000.00 received
+    expect(html).toContain("Amount due: ₹1,85,000.00");
+    expect(html).toContain(
+      '<h2 class="stm-ageing__title" id="stm-ageing-title">Amount due by days overdue</h2>',
+    );
+    for (const c of [
+      "Not yet due",
+      "1–30 days overdue",
+      "31–60 days overdue",
+      "61–90 days overdue",
+      "Over 90 days overdue",
+    ])
+      expect(html).toContain(`<th scope="col" class="num">${c}</th>`);
+    const cells = /stm-ageing__table"><thead>[\s\S]*?<tbody><tr>([\s\S]*?)<\/tr><\/tbody>/
+      .exec(html)?.[1]
+      ?.replace(/<[^>]+>/g, "|")
+      .split("|")
+      .filter((x) => x !== "");
+    // not due 50,000 + 60,000; 1–30: the part-paid invoice's 15,000; 31–60: 30,000; 61–90: 20,000; over 90: 10,000
+    expect(cells?.join("")).toBe("₹1,10,000.00₹15,000.00₹30,000.00₹20,000.00₹10,000.00");
+    expect(logs.join("\n")).not.toContain("statement_ageing_omitted");
+  });
+
+  it("a client holding credit (a payment not allocated): the five would not add up to the amount due, so no summary is printed", async () => {
+    const { owner, clientId } = await aged();
+    await run(
+      `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, received_on, mode, reference_norm, recorded_by, recorded_at, verified_by, verified_at)
+       VALUES (?1, ?2, 'payment', 'manual', 'confirmed', 'INR', 500000, '2026-10-28', 'neft', 'UTRAGEING0002', ?3, 1, ?3, 1)`,
+      uuidv7(),
+      clientId,
+      owner.id,
+    );
+    const row = await mkStatement(clientId, owner.id, { from: "2026-07-01", to: TODAY });
+    const b = browser();
+    expect(await processStatementPdf(mkEnv(b), message(row.id), NOW, clock)).toBe("rendered");
+    const html = b.pages[0] as string;
+    expect(html).toContain("Amount due: ₹1,80,000.00");
+    expect(html).not.toContain('data-testid="ageing"');
+    expect(logs.some((l) => l.includes("pdf.statement_ageing_omitted") && l.includes("not_closing"))).toBe(
+      true,
+    );
+  });
+
+  it("a statement that ends before a document was issued leaves that document out of the ageing too", async () => {
+    const { owner, clientId } = await aged();
+    // to 31 Oct: the 60,000.00 invoice of 1 Nov is neither a line nor aged; the 50,000.00 one (due 2 Nov) is, as not yet due today
+    const row = await mkStatement(clientId, owner.id, { from: "2026-07-01", to: "2026-10-31" });
+    const b = browser();
+    expect(await processStatementPdf(mkEnv(b), message(row.id), NOW, clock)).toBe("rendered");
+    const html = (b.pages[0] as string).replace(/<style>[\s\S]*?<\/style>/, "");
+    expect(html).toContain("Amount due: ₹1,25,000.00");
+    const cells = /stm-ageing__table"><thead>[\s\S]*?<tbody><tr>([\s\S]*?)<\/tr><\/tbody>/
+      .exec(html)?.[1]
+      ?.replace(/<[^>]+>/g, "|")
+      .split("|")
+      .filter((x) => x !== "");
+    expect(cells?.join("")).toBe("₹50,000.00₹15,000.00₹30,000.00₹20,000.00₹10,000.00");
+  });
+
+  it("D1 budget: still three D1 calls (the ageing read rides the lines batch), 11 statements, no batch over 45; the read uses the client's index and reads only its open documents", async () => {
+    const { owner, clientId } = await aged();
+    const ageingRead = () => db.prepare(STATEMENT_AGEING_SQL).bind(clientId, "INR", TODAY).all();
+    const alone = (await ageingRead()).meta.rows_read;
+    // another client's many open invoices are never read
+    const other = await mkClient();
+    for (let i = 0; i < 30; i++)
+      await mkDoc(other, null, { issueDate: "2026-10-01", total: 1_000, balance: 1_000 });
+    const row = await mkStatement(clientId, owner.id, { from: "2026-07-01", to: TODAY });
+    takeInvocations();
+    expect(
+      await invocation("queue pdf pdf.statement", () =>
+        processStatementPdf(mkEnv(), message(row.id), NOW, clock),
+      ),
+    ).toBe("rendered");
+    const [inv] = takeInvocations().filter((i) => i.label === "queue pdf pdf.statement");
+    // the row and settings; the lines, balance, totals and ageing; the settle (row, bell, two stats, the half-allowance bell)
+    expect(inv).toMatchObject({ d1: 3, statements: 11, maxBatch: 5 });
+    expect(budgetProblems(inv ? [inv] : [])).toEqual([]);
+    const plan = (
+      await db
+        .prepare(`EXPLAIN QUERY PLAN ${STATEMENT_AGEING_SQL}`)
+        .bind(clientId, "INR", TODAY)
+        .all<{ detail: string }>()
+    ).results.map((r) => r.detail);
+    expect(plan.join("\n")).toContain("USING INDEX documents_client_type_status");
+    const read = await ageingRead();
+    expect(read.results).toHaveLength(6);
+    // rows read follow the client's six open invoices only (nine index probes, each open invoice's index entry and row): 22 measured locally; another
+    // client's 30 open invoices add none
+    expect(read.meta.rows_read).toBe(alone);
+    expect(read.meta.rows_read).toBeLessThanOrEqual(24);
+  });
+});
+
+describe("portal-10 D-C9: 'Statement ready' rings only for the row this run settled", () => {
+  it("a row marked failed while its page was being made (the dead letter in between): the object is stored, the row stays failed, no ready bell", async () => {
+    const { owner, clientId } = await seed();
+    const row = await mkStatement(clientId, owner.id);
+    const binding = {
+      quickAction: async () => {
+        await run(
+          "UPDATE statement_pdfs SET failed_at = ?2, fail_code = 'render' WHERE id = ?1 AND failed_at IS NULL",
+          row.id,
+          NOW,
+        );
+        return pdfResponse();
+      },
+    };
+    expect(await processStatementPdf(mkEnv({ pages: [], binding }), message(row.id), NOW, clock)).toBe(
+      "rendered",
+    );
+    expect(await statementRow(row.id)).toMatchObject({
+      failed_at: NOW,
+      fail_code: "render",
+      pdf_r2_key: null,
+    });
+    expect(await bells("statement.ready", row.id)).toEqual([]);
+    // the same data asked again settles its own row and rings for it (the stored object adopted)
+    const again = await mkStatement(clientId, owner.id);
+    expect(await processStatementPdf(mkEnv(), message(again.id), NOW, clock)).toBe("adopted");
+    expect(await bells("statement.ready", again.id)).toHaveLength(1);
   });
 });
 

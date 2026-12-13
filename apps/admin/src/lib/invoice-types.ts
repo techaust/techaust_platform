@@ -17,8 +17,8 @@ import {
 import { fyLabelOfToken } from "@techaust/core/pdf-jobs";
 import type { Currency } from "../api.ts";
 import { PROFORMA_LOCKED_END } from "./copy-zf.ts";
-import { dayText, moneyText } from "./documents.ts";
-import { moneyFrom } from "./settings-form.ts";
+import { dayText } from "./doc-shared.ts";
+import { AMOUNT_ZERO, moneyFrom } from "./settings-form.ts";
 
 // ---- 07-S word for word --------------------------------------------------------------------------------------------------------------------------
 
@@ -33,7 +33,6 @@ export const INVT_COPY = {
   purposeCode: "Purpose code",
   // §2
   validUntil: "Valid until",
-  proformaNotice: "This is not a tax invoice. A tax invoice will be issued when payment is received.",
   // §3
   checklistTitle: "What every invoice must show",
   // Researched 2026-10-28, Rule 46 CGST (08-C RA-05, RA-06).
@@ -89,7 +88,7 @@ export const INVT_COPY = {
   fxNoteLabel: "Describe the source",
   fxNoteMissing: "Describe where the rate comes from.",
   referenceMissing: "Enter the payment reference.",
-  amountZero: "Enter an amount above zero.",
+  amountZero: AMOUNT_ZERO,
   serviceDateMissing: "Enter the date the service was completed.",
   dateReceivedMissing: "Enter the date the payment was received.",
   proformaIssueStatement:
@@ -126,7 +125,7 @@ export const proformaLockedLine = (date: string, name: string) =>
   `Issued ${date} by ${name}. This proforma is locked. ${PROFORMA_LOCKED_END}`;
 
 /**
- * 07-ZA 15's statutory line on an issued proforma ("This is not a tax invoice. A tax invoice will be issued when payment is received."). A void
+ * The statutory line on an issued proforma: the notice as sealed (version 1 or 2, by `noticeV`; the view sends only what `sealedProformaNotice` allows). A void
  * proforma, withdrawn ones included, promises no tax invoice, so the panel leaves the line out, as the portal does (ADM-INV-10, review L5).
  */
 export const proformaNoticeOf = (v: {
@@ -220,7 +219,6 @@ const labelAsIs = (text: string): string | null => {
 export const day = (iso: string | null | undefined) => (iso ? (dayText(iso) ?? iso) : "");
 
 /** The money of the M5.2 screens, through core. */
-export const amount = (minor: number, currency: Currency) => moneyText(minor, currency);
 
 /** The money received arrived in an earlier calendar month than today's (Q27: a warning, not a block). Both are ISO dates. */
 export const arrivedEarlierMonth = (receivedOn: string, todayIso: string) =>

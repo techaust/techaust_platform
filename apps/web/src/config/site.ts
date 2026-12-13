@@ -67,8 +67,8 @@ export const site = {
   aliasesConfirmed: true as boolean,
   /**
    * OWNER: the launch day, ISO date (YYYY-MM-DD). Every legal page's effective date is the launch day (owner,
-   * 2026-10-22). Empty blocks the production deploy; the lead sets this and every `effective` in content/legal.ts
-   * together before production (scripts/check-prod-readiness.mjs).
+   * 2026-10-22), except a page changed after launch, which takes the day of that change (never earlier than this;
+   * Lead, 2026-12-12). Empty blocks the production deploy; scripts/check-prod-readiness.mjs checks both rules.
    */
   launchDate: "2026-11-08" as string,
   /**

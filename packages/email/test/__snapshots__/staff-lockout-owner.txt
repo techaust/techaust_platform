@@ -1,7 +1,10 @@
 Sample Staff (test)'s TecHaust admin account was locked for 15 minutes on 23 Oct 2026, 14:05 IST after 10 wrong sign-in attempts within an hour.
 
-If Sample Staff (test) doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Users.
+If Sample Staff (test) doesn't know about this, someone may be trying to guess the password. You can sign them out everywhere or deactivate the account under Settings › Users.
 
-Open in admin: http://localhost:5173/
+Open in admin:
+http://localhost:5173/
 
+-- 
+You're receiving this because you're a member of TecHaust admin.
 TecHaust Technologies · Balurghat, West Bengal, India · contact@techaust.com

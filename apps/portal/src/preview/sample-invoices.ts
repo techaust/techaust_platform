@@ -1,8 +1,11 @@
 // DEV ONLY (sample-api.ts imports it; never in a build): sample invoices, payment requests and notes for the M5.4 screens, so the REAL routes can be seen
 // in every state without a database. SAMPLE DATA ONLY (the repo is public): made-up numbers, "(sample)" names, made-up bank details. The figures are
 // written out by hand as fixtures, each set consistent with itself (taxable + GST = total); nothing here is a real invoice.
+
+import { EXPORT_ENDORSEMENT, PROFORMA_NOTICE_V1, PROFORMA_NOTICE_V2 } from "@techaust/core/invoices";
 import type { InvoiceItem, InvoiceLine, InvoiceSummary } from "../api.ts";
-import { moneyText } from "../lib/invoices.ts";
+import { PAY_ZI } from "../copy-zi.ts";
+import { moneyText } from "../lib/money.ts";
 
 const DAY = 86_400_000;
 /** A day `n` days from today, as the API writes it (IST). */
@@ -167,6 +170,8 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     parentNumber: null,
     // FX-4 (A5 5): issued with the estimate marker, so its tax heads read "CGST (estimate)"
     gstEstimate: true,
+    // core-10 (R-D6): issued with notice version 2, as sealed
+    proformaNotice: PROFORMA_NOTICE_V2,
     totals: totals({ taxableMinor: 1_000_000, cgstMinor: 90_000, sgstMinor: 90_000, totalMinor: 1_180_000 }),
     paidMinor: 0,
     creditedMinor: 0,
@@ -284,10 +289,25 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     type: "export_invoice",
     status: "issued",
     numberDisplay: "TH/EXP/2627/0001",
+    // Q3 A: the sealed facts of an LUT export (core's Rule 46 endorsement word for word; the ARN is a clearly fake sample)
+    exportFacts: {
+      mode: "lut",
+      endorsement: EXPORT_ENDORSEMENT.lut,
+      lut: { arn: "AD000000000000S", fyLabel: "2026-27" },
+      countryName: "United States (sample)",
+    },
     issueDate: day(-4),
     dueDate: day(10),
     currency: "USD",
     parentNumber: null,
+    // portal-10 D2: the sealed FX block as the PDF prints it under "Value in INR" (a made-up rate; the LUT route has no IGST row)
+    inr: {
+      rate: "83.5000",
+      source: "FBIL reference rate",
+      date: day(-4),
+      taxableMinor: 20_040_000,
+      igstMinor: null,
+    },
     totals: totals({ taxableMinor: 240_000, totalMinor: 240_000, totalInrMinor: 20_040_000 }),
     paidMinor: 0,
     creditedMinor: 0,
@@ -347,6 +367,8 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     currency: "INR",
     parentNumber: null,
     gstEstimate: false,
+    // core-10 (R-D6): sealed before notice version 2, so it keeps version 1's words (as its PDF)
+    proformaNotice: PROFORMA_NOTICE_V1,
     totals: totals({ taxableMinor: 500_000, igstMinor: 90_000, totalMinor: 590_000 }),
     paidMinor: 0,
     creditedMinor: 0,
@@ -391,6 +413,49 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     ],
     bank: null,
     pdfReady: false,
+  }),
+  finish({
+    // portal-10 D2: an export invoice on the IGST route (IGST paid, no LUT line), its "Value in INR" with the IGST row, as the PDF prints it. Made-up
+    // figures, each consistent with itself (IGST 18 %, the rate 83.5).
+    id: "exp-usd-igst",
+    type: "export_invoice",
+    status: "issued",
+    numberDisplay: "TH/EXP/2627/0002",
+    exportFacts: {
+      mode: "igst_paid",
+      endorsement: EXPORT_ENDORSEMENT.igst_paid,
+      lut: null,
+      countryName: "United Kingdom (sample)",
+    },
+    issueDate: day(-2),
+    dueDate: day(12),
+    currency: "USD",
+    parentNumber: null,
+    inr: {
+      rate: "83.5000",
+      source: "FBIL reference rate",
+      date: day(-2),
+      taxableMinor: 20_040_000,
+      igstMinor: 3_607_200,
+    },
+    totals: totals({
+      taxableMinor: 240_000,
+      igstMinor: 43_200,
+      totalMinor: 283_200,
+      totalInrMinor: 23_647_200,
+    }),
+    paidMinor: 0,
+    creditedMinor: 0,
+    balanceMinor: 283_200,
+    lines: [
+      line(1, "Shopify and Zoho sync, build (sample)", 1000, "project", 180_000, 180_000, {
+        igst: 32_400,
+        rateBp: 1800,
+      }),
+      line(2, "Support, first month (sample)", 1000, "month", 60_000, 60_000, { igst: 10_800, rateBp: 1800 }),
+    ],
+    bank: SWIFT_BANK,
+    pdfReady: true,
   }),
 ];
 
@@ -476,6 +541,51 @@ export const SAMPLE_PAYPAL: InvoiceSummary[] = [
   ),
   // a press refused because a PayPal capture is already claimed (early check 2 finding 5): 07-ZN line 10 in the dialog
   usdDoc("pp-busy", "TH/EXP/2627/0015", 2_400_00, 0, {}),
+];
+
+// ---- portal-10 (preview gap 1): an INR invoice payable through Razorpay ("Pay now", 07-ZI), so the INR dialog and its words can be seen. A press answers
+// 07-ZI's unavailable line (no gateway page is ever reached from the preview). SAMPLE DATA ONLY.
+export const SAMPLE_RAZORPAY: InvoiceSummary[] = [
+  finish({
+    id: "rzp-due",
+    type: "tax_invoice",
+    status: "issued",
+    numberDisplay: "TH/INV/2627/0031",
+    issueDate: day(-2),
+    dueDate: day(12),
+    currency: "INR",
+    parentNumber: null,
+    totals: totals({
+      taxableMinor: 20_000_00,
+      totalMinor: 23_600_00,
+      totalInrMinor: null,
+      igstMinor: 3_600_00,
+    }),
+    paidMinor: 0,
+    creditedMinor: 0,
+    balanceMinor: 23_600_00,
+    lines: [
+      line(1, "Order portal build, second milestone (sample)", 1000, "milestone", 20_000_00, 20_000_00, {
+        rateBp: 1800,
+        igst: 3_600_00,
+      }),
+    ],
+    bank: INR_BANK,
+    pdfReady: true,
+    payOnline: true,
+    provider: "razorpay",
+    providers: ["razorpay"],
+    wholeRupees: true,
+    online: {
+      open: null,
+      lastPaid: null,
+      pendingPayPal: false,
+      proformaPending: false,
+      paymentPending: false,
+      minimumMinor: 1_000_00,
+      maximumMinor: null,
+    },
+  }),
 ];
 
 /** The sample checkout ids of the return: `…000N`, N picks the state the server answers (0 and 9: none, the server's call failed). */
@@ -571,16 +681,60 @@ type Json = (status: number, body: unknown) => Response;
 type Err = (status: number, code: string) => Response;
 
 /** The invoice part of the sample API; null when the path is not an invoice path. */
+/** The server's list order: issue day, newest first, then id (`worker/invoices.ts` LIST_SQL). */
+const serverOrder = (rows: InvoiceSummary[]) =>
+  rows.sort((a, b) => (b.issueDate ?? "").localeCompare(a.issueDate ?? "") || b.id.localeCompare(a.id));
+
+/** `?sample=many`: 60 documents made from the samples, each its own id and number (SAMPLE DATA ONLY). */
+function manyInvoices(): InvoiceSummary[] {
+  const base = SAMPLE_INVOICES.filter((d) => d.type !== "credit_note");
+  return serverOrder(
+    Array.from({ length: 60 }, (_, i) => {
+      const d = base[i % base.length] as InvoiceSummary;
+      return {
+        ...d,
+        id: `many-${String(i + 1).padStart(2, "0")}`,
+        numberDisplay: `TH/INV/2627/${String(100 + i).padStart(4, "0")}`,
+        issueDate: day(-i),
+      };
+    }),
+  );
+}
+
 export function answerInvoices(
   path: string,
   method: string,
   body: Record<string, unknown>,
   empty: boolean,
   h: { json: Json; error: Err; pdf: (name: string) => Response },
+  many = false,
 ): Response | null {
   const file = (d: InvoiceSummary) => `${(d.numberDisplay ?? "invoice").replaceAll("/", "-")}.pdf`;
-  if (method === "GET" && /^\/invoices(\?|$)/.test(path))
-    return h.json(200, { invoices: empty ? [] : SAMPLE_INVOICES.map(itemOf), next: null });
+  if (method === "GET" && /^\/invoices(\?|$)/.test(path)) {
+    // preview gap 2 (`?sample=many`): 60 rows, 50 on the first page with a cursor, and the second page answers 500 (the failed "Show more")
+    if (many) {
+      if (path.includes("after=")) return h.error(500, "internal");
+      return h.json(200, { invoices: manyInvoices().slice(0, 50).map(itemOf), next: "sample-page-2" });
+    }
+    // preview gap 4: newest first, as the server sorts (`ORDER BY d.issue_date DESC, d.id DESC`)
+    return h.json(200, {
+      invoices: empty ? [] : serverOrder([...SAMPLE_INVOICES, ...SAMPLE_RAZORPAY]).map(itemOf),
+      next: null,
+    });
+  }
+  // preview gap 1: the INR invoice payable through Razorpay; a press answers 07-ZI's unavailable line
+  const rz = /^\/invoices\/(rzp-[a-z]+)(\/pay|\/pdf)?$/.exec(path);
+  if (rz && !empty) {
+    const d = SAMPLE_RAZORPAY.find((x) => x.id === rz[1]);
+    if (!d) return h.error(404, "not_found");
+    if (rz[2] === "/pdf") return h.pdf(file(d));
+    if (rz[2])
+      return h.json(503, {
+        error: { code: "gateway_unavailable", message: PAY_ZI.unavailable },
+        request_id: "sample-request",
+      });
+    return h.json(200, { document: d });
+  }
   // M6.5: a receipt's PDF (the sample's second receipt is still being made: 409 `pdf_pending`)
   const rc = /^\/receipts\/([^/]+)\/pdf$/.exec(path);
   if (rc && method === "GET")
@@ -666,7 +820,8 @@ export function answerInvoices(
     return h.error(409, "withdrawn");
   }
   if (m) {
-    const d = SAMPLE_INVOICES.find((x) => x.id === decodeURIComponent(m[1] ?? ""));
+    const id = decodeURIComponent(m[1] ?? "");
+    const d = (id.startsWith("many-") ? manyInvoices() : SAMPLE_INVOICES).find((x) => x.id === id);
     if (!d || empty) return h.error(404, "not_found");
     if (m[2])
       return d.status === "withdrawn"

@@ -4,10 +4,11 @@
 // 07-ZF is a parameter here. Its own module, so a screen marks its line without loading another screen's words. Pure, so the words are tested without a
 // browser (copy-zf.test.ts reads the 07-ZF file).
 
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07ZF = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-ZF line as the screen shows it: marked until the owner approves 07-ZF. */
-export const ZF = (line: string): string => (APPROVED_07ZF ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const ZF = copyGate(APPROVED_07ZF);
 
 /** A reason typed with its own closing mark keeps it; any other gets the line's full stop (07-ZF 7's "{reason}."). */
 const sentenceEnd = (reason: string) => (/[.!?]$/.test(reason.trim()) ? "" : ".");

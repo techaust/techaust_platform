@@ -4,6 +4,8 @@
 // `refundCopyGate` pattern, stays for any later line). The staff lines (the review reason, the receipt bells, the Withdraw line) live with their screens and
 // are the lead's under the owner's delegation. No line is legal wording.
 
+import { greetingOf } from "./copy-zq.ts";
+
 /** The owner's approval of 07-ZT's client lines C1 to C3: approved word for word by the owner, 2026-11-07. */
 export const APPROVED_07ZT: boolean = true;
 const zt = (line: string): string => (APPROVED_07ZT ? line : `[Placeholder] ${line}`);
@@ -16,7 +18,7 @@ export const REFUND_REVERSED_COPY = {
   /** C2 */
   body: (firstName: string, amount: string, documentNumber: string) =>
     zt(
-      `Hi ${firstName}, the refund of ${amount} for ${documentNumber} was returned to us by the bank or card network, so it didn't reach you. The amount is held as credit on your account.`,
+      `${greetingOf(firstName)} the refund of ${amount} for ${documentNumber} was returned to us by the bank or card network, so it didn't reach you. The amount is held as credit on your account.`,
     ),
   /** C3 */
   next: zt(

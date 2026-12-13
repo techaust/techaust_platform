@@ -61,7 +61,7 @@ describe("browser Argon2id (hash-wasm) matches Node's own Argon2id", () => {
   });
 });
 
-describe("password HMAC [ADM-AUTH-02]", () => {
+describe("password HMAC [ADM-AUTH-02, NFR-5]", () => {
   it("verifies the right client hash only", async () => {
     const salt = newSalt();
     const hash = b64url(randomBytes(32));
@@ -84,7 +84,7 @@ describe("password HMAC [ADM-AUTH-02]", () => {
   });
 });
 
-describe("TOTP [ADM-AUTH-01]", () => {
+describe("TOTP [ADM-AUTH-01, NFR-5]", () => {
   // RFC 6238 Appendix B (SHA-1): secret "12345678901234567890", T = 59 s → 94287082 (8 digits).
   const rfcSecret = new TextEncoder().encode("12345678901234567890");
 
@@ -247,7 +247,7 @@ describe("tokens and challenges", () => {
   });
 });
 
-describe("sessions [ADM-AUTH-05]", () => {
+describe("sessions [ADM-AUTH-05, NFR-5]", () => {
   it("expire on idle and absolute limits, and touch at most every 15 minutes", async () => {
     const s = await newSession(0);
     expect(s.id).toBe(await tokenHash(s.token));

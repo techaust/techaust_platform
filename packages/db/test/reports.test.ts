@@ -89,7 +89,6 @@ describe("EXPLAIN: every report statement uses an index", () => {
     for (const [sql, binds] of [
       [EDF_MONTH_SQL(false), ["2026-10-01", "2026-10-31"]],
       [EDF_MONTH_SQL(true), ["2026-10-01", "2026-10-31", "2026-10-05", "x"]],
-      [REALISATION_PAGE_SQL("open", false), []],
       [REALISATION_PAGE_SQL("all", true), ["2026-10-05", "x"]],
       [
         REALISATION_SCAN_SQL(false),
@@ -113,16 +112,27 @@ describe("EXPLAIN: every report statement uses an index", () => {
           ),
         ],
       ],
-      [EXPORT_STAGE_COUNTS_SQL, ["2028-03-01"]],
-      [EXPORT_NEXT_SQL, ["2028-03-01"]],
     ] as const) {
       const p = await plan(sql, ...binds);
       expect(p).toMatch(/USING INDEX documents_export_issued/);
       expect(scansTable(p), p).toBe(false);
     }
+    // perf-10: the realisation list's "open" page and the dashboard's stage counts and next five read the two arms of `openExportArms` instead
+    // (`documents_export_open`, then documents by id from the proof-awaited payments; packages/db/test/perf10-indexes.test.ts)
+    for (const [sql, binds] of [
+      [REALISATION_PAGE_SQL("open", false), []],
+      [REALISATION_PAGE_SQL("open", true), ["2026-10-05", "x"]],
+      [EXPORT_STAGE_COUNTS_SQL, ["2028-03-01"]],
+      [EXPORT_NEXT_SQL, ["2028-03-01"]],
+    ] as const) {
+      const p = await plan(sql, ...binds);
+      expect(p, p).toMatch(/USING INDEX documents_export_open/);
+      expect(p, p).not.toMatch(/documents_export_issued/);
+      expect(scansTable(p), p).toBe(false);
+    }
   });
 
-  it("the EDF month and the alert scan SEARCH the export index on the date range; the list and the dashboard walk it in order (M4)", async () => {
+  it("the EDF month and the alert scan SEARCH the export index on the date range; the list and the dashboard walk theirs in order (M4; perf-10)", async () => {
     const rules = {
       femaMonthsForeign: 9,
       femaMonthsInr: 12,
@@ -139,7 +149,7 @@ describe("EXPLAIN: every report statement uses an index", () => {
       [EXPORT_STAGE_COUNTS_SQL, ["2028-03-01"]],
       [EXPORT_NEXT_SQL, ["2028-03-01"]],
     ] as const) {
-      expect(await plan(sql, ...binds)).toMatch(/SCAN d USING INDEX documents_export_issued/);
+      expect(await plan(sql, ...binds)).toMatch(/SCAN d USING INDEX documents_export_open/);
     }
   });
 

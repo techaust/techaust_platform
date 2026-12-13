@@ -49,6 +49,9 @@ export const LITERAL_ENDORSEMENT = {
 } as const;
 export const LITERAL_PROFORMA_NOTICE =
   "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+/** core-10 (07-ZX X31): notice version 2, sealed with the marker `noticeV: 2` (a literal here too). */
+export const LITERAL_PROFORMA_NOTICE_V2 =
+  "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
 export const SAMPLE_ARN = "AD0000000000001";
 
 export type InvoiceSeedOptions = {
@@ -74,6 +77,8 @@ export type InvoiceSeedOptions = {
   bank?: boolean;
   /** FX-4 (A5 5): a proforma sealed with the GST estimate marker, as the issue route seals every proforma from FX-4 on (default: one sealed before it). */
   gstEstimate?: boolean;
+  /** core-10 (R-D6): the sealed notice block's words and marker (default: version 1's words, no marker, as every proforma sealed before core-10). */
+  proformaNotice?: { notice: string; noticeV?: 2 };
   /**
    * T4 (rt2): a tax or export invoice for a payment received (`header.advance` sealed and frozen). Without `signature` it is an invoice issued before the rule (an
    * older staging document), frozen past the 0055 trigger.
@@ -312,8 +317,9 @@ export async function seedIssuedInvoice(o: InvoiceSeedOptions = {}): Promise<See
     : type === "proforma"
       ? {
           proforma: {
-            notice: LITERAL_PROFORMA_NOTICE,
+            notice: o.proformaNotice?.notice ?? LITERAL_PROFORMA_NOTICE,
             ...(o.gstEstimate ? { gstEstimate: true as const } : {}),
+            ...(o.proformaNotice?.noticeV ? { noticeV: o.proformaNotice.noticeV } : {}),
           },
         }
       : {};

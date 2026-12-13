@@ -1,6 +1,6 @@
 // Share images (WEB-OG): the path of a page's image, the category, the dist check (a wrong size fails) and the real
 // renderer (a 1200 x 630 PNG; a title that cannot fit fails the build). Runs in Node.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createOgRenderer, type OgRenderer } from "../../../packages/ui/src/brand/og-render.ts";
@@ -9,6 +9,7 @@ import * as og from "../../../scripts/web-og.mjs";
 // @ts-expect-error plain .mjs without types
 import { walk } from "../../../scripts/web-shared.mjs";
 import { ogPath } from "../src/lib/og";
+import { built } from "./built";
 
 describe("ogPath and ogCategory", () => {
   it("names the image after the page path", () => {
@@ -140,7 +141,7 @@ describe("checkOgImage (WEB-OG)", () => {
 
 describe("the built site (needs apps/web/dist)", () => {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
-  const has = existsSync(`${dist}/og`);
+  const has = built(`${dist}/og`);
 
   it.skipIf(!has)("every page's image exists and every image is used once", () => {
     const targets = og.ogTargets(dist) as { name: string; image: string }[];

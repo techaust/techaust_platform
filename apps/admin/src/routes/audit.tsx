@@ -14,6 +14,7 @@ import { EmptyState, PageHeader, Skeleton } from "../components/display.tsx";
 import { ArrowRight, Download, History } from "../components/icons.tsx";
 import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { useToast } from "../components/toast.tsx";
+import { Notice } from "../components/ui.tsx";
 import { allowed, canManageUsers } from "../lib/access.ts";
 import {
   ACTION_GROUPS,
@@ -44,6 +45,7 @@ function AuditLog() {
   const everything = allowed(user.role, "audit.read");
   const [params, setParams] = useSearchParams();
   const [exporting, setExporting] = useState<string | null>(null);
+  const [exportFailed, setExportFailed] = useState<string | null>(null);
 
   const f = {
     actor: params.get("actor") ?? "",
@@ -114,6 +116,7 @@ function AuditLog() {
   async function exportCsv() {
     // The code first: cancelling the dialog leaves the page as it was, nothing fetched.
     if (!(await ensureStepUp())) return;
+    setExportFailed(null);
     setExporting("Preparing the file…");
     const all: AuditEntry[] = [];
     let after: string | undefined;
@@ -129,7 +132,10 @@ function AuditLog() {
       }
     } catch (e) {
       setExporting(null);
-      toast("error", `The export stopped. ${errorText(e)}`);
+      // admin-10 C17: the reason stays under the header (the toast is its echo)
+      const text = `The export stopped. ${errorText(e)}`;
+      setExportFailed(text);
+      toast("error", text);
       return;
     }
     const blob = new Blob([auditCsv(all, names)], { type: "text/csv;charset=utf-8" });
@@ -185,6 +191,7 @@ function AuditLog() {
       <p className="visually-hidden" role="status">
         {exporting ?? ""}
       </p>
+      {exportFailed && <Notice tone="error">{exportFailed}</Notice>}
 
       <section className="filters filters--audit" aria-label="Filters">
         <div className="field">
@@ -362,7 +369,7 @@ const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Entry({ e, names, now }: { e: AuditEntry; names: ReadonlyMap<string, string>; now: number }) {
   const t = toIst(e.at);
-  const { changes, facts } = readSummary(e.summary);
+  const { changes, facts, technical } = readSummary(e.summary);
   const what = entryActionText(e);
   return (
     <li className="entry">
@@ -390,6 +397,22 @@ function Entry({ e, names, now }: { e: AuditEntry; names: ReadonlyMap<string, st
               </span>
             ))}
           </p>
+        )}
+        {/* admin-10 L15 (07-ZW S16): record ids, unchanged, folded away from the plain facts */}
+        {technical.length > 0 && (
+          <details className="diff">
+            <summary>
+              Technical details
+              <span className="visually-hidden">, {what}</span>
+            </summary>
+            <p className="entry__facts">
+              {technical.map((x) => (
+                <span key={x.field}>
+                  {x.field}: {x.value}
+                </span>
+              ))}
+            </p>
+          </details>
         )}
         {changes.length > 0 && (
           <details className="diff">

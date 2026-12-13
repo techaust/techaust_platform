@@ -1,6 +1,6 @@
 // Structured data (M2.5; WEB-G-09, WEB-SVC-04, WEB-BLOG): the pure builders, the check that compares a page's JSON-LD with
 // what the page shows (each rule must FAIL on bad input), and every built page when apps/web/dist exists. Runs in Node.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
@@ -22,6 +22,7 @@ import {
   serviceNode,
   websiteNode,
 } from "../src/lib/structured-data";
+import { built } from "./built";
 
 /** A JSON-shaped value the tests read freely (JSON.parse's own return type). */
 type Json = ReturnType<typeof JSON.parse>;
@@ -41,14 +42,21 @@ describe("organization and website nodes", () => {
     const o = organizationNode(SITE) as J;
     expect(o["@type"]).toEqual(["Organization", "ProfessionalService"]);
     expect(o["@id"]).toBe("https://techaust.com/#org");
-    expect(o.logo.url).toBe("https://techaust.com/brand/logo-email-color@2x.png");
+    // The square app icon, at least 112 × 112 (code-10 finding 6).
+    expect(o.logo).toEqual({
+      "@type": "ImageObject",
+      url: "https://techaust.com/brand/icon-512.png",
+      width: 512,
+      height: 512,
+    });
     expect(o.email).toBe("contact@techaust.com");
     // Google's form of the company phone; no telephone while the site hides the phone line.
     expect(o.telephone).toBe("+919883023931");
     expect(organizationNode({ ...SITE, phone: { display: "", dial: "" } })).not.toHaveProperty("telephone");
     expect(o.address).toEqual({
       "@type": "PostalAddress",
-      streetAddress: "Pirozpur, Balurghat, Dakshin Dinajpur",
+      // Up to the locality: the town has its own field (code-10 finding 6).
+      streetAddress: "Pirozpur",
       addressLocality: "Balurghat",
       addressRegion: "West Bengal",
       postalCode: "733133",
@@ -91,11 +99,33 @@ describe("organization and website nodes", () => {
     expect(postalAddressNode({ ...SITE, postalAddress: "  " })).toBeNull();
   });
 
-  it("a postal address without a PIN keeps the whole text as the street line", () => {
+  it("a postal address without a PIN keeps its street line, without the locality", () => {
     expect(postalAddressNode({ ...SITE, postalAddress: "1 Main Road, Balurghat" })).toMatchObject({
-      streetAddress: "1 Main Road, Balurghat",
+      streetAddress: "1 Main Road",
+      addressLocality: "Balurghat",
       addressCountry: "IN",
     });
+    // An address that doesn't name the locality keeps every part.
+    expect(postalAddressNode({ ...SITE, postalAddress: "1 Main Road, Mangalbari" })).toMatchObject({
+      streetAddress: "1 Main Road, Mangalbari",
+    });
+  });
+
+  it("a locality at the start of the address leaves no street line; an empty locality skips the search (site-10 finding 8)", () => {
+    const first = postalAddressNode({
+      ...SITE,
+      postalAddress: "Balurghat, Dakshin Dinajpur, West Bengal 733133",
+    });
+    expect(first).toMatchObject({
+      addressLocality: "Balurghat",
+      addressRegion: "West Bengal",
+      postalCode: "733133",
+    });
+    expect(first).not.toHaveProperty("streetAddress");
+    // No locality: nothing is cut, no empty addressLocality, and an empty part (a doubled comma) isn't taken for it.
+    const none = postalAddressNode({ ...SITE, locality: "", postalAddress: "1 Main Road, , Balurghat" });
+    expect(none).toMatchObject({ streetAddress: "1 Main Road, Balurghat", addressCountry: "IN" });
+    expect(none).not.toHaveProperty("addressLocality");
   });
 
   it("the WebSite points at the Organization as its publisher", () => {
@@ -438,7 +468,7 @@ describe("checkStructuredData (WEB-SVC-04, WEB-BLOG)", () => {
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 
 describe("the built site (needs apps/web/dist)", () => {
-  const files: string[] = existsSync(dist) ? (walk(dist) as string[]).filter((f) => f.endsWith(".html")) : [];
+  const files: string[] = built(dist) ? (walk(dist) as string[]).filter((f) => f.endsWith(".html")) : [];
 
   it.skipIf(files.length === 0)("every page has one valid graph that matches what the page shows", () => {
     const problems: string[] = [];

@@ -1,9 +1,10 @@
 // The pieces the M7.1 screens share (POR-04, POR-07, POR-08): a download button with its own message, the shared files as a table (a card each on
-// phones), a shared note, and a project's status pill. Every word is copy-zp.ts (07-ZP, owner-approved; G11's size words still marked) or an approved line.
-import "./m71.css";
+// phones), a shared note, and a project's status pill. Every word is copy-zp.ts (07-ZP, owner-approved, G11 included) or another approved line.
+// m71.css loads with the screens' stylesheet (src/portal-styles.ts, P-F1), never from here.
 import { type ReactNode, useCallback, useState } from "react";
 import { Link } from "react-router";
 import { type Download as DownloadFile, RequestError, type SharedFile, type SharedNote } from "../../api.ts";
+import { BusyButton } from "../../components/busy-button.tsx";
 import { NoteMarkdown } from "../../components/document/markdown.tsx";
 import { RTable } from "../../components/document/rtable.tsx";
 import {
@@ -18,8 +19,9 @@ import {
 } from "../../components/icons.tsx";
 import { INV } from "../../copy-invoices.ts";
 import { GAP, ZP } from "../../copy-zp.ts";
-import { istDayText, plainProblem, sizeText } from "../../lib/m71.ts";
+import { istDayText, sizeText } from "../../lib/m71.ts";
 import { saveDownload } from "../../lib/offers.ts";
+import { problemText } from "../../lib/problem.ts";
 
 /** One download at a time on a screen: which row is busy, and a row's own message (its file is gone, or its PDF isn't ready). */
 export function useDownloads() {
@@ -37,7 +39,7 @@ export function useDownloads() {
             ? INV.pdfNotReady
             : e instanceof RequestError && e.status === 404
               ? gone
-              : plainProblem(e);
+              : problemText(e);
         setProblem({ id, text });
       } finally {
         setBusy(null);
@@ -63,17 +65,16 @@ export function DownloadButton(props: {
   const problem = props.downloads.problem?.id === props.id ? props.downloads.problem.text : null;
   return (
     <span className="m71-dl">
-      <button
+      <BusyButton
         type="button"
         className={props.primary ? "btn btn--primary" : "btn btn--secondary"}
         onClick={props.onPress}
-        disabled={busy}
-        aria-busy={busy || undefined}
+        busy={busy}
       >
         <Download size={20} />
         {props.label}
         <span className="visually-hidden">{` ${props.what}`}</span>
-      </button>
+      </BusyButton>
       {problem && (
         <span className="m71-dl__note" role="status">
           {problem}
@@ -112,7 +113,7 @@ export function FilesTable(props: {
           key: "size",
           label: ZP.fileSize,
           num: true,
-          // G11 (review L4): the size words have no approved client line yet, so they carry the mark until the owner words them
+          // G11 (review L4; 07-ZP, approved): the size in words
           cell: (f) => <span className="nowrap">{GAP.fileSize(sizeText(f.size))}</span>,
         },
         {

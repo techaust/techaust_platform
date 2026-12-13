@@ -8,7 +8,7 @@
 //   - the void rule of Q1, the due date, the IST day and FY of an issue, and the Table 13 summary of the documents issued.
 // The export endorsement, the LUT helpers, the proforma notice and the exchange-rate helpers (`export-invoice.ts`, `fx.ts`) and the realisation bounds
 // (`realisation-bounds.ts`) are exported from here.
-import { addDays, fyOf, istDate, parseIsoDate, toIsoDate } from "./dates.ts";
+import { addDays, fyOf, istIsoDay, parseIsoDate, toIsoDate } from "./dates.ts";
 import { type ExportRoute, type Lut, lutFor } from "./export-invoice.ts";
 import { fxDateVerdict } from "./fx.ts";
 import { canonicalJson, sha256Hex } from "./hash.ts";
@@ -123,7 +123,7 @@ export function canMoveInvoiceStatus(
 // ---- the IST day, the FY and the due date of an issue (LD19, Q3) ------------------------------------------------------------------------
 
 /** The invoice date: the IST day of the issue instant (Q3: never backdated, never in the future). Researched 2026-10-28, Rule 46 CGST Rules (08-C RA-05) (Rule 46(c), Rule 47). */
-export const issueDateOf = (nowMs: number): string => toIsoDate(istDate(nowMs));
+export const issueDateOf = (nowMs: number): string => istIsoDay(nowMs);
 
 /** The FY token ("2627") the number is taken in: judged by the IST date, so 31 March 23:59 IST is still the old FY. */
 export const issueFyOf = (nowMs: number): string => fyOf(nowMs).token;
@@ -757,7 +757,11 @@ export type InvoiceSnapshotInput = {
    * FX-4 (A5 5): `gstEstimate` is present (always `true`) on every proforma issued from FX-4 on, absent on one sealed before it, so an older seal keeps
    * its hash and its PDF prints as it was (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma's GST is shown as an estimate).
    */
-  readonly proforma?: { readonly notice: string; readonly gstEstimate?: true };
+  /**
+   * core-10 (R-D6, 07-ZX X31): `noticeV` is present (always 2) on a proforma sealed with notice version 2 (`proformaSealBlock`), absent on one sealed before it;
+   * `sealedProformaNotice` reads the pair (Researched 2026-10-28, s.31 CGST Act, Rules 46 and 47 (08-C RA-28)).
+   */
+  readonly proforma?: { readonly notice: string; readonly gstEstimate?: true; readonly noticeV?: 2 };
   readonly advance?: {
     readonly proformaId: string;
     readonly proformaNumber: string;

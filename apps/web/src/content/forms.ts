@@ -24,7 +24,7 @@ export const noJsNote = `This form needs JavaScript for spam protection. You can
 
 export const contactPage = {
   meta: {
-    title: "Contact TecHaust Technologies",
+    title: "Contact us | TecHaust",
     // 07-ZA item 2 (owner 2026-10-30): WhatsApp is named only once the number is set.
     description: site.whatsapp
       ? `Email, WhatsApp or send a message. We reply within one business day ${hours}.`
@@ -53,6 +53,11 @@ export const contactPage = {
     callLink: "Book a time",
     address: "Address",
     postal: "{{postal_address}}, India",
+    /** The lines under the email and the address (owner, 2026-12-12; 07 §5.8), in the hours' style. */
+    notes: {
+      email: "We reply within one business day",
+      address: "We work remotely, and visit clients in India when it helps",
+    },
   },
   consent,
 } as const;
@@ -108,7 +113,7 @@ export const quotePage = {
 export const thanksPage = {
   meta: {
     /** NEW: 07 §5.10 gives no meta title; this is the h1 with the site name (the page is noindex). */
-    title: "Thanks, we’ve got it. | TecHaust Technologies",
+    title: "Thanks, we’ve got it | TecHaust",
   },
   h1: "Thanks, we’ve got it.",
   /** 07 §5.10, split where the page fills in the reference: "Your reference is **{{ref}}**." */
@@ -139,6 +144,8 @@ export const formUi = {
   /** The error summary's heading. */
   problem: "There is a problem",
   generic: `Something went wrong. Please try again, or email ${site.email}.`,
+  /** A request that never reached the server (owner, 2026-12-12; 07 §5.8). The address is a mailto link in both lines. */
+  network: `We couldn’t reach our server. Check your connection and try again, or email ${site.email}.`,
   rateLimited: "Too many requests in a short time. Please wait a minute and try again.",
   /** The quote steps' name for assistive technology (the visual list beside the form). */
   progress: "Progress",

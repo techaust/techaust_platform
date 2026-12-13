@@ -2,26 +2,39 @@ import "./lib/zod-jitless.ts"; // first: it must run before any module builds a 
 import "@techaust/ui/fonts.css";
 import "@techaust/ui/tokens.css";
 import "./app.css";
-import { StrictMode } from "react";
+import { Component, type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  type RouteObject,
+  RouterProvider,
+  useLocation,
+} from "react-router";
+import { installFocusRescue } from "./components/focus-rescue.ts";
 import { StepUpDialog } from "./components/step-up-dialog.tsx";
 import { Card } from "./components/ui.tsx";
+import { INVITE_PATH, routerAllowed, warmRoutes } from "./lib/app-gate.ts";
 import { applyStoredTheme } from "./lib/theme.ts";
 import { SignIn } from "./routes/sign-in.tsx";
 import { SessionProvider, useSession } from "./session.tsx";
 
 // The theme chosen on this device (system, light or dark), before the first paint.
 applyStoredTheme();
+// admin-10 L3, L11, C25, D11: the focus never falls to <body> when a busy button or a removed control lets go of it.
+installFocusRescue();
 
 // Sign-in is in the main chunk (every visit needs it). The shell (with shell.css) and every screen inside it load with
-// import() once someone is signed in, so the first load stays small (NFR-3: initial JS ≤ 250 KB gzip).
+// import() once someone is signed in, so the first load stays small (NFR-3: initial JS ≤ 250 KB gzip). admin-10 F2: the router (which starts
+// every matched route's `lazy` as soon as it matches) is made only once the session is known to be signed in (`App`, lib/app-gate.ts); a
+// signed-out visit shows the sign-in screen outside it and loads no screen's code.
 
 /** The invite screen works signed in or not; everything else needs a session (the sign-in screen otherwise). */
 function Root() {
   const { user } = useSession();
   const { pathname } = useLocation();
-  if (pathname === "/invite") return <Outlet />;
+  if (pathname === INVITE_PATH) return <Outlet />;
   if (user === undefined) return <Loading />;
   if (!user) return <SignIn />;
   return (
@@ -58,16 +71,12 @@ function Failed() {
 const shell = () => import("./routes/shell.tsx");
 const settings = () => import("./routes/settings.tsx");
 
-const router = createBrowserRouter([
+const routes: RouteObject[] = [
   {
     path: "/",
     HydrateFallback: Loading,
     errorElement: <Failed />,
-    element: (
-      <SessionProvider>
-        <Root />
-      </SessionProvider>
-    ),
+    element: <Root />,
     children: [
       { path: "invite", lazy: () => import("./routes/invite.tsx") },
       {
@@ -137,12 +146,47 @@ const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+
+/** Made once, the first time it may be (`routerAllowed`); the address it starts at is the one opened, so a deep link comes back after sign-in. */
+let router: ReturnType<typeof createBrowserRouter> | null = null;
+const appRouter = () => {
+  router ??= createBrowserRouter(routes);
+  return router;
+};
+
+/** The sign-in screen outside the router fails as a screen inside it does (the router's `errorElement`). */
+class SignedOutBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? <Failed /> : this.props.children;
+  }
+}
+
+/** The session first; the router (and so any screen's code) only once someone is signed in, or for the invite screen. */
+function App() {
+  const { user } = useSession();
+  if (routerAllowed({ routerMade: router !== null, user, pathname: location.pathname })) {
+    return <RouterProvider router={appRouter()} />;
+  }
+  if (user === undefined) return <Loading />;
+  return (
+    <SignedOutBoundary>
+      {/* the password was right: fetch the shell and this address's screen while the code is typed */}
+      <SignIn onPasswordAccepted={() => warmRoutes(routes, location.pathname)} />
+    </SignedOutBoundary>
+  );
+}
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element missing");
 createRoot(root).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <SessionProvider>
+      <App />
+    </SessionProvider>
   </StrictMode>,
 );

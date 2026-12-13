@@ -11,6 +11,8 @@ import { pngInfo, sourceHash } from "../src/brand/png.ts";
 import { PRINT_CMYK, PRINT_SOURCE_KEY, printSourceHash } from "../src/brand/print.ts";
 import { tokens } from "../src/tokens/model.ts";
 
+const STATUS_KEY = /^(success|warning|danger|info)-/;
+
 const root = join(import.meta.dirname, "..");
 const brandDir = join(root, "brand");
 const masterSvg = readFileSync(join(brandDir, "source", "techaust-master.svg"), "utf8");
@@ -36,7 +38,7 @@ describe("master", () => {
     const bottom = Math.max(...pts.filter(([, y]) => y === bar).map(([x]) => x ?? 0));
     expect(top - bottom).toBeCloseTo(bar, 1);
     // …and the mark's own cuts are 45°: bar end (x + y = barEnd) and right stem (x + y = 100).
-    expect(MARK.accent).toContain(`M81 ${STROKE}L100 0`);
+    expect(MARK.accent).toContain(`H81V${STROKE}L100 0`);
   });
 });
 
@@ -62,9 +64,77 @@ describe("mark geometry (brand audit, docs/11)", () => {
         expect(Number.isInteger(n), `${px}px: ${n}`).toBe(true);
     }
     expect(pixelMark(16)).toEqual({
-      base: "M0 0H12L9 3H0ZM3 0H6V16H3Z",
-      accent: "M6 6H13V9H6ZM13 3L16 0V16H13Z",
+      base: "M0 0H12L9 3H6V16H3V3H0Z",
+      accent: "M6 6H13V3L16 0V16H13V9H6Z",
     });
+  });
+
+  it("each colour is one closed outline, never overlapping or touching subpaths (owner, 2026-12-12: the T's 1 px step)", () => {
+    for (const p of [MARK, pixelMark(16), pixelMark(32)])
+      for (const d of [p.base, p.accent]) {
+        expect(d.match(/M/g), d).toHaveLength(1);
+        expect(d.endsWith("Z"), d).toBe(true);
+      }
+    // The outline traces the same strokes: the T bar, the shared stem, the crossbar and the right stem.
+    expect(MARK.base).toBe("M0 0H73.13L55.63 17.5H38.5V100H19.5V17.5H0Z");
+    expect(MARK.accent).toBe("M38.5 39.75H81V19L100 0V100H81V57.25H38.5Z");
+  });
+
+  it("every pixel size in use (10 px and up) keeps both cuts clear of the stems; smaller sizes are refused", () => {
+    for (let px = 10; px <= 64; px++) expect(() => pixelMark(px), `${px}px`).not.toThrow();
+    expect(() => pixelMark(8)).toThrow(/too small/);
+  });
+
+  it("every tile in use (each tileSvg size and mark ratio) draws a mark at or above markPaths' smallest size (code-10 finding 21)", () => {
+    // The smallest pixel mark markPaths accepts, with every larger size up to the pixel-fitting limit (64 px) accepted too.
+    const accepted = (px: number) => {
+      try {
+        pixelMark(px);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let minPx = 64;
+    while (minPx > 2 && accepted(minPx - 1)) minPx--;
+    expect(minPx).toBe(10);
+    // Every tile the brand build draws: the vector files and the rasters (favicon.ico, app icons, profile pictures).
+    const tiles: { size: number; radius: number; markRatio: number }[] = [];
+    const spy: typeof brand = {
+      ...brand,
+      tileSvg: (size, opts) => {
+        tiles.push({ size, ...opts });
+        return brand.tileSvg(size, opts);
+      },
+    };
+    brandFiles(spy);
+    rasterPlan(spy);
+    expect(tiles.map((t) => t.size).sort((a, b) => a - b)).toEqual([
+      16, 32, 48, 180, 192, 400, 512, 512, 512, 800,
+    ]);
+    for (const t of tiles) {
+      const at = `${t.size}px, ratio ${t.markRatio}`;
+      expect(t.markRatio, at).toBeGreaterThan(0);
+      expect(t.markRatio, at).toBeLessThanOrEqual(1);
+      expect(t.radius, at).toBeGreaterThanOrEqual(0);
+      expect(t.radius, at).toBeLessThanOrEqual(0.5);
+      if (t.size <= 64) {
+        // tileSvg's own pixel fitting: an even mark width, centred on whole pixels.
+        const px = Math.round((t.size * t.markRatio) / 2) * 2;
+        expect(px, at).toBeGreaterThanOrEqual(minPx);
+        expect(Number.isInteger((t.size - px) / 2), at).toBe(true);
+        expect(() => pixelMark(px), at).not.toThrow();
+      } else {
+        // A scaled vector mark: its thinnest stroke (the horizontals) stays at least 2 px wide.
+        expect(t.size * t.markRatio * (MARK_PARAMS.h / MARK_PARAMS.size), at).toBeGreaterThanOrEqual(2);
+      }
+      // A rounded tile never clips the mark: the mark's corner stays inside the corner radius's arc.
+      const off = (t.size * (1 - t.markRatio)) / 2;
+      const rad = t.size * t.radius;
+      if (off < rad) expect(Math.hypot(rad - off, rad - off), at).toBeLessThanOrEqual(rad);
+    }
+    // The 16 px favicon tile is the smallest: its 10 px mark sits exactly on the minimum, so a smaller ratio or tile fails here first.
+    expect(Math.round((16 * 0.66) / 2) * 2).toBe(10);
   });
 
   it("favicon.svg uses the 16-unit pixel grid", () => {
@@ -91,7 +161,13 @@ describe("vector files are up to date with the master", () => {
 });
 
 describe("colour versions", () => {
-  const palette = new Set(Object.values(tokens.palette).map((h) => h.toUpperCase()));
+  // Brand art uses the brand palette only: the status colours (success, warning, danger, info) live in `palette` for the
+  // print layer, but a logo, social image or wallpaper painted in one of them must still fail here.
+  const palette = new Set(
+    Object.entries(tokens.palette)
+      .filter(([key]) => !STATUS_KEY.test(key))
+      .map(([, h]) => h.toUpperCase()),
+  );
   it.each(Object.keys(brandFiles(brand)))("%s uses only palette colours", (file) => {
     const svg = readFileSync(join(brandDir, file), "utf8");
     for (const m of svg.matchAll(/#[0-9A-Fa-f]{6}\b/g))

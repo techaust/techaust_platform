@@ -14,6 +14,7 @@ import { Ban, CheckCircle, Download, FolderKanban, Mail, Send } from "../../comp
 import { RebuildPdf } from "../../components/rebuild-pdf.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CopyButton, Notice } from "../../components/ui.tsx";
+import { ACCEPTANCE_RECORD } from "../../lib/copy-zw.ts";
 import { moneyText } from "../../lib/documents.ts";
 import { certificateHref, documentsApi } from "../../lib/documents-api.ts";
 import {
@@ -96,7 +97,8 @@ export function AcceptancePanel(props: {
     <section className="lead-panel offer-panel offer-panel--accepted" aria-labelledby="acc-h">
       <h2 id="acc-h" className="lead-panel__title offer-panel__title">
         <CheckCircle size={20} />
-        {OFFER_COPY.acceptance}
+        {/* admin-10 M10 (07-ZW S32): its own name, so it isn't a second "Acceptance" region beside the document's Acceptance section */}
+        {ACCEPTANCE_RECORD}
       </h2>
       <Facts rows={rows} />
       {props.certificate === "ready" ? (

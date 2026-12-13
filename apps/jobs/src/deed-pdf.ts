@@ -27,6 +27,7 @@ import type { PdfDeedMessage } from "@techaust/core/pdf-jobs";
 import { DEED_LAYOUT_PLACEHOLDER, DEED_PDF_LAYOUT_ID, pdfOptionsFor, renderDeedHtml } from "@techaust/pdf";
 import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
+import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
@@ -213,8 +214,8 @@ export async function processDeedPdf(
 export const DEED_MAIL_MAX = 20;
 
 export const DEED_SIGNED_SQL = `SELECT d.id, d.status, d.number_display, d.source_document_id, s.type AS offer_type, s.number_display AS offer_number, s.version AS offer_version,
-    EXISTS (SELECT 1 FROM clients c WHERE c.id = d.client_id AND c.anonymised_at IS NOT NULL) AS client_gone
-  FROM deeds d JOIN documents s ON s.id = d.source_document_id AND s.client_id = d.client_id WHERE d.id = ?1`;
+    (c.anonymised_at IS NOT NULL) AS client_gone, c.display_name AS client_name
+  FROM deeds d JOIN documents s ON s.id = d.source_document_id AND s.client_id = d.client_id LEFT JOIN clients c ON c.id = d.client_id WHERE d.id = ?1`;
 /**
  * The client's live contacts with portal access AND "can see finance", the people who see the deed in the portal (owner, 2026-11-01, review M4: a deed names
  * the invoices and the amount paid; the invoices' rule, M5.4).
@@ -232,6 +233,8 @@ type SignedRow = {
   offer_number: string | null;
   offer_version: number;
   client_gone: number;
+  /** core-10 (07-ZX X36): the client's display name, read in the same row (once an EXISTS, now the join). */
+  client_name: string | null;
 };
 
 export type DeedMailOutcome = "queued" | "skipped" | "invalid";
@@ -272,6 +275,7 @@ export async function processDeedSigned(
       offer_number: row.offer_number ?? "",
       offer_version: String(row.offer_version),
       url,
+      client_name: clientNameText(row.client_name, row.client_gone === 1),
     },
     entity: { type: "deed", id: row.id },
   }));

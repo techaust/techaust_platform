@@ -3,7 +3,9 @@
 // confirmation; the sealed header (the endorsement and the notice are literals here); the service date; the purpose code; the view the screens read.
 import { env } from "cloudflare:workers";
 import { sha256Hex } from "@techaust/core/catalogue";
+import { PROFORMA_NOTICE, sealedProformaNotice } from "@techaust/core/invoices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import invoiceSendSource from "../src/lib/invoice-send.ts?raw";
 import { call, one, sessionFor } from "./test-helpers.ts";
 import {
   currentFy,
@@ -15,6 +17,8 @@ import {
   mkExportDraft,
   mkProforma,
   PROFORMA_NOTICE_LITERAL,
+  PROFORMA_NOTICE_V2_LITERAL,
+  PROFORMA_SEAL_V2,
   patchFields,
   putOldTax,
   putSwiftBank,
@@ -840,17 +844,15 @@ describe("a proforma [ADM-INV-01, ADM-INV-10, LD28, G-6]", () => {
       balance_minor: row?.total_minor,
     });
     expect(await invoiceCounter()).toBe(counter); // the INV counter did not move
-    // FX-4 (A5 5): the notice and the GST estimate marker are sealed together
-    expect(
-      await sealCheck(made.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true } }),
-    ).toEqual({
+    // FX-4 (A5 5): the notice and the GST estimate marker are sealed together; core-10 (R-D6, X31): with notice version 2 and its marker
+    expect(await sealCheck(made.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({
       content: true,
       snapshot: true,
     });
     expect(
       (
         await sealCheckWith(made.id, {
-          proforma: { notice: `${PROFORMA_NOTICE_LITERAL}.`, gstEstimate: true },
+          proforma: { ...PROFORMA_SEAL_V2, notice: `${PROFORMA_NOTICE_V2_LITERAL}.` },
         })
       )?.snapshot,
     ).toBe(false);
@@ -912,7 +914,7 @@ describe("a proforma [ADM-INV-01, ADM-INV-10, LD28, G-6]", () => {
     expect((await issueInvoice(o, made.id)).status).toBe(200);
     const view = await getInvoice(o, made.id);
     expect(view.proforma).toMatchObject({
-      notice: PROFORMA_NOTICE_LITERAL,
+      notice: PROFORMA_NOTICE_V2_LITERAL,
       paidMinor: 0,
       balanceMinor: view.totals.totalMinor,
       canAdvance: true,
@@ -1285,13 +1287,82 @@ describe("the frozen header extras [LD37]: what was sealed is what is shown, wha
     expect(await sealCheck(tax.id)).toEqual({ content: true, snapshot: true });
     const pf = await mkProforma(o);
     expect((await issueInvoice(o, pf.id)).status).toBe(200);
-    expect(
-      await sealCheck(pf.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true } }),
-    ).toEqual({
+    expect(await sealCheck(pf.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({
       content: true,
       snapshot: true,
     });
-    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_LITERAL);
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+  });
+});
+
+describe("core-10 (R-D6, 07-ZX X31; early check M3): the real chain of a proforma's notice", () => {
+  it("an issued proforma's stored block passes sealedProformaNotice as version 2, its seal matches snapshot_sha256, and the view and the draft say the same words", async () => {
+    const o = await owner();
+    const pf = await mkProforma(o);
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+    expect((await issueInvoice(o, pf.id)).status).toBe(200);
+    const row = await one<{ header_extras: string; snapshot_sha256: string }>(
+      "SELECT header_extras, snapshot_sha256 FROM documents WHERE id = ?",
+      pf.id,
+    );
+    const block = (JSON.parse(row?.header_extras ?? "null") as { proforma: unknown }).proforma;
+    expect(sealedProformaNotice(block as { notice: string; noticeV?: number })).toBe(
+      PROFORMA_NOTICE_V2_LITERAL,
+    );
+    expect(sealedProformaNotice(block as { notice: string })).toBe(PROFORMA_NOTICE);
+    // invoiceSealOf over the stored parts gives the stored snapshot hash (sealCheck recomputes it)
+    expect(await sealCheck(pf.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({ content: true, snapshot: true });
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+  });
+
+  it("review finding 5: a stored notice its marker does not allow (damaged data) shows no notice at all, as the portal; V1 and V2 show as sealed", async () => {
+    const o = await owner();
+    const pf = await mkProforma(o);
+    expect((await issueInvoice(o, pf.id)).status).toBe(200);
+    // Copies of the issued row with other stored headers (the frozen-update trigger forbids editing the original).
+    const cols = (
+      await env.DB.prepare("SELECT name FROM pragma_table_info('documents')").all<{ name: string }>()
+    ).results.map((r) => r.name);
+    let n = 800;
+    const copyWith = async (proforma: Record<string, unknown>) => {
+      n += 1;
+      const pick = cols
+        .map((c) =>
+          c === "id"
+            ? "?2"
+            : c === "number"
+              ? `number + ${n}`
+              : c === "number_display"
+                ? `printf('TH/PI/%s/%04d', fy, number + ${n})`
+                : c === "header_extras"
+                  ? "?3"
+                  : c === "milestone_id"
+                    ? "NULL"
+                    : c,
+        )
+        .join(", ");
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO documents (${cols.join(", ")}) SELECT ${pick} FROM documents WHERE id = ?1`,
+      )
+        .bind(pf.id, id, JSON.stringify({ proforma }))
+        .run();
+      return (await getInvoice(o, id)).proforma.notice;
+    };
+    expect(await copyWith({ notice: "This is a tax invoice." })).toBeNull();
+    expect(await copyWith({ notice: PROFORMA_NOTICE_V2_LITERAL })).toBeNull(); // V2's words without V2's marker
+    expect(await copyWith({ notice: PROFORMA_NOTICE_LITERAL, noticeV: 2 })).toBeNull(); // V1's words under V2's marker
+    expect(await copyWith({ notice: PROFORMA_NOTICE_LITERAL })).toBe(PROFORMA_NOTICE_LITERAL);
+    expect(await copyWith({ notice: PROFORMA_NOTICE_V2_LITERAL, noticeV: 2 })).toBe(
+      PROFORMA_NOTICE_V2_LITERAL,
+    );
+  });
+
+  it("early check L3: the payment request email preview's last sentence (admin, read only) is the notice's second sentence", () => {
+    const second = PROFORMA_NOTICE.slice(PROFORMA_NOTICE.indexOf(". ") + 2);
+    expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");
+    // admin-10 (#236) builds the how-to-pay sentence apart (07-ZX X30); the payment request still ends with the notice's second sentence
+    expect(invoiceSendSource).toContain(`${"${"}howToPay(f, "payment request")} \`}${second}\``);
   });
 });
 
@@ -1306,18 +1377,22 @@ describe("FX-4 (A5 5): a proforma's GST is sealed as an estimate [Researched 202
       "SELECT header_extras FROM documents WHERE id = ?",
       pf.id,
     );
-    expect(JSON.parse(extras?.header_extras ?? "null")).toEqual({
-      proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true },
-    });
+    // core-10 (R-D6, X31): with notice version 2 and its marker
+    expect(JSON.parse(extras?.header_extras ?? "null")).toEqual({ proforma: PROFORMA_SEAL_V2 });
     expect((await getInvoice(o, pf.id)).proforma.gstEstimate).toBe(true);
-    // the seal covers it: the same header without the marker is another seal
-    expect((await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL } }))?.snapshot).toBe(
-      false,
-    );
-    // and the frozen row cannot lose it afterwards
+    // the seal covers both markers: the same header without either is another seal
+    expect(
+      (await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, noticeV: 2 } }))
+        ?.snapshot,
+    ).toBe(false);
+    expect(
+      (await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, gstEstimate: true } }))
+        ?.snapshot,
+    ).toBe(false);
+    // and the frozen row cannot lose them afterwards
     await expect(
       env.DB.prepare("UPDATE documents SET header_extras = ?1 WHERE id = ?2")
-        .bind(JSON.stringify({ proforma: { notice: PROFORMA_NOTICE_LITERAL } }), pf.id)
+        .bind(JSON.stringify({ proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, gstEstimate: true } }), pf.id)
         .run(),
     ).rejects.toThrow();
   });

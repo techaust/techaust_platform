@@ -45,6 +45,18 @@ const REQUIRED_HEADERS = [
 ];
 
 /**
+ * Headers one app must also set (P-S1, portal-10; security stream row M1): the portal sends `X-Frame-Options: DENY` beside the CSP's
+ * `frame-ancestors 'none'`, for older browsers and the header scanners. The admin sends it too (admin-10 S-M1).
+ */
+export const REQUIRED_BY_APP = {
+  admin: ["x-frame-options"],
+  portal: ["x-frame-options"],
+};
+
+/** Every header that is set once, on `/*`: the shared set and each app's own. */
+const ROOT_ONLY_HEADERS = [...REQUIRED_HEADERS, "x-frame-options"];
+
+/**
  * A required header set or detached (`! Name`) anywhere but the `/*` block: Cloudflare applies every matching block, so a narrower
  * path with a weaker value, or a `! Content-Security-Policy` on `/index.html`, would serve the SPA without the policy the guard checked.
  */
@@ -60,7 +72,7 @@ function outsideRootBlock(text) {
     const line = raw.trim();
     const detached = line.startsWith("!");
     const name = (detached ? line.slice(1) : (line.split(":")[0] ?? "")).trim().toLowerCase();
-    if (!REQUIRED_HEADERS.includes(name)) continue;
+    if (!ROOT_ONLY_HEADERS.includes(name)) continue;
     if (detached) out.push(`${block ?? "(no path)"} detaches ${name}`);
     else if (block !== "/*") out.push(`${block ?? "(no path)"} sets ${name} outside the /* block`);
   }
@@ -94,6 +106,13 @@ export function checkSpaHeaders(app, text) {
     problems.push(p("Cross-Origin-Resource-Policy must be same-site (or same-origin)"));
   if (!/\bnoindex\b/i.test(h["x-robots-tag"] ?? ""))
     problems.push(p("X-Robots-Tag must say noindex (the admin and the portal are never indexed)"));
+  if (
+    (REQUIRED_BY_APP[app] ?? []).includes("x-frame-options") &&
+    (h["x-frame-options"] ?? "").toUpperCase() !== "DENY"
+  )
+    problems.push(
+      p("X-Frame-Options must be DENY (no site may frame it; beside CSP frame-ancestors 'none')"),
+    );
 
   const raw = h["content-security-policy"];
   if (!raw) return [...problems, p("no Content-Security-Policy")];
@@ -117,8 +136,9 @@ export function checkSpaHeaders(app, text) {
   // Both SPAs show the widget at sign-in (the portal always, the admin after 3 failures; M2.4b), so a policy without it would block
   // sign-in while the build stayed green (FX-2 review, finding 5).
   const turnstile = "https://challenges.cloudflare.com";
+  // Exact source tokens (parseCsp splits on whitespace), never a substring test of a URL (CodeQL js/incomplete-url-substring-sanitization).
   for (const dir of ["script-src", "frame-src"])
-    if (!(csp[dir] ?? []).includes(turnstile))
+    if (!(csp[dir] ?? []).some((source) => source === turnstile))
       problems.push(p(`CSP ${dir} must list ${turnstile} (the Turnstile widget at sign-in)`));
   const all = Object.values(csp).flat();
   for (const bad of FORBIDDEN_SOURCES[app] ?? [])
@@ -186,6 +206,34 @@ export function checkRobotsFile(app, file) {
   return checkRobots(app, readFileSync(file, "utf8"));
 }
 
+/**
+ * The built page's own scripts (admin-10 F3, NFR-3): every same-origin `<script src>` of `dist/client/index.html` must be a Vite-hashed file under
+ * `/assets/`, which `_headers` serves immutable for a year. A render-blocking script under any other name (the admin's theme script was `/theme-boot.js`,
+ * copied from public/) is revalidated on every visit before the first paint. Scripts of another host (none today) are not ours to name.
+ */
+export function checkEntryScripts(app, html) {
+  return [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)/gi)]
+    .map((m) => m[1] ?? "")
+    .filter((src) => !/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(src) && !src.startsWith("/assets/"))
+    .map(
+      (src) =>
+        `${app} index.html: <script src="${src}"> is not a hashed /assets/ file, so every visit revalidates it before the first paint (emit it through the Vite build)`,
+    );
+}
+
+/**
+ * The apps whose built page is held to checkEntryScripts. The admin's theme script is emitted through the Vite build (admin-10 F3); the portal's own
+ * `/theme-boot.js` (#233) joins once portal-10 does the same (a follow-up), so the shared build stays green meanwhile.
+ */
+export const HASHED_ENTRY_APPS = ["admin"];
+
+/** checkEntryScripts over a built app's `dist/client/index.html` (none to check before a build, or for an app not in HASHED_ENTRY_APPS yet). */
+export function checkBuiltEntryScripts(app, base = root) {
+  if (!HASHED_ENTRY_APPS.includes(app)) return [];
+  const file = join(base, "apps", app, "dist", "client", "index.html");
+  return existsSync(file) ? checkEntryScripts(app, readFileSync(file, "utf8")) : [];
+}
+
 /** checkInlinedFonts over `dist/client/assets/*.css` of a built app. */
 export function checkBuiltAssets(app, base = root) {
   const client = join(base, "apps", app, "dist", "client");
@@ -213,6 +261,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ...checkSpaHeadersFile(app, file),
     ...checkRobotsFile(app, arg === "--source" ? sourceRobotsFile(app) : builtRobotsFile(app)),
     ...(arg === "--source" ? [] : checkBuiltAssets(app)),
+    ...(arg === "--source" ? [] : checkBuiltEntryScripts(app)),
     // M7.1 L17: no local secrets file in a built app's output.
     ...(arg === "--source" ? [] : devVarsProblems(app, join(root, "apps", app, "dist"))),
   ]);

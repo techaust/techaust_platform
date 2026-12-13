@@ -4,10 +4,12 @@
 // The unsaved-changes guard and the save bar come with it. Read-only roles (the accountant on tax and numbering) see the
 // same page without the controls that change anything.
 import { SETTINGS_SCHEMAS, type Settings } from "@techaust/core/settings";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { api, errorText, type GroupMeta, type JsonGroup, RequestError, type SettingsDoc } from "../../api.ts";
 import { Skeleton } from "../../components/display.tsx";
 import {
+  CurrencyMark,
+  describedWith,
   ErrorSummary,
   researchedSettingsText,
   SaveBar,
@@ -232,13 +234,6 @@ export function FormSkeleton() {
   );
 }
 
-/** Keep focus sensible when a field list grows: focus the new row's first input. */
-export function useFocusNew(id: string | null) {
-  useEffect(() => {
-    if (id) document.getElementById(id)?.focus();
-  }, [id]);
-}
-
 /** The accessibility props of a control inside a SettingRow: its description (`<row>-desc`) and its error. */
 export function ctl(id: string, error: string | undefined, descId?: string) {
   const describedBy = [descId, error ? `${id}-error` : null].filter(Boolean).join(" ");
@@ -260,9 +255,10 @@ export function MoneyIn(props: {
 }) {
   return (
     <div className="money-in">
-      <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+      <CurrencyMark id={`${props.a11y.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
       <input
         {...props.a11y}
+        aria-describedby={describedWith(props.a11y["aria-describedby"], `${props.a11y.id}-cur`)}
         aria-label={props.label}
         inputMode="decimal"
         autoComplete="off"

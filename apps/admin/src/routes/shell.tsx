@@ -5,8 +5,9 @@ import "../shell.css";
 import "../screens.css";
 import type { Role } from "@techaust/core/permissions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Outlet, useLocation, useParams } from "react-router";
-import { type Notification as ApiNotification, api, errorText, paymentsApi } from "../api.ts";
+import { Outlet, useLocation } from "react-router";
+import { type Notification as ApiNotification, api, errorText, paymentsApi, signOutEnded } from "../api.ts";
+import { useRefusalFocus } from "../components/dialog.tsx";
 import {
   Building,
   FileText,
@@ -19,16 +20,27 @@ import {
 } from "../components/icons.tsx";
 import { AppShell } from "../components/shell/app-shell.tsx";
 import { GlobalSearch, type SearchGroup } from "../components/shell/global-search.tsx";
-import { type NavItem, navFor, navItem } from "../components/shell/nav.tsx";
+import { type NavItem, navFor } from "../components/shell/nav.tsx";
 import { AccountMenu, NotificationBell } from "../components/shell/top-menus.tsx";
-import { ComingSoon, NoAccess, NotFound } from "../components/states.tsx";
+import { NotFound } from "../components/states.tsx";
 import { ToastProvider } from "../components/toast.tsx";
-import { allowed, canSee, sectionOf } from "../lib/access.ts";
+import { Notice } from "../components/ui.tsx";
+import { allowed, sectionOf } from "../lib/access.ts";
+import {
+  APPROVALS_CHANGED,
+  APPROVALS_COUNTED,
+  pendingBadge,
+  publishedWaiting,
+  readApprovalCounts,
+  totalWaiting,
+  type Waiting,
+} from "../lib/approvals-nav.ts";
 import { reportBellHref } from "../lib/bell-links.ts";
 import { REQUESTS_CHANGED } from "../lib/copy-zp.ts";
 import { ZR_NAV } from "../lib/copy-zr-nav.ts";
+import { SIGN_OUT_FAILED, SIGNED_OUT } from "../lib/copy-zw.ts";
 import { ROLE_LABELS } from "../lib/format.ts";
-import { GW_UI, REVIEW_CHANGED } from "../lib/gateway.ts";
+import { REVIEW_CHANGED, reviewCountLabel } from "../lib/gateway-nav.ts";
 import { requestsApi } from "../lib/m71-api.ts";
 import { useSession, useUser } from "../session.tsx";
 
@@ -244,10 +256,50 @@ function useRequestCount(enabled: boolean, pathname: string) {
   return n;
 }
 
+/**
+ * admin-10 L16/R11: what waits for the Owner's approval, the count on the navigation's Approvals item (the tabs' own count and words, "3 pending").
+ * admin-10 T7 (NFR-2): one read (`GET /approvals/count`) when the shell opens, with the bell's poll while visible, and at once when something says a queue
+ * changed (APPROVALS_CHANGED); never on a section change. The Approvals page publishes the counts it reads (APPROVALS_COUNTED), taken as they are.
+ */
+function useApprovalsCount(enabled: boolean) {
+  const [w, setW] = useState<Waiting | null>(null);
+  const read = useCallback(() => {
+    if (!enabled) return;
+    readApprovalCounts().then(
+      (c) => setW(totalWaiting(c)),
+      () => {},
+    );
+  }, [enabled]);
+  useEffect(() => {
+    read();
+  }, [read]);
+  useEffect(() => {
+    if (!enabled) return;
+    const published = (e: Event) => {
+      const got = publishedWaiting(e);
+      if (got) setW(got);
+    };
+    window.addEventListener(APPROVALS_CHANGED, read);
+    window.addEventListener(APPROVALS_COUNTED, published);
+    return () => {
+      window.removeEventListener(APPROVALS_CHANGED, read);
+      window.removeEventListener(APPROVALS_COUNTED, published);
+    };
+  }, [enabled, read]);
+  useEffect(() => {
+    if (!enabled) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") read();
+    }, BELL_POLL_MS);
+    return () => clearInterval(t);
+  }, [enabled, read]);
+  return pendingBadge(w);
+}
+
 export function Component() {
   const user = useUser();
   const { signedOut } = useSession();
-  const { pathname } = useLocation();
+  const { pathname, key: locationKey } = useLocation();
   const items = useMemo(() => navFor(user.role), [user.role]);
   const bell = useBell();
   const copy = searchCopy(
@@ -260,20 +312,36 @@ export function Component() {
   const current = sectionOf(pathname);
   const reviewCount = useReviewCount(allowed(user.role, "payments.review"), pathname);
   const requestCount = useRequestCount(allowed(user.role, "requests.read"), pathname);
+  const approvalsBadge = useApprovalsCount(allowed(user.role, "approvals.decide"));
   const count = (n: number) => (n > 99 ? "99+" : String(n));
   const badges = {
+    ...(approvalsBadge ? { approvals: approvalsBadge } : {}),
     ...(reviewCount > 0
-      ? { payments: { text: count(reviewCount), label: GW_UI.reviewCount(reviewCount) } }
+      ? { payments: { text: count(reviewCount), label: reviewCountLabel(reviewCount) } }
       : {}),
     ...(requestCount > 0
       ? { requests: { text: count(requestCount), label: ZR_NAV.count(requestCount) } }
       : {}),
   };
 
+  // admin-10 C3: the screen says "signed out" only once the session has ended (ok, or 401: `signOutEnded`; an edge 429 revoked nothing). A request that never arrived or that
+  // the server failed leaves the session and its cookie good, so the person stays signed in and is told so (07-ZW S2), with Try again beside it.
+  // admin-10 R8: the notice belongs to the screen it was said on: it is kept with that screen's location key, so moving to another screen clears it.
+  const [signOutFailedAt, setSignOutFailedAt] = useState<string | null>(null);
+  const signOutFailed = signOutFailedAt === locationKey;
+  const signingOut = useRef(false);
+  const signOutRefusal = useRefusalFocus();
   function signOut() {
+    if (signingOut.current) return;
+    signingOut.current = true;
     api.logout().then(
-      () => signedOut("You've signed out."),
-      () => signedOut("You've signed out."),
+      () => signedOut(SIGNED_OUT),
+      (e: unknown) => {
+        signingOut.current = false;
+        if (signOutEnded(e)) return signedOut(SIGNED_OUT);
+        setSignOutFailedAt(locationKey);
+        signOutRefusal.show();
+      },
     );
   }
 
@@ -312,18 +380,21 @@ export function Component() {
         }
         account={<AccountMenu user={user} accountHref="/account" onSignOut={signOut} />}
       >
+        {signOutFailed ? (
+          <Notice tone="error" ref={signOutRefusal.ref}>
+            <p>{SIGN_OUT_FAILED}</p>
+            <button type="button" className="btn btn--secondary" onClick={signOut}>
+              Try again
+            </button>
+          </Notice>
+        ) : null}
         <Outlet />
       </AppShell>
     </ToastProvider>
   );
 }
 
-/** `/:section/*` for the sections a later milestone builds (Leads, Clients…): "coming soon", or 404 for any other name. */
+/** `/:section/*`: every section has its own routes, so any other address is a 404 (admin-10 C13: no "coming soon" left). */
 export function Section() {
-  const { section } = useParams();
-  const user = useUser();
-  const key = section ? sectionOf(`/${section}`) : null;
-  // Built sections have their own routes; an unknown address under one of them is a 404.
-  if (!key || key === "dashboard" || !navItem(key).arrives) return <NotFound />;
-  return canSee(user.role, key) ? <ComingSoon section={key} /> : <NoAccess what={navItem(key).label} />;
+  return <NotFound />;
 }

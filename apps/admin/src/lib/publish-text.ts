@@ -7,11 +7,11 @@
 // The words are new (07-Y, APPROVED by the owner on 2026-10-29, switched on in FX-5): every line shows the "[Placeholder] " mark until the owner approves the page,
 // then `APPROVED_07Y_PUBLISH` turns true and the marks go (the 07-X pattern, lib/copy-x.ts).
 import type { CatalogueListItem } from "../api.ts";
-import { PLACEHOLDER_MARK } from "./copy-x.ts";
+import { copyGate } from "./copy-gate.ts";
 
 export const APPROVED_07Y_PUBLISH = true;
 /** A 07-Y line as the screen shows it: marked until the owner approves 07-Y. */
-const Y = (line: string): string => (APPROVED_07Y_PUBLISH ? line : `${PLACEHOLDER_MARK} ${line}`);
+const Y = copyGate(APPROVED_07Y_PUBLISH);
 
 /** The recommended words for 07-Y (unmarked; the screen marks them through `Y`). */
 export const PUBLIC_TEXT_WORDS = {

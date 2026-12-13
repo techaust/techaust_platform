@@ -2,6 +2,10 @@
 // apps/web/lighthouserc.json (performance >= 0.95; accessibility, best practices and SEO = 1). Run: `pnpm --filter
 // @techaust/web lhci` after `pnpm --filter @techaust/web build` and `pnpm dev:secrets` (through tools/heavy.sh).
 //
+// No SEO assertion on the 404 and /blog (lighthouserc.json's second group): both are noindex on purpose. /blog stays
+// noindex, with no description, until its first post (audit W-15); it returns to the SEO group with the first post
+// (JSON takes no comments, so this note and test/lhci.test.ts carry it).
+//
 // How SEO is measured honestly: staging config blocks indexing on purpose (the static `_headers` sends
 // `X-Robots-Tag: noindex` until Phase 7 and the non-production robots.txt disallows everything), which would make
 // Lighthouse's "is crawlable" audit fail on every page. So the run serves a COPY of dist (apps/web/.lhci/site, git-ignored)
@@ -36,8 +40,9 @@ export function pointAssetsAt(wranglerJsonc, directory) {
 
 /**
  * Playwright's headless shell next to its full Chromium (same revision), which is the browser Lighthouse is run with.
- * Lighthouse 12.6.1 (the version @lhci/cli 0.15.1 pins) cannot read the page-load trace of Chrome for Testing 156's
- * full browser (error NO_NAVSTART on every run), but reads the headless shell's of the same version. Falls back to the
+ * Lighthouse 12.6.1 (the version @lhci/cli 0.15.1 pinned) could not read the page-load trace of Chrome for Testing 156's
+ * full browser (error NO_NAVSTART on every run), but read the headless shell's of the same version. Kept with Lighthouse
+ * 13.6.0 (@lhci/cli 0.16.1, security-10 M3, 2026-12-12): the shell is the lighter browser either way. Falls back to the
  * full browser when the shell is not installed.
  */
 export function headlessShell(chromiumPath) {

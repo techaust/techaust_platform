@@ -10,16 +10,27 @@
 // Money: amounts are the server's minor units, formatted through core (`moneyText`); typed amounts are parsed through core
 // (`moneyFrom`). Nothing here adds, multiplies or rounds money.
 import { type CareFromEstimate, careFromEstimate, type EstimateCareLine } from "@techaust/core/care";
-import { formatDate, istDate, parseIsoDate } from "@techaust/core/dates";
 import { REQUIRED_SECTIONS, UNRESOLVED_RE } from "@techaust/core/documents";
-import { STATE_CODES } from "@techaust/core/gstin";
 import type { ScheduleTrigger } from "@techaust/core/schedule-text";
 import type { Currency } from "../api.ts";
-import { RequestError } from "../api.ts";
-import type { PillTone } from "../components/display.tsx";
-import { milliToQty, qtyToMilli } from "./catalogue.ts";
 import { X } from "./copy-x.ts";
-import { Y } from "./copy-y.ts";
+import {
+  type DiscountSources,
+  DOC_COPY,
+  DOC_PENDING,
+  discountSources,
+  errorFor,
+  formatIstDay,
+  type LineDraft,
+  lineErrors,
+  lineIn,
+  NOTHING_TO_FILL,
+  nul,
+  type Pill,
+  parseDiscount,
+  sentDiscounts,
+  uid,
+} from "./doc-shared.ts";
 import type {
   ApprovalInfo,
   ApprovalState,
@@ -33,7 +44,6 @@ import type {
   Guard,
   Issue,
   LineFigures,
-  LineIn,
   PlaceholderWhere,
   QuoteStatus,
   QuoteType,
@@ -45,140 +55,49 @@ import type {
   Totals,
   ViewLine,
 } from "./documents-api.ts";
-import { sentence } from "./format.ts";
-import { moneyText } from "./projects.ts";
-import { bpToPercent, intIn, moneyFrom, moneyInput, percentToBp } from "./settings-form.ts";
+import { milliToQty } from "./qty.ts";
+import { bpToPercent, intIn, moneyInput, percentToBp } from "./settings-form.ts";
 
-export { moneyText };
-
-// ---- 07-O copy, word for word (approved, 07-Q) ---------------------------------------------------------------------
-
-export const DOC_COPY = {
-  listHeading: "Proposals and estimates",
-  // 07-O's list lines in two parts (the M3.4 pattern): the first sentence is the empty state's heading, the second its body.
-  listEmptyTitle: "No proposals or estimates yet",
-  listEmptyBody: "Start one from a lead or a client.",
-  listNoMatch: "Try fewer filters, or search for the start of a number.",
-  createTitle: "New proposal or estimate",
-  forClient: "For a client",
-  forLead: "For a lead",
-  type: "Type",
-  services: "Services",
-  createButton: "Create draft",
-  createHint:
-    "The matching template fills in the sections, lines and payment schedule. You can change everything before sending.",
-  writtenPerProposal: "Write this section for this client, or hide it.",
-  alwaysIncluded: "Always included: the estimate, terms and acceptance sections can't be hidden.",
-  lineDiscount: "Line discount",
-  documentDiscount: "Document discount",
-  fixed: "Fixed",
-  percent: "Percent",
-  cgst: "CGST",
-  sgst: "SGST",
-  igst: "IGST",
-  roundOff: "Round-off",
-  total: "Total",
-  previewNote: "A preview: the tax is fixed on the invoice.",
-  instalment: "Instalment",
-  when: "When",
-  share: "Share",
-  amount: "Amount",
-  whatYouGet: "What you get",
-  targetDate: "Target date",
-  scheduleRule: "Instalments always add up to the total.",
-  sendTo: "Send to",
-  noContact: "No contact chosen yet: you choose recipients when sending.",
-  useNewerTerms: "Use newer terms",
-  saving: "Saving…",
-  saved: "Saved",
-  needsResave: "Prices or tax rules changed since this draft was saved. Save it once to update the figures.",
-  customLine: "Custom line: not from the catalogue",
-  // §4
-  overTen: "More than 10 % off catalogue prices needs the owner's approval before sending.",
-  overTenOwner: "More than 10 % off catalogue prices. As the owner, you can send it without approval.",
-  requestTitle: "Ask the owner to approve",
-  reason: "Reason",
-  sendRequest: "Send request",
-  requestNote: "The approval applies to this version only. Any change afterwards needs a new approval.",
-  approvalPending: "Approval pending",
-  approvalExpired: "Approval expired: the document changed after the request.",
-  approvalsHeading: "Approvals",
-  approvalsEmpty: "Nothing waiting for your approval.",
-  colDocument: "Document",
-  colRequestedBy: "Requested by",
-  colDiscount: "Discount",
-  colTotal: "Total",
-  colRequested: "Requested",
-  noteOptional: "Note (optional)",
-  approve: "Approve",
-  reject: "Reject",
-  // §5
-  sendIntro: "Sending gives this version its number and freezes it. Changes afterwards make a new version.",
-  send: "Send",
-  versionsHeading: "Versions",
-  reviseTitle: "Make a new version?",
-  reviseButton: "Make new version",
-  discardTitle: "Discard this draft?",
-  discardBody: "This can't be undone.",
-  discardButton: "Discard",
-  invoiceButton: "Create invoice draft",
-  invoiceDone: "Invoice draft created.",
-  startDate: "Start date",
-  billingDay: "Billing day",
-  careButton: "Create care plan",
-  // §7
-  clientTab: "Proposals and estimates",
-  clientTabEmptyTitle: "No proposals or estimates for this client yet",
-} as const;
-
-export const lineColumns = {
-  description: "Description",
-  quantity: "Quantity",
-  rate: "Rate",
-  discount: "Discount",
-  taxable: "Taxable",
-  tax: "Tax",
-  amount: "Amount",
-} as const;
-
-/**
- * FX-4 (full audit A5 3; 07-Y, PENDING, marked until approved): the totals row's name says where its discount comes from, never "Document discount" for a
- * line's own discount. The amount is the server's one `discountMinor` (lines and document together); the screen never splits or adds it, so a draft
- * with both says so in the row's name, and each line's own discount stays in its row of the lines.
- */
-export function discountRowLabel(has: { lines: boolean; document: boolean }): string {
-  if (has.lines && has.document) return Y("Discounts (lines and document)");
-  if (has.lines) return Y("Line discounts");
-  return DOC_COPY.documentDiscount;
-}
-
-/** Whether a stored discount takes anything off (a zero discount takes nothing). */
-const takesOff = (d: { value: number } | null | undefined): boolean => !!d && d.value > 0;
-
-export type DiscountSources = { lines: boolean; document: boolean };
-
-/** Where a stored view's discount comes from (a frozen view, or a draft as last saved): its lines' own discounts, the document's, or both. */
-export const discountSources = (v: {
-  lines: readonly { discount: { value: number } | null }[];
-  discount: { value: number } | null;
-}): DiscountSources => ({ lines: v.lines.some((l) => takesOff(l.discount)), document: takesOff(v.discount) });
-
-/**
- * FX-4 review L1: a draft's row is named from what is SAVED, never from what is typed, so its name and its amount (the server's `discountMinor`, from the
- * last save) always describe the same discount. The proposal editor keeps these in `figures.discounts`: from the read (`discountSources`), then from
- * each save's own lines and discount as sent (`sentDiscounts`), taken only when the server answers. The invoice editor reads its saved view.
- */
-export const sentDiscounts = (patch: {
-  lines?: readonly { discount?: { value: number } | null | undefined }[] | undefined;
-  fields?: { discount?: { value: number } | null | undefined } | undefined;
-}): Partial<DiscountSources> => ({
-  ...(patch.lines ? { lines: patch.lines.some((l) => takesOff(l.discount)) } : {}),
-  ...(patch.fields ? { document: takesOff(patch.fields.discount) } : {}),
-});
+// admin-10 b4 (NFR-3): the names the invoice, note, payment and dashboard screens use live in lib/doc-shared.ts (so those screens don't load this
+// module); they are re-exported here unchanged for the proposal and estimate screens.
+export {
+  APPROVAL_LABELS,
+  APPROVAL_PILLS,
+  type DiscountSources,
+  DOC_COPY,
+  DOC_ERRORS,
+  DOC_PENDING,
+  DOC_TOASTS,
+  dayText,
+  discountRowLabel,
+  discountSources,
+  docErrorText,
+  formatIstDay,
+  inWords,
+  type LineDraft,
+  type LineErrors,
+  lineColumns,
+  lineErrors,
+  lineIn,
+  lineTaxText,
+  mappedError,
+  moneyText,
+  notSaved,
+  OPEN_IT,
+  type PillIcon,
+  parseDiscount,
+  pendingBadge,
+  placeOfSupplyLabel,
+  placeOfSupplyText,
+  rateText,
+  STATUS_LABELS,
+  sentDiscounts,
+  taxLinesOf,
+  uid,
+  waitForInflight,
+} from "./doc-shared.ts";
 
 export const chooseDefaultLines = (service: string) => `Choose the default lines for ${service}`;
-export const placeOfSupplyText = (label: string) => `Place of supply: ${label}`;
-export const inWords = (words: string) => `In words: ${words}`;
 export const validFor = (n: number) => `Valid for ${n} days from sending`;
 export const newerTerms = (n: number) =>
   `Newer terms (version ${n}) exist. Use them? This changes the content, so any approval has to be asked for again.`;
@@ -230,21 +149,21 @@ export const fieldList = (fields: readonly (keyof typeof FIELD_WORDS)[]): string
 
 export const GAP_COPY = {
   /** §1.1: above the list of values still missing (the Send card; replaces 07-O's "These placeholders have no value yet: …"). */
-  unresolvedLead: X("Fill these in before sending:"),
+  unresolvedLead: /* @__PURE__ */ X("Fill these in before sending:"),
   /** §1.4, §1.5: the fix beside a value only a service line or a contact can give. */
-  addService: X("Add a service line"),
-  chooseContact: X("Choose a contact"),
+  addService: /* @__PURE__ */ X("Add a service line"),
+  chooseContact: /* @__PURE__ */ X("Choose a contact"),
   /** §3.4: the link to the service in Catalogue. */
-  addInCatalogue: X("Add the text in Catalogue"),
+  addInCatalogue: /* @__PURE__ */ X("Add the text in Catalogue"),
   /** §3.10 (round 4, M3): the link to a service whose text was left out for the length limit. */
-  openInCatalogue: X("Open it in Catalogue"),
+  openInCatalogue: /* @__PURE__ */ X("Open it in Catalogue"),
   /** §3.5: unhide a hidden section and put the cursor in its text. */
-  writeHere: X("Write it here"),
+  writeHere: /* @__PURE__ */ X("Write it here"),
   /** The brief's own words (B2's action). */
   useCatalogue: "Use Catalogue text",
   /** §3.6, §3.7 */
-  filled: X("Catalogue text added."),
-  nothingToFill: X("Catalogue has no text for this section yet."),
+  filled: /* @__PURE__ */ X("Catalogue text added."),
+  nothingToFill: NOTHING_TO_FILL,
 } as const;
 /** §1.2: one place and the values it still waits for ("Acceptance: waiting for the contact's name."). */
 export const unresolvedItem = (place: string | null, names: readonly string[]): string =>
@@ -271,24 +190,22 @@ export const gapNoRoomLine = (
     `The ${fieldList(fields)} for ${service} were left out: this section has no room for them. To add them, shorten the section and copy them from Catalogue.`,
   );
 /** §3.3: why a section is hidden. */
-export const GAP_HIDDEN = X("This section is hidden until it has text.");
+export const GAP_HIDDEN = /* @__PURE__ */ X("This section is hidden until it has text.");
 /** §4.1: the list's empty state when it shows one type (sweep finding 8; 07-O's line names both). */
 export const LIST_EMPTY_BY_TYPE: Record<QuoteType, string> = {
-  proposal: X("No proposals yet"),
-  estimate: X("No estimates yet"),
+  proposal: /* @__PURE__ */ X("No proposals yet"),
+  estimate: /* @__PURE__ */ X("No estimates yet"),
 };
 /** The brief's own words for a section's text box (finding 6), like 07-O §10's "Title of {section}". */
 export const sectionTextName = (section: string) => `Text of ${section}`;
 /** 07-O §1, the Terms section's line (the terms text itself is the versioned block). */
 export const termsLine = (n: number) => `The terms below are version ${n} of our terms.`;
-export const notSaved = (reason: string) => `Not saved: ${reason}`;
 export const guardLine = (bp: number) => `${bpToPercent(bp)} % off catalogue prices`;
 export const approvedBy = (person: string, date: string) => `Approved by ${person} on ${date}`;
 export const rejectedBy = (person: string, note: string) => `Rejected by ${person}: ${note}`;
 export const decisionTitle = (title: string, version: number) => `Approve ${title} v${version}?`;
 export const decisionLine = (bp: number, total: string) =>
   `${bpToPercent(bp)} % off catalogue prices, ${total} total`;
-export const bellRequest = (title: string, version: number) => `Approval needed: ${title} v${version}`;
 export const bellDecided = (approved: boolean, title: string, version: number) =>
   `${approved ? "Approved" : "Rejected"}: ${title} v${version}`;
 export const sendLine = (total: string, client: string) => `${total} to ${client}`;
@@ -299,71 +216,14 @@ export const reviseBody = (version: number) =>
   `v${version} stays acceptable until the new version is sent; then it shows as Revised.`;
 export const invoiceTitle = (number: string, version: number) =>
   `Create an invoice draft from ${number} v${version}?`;
+/** 07-ZW S34 (admin-10 M12): the convert dialog's question names what it will make (`convertsTo` from the read; a proforma in the advance mode `proforma`). */
+export const convertTitle = (type: string | null | undefined, number: string, version: number) =>
+  type === "proforma" ? `Create a proforma draft from ${number} v${version}?` : invoiceTitle(number, version);
 export const careTitle = (number: string, version: number) =>
   `Create a care plan from ${number} v${version}?`;
 export const careDone = (client: string, tier: string) => `Care plan for ${client} (${tier}) created.`;
 
-export const DOC_TOASTS = {
-  created: "Draft created.",
-  saved: "Draft saved.",
-  revised: "New version made.",
-  discarded: "Draft discarded.",
-  requested: "Approval requested.",
-  approved: "Approved.",
-  rejected: "Rejected.",
-} as const;
-
 // 07-O §7's audit labels live with the others in lib/audit.ts (ACTION_LABELS).
-
-// ---- 07-O §9: the designer's drafts, accepted by the lead as wording (approved with 07-Q) ----------
-
-export const DOC_PENDING = {
-  enterQty: "Enter a quantity like 1 or 2.5.",
-  enterPercent: "Enter a percentage like 10 or 12.5.",
-  enterDescription: "Enter a description.",
-  enterLabel: "Enter a name for this instalment.",
-  enterSac: "Enter the six-digit SAC code.",
-  enterValidity: "Enter a number of days from 1 to 90.",
-  /** No title yet: what a version is called in a title or a list until it has one. */
-  untitled: "Untitled",
-  sectionKind: "Section",
-  noLines: "No lines yet. Add a line from the catalogue or a custom line.",
-  addCatalogueLine: "Add from the catalogue",
-  addCustomLine: "Add a custom line",
-  addStep: "Add an instalment",
-  addSection: "Add a section",
-  chooseService: "Choose a service",
-  chooseLead: "Search by the start of a lead reference or email",
-  leadNoClient: "Convert this lead to a client first.",
-  pickServices: "Choose at least one service.",
-  pickClient: "Choose a client.",
-  pickLead: "Choose a lead.",
-  /** The heading of a sent version's actions panel (a new version, the conversions). */
-  nextHeading: "Next steps",
-  showMoreRequests: "Show more requests",
-  /** When the API cannot name the person (a removed member). */
-  theOwner: "the owner",
-  noOpenApprovals: "No requests match these filters.",
-  linesLoadFailed: "Couldn't load this service's lines. Close the dialog and try again.",
-  /** 07-O §9 ends it with a full stop; as an empty state's heading it goes without (the M3.4 pattern). */
-  listNoMatchTitle: "No proposals or estimates match these filters",
-  searchNumber: "Search by number",
-  /** M7.3 C23 (ADM-G-05): the list's search, by a number or a client's code or name. */
-  searchNumberOrClient: "Search by number or client",
-  /**
-   * M7.3, the lead's triage of D1 (Q2): a search that matches nothing, "No proposals or estimates match. Search for the start of a number, a client code or a
-   * client name." Its first sentence is the empty state's heading (without its full stop, the M3.4 pattern), the second its body.
-   */
-  searchNoMatchTitle: "No proposals or estimates match",
-  searchNoMatchBody: "Search for the start of a number, a client code or a client name.",
-  searchNoMatch: "No proposal or estimate has a number starting with that.",
-  customLinesCount: (n: number) => (n === 1 ? "1 custom line" : `${n} custom lines`),
-  customLinesHint: "Custom lines don't count towards the discount limit.",
-  readOnlyDraft: "Your role can read this draft but not change it.",
-  openCarePlan: "Open the care plan",
-  newerDraftExists: "A newer version of this document exists.",
-  openLatest: "Open the newest version",
-} as const;
 
 // ---- 07-O §10 (added after the review; PENDING the owner) -------------------------------------------------------------------
 
@@ -380,7 +240,24 @@ export const CONVERTED_TO_INVOICE = "Converted to an invoice draft.";
 /** With the tier when it is known (the estimate's lines name it); without it while the lines are still loading. */
 export const convertedToCare = (client: string, tier: string | null) =>
   tier ? `Converted to a care plan for ${client} (${tier}).` : `Converted to a care plan for ${client}.`;
-export const OPEN_IT = "Open it";
+/** 07-ZW S33, S34 (admin-10 M11, M12): what a conversion made, named by its type (a proforma in the advance mode `proforma`), one wording for every role. */
+export const isProformaType = (type: string | null | undefined) => type === "proforma";
+export const convertedDraftLine = (type: string | null | undefined) =>
+  isProformaType(type) ? "Converted to a proforma draft." : CONVERTED_TO_INVOICE;
+/**
+ * 07-ZW S46 (approved 2026-12-13 03:45 IST): the line of a role that can't open invoices (Sales; no number is shown), once the invoice the estimate became is
+ * issued: "Converted to a proforma." / "Converted to an invoice."; before that (or an older answer with no status) S34's draft line.
+ */
+export const convertedLine = (type: string | null | undefined, status: string | null | undefined) =>
+  status === "issued"
+    ? isProformaType(type)
+      ? "Converted to a proforma."
+      : "Converted to an invoice."
+    : convertedDraftLine(type);
+export const convertDoneTitle = (type: string | null | undefined) =>
+  isProformaType(type) ? "Proforma draft created." : "Invoice draft created.";
+export const openDraftLabel = (type: string | null | undefined) =>
+  isProformaType(type) ? "Open the proforma draft" : "Open the invoice draft";
 export const sectionTitleName = (section: string) => `Title of ${section}`;
 /** `section_empty`, around its list of sections (each one a link to the section). */
 export const SECTION_EMPTY_AROUND = ["Write these sections or hide them before sending: ", "."] as const;
@@ -412,21 +289,7 @@ export const QUOTE_STATUSES: readonly QuoteStatus[] = [
   "expired",
   "revised",
 ];
-/** 07-O §5. "Pending approval" is never stored: it is the draft's approval record (owner, 2026-10-07). */
-export const STATUS_LABELS: Record<QuoteStatus | "pending_approval", string> = {
-  draft: "Draft",
-  pending_approval: "Pending approval",
-  sent: "Sent",
-  viewed: "Viewed",
-  accepted: "Accepted",
-  // The client's word since M4.5 (owner's approval of the preview, 2026-10-25: docs/06 §5.5 "Rejected" becomes "Declined").
-  rejected: "Declined",
-  expired: "Expired",
-  revised: "Revised",
-};
 
-export type PillIcon = "pencil" | "clock" | "send" | "eye" | "check" | "ban" | "archive";
-type Pill = { tone: PillTone; icon: PillIcon; outline?: boolean };
 /** docs/06 §5.5: icon + text + colour, never colour alone. */
 export const STATUS_PILLS: Record<QuoteStatus | "pending_approval", Pill> = {
   draft: { tone: "neutral", icon: "pencil" },
@@ -447,24 +310,6 @@ export const shownStatus = (
   status === "draft" && approval === "pending" ? "pending_approval" : status;
 
 export const APPROVAL_FILTERS: readonly ApprovalState[] = ["pending", "approved", "rejected", "expired"];
-export const APPROVAL_LABELS: Record<Exclude<ApprovalState, "none">, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-  expired: "Expired",
-};
-/** A tab's count of the requests waiting in it ("3", or "50+" past the first page), read out as "3 pending"; nothing when none wait. */
-export function pendingBadge(w: { n: number; more: boolean } | null): { text: string; label: string } | null {
-  if (!w || w.n === 0) return null;
-  const text = `${w.n}${w.more ? "+" : ""}`;
-  return { text, label: `${text} ${APPROVAL_LABELS.pending.toLowerCase()}` };
-}
-export const APPROVAL_PILLS: Record<Exclude<ApprovalState, "none">, Pill> = {
-  pending: { tone: "warning", icon: "clock" },
-  approved: { tone: "success", icon: "check" },
-  rejected: { tone: "muted", icon: "ban" },
-  expired: { tone: "muted", icon: "archive" },
-};
 
 /** Section names (07-O §1, ADM-PROP-02, docs/06 §7.4). */
 export const SECTION_LABELS: Record<string, string> = {
@@ -500,119 +345,6 @@ export const ADDABLE_KINDS = [
 export const titleOf = (t: string | null | undefined) =>
   t && t.trim() !== "" ? t.trim() : DOC_PENDING.untitled;
 
-/** A document's name in a list or a dialog: its number (once sent) and version. */
-export const docName = (d: { number: string | null; version: number; title: string | null }) =>
-  d.number ? `${d.number} v${d.version}` : `${titleOf(d.title)} v${d.version}`;
-
-/** "05 Nov 2026" from a stored IST day. */
-export function dayText(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = parseIsoDate(iso);
-  return d ? formatDate(d) : null;
-}
-
-/** "West Bengal (19)", or "Outside India (96)" for an export (docs/06 §7.3). */
-export function placeOfSupplyLabel(code: string): string {
-  if (code === "96") return "Outside India (96)";
-  const s = (STATE_CODES as Record<string, { name: string } | undefined>)[code];
-  return s ? `${s.name} (${code})` : code;
-}
-
-/** CGST and SGST for a supply within the state, IGST otherwise (export with IGST included); LUT exports carry no tax lines. */
-export const taxLinesOf = (supply: Supply | null): ("cgst" | "sgst" | "igst")[] =>
-  !supply ? [] : supply.type === "intra" ? ["cgst", "sgst"] : supply.type === "export_lut" ? [] : ["igst"];
-
-/** The tax of one line, as the server worked it out (CGST + SGST is shown as the pair, never added here). */
-export function lineTaxText(f: LineFigures | undefined, currency: Currency, supply: Supply | null): string {
-  if (!f || f.taxableMinor === null) return "";
-  const kinds = taxLinesOf(supply);
-  if (kinds.length === 0) return moneyText(0, currency);
-  if (kinds[0] === "igst") return moneyText(f.igstMinor ?? 0, currency);
-  return `${moneyText(f.cgstMinor ?? 0, currency)} + ${moneyText(f.sgstMinor ?? 0, currency)}`;
-}
-
-export const rateText = (bp: number) => `${bpToPercent(bp)} %`;
-
-// ---- errors ------------------------------------------------------------------------------------------------------------------
-
-/** 07-O §6, by API code. */
-export const DOC_ERRORS = {
-  approval_required: "This needs the owner's approval before sending.",
-  approval_not_needed: "No approval is needed: the discount is 10 % or less.",
-  approval_pending: "An approval request is already waiting.",
-  approval_exists: "This version is already approved.",
-  approval_expired: "This approval expired because the document changed.",
-  approval_decided: "This request has already been decided.",
-  stale_version: "Someone else saved this at the same moment. Reload and try again.",
-  frozen: "This version has been sent and can't be changed. Make a new version instead.",
-  not_draft: "This version has been sent and can't be changed. Make a new version instead.",
-  draft_exists: "A draft of the next version already exists.",
-  not_latest: "Only the newest version can be revised.",
-  already_accepted: "This proposal has been accepted and can't be revised.",
-  unresolved_placeholders: "Some placeholders have no value yet.",
-  terms_missing: "There are no proposal terms yet. Add them in Settings, Terms.",
-  choose_default_lines: "Choose the default lines for {service}.",
-  service_duplicate: "This service is listed twice.",
-  default_line_duplicate: "This default line is chosen twice.",
-  too_many_lines: "A document can have up to 100 lines.",
-  line_catalogue_changed: "The catalogue price of this line changed. Save to update it.",
-  line_tax_fixed: "The tax on this line comes from the catalogue and can't be changed here.",
-  content_changed: "The document changed while it was being sent. Reload and try again.",
-  numbering_changed: "The numbering settings changed while it was being sent. Try again.",
-  schedule_missing: "Add a payment schedule before sending.",
-  title_required: "Add a title.",
-  no_lines: "Add at least one line.",
-  tax_errors: "Fix the tax problems shown before sending.",
-  sections_invalid: "A required section is missing or too long.",
-  client_anonymised: "This client's or contact's details were erased, so this can't be sent.",
-  contact_anonymised: "This client's or contact's details were erased, so this can't be sent.",
-  not_accepted: "Only an accepted version can be converted.",
-  already_converted: "This version has already been converted.",
-  converted_to_care_plan:
-    "This estimate has already become a care plan, so it can't also become an invoice draft.",
-  converted_to_invoice: "This estimate already has an invoice draft, so it can't also become a care plan.",
-  included_minutes_required: "Enter the included hours for this plan.",
-  not_an_estimate: "Only an estimate can be converted this way.",
-  not_a_care_estimate: "Only a care-plan estimate can become a care plan.",
-  currency_mismatch: "The currencies don't match.",
-  monthly_line_in_proposal: "Monthly lines belong in a care-plan estimate, not a proposal.",
-  lead_has_proposal: "This lead already has a proposal.",
-  lead_client_mismatch: "This lead belongs to a different client.",
-  // 07-O §10
-  approval_rejected: "The owner rejected this version. Change it before asking again.",
-  // 07-X §3.7 (B2's fill route)
-  nothing_to_fill: GAP_COPY.nothingToFill,
-  // FX-3 (FX-1 follow-up): a send refused because the proposal or estimate series has no number left this FY; the meaning of the invoice line
-  // (lib/invoices.ts `series_full`). 07-Y, pending the owner.
-  series_full: Y(
-    "This series has run out of numbers for the year. Change the numbering format in Settings › Numbering.",
-  ),
-} as const;
-const errorFor = (code: string): string | undefined =>
-  Object.hasOwn(DOC_ERRORS, code) ? (DOC_ERRORS as Record<string, string>)[code] : undefined;
-
-/** Codes whose 07-O sentence names a service: `{service}` is filled in by the caller when it knows which. */
-const SERVICE_ERRORS: Record<string, (service: string, currency: string) => string> = {
-  service_inactive: (s) => `${s} is retired and can't be added.`,
-  service_not_priced: (s, c) => `${s} has no price in ${c}.`,
-  choose_default_lines: (s) => `Choose the default lines for ${s}.`,
-};
-
-/** The sentence for a failed M4.3 request: 07-O by code, else the server's own words as a sentence. */
-export function docErrorText(
-  e: unknown,
-  ctx: { service?: string | undefined; currency?: string | undefined } = {},
-): string {
-  if (!(e instanceof RequestError)) return "Couldn't reach the server. Check your connection and try again.";
-  const svc = Object.hasOwn(SERVICE_ERRORS, e.code) ? SERVICE_ERRORS[e.code] : undefined;
-  if (svc && ctx.service) return svc(ctx.service, ctx.currency ?? "");
-  return errorFor(e.code) ?? sentence(e.message);
-}
-
-/** The same failure with 07-O's sentence as its message (for the confirm dialog, which shows the message as it is). */
-export const mappedError = (e: unknown): unknown =>
-  e instanceof RequestError ? new RequestError(e.status, e.code, docErrorText(e), e.requestId) : e;
-
 /** What stops a draft being sent, in 07-O's words (the server's list, in its order). */
 export function blockerText(b: Blocker, sections: readonly SectionDraft[] = []): string {
   if (b.code === "section_empty")
@@ -625,27 +357,6 @@ export function blockerText(b: Blocker, sections: readonly SectionDraft[] = []):
 export type Part = "fields" | "lines" | "sections" | "schedule";
 export const PARTS: readonly Part[] = ["fields", "lines", "sections", "schedule"];
 
-export type LineDraft = {
-  /** The screen's key: stable from the moment the line exists, before and after the server gives it an id. */
-  uid: string;
-  id: string | null;
-  catalogueItemId: string | null;
-  catalogueLine: string | null;
-  catalogueRateMinor: number | null;
-  /** A catalogue line added on this screen: the service's default line it came from (sent once, with the new line). */
-  defaultLine: string | null;
-  /** The service's code, for the marker (only known for lines added on this screen). */
-  code: string | null;
-  description: string;
-  detail: string;
-  sac: string;
-  gstRate: string;
-  unit: string;
-  qty: string;
-  rate: string;
-  discKind: DiscountKind;
-  disc: string;
-};
 export type SectionDraft = {
   uid: string;
   id: string | null;
@@ -728,9 +439,6 @@ export type EditorState = {
    */
   gapBase: string[];
 };
-
-let seq = 0;
-export const uid = (p = "u") => `${p}${++seq}`;
 
 const discString = (d: { kind: DiscountKind; value: number } | null, currency: Currency) =>
   !d ? "" : d.kind === "percent" ? bpToPercent(d.value) : moneyInput(d.value, currency);
@@ -857,44 +565,6 @@ export const isDirty = (s: EditorState) => dirtyParts(s).length > 0;
 
 // ---- field rules (what is typed → the API's units) -------------------------------------------------------------------------
 
-export type LineErrors = Partial<Record<"description" | "qty" | "rate" | "disc" | "sac" | "gstRate", string>>;
-
-/** A typed discount in the API's units (basis points or minor units), or the sentence that says what is wrong. */
-export const parseDiscount = (
-  kind: DiscountKind,
-  text: string,
-  currency: Currency,
-): { ok: true; value: { kind: DiscountKind; value: number } | null } | { ok: false; error: string } => {
-  if (text.trim() === "") return { ok: true, value: null };
-  if (kind === "percent") {
-    const bp = percentToBp(text);
-    return bp === null
-      ? { ok: false, error: DOC_PENDING.enterPercent }
-      : { ok: true, value: { kind, value: bp } };
-  }
-  const m = moneyFrom(text, currency);
-  return m.ok ? { ok: true, value: { kind, value: m.minor } } : { ok: false, error: m.error };
-};
-
-/** The problems with one line as typed (empty = it can be saved). */
-export function lineErrors(l: LineDraft, currency: Currency): LineErrors {
-  const e: LineErrors = {};
-  if (l.description.trim() === "") e.description = DOC_PENDING.enterDescription;
-  if (qtyToMilli(l.qty) === null) e.qty = DOC_PENDING.enterQty;
-  // A catalogue line added here may leave its rate empty: the server then takes the catalogue price.
-  if (!(l.id === null && l.catalogueItemId && l.rate.trim() === "")) {
-    const r = moneyFrom(l.rate, currency);
-    if (!r.ok) e.rate = r.error;
-  }
-  const d = parseDiscount(l.discKind, l.disc, currency);
-  if (!d.ok) e.disc = d.error;
-  if (l.catalogueItemId === null) {
-    if (l.sac.trim() !== "" && !/^\d{6}$/.test(l.sac.trim())) e.sac = DOC_PENDING.enterSac;
-    if (l.gstRate.trim() !== "" && percentToBp(l.gstRate) === null) e.gstRate = DOC_PENDING.enterPercent;
-  }
-  return e;
-}
-
 export type StepErrors = Partial<Record<"label" | "pct", string>>;
 export function stepErrors(s: StepDraft): StepErrors {
   const e: StepErrors = {};
@@ -911,32 +581,6 @@ export function fieldErrors(f: FieldsDraft, currency: Currency): FieldErrorsOf {
   const d = parseDiscount(f.discKind, f.disc, currency);
   if (!d.ok) e.disc = d.error;
   return e;
-}
-
-const nul = (s: string) => (s.trim() === "" ? null : s.trim());
-
-/** One line as the API takes it (the invoice editor sends the same shape). */
-export function lineIn(l: LineDraft, currency: Currency): LineIn {
-  const out: LineIn = {
-    description: l.description.trim(),
-    detail: nul(l.detail),
-    qtyMilli: qtyToMilli(l.qty) as number,
-    unit: l.unit,
-    discount: (parseDiscount(l.discKind, l.disc, currency) as { ok: true; value: Discount | null }).value,
-  };
-  if (l.id !== null) out.id = l.id;
-  else if (l.catalogueItemId) {
-    out.catalogueItemId = l.catalogueItemId;
-    if (l.defaultLine) out.defaultLine = l.defaultLine;
-  }
-  if (l.rate.trim() !== "")
-    out.rateMinor = (moneyFrom(l.rate, currency) as { ok: true; minor: number }).minor;
-  if (l.catalogueItemId === null) {
-    out.sac = nul(l.sac);
-    const bp = l.gstRate.trim() === "" ? null : percentToBp(l.gstRate);
-    if (bp !== null) out.gstRateBp = bp;
-  }
-  return out;
 }
 
 export type Sent = {
@@ -1030,19 +674,6 @@ const sameFigures = (a: LineFigures | undefined, b: LineFigures) =>
   a.sgstMinor === b.sgstMinor &&
   a.igstMinor === b.igstMinor &&
   a.lineTotalMinor === b.lineTotalMinor;
-
-/**
- * Waits until no save or fill is in flight (round 4, L5): a request started while the one awaited ran (a fill after a save, say) is
- * waited for too, so a save never builds its request on a version that is about to change. Each promise is awaited once: one that stays
- * in the slot after it settled ends the wait instead of spinning.
- */
-export async function waitForInflight(slot: { current: Promise<unknown> | null }): Promise<void> {
-  let seen: Promise<unknown> | null = null;
-  while (slot.current !== null && slot.current !== seen) {
-    seen = slot.current;
-    await seen.catch(() => null);
-  }
-}
 
 /**
  * A server's change to a text, put into what the person typed while the save was in flight (round 4, M2): `sent` is the text the save
@@ -1342,9 +973,6 @@ export function careOfLines(
 /** A section's name on the screen: its own title, else its kind's name. */
 export const sectionName = (s: { title: string | null; kind: string }) =>
   s.title?.trim() || sectionLabel(s.kind);
-
-/** An instant as its IST day ("05 Nov 2026"). */
-export const formatIstDay = (ms: number): string => formatDate(istDate(ms));
 
 // ---- the send check in plain words, and the Catalogue gaps (M5 owner fixes, D1) ----------------------------------------------------------
 

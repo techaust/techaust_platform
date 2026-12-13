@@ -31,5 +31,19 @@ export default defineConfig(async () => ({
       },
     }),
   ],
-  test: { include: ["worker/**/*.test.ts", "src/**/*.test.ts"], setupFiles: ["./worker/test-setup.ts"] },
+  test: {
+    include: ["worker/**/*.test.ts", "src/**/*.test.ts"],
+    setupFiles: ["./worker/test-setup.ts"],
+    // One React for the SPA tests that render (components/portal-styles.test.ts): react and react-dom are pre-bundled together, so react-dom's
+    // server renderers and the component's `use` share one module instance. Without it, a checkout path that needs URL encoding (spaces, as on the
+    // owner's Windows PC) loads `react` twice (Vite's encoded id and workerd's fallback path) and `use` reads a null dispatcher (portal-10, #235).
+    deps: {
+      optimizer: {
+        ssr: {
+          enabled: true,
+          include: ["react", "react/jsx-runtime", "react-dom/server", "react-dom/static"],
+        },
+      },
+    },
+  },
 }));

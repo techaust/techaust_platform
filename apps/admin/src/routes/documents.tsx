@@ -8,6 +8,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { DataTable, FilterBar, Pager } from "../components/data-table.tsx";
 import { EmptyState, PageHeader } from "../components/display.tsx";
 import { FileText, Plus, Search } from "../components/icons.tsx";
+import { navItem } from "../components/shell/nav.tsx";
 import { LoadFailed, useLoad } from "../components/states.tsx";
 import { allowed } from "../lib/access.ts";
 import {
@@ -44,6 +45,8 @@ function DocumentList() {
   const [params, setParams] = useSearchParams();
   const fromPath: QuoteType = pathname.startsWith("/estimates") ? "estimate" : "proposal";
   const type: QuoteType | null = params.get("type") === "all" ? null : fromPath;
+  // admin-10 live C2 (lead decision, no new words): the h1 follows the menu item it was opened from, "Proposals" or "Estimates"
+  const heading = navItem(fromPath === "estimate" ? "estimates" : "proposals").label;
   const statusP = params.get("status");
   const status = isStatus(statusP) ? statusP : null;
   const client = params.get("client") ?? "";
@@ -103,7 +106,7 @@ function DocumentList() {
   return (
     <>
       <PageHeader
-        title={DOC_COPY.listHeading}
+        title={heading}
         action={
           canDraft ? (
             <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>
@@ -165,7 +168,7 @@ function DocumentList() {
       ) : (
         <div className="clients-table docs-table">
           <DataTable
-            caption={DOC_COPY.listHeading}
+            caption={heading}
             columns={documentColumns(true, rows)}
             rows={rows}
             rowKey={(r) => r.id}

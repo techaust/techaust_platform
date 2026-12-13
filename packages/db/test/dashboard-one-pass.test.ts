@@ -405,12 +405,11 @@ describe("L33: the one-pass figures equal their grouped twins", () => {
 });
 
 describe("L33: how the one-pass figures read", () => {
-  it("each reads its index once, with no GROUP BY b-tree and no table scan; the export stage is worked out once per export", async () => {
+  it("each reads its index once, with no GROUP BY b-tree and no table scan; the export stage is worked out once per export (per arm, perf-10)", async () => {
     for (const [sql, index, binds] of [
       [INVOICED_SQL, "documents_issued_on", ["2026-04-01", "2027-03-31", "2026-10-01"]],
       [OWED_SQL, "documents_status_due", ["2026-10-31"]],
       [PROFORMAS_AWAITING_SQL, "documents_type_status_created", []],
-      [EXPORT_STAGE_COUNTS_SQL, "documents_export_issued", ["2026-10-31"]],
     ] as const) {
       const p = await plan(sql, ...binds);
       expect(p, p).toContain(`USING INDEX ${index}`);
@@ -419,13 +418,23 @@ describe("L33: how the one-pass figures read", () => {
       // the documents are read in one place only
       expect(p.match(/\bd USING INDEX/g)?.length, p).toBe(1);
     }
-    // the stage subquery is not flattened into the aggregate (which would copy the stage expression, and its extension seeks, into each stage's column)
+    // perf-10: the export stage counts read the two arms of `openExportArms`: `documents_export_open`, and documents by id from the proof-awaited payments;
+    // documents once per arm, no GROUP BY, no table scan
     const st = await plan(EXPORT_STAGE_COUNTS_SQL, "2026-10-31");
+    expect(st, st).toContain("SCAN d USING INDEX documents_export_open");
+    expect(st, st).toContain("SEARCH d USING INDEX sqlite_autoindex_documents_1 (id=?)");
+    expect(st, st).not.toContain("documents_export_issued");
+    expect(st, st).not.toContain("GROUP BY");
+    expect(scansDocuments(st), st).toBe(false);
+    expect(st.match(/\bd USING INDEX/g)?.length, st).toBe(2);
+    // the stage subquery is not flattened into the aggregate (which would copy the stage expression, and its extension seeks, into each stage's column): each
+    // arm seeks the extensions no more often than the grouped twin does
     expect(st, st).toMatch(/(CO-ROUTINE|MATERIALIZE) sg\b/);
-    expect(st.match(/realisation_extensions/g)?.length ?? 0, st).toBeLessThanOrEqual(
-      (await plan(EXPORT_STAGE_COUNTS_GROUPED_SQL, "2026-10-31")).match(/realisation_extensions/g)?.length ??
-        0,
-    );
+    const ext = (p: string) => p.match(/realisation_extensions/g)?.length ?? 0;
+    const twin = ext(await plan(EXPORT_STAGE_COUNTS_GROUPED_SQL, "2026-10-31"));
+    const arms = st.split(/^UNION ALL$/m);
+    expect(arms.length, st).toBe(2);
+    for (const arm of arms) expect(ext(arm), st).toBeLessThanOrEqual(twin);
   });
 });
 

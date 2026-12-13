@@ -12,7 +12,7 @@ import { MenuButton } from "../../components/popover.tsx";
 import { NoAccess } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
-import { LOST_REASON_LABELS, LOST_REASONS, STAGE_LABELS, STAGE_PILL, STAGES } from "../../lib/leads.ts";
+import { LOST_REASON_LABELS, LOST_REASONS, STAGE_LABELS, STAGE_PILL, STAGES } from "../../lib/lead-stages.ts";
 import { useUser } from "../../session.tsx";
 
 export const CRUMBS = [{ label: "Leads", to: "/leads" }];

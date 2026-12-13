@@ -1,4 +1,5 @@
-// Recomputes every semantic colour pair and fails below its WCAG threshold (docs/06 §2.3).
+// Recomputes every semantic colour pair and fails below its WCAG threshold (docs/06 §2.3) [NFR-4, WEB-G-05, POR-10]: both themes, so the
+// website, admin and portal meet WCAG 2.2 AA contrast in light and dark.
 // AAA text 7:1 · AA text 4.5:1 · large text / non-text UI (WCAG 1.4.11) 3:1.
 import { describe, expect, it } from "vitest";
 import { contrastRatio, semanticColors, type Theme } from "../src/tokens/model.ts";

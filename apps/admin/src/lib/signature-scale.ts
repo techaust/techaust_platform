@@ -4,8 +4,33 @@
 // (worker/settings-signature.ts), so the PDF's integrity check never inflates megabytes of pixels and always meets Flate data. The drawing goes
 // through `ImageIo`, so the rules are tested without a browser. A larger image is decoded straight at its fitted size (fix round 2, H:
 // `imageHeaderSize`, `decodeFitted`), so a phone photo's full pixels are never held in memory.
-import { SIGNATURE_MAX_HEIGHT, SIGNATURE_MAX_WIDTH } from "@techaust/core/settings";
-import { SIGNATURE_MAX, signatureFileOk } from "./pdf.ts";
+import {
+  SIGNATURE_MAX_BYTES,
+  SIGNATURE_MAX_HEIGHT,
+  SIGNATURE_MAX_WIDTH,
+  SIGNATURE_MIMES,
+} from "@techaust/core/settings";
+
+// admin-10 b3: the signature file's rules moved here from lib/pdf.ts (the PDF panels load pdf.ts; core/settings, which these need, loads the settings
+// schemas with zod)
+/** The `accept` of the file input: the types the API takes (the server decides by the bytes, never by the name). */
+export const SIGNATURE_ACCEPT = SIGNATURE_MIMES.join(",");
+export const SIGNATURE_MAX = SIGNATURE_MAX_BYTES;
+const SIGNATURE_TYPES = new Set<string>(SIGNATURE_MIMES);
+
+/**
+ * The largest file the browser reads before it scales (fix round, lead 2026-10-29): a phone photo of a signature (1 to 4 MB) fits; the
+ * 256 KB limit applies to the PNG that comes out (`SIGNATURE_MAX`), which is what the API stores.
+ */
+export const SIGNATURE_INPUT_MAX = 10 * 1024 * 1024;
+
+/** The early check before scaling: a PNG or a JPEG of 1 byte to 10 MB. The PNG drawn from it must then fit 256 KB; the server checks the bytes again. */
+export const signatureFileOk = (file: { type: string; size: number }): boolean =>
+  SIGNATURE_TYPES.has(file.type) && file.size > 0 && file.size <= SIGNATURE_INPUT_MAX;
+
+/** The upload's refusals that 07-Q Q6 words as one line (type, bytes or pixels); any other answer keeps the server's own sentence. */
+const WRONG_FILE_CODES = new Set(["file_too_large", "type_not_allowed", "image_too_big"]);
+export const signatureErrorIsWrongFile = (code: string): boolean => WRONG_FILE_CODES.has(code);
 
 /** The size an image of `width` by `height` takes inside the box: never larger than it was, aspect kept, at least 1 pixel each way. */
 export function signatureFit(

@@ -102,10 +102,10 @@ describe("who may call what (every role)", () => {
 
   it("nothing is open without a session", async () => {
     for (const path of [
-      "/reports/registers?" + RANGE,
+      `/reports/registers?${RANGE}`,
       "/reports/edf?month=2026-10",
       "/reports/realisation",
-      "/clients/x/statement?" + RANGE,
+      `/clients/x/statement?${RANGE}`,
     ]) {
       expect((await call(path)).status, path).toBe(401);
     }
@@ -474,6 +474,33 @@ describe("a client's statement", () => {
       inv2.number,
       null,
       null,
+    ]);
+    // core-10 (D-V13): no line carries a receipt number until the payment's receipt is issued
+    expect(b.entries.map((e: J) => e.receiptNumber)).toEqual([null, null, null, null, null, null]);
+    const paid = await env.DB.prepare("SELECT id FROM payments WHERE client_id = ?1 AND kind = 'payment'")
+      .bind(c)
+      .first<{ id: string }>();
+    if (!paid) throw new Error("no payment");
+    await env.DB.prepare(
+      `INSERT INTO documents (id, type, status, client_id, currency, series, fy, number, number_display, frozen_at, issue_date, subtotal_minor, taxable_minor, total_minor,
+         balance_minor, content_sha256, snapshot_sha256, header_extras, updated_at)
+       VALUES (?1, 'receipt', 'issued', ?2, 'INR', 'receipt', '9897', 3, 'TH/RCT/9897/0003', 1, '2026-07-05', ?3, 0, ?3, 0, ?4, ?4, '{}', 1)`,
+    )
+      .bind(`rct_${paid.id}`, c, adv.computed.totalMinor, "h".repeat(64))
+      .run();
+    await env.DB.prepare("UPDATE payments SET receipt_document_id = ?2 WHERE id = ?1")
+      .bind(paid.id, `rct_${paid.id}`)
+      .run();
+    const withReceipt = (await json(
+      await call(`/clients/${c}/statement?from=2026-04-01&to=2027-03-31`, { cookie: o.cookie }),
+    )) as J;
+    expect(withReceipt.entries.map((e: J) => [e.kind, e.number, e.receiptNumber])).toEqual([
+      ["tax_invoice", inv1.number, null],
+      ["tax_invoice", inv2.number, null],
+      ["credit_note", cn.number, null],
+      ["debit_note", dn.number, null],
+      ["tax_invoice", adv.number, null],
+      ["receipt", adv.number, "TH/RCT/9897/0003"],
     ]);
     const debits =
       inv1.computed.totalMinor + inv2.computed.totalMinor + dn.computed.totalMinor + adv.computed.totalMinor;

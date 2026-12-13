@@ -381,7 +381,9 @@
   height: 28px;
 }
 
-/* Each part is a target taller than its paint: the 8 px bar is hit across 24 px. */
+/* Each part is a target larger than its paint: the 8 px bar is hit across 24 px, and (admin-10 R14) every part, thin or tall, across at least 24 px
+   of the bar's length (`hitSpans` in segmented.tsx sets --hit-start and --hit-end, negative where the target reaches past the paint). The targets sit
+   above the painted parts and never overlap, so a 2 px bucket is as easy to point at as its neighbours. */
 .chart-seg__part {
   position: absolute;
   top: 0;
@@ -392,10 +394,16 @@
   border-radius: 999px;
 }
 
-.chart-seg--thin .chart-seg__part::before {
+.chart-seg__part::before {
   content: "";
   position: absolute;
-  inset: -8px 0;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline: var(--hit-start, 0) var(--hit-end, 0);
+}
+
+.chart-seg--thin .chart-seg__part::before {
+  inset-block: -8px;
 }
 
 .chart-seg--tall .chart-seg__part {
@@ -595,6 +603,12 @@
   .chart-meter__fill {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+
+  /* admin-10 C5: side by side, every other part is an outline, so the parts of one bar never merge into one shape */
+  .chart-seg__part:nth-child(even) {
+    background-color: Canvas;
+    box-shadow: inset 0 0 0 2px CanvasText;
   }
 
   .chart-mark {

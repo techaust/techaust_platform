@@ -3,7 +3,7 @@
 // the gateway's dashboard, "Record lost dispute" for a chargeback, L7, L40), with the invoice's ledger read first so the dialog knows what the payment holds.
 import "../../refunds.css";
 import type { Role } from "@techaust/core/permissions";
-import type { RefundStatus } from "@techaust/core/refunds";
+import { REFUND_STATUSES, type RefundStatus } from "@techaust/core/refunds";
 import { useState } from "react";
 import { Link } from "react-router";
 import { paymentsApi, type ReviewItem } from "../../api.ts";
@@ -11,12 +11,14 @@ import { type Column, DataTable, FilterBar } from "../../components/data-table.t
 import { Modal } from "../../components/dialog.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { RotateCcw } from "../../components/icons.tsx";
+import { ShowMoreFoot } from "../../components/keyset-foot.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
+import { useShowMore } from "../../components/use-show-more.ts";
 import { allowed } from "../../lib/access.ts";
 import { DISPUTE_KINDS, ZO_UI } from "../../lib/copy-zo.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, payErrorText } from "../../lib/payments.ts";
+import { moneyText, payErrorText } from "../../lib/payments.ts";
 import { type RefundView, refundsApi } from "../../lib/refunds-api.ts";
 import { day } from "./parts.tsx";
 import { RefundDialog } from "./refund-dialog.tsx";
@@ -25,39 +27,31 @@ import { isOpen, needsInr, RefundActions, RefundInrButton, RefundState } from ".
 /** The IST day of a moment (UTC ms). */
 const istDay = (ms: number) => new Date(ms + 19_800_000).toISOString().slice(0, 10);
 
-const STATES: RefundStatus[] = ["requested", "processing", "succeeded", "failed"];
+// code stream Q3: core's list, not a second copy of it
+const STATES: readonly RefundStatus[] = REFUND_STATUSES;
 
 export function RefundsTab(props: { role: Role }) {
   const toast = useToast();
   const [status, setStatus] = useState<RefundStatus | null>(null);
   const [tick, setTick] = useState(0);
   const list = useLoad(() => refundsApi.list(status ? { status } : {}), `${status ?? ""}:${tick}`);
-  const [more, setMore] = useState<RefundView[]>([]);
-  const [next, setNext] = useState<string | null | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  const rows = [...(list.data?.items ?? []), ...more];
-  const cursor = next === undefined ? (list.data?.next ?? null) : next;
+  // admin-10 C16–C18: the shared pager (busy, one press at a time, a failure on its own line with Try again); an empty page ends the list
+  const pager = useShowMore({
+    key: `${status ?? ""}:${tick}`,
+    first: list.data,
+    load: (cursor) =>
+      refundsApi
+        .list({ ...(status ? { status } : {}), cursor })
+        .then((r) => ({ items: r.items, next: r.items.length > 0 ? r.next : null })),
+    idOf: (x: RefundView) => x.id,
+    errorText: payErrorText,
+  });
+  const rows = pager.rows;
 
   const changed = (t: string) => {
     toast("success", t);
-    setMore([]);
-    setNext(undefined);
     setTick((n) => n + 1);
   };
-
-  async function showMore() {
-    if (!cursor) return;
-    setLoading(true);
-    try {
-      const r = await refundsApi.list({ ...(status ? { status } : {}), cursor });
-      setMore((m) => [...m, ...r.items.filter((x) => !m.some((y) => y.id === x.id))]);
-      setNext(r.items.length > 0 ? r.next : null);
-    } catch (e) {
-      toast("error", payErrorText(e));
-    } finally {
-      setLoading(false);
-    }
-  }
 
   const owner = allowed(props.role, "refunds.issue");
   const columns: Column<RefundView>[] = [
@@ -86,7 +80,7 @@ export function RefundsTab(props: { role: Role }) {
       key: "amount",
       header: ZO_UI.colAmount,
       align: "end",
-      cell: (r) => <span className="tnum pay-lines__nowrap">{amountText(r.amountMinor, r.currency)}</span>,
+      cell: (r) => <span className="tnum pay-lines__nowrap">{moneyText(r.amountMinor, r.currency)}</span>,
     },
     { key: "status", header: ZO_UI.colStatus, cell: (r) => <RefundState row={r} /> },
   ];
@@ -102,18 +96,10 @@ export function RefundsTab(props: { role: Role }) {
             selected: status ? [status] : [],
           },
         ]}
-        onToggle={(_g, v) => {
-          setMore([]);
-          setNext(undefined);
-          setStatus((s) => (s === v ? null : (v as RefundStatus)));
-        }}
-        onClear={() => {
-          setMore([]);
-          setNext(undefined);
-          setStatus(null);
-        }}
+        onToggle={(_g, v) => setStatus((s) => (s === v ? null : (v as RefundStatus)))}
+        onClear={() => setStatus(null)}
         // review part 2, P2-8: "1 refund", "{n} refunds", "50+ refunds" (S44)
-        result={list.state === "ready" ? ZO_UI.refundCount(rows.length, cursor !== null) : ""}
+        result={list.state === "ready" ? ZO_UI.refundCount(rows.length, pager.next !== null) : ""}
       />
       {list.state === "failed" ? (
         <LoadFailed error={list.error} onRetry={() => list.reload()} />
@@ -147,17 +133,7 @@ export function RefundsTab(props: { role: Role }) {
           />
         </div>
       )}
-      {cursor && (
-        <button
-          type="button"
-          className="btn btn--secondary notes__more"
-          onClick={() => void showMore()}
-          disabled={loading}
-          aria-busy={loading || undefined}
-        >
-          {loading ? "Loading…" : ZO_UI.loadMore}
-        </button>
-      )}
+      <ShowMoreFoot pager={pager} label={ZO_UI.loadMore} buttonClass="notes__more" />
     </div>
   );
 }

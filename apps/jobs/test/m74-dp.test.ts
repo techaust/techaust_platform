@@ -530,6 +530,8 @@ describe("the portal acknowledgement (D.8, L32) and dead letters", () => {
       entity: { type: "client_request", id: local.id },
     });
     expect(mail?.data.rule9).toContain("privacy@techaust.com");
+    // core-10 (07-ZX X36): the client's display name, from the request's own row
+    expect(mail?.data.client_name).toBe("A");
     // P7-C: the Rule 9 block carries the company's one postal address, never the marked gap.
     expect(mail?.data.rule9).toContain(`· ${POSTAL_ADDRESS}.`);
     expect(mail?.data.rule9).not.toContain("[Placeholder");

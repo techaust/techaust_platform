@@ -10,7 +10,7 @@ import {
   lutReminder,
   reminderSent,
 } from "./billing.ts";
-import { deedSigned } from "./deeds.ts";
+import { DEED_SIGNED_KEYS, deedSigned } from "./deeds.ts";
 import { staffApprovalIssueDecided, staffApprovalIssueRequested } from "./invoices.ts";
 import {
   DIGEST_KEYS,
@@ -32,7 +32,7 @@ import {
   offerDeclinedStaff,
   offerSent,
 } from "./offers.ts";
-import { receiptSent } from "./receipts.ts";
+import { RECEIPT_SENT_KEYS, receiptSent } from "./receipts.ts";
 import { edfReminder, realisationAlert } from "./reports.ts";
 import { REQUEST_RECEIVED_KEYS, requestReceived } from "./requests.ts";
 import {
@@ -47,6 +47,7 @@ import {
   staffLockoutOwner,
   staffNewDevice,
   staffTwoFaChange,
+  WHY,
   withTestNotice,
 } from "./templates.ts";
 
@@ -58,6 +59,7 @@ export * from "./notifications.ts";
 export * from "./offers.ts";
 export * from "./receipts.ts";
 export * from "./reports.ts";
+export * from "./requests.ts";
 export * from "./templates.ts";
 export * from "./transport.ts";
 
@@ -86,6 +88,9 @@ const documentData = (get: (k: string) => string): DocumentEmailData => ({
   sender_name: get("sender_name"),
   reason: get("reason"),
   parent_balance: get("parent_balance"),
+  paid: get("paid"),
+  settled: get("settled"),
+  bank: get("bank"),
 });
 
 /** M5.4: the template key of each client document email and the document it names. */
@@ -120,6 +125,40 @@ const who = (get: (k: string) => string) => ({ name: get("name"), first_name: ge
 const pick = <K extends string>(get: (k: string) => string, keys: readonly K[]): Record<K, string> =>
   Object.fromEntries(keys.map((k) => [k, get(k)])) as Record<K, string>;
 
+/** The emails to a client's portal contacts: their "why" line names the client (07-ZX X36) when the message carries `client_name`. */
+const CLIENT_TEMPLATES: ReadonlySet<string> = new Set([
+  "invoice.sent",
+  "proforma.sent",
+  "credit_note.sent",
+  "debit_note.sent",
+  "reminder.sent",
+  "receipt.sent",
+  "refund.sent",
+  "refund.reversed",
+  "deed.signed",
+  "offer.sent",
+  "offer.accepted.client",
+  "request.received",
+]);
+/** The emails to someone who wrote to us on the website (07-ZX X36). */
+const WEBSITE_TEMPLATES: ReadonlySet<string> = new Set(["lead.acknowledgement", "lead.reply"]);
+/**
+ * The emails with no "why" line of ours: the invite (the reader isn't a member yet, and it says what to do if it wasn't expected), and the two whose own
+ * footer already says why (the digest's S2, the notification's S4).
+ */
+const NO_WHY: ReadonlySet<string> = new Set(["staff.invite", "digest.weekly", "staff.notification"]);
+
+/** Why the reader gets this email (07-ZX X36, ZX-S7): client contacts, website senders, staff; none when the line would have to guess. */
+export function whyLineFor(template: string, data: Data): string | undefined {
+  if (NO_WHY.has(template)) return undefined;
+  if (WEBSITE_TEMPLATES.has(template)) return WHY.website;
+  // the sign-in link names the client it signs in to
+  const client = (template === "portal.magic_link" ? data.org_name : data.client_name)?.trim() ?? "";
+  if (CLIENT_TEMPLATES.has(template) || template === "portal.magic_link")
+    return client ? WHY.client(client) : undefined;
+  return WHY.staff;
+}
+
 /**
  * Renders a queued message to its email and picks the sender. A message with `test_name` in its data is a Settings test send
  * (07-H): the subject and a first line say so.
@@ -127,8 +166,11 @@ const pick = <K extends string>(get: (k: string) => string, keys: readonly K[]):
 export function renderEmail(
   template: string,
   data: Data,
-  opts: LayoutOptions,
+  layoutOpts: LayoutOptions,
 ): Rendered & { from: { name: string; address: string }; replyTo: string; nonTransactional: boolean } {
+  const why = whyLineFor(template, data);
+  const opts: LayoutOptions = why ? { ...layoutOpts, why } : layoutOpts;
+  // Every template finishes its own text with `opts.why` and its own footer lines (`finishText`, portal-10 R-D3).
   const r = renderTemplate(template, data, opts);
   const testName = data.test_name;
   // M7.2 (C.4, L16): whether the email is non-transactional (the weekly digest only): the consumer then adds the one-click headers and its configuration set.
@@ -337,16 +379,7 @@ function renderTemplate(
       // M6.5 (Q-P3-5): from billing@, replies to billing@; 07-ZO lines 11 and 12 (the builder's plain template; the designer finishes it).
       return {
         ...billing,
-        ...receiptSent(
-          {
-            number: get("number"),
-            amount: get("amount"),
-            date: get("date"),
-            attached: get("attached"),
-            url: get("url"),
-          },
-          opts,
-        ),
+        ...receiptSent(pick(get, RECEIPT_SENT_KEYS), opts),
       };
     // M7.2: the digest and the staff emails from no-reply@ (Reply-To contact@; docs/05 §11.1), the refund email from billing@ (Q-P3-5, as the receipt).
     case "digest.weekly":
@@ -368,17 +401,7 @@ function renderTemplate(
       // or estimate came from hello@).
       return {
         ...hello,
-        ...deedSigned(
-          {
-            first_name: get("first_name"),
-            number: get("number"),
-            offer_type: get("offer_type"),
-            offer_number: get("offer_number"),
-            offer_version: get("offer_version"),
-            url: get("url"),
-          },
-          opts,
-        ),
+        ...deedSigned(pick(get, DEED_SIGNED_KEYS), opts),
       };
     case "offer.sent":
       return {

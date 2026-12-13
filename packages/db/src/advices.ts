@@ -157,9 +157,6 @@ export const ADVICES_SQL = `SELECT ${ADVICE_COLS},
 /** One advice (`?1`): a primary-key seek. */
 export const ADVICE_READ_SQL = `SELECT ${ADVICE_COLS} FROM realisation_advices a WHERE a.id = ?1`;
 
-/** The advice of a provider, kind and reference (`?1`..`?3`), to explain a refused create (409 `advice_ref_exists`). */
-export const ADVICE_BY_REF_SQL = `SELECT a.id FROM realisation_advices a INDEXED BY realisation_advices_ref WHERE a.provider = ?1 AND a.kind = ?2 AND a.advice_ref = ?3`;
-
 /**
  * The payments of advice `?1` (links on and taken off), by the day the money arrived, keyset `(received_on, link id)` with `?2`/`?3` (the first page binds '' and
  * ''), at most 51. Keyed on the LINK row (review part 1, finding 7): a payment taken off and linked to the same advice again has two rows, and a payment-id key

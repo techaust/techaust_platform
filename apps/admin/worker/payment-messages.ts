@@ -43,9 +43,6 @@ export const USE_ADVANCE_INVOICE = e(
   "use_advance_invoice",
   "A payment on a proforma is confirmed by issuing the tax invoice for the payment received.",
 );
-/** 07-ZH line 21: the void blocker `payment_pending` (the screens show it by the code; the API names it for the reasons list). */
-export const VOID_PAYMENT_PENDING_LINE =
-  "A payment recorded on it is waiting for the owner's check. Reject it first.";
 /**
  * M6.2 (fix round 3 item 3, reworded in fix round 4 low 2; staff words, the lead under the standing delegation, 2026-11-01): the void and withdraw blocker `payment_pending_gateway`, a
  * pending gateway payment, which can't be rejected. M6.3 staging fix (07-ZM "Review changes", 2026-11-02): gateway-neutral (a Stripe payment said "Razorpay").
@@ -73,10 +70,6 @@ export const PAYMENT_WAITING = e(
   "payment_waiting",
   "A payment recorded for this proforma is waiting for its tax invoice. Issue the tax invoice with that payment, so the money isn't counted twice.",
 );
-
-/** L32: the void blocker `payment_recorded` (a payment was put on it, one released or withdrawn since included). 07-ZH from line 23 (the designer's draft). */
-export const VOID_PAYMENT_RECORDED_LINE =
-  "A payment was put on this invoice, so it can't be voided. Use a credit note instead.";
 
 /** A bank reference `normaliseReference` refuses (early check A1): the words of M5.2's `advance_reference_invalid` (07-S, approved). */
 export const REFERENCE_INVALID = e(

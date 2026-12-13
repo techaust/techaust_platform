@@ -3,6 +3,7 @@
 // against included plus carried over, as words and a calm bar, the overage and its amount before GST, or the no-rate line), the
 // last 12 periods, the terms in force and any booked for the next period, and the status history. A status change takes effect
 // today (or on the start date); new terms from the next billing period (owner's Q1). The server decides every rule again.
+
 import { planPeriodOf } from "@techaust/core/care";
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -11,7 +12,8 @@ import { api, type CarePlanPage, type CareStatus, type CareUsage, RequestError }
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { type Column, DataTable } from "../../components/data-table.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { KeepDates, PageHeader, Skeleton, When } from "../../components/display.tsx";
+import { Fact, KeepDates, PageHeader, Skeleton, When } from "../../components/display.tsx";
+import { FormNote } from "../../components/form.tsx";
 import { Alert, Check, ChevronDown, Info, Pencil, Receipt } from "../../components/icons.tsx";
 import { MenuButton } from "../../components/popover.tsx";
 import { LoadFailed, NotFound, StaleNotice, useLoad } from "../../components/states.tsx";
@@ -48,7 +50,6 @@ import {
 import { type CarePlanBilling, PLAN_BILLING_COPY, planAutoLines } from "../../lib/invoice-send.ts";
 import { badgeOf } from "../../lib/invoices.ts";
 import { useUser } from "../../session.tsx";
-import { Fact } from "../clients/overview.tsx";
 import { InvoiceBadge, invoiceHref, NumberMark } from "../invoices/parts.tsx";
 import { Day } from "../projects/parts.tsx";
 import { CARE_CRUMBS, CareGate, CarePill, FlagPill, HoursBar } from "./parts.tsx";
@@ -716,6 +717,7 @@ function TermsChange(props: { data: CarePlanPage; name: string; onStale: () => v
           f && (
             <form onSubmit={next} noValidate className="terms-form">
               <div className="dialog__body">
+                <FormNote />
                 <p className="hint">{pendingTermsLine(date)}</p>
                 {failure && <Notice tone="error">{failure}</Notice>}
                 <TermsFields

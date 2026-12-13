@@ -16,6 +16,7 @@ import {
   isSealedUdyam,
   noteKindOf,
   noteOfFromStored,
+  PROFORMA_NOTICE_VERSION,
   udyamPrintedOn,
 } from "@techaust/core/invoices";
 import type { ComputedDocument } from "@techaust/core/tax";
@@ -175,12 +176,14 @@ export function parseInvoiceEnvelope(text: string): InvoiceEnvelope | null {
   if (h.export !== undefined && !validExport(h.export)) return null;
   if (h.fx !== undefined && !validFx(h.fx)) return null;
   // FX-4 (A5 5): the GST estimate marker, when present, is the literal `true` (the only value the issue path seals); anything else is not an envelope.
+  // core-10 (R-D6): the notice marker, when present, is the literal `2` (`proformaSealBlock`); which words it allows is LD33's check (`sealedProformaNotice`).
   if (
     h.proforma !== undefined &&
     !(
       isObj(h.proforma) &&
       typeof h.proforma.notice === "string" &&
-      (h.proforma.gstEstimate === undefined || h.proforma.gstEstimate === true)
+      (h.proforma.gstEstimate === undefined || h.proforma.gstEstimate === true) &&
+      (h.proforma.noticeV === undefined || h.proforma.noticeV === PROFORMA_NOTICE_VERSION)
     )
   )
     return null;

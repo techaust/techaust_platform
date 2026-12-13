@@ -1,7 +1,7 @@
 // Form pieces of the admin (docs/06 §5.4): FormField (label, hint, error linked by aria-describedby), the
 // ErrorSummary that takes focus on submit, a Switch, a number with its unit, the settings row layout and the bar
 // that holds unsaved changes. Validation runs on blur and on submit, never while the first characters are typed.
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { FieldError } from "./ui.tsx";
 
 export type FieldA11y = {
@@ -57,11 +57,20 @@ export function FormField(props: {
   );
 }
 
+/** docs/06 §5.4 (owner decision 2026-10-24; admin-10 C20): the one line a form with an optional field says once, at its top, in one form. */
+export const OPTIONAL_NOTE = "All fields are needed unless marked optional.";
+
+export function FormNote() {
+  return <p className="hint form-intro">{OPTIONAL_NOTE}</p>;
+}
+
 export type SummaryError = { id: string; text: string };
 
 /** At the top of a form after a failed submit: links to each invalid field; takes focus so it is read first. */
 export function ErrorSummary({ errors, focusKey }: { errors: SummaryError[]; focusKey: number }) {
   const ref = useRef<HTMLElement>(null);
+  // admin-10 C14: its own id, so two summaries on one page (a settings form and a dialog's form) never share one
+  const titleId = useId();
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus again on every submit (focusKey changes)
   useEffect(() => {
     // focusKey counts submits: 0 means none yet, so nothing takes focus while the page loads.
@@ -69,8 +78,8 @@ export function ErrorSummary({ errors, focusKey }: { errors: SummaryError[]; foc
   }, [focusKey]);
   if (!errors.length) return null;
   return (
-    <section className="error-summary" ref={ref} tabIndex={-1} aria-labelledby="error-summary-title">
-      <h2 id="error-summary-title" className="error-summary__title">
+    <section className="error-summary" ref={ref} tabIndex={-1} aria-labelledby={titleId}>
+      <h2 id={titleId} className="error-summary__title">
         {errors.length === 1 ? "Fix 1 thing before saving" : `Fix ${errors.length} things before saving`}
       </h2>
       <ul>
@@ -127,7 +136,36 @@ export function Switch(props: {
   );
 }
 
-/** A number with its unit after it ("7 days", "18 %"); the unit is part of the accessible description. */
+/** 07-ZW S8 (admin-10 C1): the words a screen reader says after a value whose unit shows as a symbol ("%"); a unit that is a word already is said as it is. */
+export const unitWords = (unit: string): string => (unit.trim() === "%" ? "per cent" : unit);
+
+/** 07-ZW S8 (admin-10 C1): the currency a money field's symbol stands for, in words. */
+export const currencyWords = (symbol: string): string =>
+  symbol === "₹" ? "rupees" : symbol === "$" ? "US dollars" : "";
+
+/** The ids of a control's descriptions, joined (none: no attribute). */
+export const describedWith = (...ids: (string | null | undefined | false)[]): string | undefined =>
+  ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * A money field's currency (docs/06 §5.3 MoneyInput "shows the currency prefix"; admin-10 C1): the symbol as drawn, hidden from screen readers, and the
+ * currency in words, hidden from sight, which the field names in its `aria-describedby` (`describedWith(…, id)`), so "Amount, 500" is heard with "rupees".
+ */
+export function CurrencyMark({ id, symbol }: { id: string; symbol: string }) {
+  const words = currencyWords(symbol);
+  return (
+    <>
+      <span aria-hidden="true">{symbol}</span>
+      {words && (
+        <span id={id} className="visually-hidden">
+          {words}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A number with its unit after it ("7 days", "18 %"); the unit, in words, is part of the field's accessible description (admin-10 C1). */
 export function NumberUnit(props: {
   a11y: FieldA11y;
   value: string;
@@ -136,10 +174,12 @@ export function NumberUnit(props: {
   onBlur?: (() => void) | undefined;
   readOnly?: boolean | undefined;
 }) {
+  const unitId = `${props.a11y.id}-unit`;
   return (
     <div className="number-unit">
       <input
         {...props.a11y}
+        aria-describedby={describedWith(props.a11y["aria-describedby"], unitId)}
         type="text"
         inputMode="numeric"
         value={props.value}
@@ -149,6 +189,9 @@ export function NumberUnit(props: {
       />
       <span className="number-unit__unit" aria-hidden="true">
         {props.unit}
+      </span>
+      <span id={unitId} className="visually-hidden">
+        {unitWords(props.unit)}
       </span>
     </div>
   );

@@ -12,7 +12,7 @@ const base: CsrfInput = {
   hasBody: true,
 };
 
-describe("csrfCheck [ADM-G-02, POR-02, 05 §7.1]", () => {
+describe("csrfCheck [ADM-G-02, POR-02, NFR-5, 05 §7.1]", () => {
   for (const c of CSRF_CORPUS) {
     it(`${c.name}: ${c.verdict}`, () => {
       expect(csrfCheck({ ...base, ...c.input })).toBe(c.verdict);

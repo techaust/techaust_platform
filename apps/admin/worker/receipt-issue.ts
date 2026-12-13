@@ -21,6 +21,7 @@ import {
   RECEIPT_SERIES_SQL,
   receiptFailureStatements,
   receiptIssueStatements,
+  receiptLedgerReadOf,
 } from "@techaust/db/receipts";
 import { Hono } from "hono/tiny";
 import * as z from "zod/mini";
@@ -113,6 +114,13 @@ export async function issueReceipt(
   const format = cachedSetting("numbering", numRow).receipt;
   const company = cachedSetting("company", coR?.results[0] as { value: string; version: number } | undefined);
   const issuedOn = issueDateOf(now);
+  const allocRows = (allocR?.results ?? []) as {
+    document_id: string;
+    number_display: string | null;
+    type: string;
+    balance_minor: number;
+    held: number;
+  }[];
   const header = receiptHeaderOf({
     payment: {
       id: p.id,
@@ -124,18 +132,13 @@ export async function issueReceipt(
       referenceNorm: p.reference_norm,
       refundedMinor: p.refunded_minor,
     },
-    allocations: (
-      (allocR?.results ?? []) as {
-        document_id: string;
-        number_display: string | null;
-        type: string;
-        held: number;
-      }[]
-    ).map((a) => ({
+    allocations: allocRows.map((a) => ({
       documentId: a.document_id,
       number: a.number_display ?? "",
       type: a.type,
       amountMinor: a.held,
+      // core-10 (07-ZX X43): the invoice's balance from the ledger this read batch holds, sealed as `receiptOf.remaining` (`receipt-2`)
+      balanceMinor: a.balance_minor,
     })),
     client: { name: p.client_name, gstin: p.client_gstin },
     issuer: {
@@ -179,6 +182,8 @@ export async function issueReceipt(
     amountMinor: p.amount_minor,
     currency: p.currency,
     clientId: p.client_id,
+    // core-10 (early check, option (b)): the INSERT freezes only while this read of the ledger still holds; a change in between is `changed`
+    ledgerRead: receiptLedgerReadOf(allocRows),
     now,
   });
   let done = false;

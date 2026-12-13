@@ -11,8 +11,10 @@ import { Bell } from "../components/icons.tsx";
 import { RecoveryCodes } from "../components/recovery-codes.tsx";
 import { Notice, SkeletonRows } from "../components/ui.tsx";
 import { ZQ_UI } from "../lib/copy-zq.ts";
+import { ACCOUNT_INTRO } from "../lib/copy-zw.ts";
 import { when } from "../lib/format.ts";
 import { useSession, useUser } from "../session.tsx";
+import { PasswordSection } from "./account-password.tsx";
 
 type Data = { sessions: Session[]; recovery_codes_remaining: number };
 type Pending = { kind: "one"; session: Session } | { kind: "all" } | { kind: "codes" } | null;
@@ -62,8 +64,8 @@ export function Component() {
         title="Your account"
         lede={
           <>
-            Signed in as <strong className="break">{user.email}</strong>. Where you're signed in, and your
-            recovery codes.
+            {/* 07-ZW S44 */}
+            Signed in as <strong className="break">{user.email}</strong>. {ACCOUNT_INTRO}
           </>
         }
       />
@@ -135,6 +137,9 @@ export function Component() {
           </div>
         )}
       </section>
+
+      {/* S-M2 (07-ZW S19–S28): between where you're signed in and the recovery codes */}
+      <PasswordSection name={user.name} email={user.email} onChanged={load} />
 
       <section className="section" aria-labelledby="notify-h">
         <div className="section__head">

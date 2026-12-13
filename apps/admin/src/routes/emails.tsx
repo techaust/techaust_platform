@@ -14,7 +14,7 @@ import { LoadFailed, NoAccess, useLoad } from "../components/states.tsx";
 import { FieldError } from "../components/ui.tsx";
 import { allowed } from "../lib/access.ts";
 import { ZQ_UI } from "../lib/copy-zq.ts";
-import { emailRecordHref, emailStatusLook, isAddress, logCrumbs, sentShown, sinceOf } from "../lib/emails.ts";
+import { emailRecordHref, emailStatusLook, isAddress, sentShown, sinceOf } from "../lib/emails.ts";
 import { type EmailRow, m72Api } from "../lib/m72-api.ts";
 import { useUser } from "../session.tsx";
 import "../emails.css";
@@ -53,7 +53,6 @@ export function Component() {
 }
 
 function EmailLog() {
-  const user = useUser();
   const [params, setParams] = useSearchParams();
   const f = {
     status: params.get("status") ?? "",
@@ -167,11 +166,7 @@ function EmailLog() {
 
   return (
     <>
-      <PageHeader
-        title={ZQ_UI.logTitle}
-        crumbs={logCrumbs(allowed(user.role, "settings.manage"))}
-        lede={ZQ_UI.logLede}
-      />
+      <PageHeader title={ZQ_UI.logTitle} lede={ZQ_UI.logLede} />
       <section className="filters filters--audit ml-filters" aria-label="Filters">
         <div className="field">
           <label htmlFor="ml-status">{ZQ_UI.filterStatus}</label>

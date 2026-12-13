@@ -11,7 +11,6 @@
 
 import { sha256Hex } from "@techaust/core/catalogue";
 import { fyOf } from "@techaust/core/dates";
-import { uuidv7 } from "@techaust/core/ids";
 import {
   advanceRouteFor,
   type ExportRoute,
@@ -47,6 +46,7 @@ import {
   FORBIDDEN,
   mutate,
   NOT_FOUND,
+  newId,
   STEP_UP_REQUIRED,
   UNAUTHENTICATED,
 } from "./context.ts";
@@ -306,6 +306,8 @@ export const invoiceAdvance = new Hono<AppEnv>().post(
       exportMode: route,
       fx,
       today,
+      // admin-10 F5: the lines' ids from the request's id source (UUIDv7; counter ids in the start-up dry run, context.ts `newId`).
+      ids: () => newId(c),
     });
     if (!made.ok)
       return c.json(
@@ -316,7 +318,7 @@ export const invoiceAdvance = new Hono<AppEnv>().post(
         },
         400,
       );
-    const invoiceId = uuidv7();
+    const invoiceId = newId(c);
     const state: InvoiceState = {
       id: invoiceId,
       type,
@@ -388,7 +390,7 @@ export const invoiceAdvance = new Hono<AppEnv>().post(
     const declaration = type === "export_invoice" ? newest : null;
     if (declaration && (await sha256Hex(declaration.body_md ?? "")) !== declaration.sha256)
       return err(c, EXPORT_DECLARATION_TAMPERED, 409);
-    const receiptId = uuidv7();
+    const receiptId = newId(c);
     const dueDate = issueDate; // paid on receipt: due the day it is issued
     // LD37: sealed here and frozen in `header_extras` by the same batch (the receipt id is known before the batch).
     const extras = headerExtrasOf({

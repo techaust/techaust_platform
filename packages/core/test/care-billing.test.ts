@@ -1,7 +1,7 @@
-// Recurring care invoices, pure [ADM-CARE-02, ADM-CARE-03, LD58, LD59, LD66]: when a plan is due, the lines, and whether the job may issue the draft itself.
+// Recurring care invoices, pure [ADM-CARE-02, ADM-CARE-03, ADM-CARE-04, JOB-CRON-02, LD58, LD59, LD66]: when a plan is due, the lines, and whether the job may issue the draft itself.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { planPeriodOf } from "../src/care.ts";
+import { hasAllowance, planPeriodOf, statusEffectiveOn, statusOn } from "../src/care.ts";
 import {
   AUTO_ISSUE_REASONS,
   autoIssueEligibility,
@@ -116,7 +116,7 @@ describe("firstMissedPeriod and periodWords (the bells' {period})", () => {
   });
 });
 
-describe("careDue: the plan's current period, once", () => {
+describe("careDue: the plan's current period, once [JOB-CRON-02: due on the billing day, once per plan per period]", () => {
   it("is the plan's period that contains today; none before the start", () => {
     expect(billingPeriodOf("2026-11-05", plan(5, "2026-01-01"))).toEqual({
       start: "2026-11-05",
@@ -132,7 +132,7 @@ describe("careDue: the plan's current period, once", () => {
       reason: "not_started",
     });
   });
-  it("the first period starts on the start date and is billed in full (clamped, no proration)", () => {
+  it("the first period starts on the start date and is billed in full (clamped, no proration) [ADM-CARE-04]", () => {
     const d = careDue("2026-11-12", plan(5, "2026-11-12"), null, "active");
     expect(d).toEqual({
       due: true,
@@ -160,7 +160,7 @@ describe("careDue: the plan's current period, once", () => {
     // a later period is due again
     expect(careDue("2026-12-05", plan(5, "2026-01-01"), "2026-11-05", "active").due).toBe(true);
   });
-  it("a plan that was paused or cancelled at the period start is not billed for it", () => {
+  it("a plan that was paused or cancelled at the period start is not billed for it [ADM-CARE-04]", () => {
     expect(careDue("2026-11-05", plan(5, "2026-01-01"), "2026-10-05", "paused")).toEqual({
       due: false,
       reason: "not_active",
@@ -204,6 +204,42 @@ describe("careDue: the plan's current period, once", () => {
       missedEarlier: true,
     });
     expect(careDue("2026-12-05", p, "2026-11-05", "active", history)).toMatchObject({ missedEarlier: false });
+  });
+
+  it("a pause or cancel effective mid-period: that period stays billed in full (no proration), the next is not due [ADM-CARE-04]", () => {
+    const p = plan(5, "2026-01-01");
+    for (const to of ["paused", "cancelled"] as const) {
+      // The change is made on 2026-11-20 (inside the period 11-05 to 12-04) and takes effect that day (statusEffectiveOn).
+      const effectiveOn = statusEffectiveOn("2026-11-20", p);
+      expect(effectiveOn).toBe("2026-11-20");
+      const history = [
+        { id: "a", effectiveOn: "2026-01-01", createdAt: 1, status: "active" as const },
+        { id: "b", effectiveOn, createdAt: 2, status: to },
+      ];
+      // The job reads the status in force on the period's first day: the period that was running is billed whole, once.
+      const now = { start: "2026-11-05", end: "2026-12-04" };
+      expect(statusOn(history, now.start)?.status, to).toBe("active");
+      expect(hasAllowance(history, now), to).toBe(true);
+      expect(
+        careDue("2026-11-05", p, "2026-10-05", statusOn(history, now.start)?.status ?? null, history),
+      ).toEqual({
+        due: true,
+        period: now,
+        missedEarlier: false,
+      });
+      // The next period starts after the change: not due, and no hours.
+      const next = { start: "2026-12-05", end: "2027-01-04" };
+      expect(statusOn(history, next.start)?.status, to).toBe(to);
+      expect(hasAllowance(history, next), to).toBe(false);
+      expect(
+        careDue("2026-12-05", p, "2026-11-05", statusOn(history, next.start)?.status ?? null, history),
+      ).toEqual({
+        due: false,
+        reason: "not_active",
+      });
+    }
+    // A plan not started yet: the change takes effect on its start date.
+    expect(statusEffectiveOn("2026-11-20", plan(5, "2026-12-01"))).toBe("2026-12-01");
   });
 
   it("a gap of a whole period is reported, never billed (Q51): the current period is still the one", () => {

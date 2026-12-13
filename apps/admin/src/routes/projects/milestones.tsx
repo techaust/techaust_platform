@@ -11,7 +11,7 @@ import { api, type MilestoneView, type ProjectPage, RequestError } from "../../a
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { FormField, FormNote } from "../../components/form.tsx";
 import { AlertTriangle, Grip, Plus } from "../../components/icons.tsx";
 import { MenuButton, type MenuItem } from "../../components/popover.tsx";
 import { StaleNotice } from "../../components/states.tsx";
@@ -424,6 +424,7 @@ function MilestoneDialog(props: {
     >
       <form onSubmit={save} noValidate className="milestone-form">
         <div className="dialog__body">
+          <FormNote />
           {stale && <StaleNotice title={PENDING.staleMilestone} onReload={props.onStaleReload} />}
           {failure && <Notice tone="error">{failure}</Notice>}
           <FormField id="ms-title" label="Title" error={errors.title}>

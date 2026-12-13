@@ -8,7 +8,7 @@
 // Placeholders of every family's SQL: `?1` the family's `before` (UTC ms; the stats family: an IST date "YYYY-MM-DD"; access_log: the UUIDv7 floor of
 // `before`), `?2` the second figure (bells: `readBefore`; counters: `asOf`; access_log: `before` in UTC ms, its `at` bound (early check 1 L1); else unused
 // but bound), `?3` the run id, `?4` the family name. `bindsOf` gives them.
-import { istDate, toIsoDate } from "@techaust/core";
+import { istIsoDay } from "@techaust/core";
 import { type RetentionCutoff, type RetentionFamily, SWITCH_LIVE_SQL } from "@techaust/core/retention";
 import { ALERT_ACTIONS_0079, ALERT_SCRUB_KEYS_0079, auditIpDueSql, HELD_EMAIL_SQL } from "./dp-shared.ts";
 
@@ -450,7 +450,7 @@ export function bindsOf(family: RetentionFamily, cutoff: RetentionCutoff, asOf: 
     case "access_log":
       return [uuidv7Floor(cutoff.before), cutoff.before];
     case "stats":
-      return [toIsoDate(istDate(cutoff.before)), asOf];
+      return [istIsoDay(cutoff.before), asOf];
     case "bells":
       return [cutoff.before, cutoff.readBefore ?? cutoff.before];
     default:

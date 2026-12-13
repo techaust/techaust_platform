@@ -42,6 +42,9 @@ export const LITERAL_ENDORSEMENT = {
 } as const;
 export const LITERAL_PROFORMA_NOTICE =
   "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+/** core-10 (07-ZX X31): notice version 2, sealed with the marker `noticeV: 2` (a literal here too). */
+export const LITERAL_PROFORMA_NOTICE_V2 =
+  "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
 export const SAMPLE_ARN = "AD0000000000001";
 export const SAMPLE_ADVANCE = {
   proformaId: "doc_proforma_sample",
@@ -242,7 +245,8 @@ export type InvoiceFixture = {
 export async function buildInvoiceFixture(
   name: InvoiceFixtureName | TypedFixtureName,
   /** FX-4 (A5 5): seal the proforma with the GST estimate marker, as every proforma issued from FX-4 on is (default: a proforma sealed before it). */
-  opts: { gstEstimate?: boolean } = {},
+  /** core-10 (R-D6): `noticeV2` seals notice version 2 with its marker, as the issue path will (default: version 1, no marker). */
+  opts: { gstEstimate?: boolean; noticeV2?: boolean } = {},
 ): Promise<InvoiceFixture> {
   const spec = name in SPECS ? SPECS[name as InvoiceFixtureName] : TYPED_SPECS[name as TypedFixtureName];
   const type = spec.type ?? "tax_invoice";
@@ -407,8 +411,9 @@ export async function buildInvoiceFixture(
     ...(type === "proforma"
       ? {
           proforma: {
-            notice: LITERAL_PROFORMA_NOTICE,
+            notice: opts.noticeV2 ? LITERAL_PROFORMA_NOTICE_V2 : LITERAL_PROFORMA_NOTICE,
             ...(opts.gstEstimate ? { gstEstimate: true as const } : {}),
+            ...(opts.noticeV2 ? { noticeV: 2 as const } : {}),
           },
         }
       : {}),

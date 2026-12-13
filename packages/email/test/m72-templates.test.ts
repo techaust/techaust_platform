@@ -31,7 +31,7 @@ describe("the M7.2 templates", () => {
     const d = renderEmail("digest.weekly", sampleData("digest.weekly", who, "x"), opts);
     expect(d.nonTransactional).toBe(true);
     expect(d.text).toContain(S2);
-    expect(d.text).toContain(`${S3}: https://example.test/sample`);
+    expect(d.text).toContain(`${S3}:\nhttps://example.test/sample`);
     expect(d.subject).toBe("Your week at TecHaust: 2 Nov 2026");
     for (const t of ["staff.notification", "refund.sent", "staff.signin_unfinished"] as const) {
       const r = renderEmail(t, sampleData(t, who, "x"), opts);
@@ -49,6 +49,37 @@ describe("the M7.2 templates", () => {
     );
     const html = renderEmail("refund.sent", { ...base, first_name: "<b>x</b>" }, opts).html;
     expect(html).not.toContain("<b>x</b>");
+  });
+
+  it('core-10 (07-ZX X34): the button says "View invoices" only when the sender picked the list; any other value, or none, is "View invoice"', () => {
+    const base = sampleData("refund.sent", who, "x");
+    const label = (button?: string) => {
+      const d: Record<string, string> = { ...base };
+      if (button === undefined) delete d.button;
+      else d.button = button;
+      return renderEmail("refund.sent", d, opts).text;
+    };
+    expect(label("View invoices")).toContain("View invoices:\n");
+    expect(label("View invoice")).toContain("View invoice:\n");
+    expect(label()).toContain("View invoice:\n");
+    expect(label("Click here")).toContain("View invoice:\n");
+    expect(label("Click here")).not.toContain("Click here");
+  });
+
+  it('core-10 review finding 3 (07-ZX X34): the returned-refund email says "View invoices" only when the sender picked the list; any other value, or none, is "View invoice"', () => {
+    const base = sampleData("refund.reversed", who, "x");
+    const label = (button?: string) => {
+      const d: Record<string, string> = { ...base };
+      if (button === undefined) delete d.button;
+      else d.button = button;
+      return renderEmail("refund.reversed", d, opts);
+    };
+    expect(label("View invoices").text).toContain("View invoices:\n");
+    expect(label("View invoices").html).toContain(">View invoices</a>");
+    expect(label("View invoice").text).toContain("View invoice:\n");
+    expect(label().text).toContain("View invoice:\n");
+    expect(label("Click here").text).toContain("View invoice:\n");
+    expect(`${label("Click here").text}${label("Click here").html}`).not.toContain("Click here");
   });
 
   it("a staff notification's subject is the bell's title, header-safe", () => {

@@ -211,12 +211,14 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 |---|---|---|
 | (base) | 0 | 4-column grid, single-column content, full-screen menu |
 | `sm` | 480 px | Wider cards, 2-up small cards |
-| `md` | **768 px** | 8-column grid, 2-up service cards, side-by-side form fields, inline nav for ≤ 5 items + "More" |
-| `lg` | 1024 px | 12-column grid, full nav with dropdowns, 3-up cards, sticky ToC on long pages |
-| `xl` | 1280 px | Max container reached |
+| `md` | **768 px** | 8-column grid, 2-up service cards, side-by-side form fields; website header: logo, the CTA and "Menu" (the full-screen menu holds the nav, the theme and the currency) |
+| `lg` | 1024 px | 12-column grid, 3-up cards, sticky ToC on long pages; website header as at `md` |
+| `xl` | 1280 px | Max container reached; website header: full nav with dropdowns, the theme toggle and the CTA |
 | `2xl` | 1536 px | Larger outer margins only (content width doesn't grow) |
 
-**Containers:** `--container-page` 1200 px · `--container-wide` 1360 px (pricing table, diagrams) · `--container-prose` 68 ch. Apps: fluid, with a side nav of 248 px (collapsible to 64 px).
+**Website header** (owner, 2026-12-12; audit W-11): the full nav needs 1280 px with "Services" and "Industries" as dropdowns, so from 768 to 1279 px the header keeps the logo, the CTA and "Menu"; there is no partial nav with a "More" item.
+
+**Containers:** `--container-page` 1200 px · `--container-wide` 1360 px (pricing table, diagrams) · `--container-prose` 38.964 em (68 ch of Archivo body text), `--container-lede` 34.38 em (60 ch), `--container-heading` 15.136 em (22 ch of Archivo Expanded 560): set in em, never ch, because ch follows the font in use and the box would change width when Archivo replaces its fallback (perf-10). Apps: fluid, with a side nav of 248 px (collapsible to 64 px).
 
 ### 4.3 Shape, elevation, borders
 
@@ -295,9 +297,9 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 | `QuoteForm` ⚡ | A multi-step form (see §5.4), progressively enhanced from a single long form |
 | `WhatsAppLink` | Icon + "Chat on WhatsApp" + hours; hidden if no number is configured |
 
-### 5.3 Admin and portal (React components in `packages/ui/react`)
+### 5.3 Admin and portal (React components in each app's `src/components/`; `packages/ui` holds the tokens, fonts and brand, no React)
 
-Built on **Radix UI primitives** (Dialog, Popover, DropdownMenu, Tabs, Tooltip, Select) for accessibility, styled with the tokens. No heavyweight component library.
+Hand-built on native elements (`<dialog>` for dialogs, real buttons, inputs and tables) for accessibility, styled with the tokens. No component library: Radix UI was planned and is not used (code-10 finding 2, 2026-12-12).
 
 | Component | Notes |
 |---|---|
@@ -413,7 +415,7 @@ Supplier block contents come from Settings (ADM-SET-01). **This is the only publ
 
 | Document | Title (exact wording is a setting, VERIFY WITH CA) | Body | Special blocks |
 |---|---|---|---|
-| **Tax Invoice** | "Tax Invoice" | Line items table: # · Description (+ SAC on a second line) · Qty · Unit · Rate · Discount · Taxable value · GST % | **Tax summary by SAC/rate**: taxable value, CGST (rate, amount), SGST (rate, amount) **or** IGST (rate, amount) · totals block (sub-total, discount, taxable value, taxes, round-off, **Total**) · **amount in words** (Indian system) · "Tax payable on reverse charge: No" · payment block (amount paid, **balance due**, due date, a "Pay online" QR code + short link, bank details INR) · "Authorised signatory" with an optional signature image · notes and terms (versioned) |
+| **Tax Invoice** | "Tax Invoice" | Line items table: # · Description (+ SAC on a second line) · Qty · Unit · Rate · Discount · Taxable value · GST % | **Tax summary by SAC/rate**: taxable value, CGST (rate, amount), SGST (rate, amount) **or** IGST (rate, amount) · totals block (sub-total, discount, taxable value, taxes, round-off, **Total**) · **amount in words** (Indian system) · "Tax payable on reverse charge: No" · payment block (amount paid, **balance due**, due date, bank details INR; no QR code: clients pay through the portal link in the email, owner 2026-12-12) · "Authorised signatory" with an optional signature image · notes and terms (versioned) |
 | **Export Invoice** | "Tax Invoice – Export of Services" + mode line (current Rule 46 wording): "SUPPLY MEANT FOR EXPORT/SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS UNDER BOND OR LETTER OF UNDERTAKING WITHOUT PAYMENT OF INTEGRATED TAX" + "LUT ARN ‹…› for FY ‹…›" **or** "SUPPLY MEANT FOR EXPORT … ON PAYMENT OF INTEGRATED TAX"; country of destination | As the tax invoice, in USD | Currency USD; **INR equivalent + exchange rate (value, date, source)**; place of supply "Outside India (96)" (Researched 2026-10-29 (08-C RA-35)); bank details with SWIFT; purpose-code hint for the client's bank |
 | **Proforma** | "Proforma Invoice – not a tax invoice" | Line items + payment request amount (e.g. "Advance 40 % of TH/PRP/2627/0003 v2") | Large "Pay online" block; "A tax invoice will be issued on receipt of payment"; no tax summary is required (tax shown as an estimate, VERIFY WITH CA) |
 | **Debit Note** | "Debit Note" | Same as the credit note, for upward corrections | Reference to the original invoice |

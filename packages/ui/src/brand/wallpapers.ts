@@ -73,6 +73,7 @@ export function fitMark(size: number) {
   const barEnd = Math.round(size - v * Math.SQRT2);
   const cTop = Math.round(p.crossbarY - p.h / 2);
   const cBot = cTop + h;
+  const fill = markPaths(p, true);
   return {
     size,
     v,
@@ -84,12 +85,9 @@ export function fitMark(size: number) {
     cTop,
     cBot,
     /** Filled shapes: base = the T and the shared stem, accent = the crossbar and the right stem. */
-    fill: markPaths(p, true),
-    /** Each colour as one closed outline (the union of its two shapes), for the hairline trace. */
-    outline: {
-      base: `M0 0H${barEnd}L${barEnd - h} ${h}H${s2}V${size}H${s1}V${h}H0Z`,
-      accent: `M${s2} ${cTop}H${rx}V${v}L${size} 0V${size}H${rx}V${cBot}H${s2}Z`,
-    },
+    fill,
+    /** The hairline trace: the same single outline per colour as the fill (geometry.ts draws each colour as one). */
+    outline: fill,
   };
 }
 export type FittedMark = ReturnType<typeof fitMark>;

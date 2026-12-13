@@ -6,6 +6,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
+    // Several tests scan the repository's files (verify-tags, no-floats, zod-import, deed-hooks, the migration and structure guards): under a busy PC or a
+    // parallel run they pass Vitest's 5 s default, so core's tests get 30 s, as web's `node` project and ui (code-10 review fix 6). Coverage is unchanged.
+    testTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
