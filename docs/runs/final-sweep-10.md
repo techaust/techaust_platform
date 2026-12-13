@@ -1,0 +1,168 @@
+# Run: final-sweep-10, the project-10 final sweep (step 5)
+
+Status: brief ready (2026-12-13); two reviewers next
+Tier: B (a re-check of every gate; any finding at critical or high goes to a fix and a second check)
+Usage:
+
+Plan: [project-10](project-10.md) "What 10/10 means" and "Order" step 5. Merged before this sweep:
+- #231 (S, Q)
+- #232 (W)
+- #233 and #235 (P, D)
+- #234 (F)
+- #236 (A)
+- #237 (core-10)
+
+**Where it runs:** on a local build of `origin/main` (the merge of #237). Staging sits behind Cloudflare Access, which agents can't pass. The owner looks at staging themselves before approving the production deploy.
+
+**Read-only on hosted services:** plain GET requests to `https://techaust.com` for headers are allowed. Nothing else touches a hosted service.
+
+## Shared rules for both reviewers
+- **Setup:**
+  - start from `origin/main` in your own worktree on a branch `fix/final-sweep-10-<w|s>`;
+  - run `pnpm install --frozen-lockfile --offline` if the links are missing;
+  - run `pnpm dev:secrets`, `pnpm db:migrate:local` and `pnpm db:seed:local`; use the sample data (`pnpm portal:sample`, `E2E_SAMPLE=1` for admin) where a screen needs it.
+- **Running commands:** heavy commands go through `bash tools/heavy.sh --log <name> …`, one at a time.
+- **Report:** change no code. Append your section to this file: findings with severity, file:line or screenshot, and a suggested fix, then **APPROVE** or **SEND BACK**. Commit and push your branch as each part is written, so a network drop loses nothing.
+- **Clean-up:** stop every dev server you start. Screenshots go in `.logs/shots/final-sweep-10/` in your worktree.
+- **Scope:** a gate already checked by the stream's own run file with the same code can be sampled rather than re-run in full. Say which.
+
+## Reviewer W (browser): every gate people see
+Website, all pages; admin, every area; portal, every screen; the documents:
+- **Accessibility:** axe on every page and screen, both themes, at 1440, 768 and 375 px. Manual: keyboard, 200 % zoom, 320 px reflow, forced colours, text spacing, reduced motion.
+- **Visual and UX:** 320 to 1920 px, light and dark, the in-app theme against the OS theme; empty, loading, error, offline, success and long-data states.
+- **Performance:** Lighthouse mobile on every website template from a production build (`pnpm --filter @techaust/web build`, then `dev:worker`, or a static preview of `dist`). The targets: Performance ≥ 95; Accessibility, Best Practices and SEO 100; CLS < 0.1. Network numbers measured locally are indicative only; say so.
+- **Documents:** every PDF kind (`packages/pdf/visual/page-count.spec.ts`, `layout-audit.spec.ts`; local Chrome through `channel: "chrome"` in a temporary config, deleted afterwards). Every email in HTML and text (the email package's tests and the portal's dev previews).
+
+## Reviewer S (no browser): every gate in code
+- **Security:**
+  - ASVS 5.0.0 L2 and the Top 10:2025 against docs/08 §3.6, with the `security-review` skill on `git diff <the commit before #231>..origin/main`;
+  - webhooks, auth, client scoping and the money paths re-checked where project-10 changed them;
+  - `scripts/dependency-audit.mjs`;
+  - the headers of `https://techaust.com` (read-only GET).
+- **Code and tests:**
+  - `pnpm check` and `pnpm lint`;
+  - `pnpm typecheck`;
+  - every package test suite, one at a time, with `core` coverage ≥ 90 %;
+  - dead code or duplicated helpers project-10 added;
+  - whether docs and code agree (CLAUDE.md and docs/05 against what changed).
+- **Content and SEO:** banned phrases, unique titles and descriptions, structured data, sitemap, robots, canonicals, links (`scripts/web-*` guards and a read of `apps/web/dist`).
+- **Workers:**
+  - `pnpm build`;
+  - every Worker's bytes and start-up against its ceiling (`scripts/worker-budget.mjs`);
+  - D1 budgets (`reports-stress.test.ts`, the counting env).
+
+## Reviewer S (no browser): APPROVE (copied by the lead; the reviewer had no write tools)
+Base `origin/main` f16d1a64; diff range `cb074fea..f16d1a64` (the parent of #231), 818 files. Skills: security-review (by hand, no finding at confidence ≥ 8), code-review (high, on #237), cloudflare:workers-best-practices, cloudflare:wrangler.
+
+**Findings (no critical or high)**
+- **M1:** "Send receipt again" (`apps/admin/worker/receipt-send.ts:141-149`) sends `receipt.sent` with no `client_name`, so the 07-ZX X36 "why" line is dropped (jobs' first send has it). Fix: read `k.display_name`; move `clientNameText` to core and share it.
+- **M2:** three approved 07-ZW lines in `apps/admin/src/lib/copy-zw.ts` are never used:
+  - S35 `HOLD_LIFT_HINT`: `routes/clients/legal-hold.tsx:261` reuses the set hint;
+  - S36 `NUMBERED_WHEN_SENT`: `routes/documents/send-dialog.tsx:127,256` show "…";
+  - S39 `PRINTED_ON_PROFORMA`: `routes/invoices/editor.tsx:442`, `proforma-parts.tsx:111` have no label.
+
+  Fix: use each line, with a test.
+- **L1:** `packages/email/src/fixtures.ts:215` and the other client fixtures have no `client_name`, and the refund fixtures have no `button`, so the test send and the previews never show them.
+- **L2:** a ledger-race `changed` refusal (`packages/db/src/receipts.ts:78-85`, `apps/admin/worker/receipt-issue.ts:213-218`) counts toward `RECEIPT_ISSUE_MAX_FAILURES`. Fix: don't count `changed`, or count it apart.
+- **L3:** `apps/admin/worker/statements.ts:62` returns `receiptNumber`, but the admin statement screen doesn't show it (the core-10 review's finding 9).
+- **L4:** `apps/admin/worker/receipt-send.ts:148` hand-rolls `/\/+$/`. Share jobs' `withoutTrailingSlashes`.
+- **L5:** `packages/core/src/receipts.ts:21` `ReceiptLayoutId` is unused.
+- **L6:** docs drift:
+  - the staff password change (`GET`/`POST /api/v1/auth/password`) is missing from CLAUDE.md "Staff login", docs/05 §6 and docs/08 §3.2/§3.6;
+  - CLAUDE.md "Client login" lacks `LinkScope`, `issueLinkScope` and the shared `bound()`;
+  - the CLAUDE.md budget lacks the web Worker's 220,000 and NFR-3's 250,000.
+- **L7:** CHANGELOG lacks #231–#237 (done by the lead, e3f0b9bf's parent).
+- **L8:** `apps/web/src/lib/catalogue.ts:26` has a Biome `useTemplate` info (predates project-10).
+- **L9:** start-up times measured under load from reviewer W's browser: jobs 190.1 ms, invoices 186.3 ms (stream runs had 84–93 ms). Re-measure on an idle PC and take the staging cold reading before the production deploy.
+
+**Security:** no vulnerability found. Re-checked:
+- the staff password change (order of checks, counter, one guarded batch, sessions ended, alert);
+- portal `bound()` scoping;
+- portal PDF view-after-read;
+- the shared capped reader in every hook and form;
+- refund-id shape and encoding;
+- the receipt guard.
+
+Dependency audit: 0 critical, 0 high. Production headers (read-only GET, old code) match the merged `_headers`, except `X-Frame-Options`, which the deploy adds.
+
+**Checks**
+- `pnpm check` exit 0: lint 2,124 files, 1 info (L8); typecheck clean; 91 migrations.
+- `pnpm build` exit 0.
+- Tests, 14,274 passed, 0 failed:
+
+  | Package | Passed |
+  |---|---|
+  | core | 2,775 (statements 98.09 %) |
+  | auth | 156 |
+  | db | 1,153 |
+  | email | 240 |
+  | pdf | 468 |
+  | testing | 4 |
+  | ui | 484 |
+  | web | 1,276 |
+  | portal | 1,079 |
+  | jobs | 856 |
+  | admin | 5,783 |
+
+**Worker bytes and start-up (fastest of 7, under load)**
+
+| Worker | Bytes | Start-up |
+|---|---|---|
+| front | 126,958 | 58.0 ms |
+| API | 575,236 | 114.1 ms |
+| finance | 441,613 | 156.5 ms |
+| invoices | 589,057 | 186.3 ms |
+| portal | 169,729 | 53.3 ms |
+| jobs | 921,590 | 190.1 ms |
+| web | 145,905 | 26.1 ms |
+
+First SPA visit, gzipped: admin 240,048, portal 152,220.
+
+**Content and SEO:** 37 pages; titles and descriptions unique and within length; canonicals; valid JSON-LD; sitemap 34 URLs; redirects right.
+
+**Not checked:** securityheaders.com, the production robots.txt, staging (behind Access), clean start-up timings, CodeQL, gitleaks and e2e locally, browser gates (reviewer W).
+
+## Cloudflare audit (lead, 2026-12-13, read-only through the Cloudflare connector; owner's request)
+Zone techaust.com: Free plan, active.
+
+**Holds (no change needed)**
+- **TLS:** SSL Full (strict); TLS 1.2 minimum, 1.3 on; HTTP/2 and HTTP/3; Encrypted Client Hello and post-quantum key exchange on; Always Use HTTPS. 0-RTT is off, rightly, since replayed POSTs are a risk.
+- **Certificates:** Universal SSL (Google, Let's Encrypt as backup), plus advanced certificates for each Custom Domain. CAA lists Cloudflare's four CAs, with `iodef` to `security@`. DNSSEC is active.
+- **Redirects and rate limit:** www → apex and http → https redirects. The free plan's one rate-limit rule: 60 `/api/` requests per address and data centre in 10 s on web, admin and portal, with hooks excluded.
+- **Firewall and bots:** the Cloudflare Free managed ruleset, L7 DDoS and normalisation are on. Bot Fight Mode is off by design (the webhooks). The managed robots.txt disallows AI training. Security level medium, browser integrity check on, email obfuscation off.
+- **Workers:** the four Custom Domains map to their production Workers. Workers Logs are on for every production Worker at 100 % sampling, with no Logpush or tail Workers.
+- **Workers CPU, last 7 days (production):**
+
+  | Worker | Requests | p50 | p99 | p99.9 |
+  |---|---|---|---|---|
+  | jobs | 1,856 | 1.4 ms | 6.0 ms | 9.5 ms |
+  | web | 226 | 1.4 ms | 5.6 ms | 6.4 ms |
+  | portal | 50 | 0.5 ms | 1.3 ms | – |
+  | admin finance | 14 | 2.9 ms | 5.9 ms | – |
+  | admin front | 9 | 0.8 ms | 2.2 ms | – |
+
+  0 errors. **The open "Finding 1 (CPU)" is settled: stay on the Workers Free plan.** Watch jobs' p99.9 (9.5 ms against the 10 ms cap) after the deploy.
+- **Web Analytics:** manual snippet, collecting (3–57 page loads a day).
+
+**Speed from real visitors (Web Analytics, 14 days, the code from before project-10):** LCP p75 3.16 s and FCP p75 3.16 s (the target is under 2.5 s); TTFB p75 0.61 s; CLS 0; INP 0 (too few interactions). Perf-10's font and size fixes aren't live yet. Re-measure a week after the production deploy. No zone setting would change this: Early Hints, tiered cache and Polish don't act on Worker-served responses, and Speed Brain is already on.
+
+**Recommended changes (each needs the owner's yes)**
+1. DMARC `p=none` → `p=quarantine`. SES signs aligned DKIM (the three `amazonses` CNAMEs) and Zoho signs `zmail`, so no legitimate mail should fail.
+2. Turn on DMARC Management reports. It reads as disabled, and the `rua` in DNS differs from the zone's current report address.
+3. Remove the redundant "Redirect from HTTP to HTTPS" rule, which Always Use HTTPS already covers.
+4. Outside Cloudflare (the owner, in Zoho Mail admin): the Zoho DKIM key is 1024-bit; make a 2048-bit one.
+
+## Reviewer W
+
+Branch `fix/final-sweep-10-w` from `origin/main` f16d1a64 (#231 to #237 merged). Opus 5.5, high. Skills loaded: `frontend-design:frontend-design` (the docs/06 floor: visible focus, reduced motion, harmonious palette; it set what counted as a visible defect), `cloudflare:web-perf` (lab vitals and the CLS check; Lighthouse Performance itself can't run on this PC, see below), `dataviz` (ran its palette validator on the admin chart tones: finding W-2), `code-review` (low; the branch diff is empty, so it found nothing, as expected for a sweep of merged code). The Playwright MCP server timed out at start, so every browser check ran from scratch scripts (repo's `@playwright/test` + `axe-core` 4.14, system Chrome 159, `channel: "chrome"`); the scratch scripts live outside the repo. Screenshots: `.logs/shots/final-sweep-10/` in this worktree.
+
+### Part 1: the website (production build, served by `wrangler dev` with the real `_headers` and Worker)
+
+Build: `CLOUDFLARE_ENV=production astro build` + `build-og` + `check-web-dist` (through `tools/heavy.sh`): 37 pages, dist checks ok, no noindex except /blog and the 404 (by design).
+
+- **axe:** 37 pages × 1440/768/375 px × light/dark, the in-app theme set against the opposite OS theme: **222 runs, 0 violations at any impact** (minor and best-practice included, WCAG 2.0–2.2 A/AA tags). In every run: no sideways scroll, no text under 12 px, one h1, the chosen theme applied. Console: only the analytics beacon refused by CORS on localhost and Turnstile's own challenge requests (third party, headless); nothing from our code.
+- **Reflow:** every page at 320, 360, 412, 600, 768, 1024, 1280, 1600, 1920 px: no sideways scroll. 200 % zoom (640 CSS px at DPR 2): none. Text spacing (WCAG 1.4.12) at 320 and 1280 px, dark: no sideways scroll, no text cut off (the only boxes that hide overflow are the honeypot, visually hidden table heads and the footer's decorative mark). One small overlap at ≥ 1280 px: finding W-5.
+- **Forced colours:** both in-app themes against the opposite OS theme: readable; the OS colours win as they should; the hero's brand bar drops out (decorative). axe's contrast flags under forced-colours emulation are its known false positive (it reads author colours, not the forced ones).
+- **Reduced motion:** nothing animates at load with or without `reduce`; `scroll-behavior: auto`.
+- **Keyboard:** 8 templates at 1280 light and 375 dark: skip link first, logical order, no trap (a full lap of /get-a-quote returns to the skip link through the body), focus always visible (the service cards ring the whole card through `::after`, `focus-service-card-1280-light.png`; checkboxes and radios ring their label).
+- **Performance:** Lighthouse on this PC can't record the trace (Chrome 159 + Lighthouse 13.6.0: `NO_NAVSTART`, as perf-10 and site-10 found); Accessibility 100, Best Practices 100 (with the analytics host blocked; 96 only because of the localhost CORS line), SEO 100 on the home page. **Gate evidence instead: CI run 49083285072** (Renovate's zod PR, 0 commits behind f16d1a64, so main's web code) ran `pnpm --filter @techaust/web lhci` over the 10 templates × 3 runs and passed every assertion (Performance ≥ 95, Accessibility, Best Practices and SEO 100 on the indexable pages). Lab proxy here (412 × 823, DPR 1.75, 150 ms RTT, 1.6 Mbps, 4× CPU, cold): 14 templates × both themes, **CLS 0 everywhere**, FCP = LCP 876–1,188 ms, 76–123 KB per page; long-task time beyond 50 ms is 0–160 ms except /privacy (108–489 ms over 7 runs: one layout of a 1,700-node page under 4× CPU; CI's simulated throttling passes it). Local numbers are indicative only.
