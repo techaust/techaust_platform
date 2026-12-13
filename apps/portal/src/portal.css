@@ -1104,7 +1104,7 @@ html:has(.mmenu[open]) {
    its own column (the card is two columns from 30rem to 64rem). */
 .docside__figure {
   display: block;
-  font-size: min(var(--text-price-lg), calc(100cqi / (var(--chars, 16) * 0.66)));
+  font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-price-lg));
   line-height: var(--text-price-lg--line-height);
   font-weight: var(--text-price-lg--font-weight);
   font-variant-numeric: tabular-nums;
@@ -2459,7 +2459,7 @@ textarea[aria-invalid="true"] {
   /* final-sweep-10 W-1: a money figure never breaks inside the number. It stays on one line at the display size wherever it fits and steps down
      only as far as its length needs (`--chars`, lib/money.ts `figureFit`), so a balance in crores (15 characters) fits the 237 px column of a 320 px
      screen. */
-  font-size: min(var(--text-display-2), calc(100cqi / (var(--chars, 16) * 0.66)));
+  font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-display-2));
   line-height: var(--text-display-2--line-height);
   font-weight: var(--text-display-2--font-weight);
   white-space: nowrap;

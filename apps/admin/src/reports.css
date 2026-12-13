@@ -823,7 +823,7 @@
      (`--chars`, lib/format.ts `figureFit`). */
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  font-size: min(var(--text-h4), calc(100cqi / (var(--chars, 16) * 0.66)));
+  font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-h4));
   line-height: var(--text-h4--line-height);
   font-weight: 600;
 }

@@ -21,7 +21,7 @@ describe("the slip's money figures never break inside the number", () => {
     expect(balance).toContain("overflow-wrap: normal;");
     expect(balance).not.toContain("anywhere");
     expect(balance).toContain(
-      "font-size: min(var(--text-display-2), calc(100cqi / (var(--chars, 16) * 0.66)));",
+      "font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-display-2));",
     );
     expect(invoicesSource).toContain("<dd style={figureFit(d.balance)}>{d.balance}</dd>");
     expect(figureFit("₹1,37,15,494.00")).toEqual({ "--chars": "15" });
@@ -41,7 +41,7 @@ describe("the offer's total beside the sheet never breaks inside the number", ()
     const figure = ruleOf(portalCss, ".docside__figure");
     expect(figure).toContain("white-space: nowrap;");
     expect(figure).toContain(
-      "font-size: min(var(--text-price-lg), calc(100cqi / (var(--chars, 16) * 0.66)));",
+      "font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-price-lg));",
     );
     expect(documentPageSource).toContain('<span className="docside__figure" style={figureFit(m.total)}>');
     expect(portalCss).not.toMatch(/\.docside__total \{[^}]*anywhere/);

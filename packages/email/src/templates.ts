@@ -10,7 +10,7 @@
 //   - a VML button for Outlook on Windows, an ordinary link everywhere else, the plain URL repeated under it
 //   - the 07 §8 footer line, under the "why you got this email" line of the reader (07-ZX X36, ZX-S7; `WHY`)
 //   - portal-10: a preheader (the first paragraph, hidden, padded) so the inbox preview isn't the logo's alt; the card inside
-//     `role="article"` with the subject as its name, itself inside `role="main"` (final-sweep-10 W-3: axe's `landmark-one-main` and `region`); label and value rows stack under 400 px; dates, times and "{number} v{n}" never
+//     `role="article"` with the subject as its name; label and value rows stack under 400 px; dates, times and "{number} v{n}" never
 //     break at their spaces; the Outlook.com dark rules for the button and the rule; the VML button as wide as its label
 // The plain text (`finishText`): URLs on a line of their own, then "-- " and the footer lines, then the 07 §8 line.
 // Variables are strings; every one is escaped before it reaches HTML.
@@ -287,8 +287,7 @@ function layout(title: string, inner: string, opts: LayoutOptions, footer: strin
 <style>${STYLE}</style>
 </head>
 <body class="bg" style="margin:0;padding:0;background-color:${C.bg};">
-${preheader ? `<div data-preheader style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${preheader}${PREHEADER_PAD}</div>\n` : ""}<div role="main">
-<div role="article" aria-roledescription="email" aria-label="${e(title)}" lang="en-IN" dir="ltr">
+${preheader ? `<div data-preheader style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${preheader}${PREHEADER_PAD}</div>\n` : ""}<div role="article" aria-roledescription="email" aria-label="${e(title)}" lang="en-IN" dir="ltr">
 <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${C.bg};">
 <tr><td align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" width="${W}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
@@ -312,7 +311,6 @@ ${lines.map((f) => `<p class="mu" style="${textStyle(T.text.sm.size, T.text.sm.l
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
-</div>
 </div>
 </body>
 </html>

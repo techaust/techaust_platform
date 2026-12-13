@@ -45,8 +45,9 @@ describe("07-ZW S36: a document's number in the send preview before it is sent",
       "Estimate: Site audit (numbered when sent, v1)",
     );
     expect(sendDialogSource).toContain("const shownNumber = EMAIL_PREVIEW.number(props.number);");
-    expect(sendDialogSource).toContain(
-      "EMAIL_PREVIEW.subject(props.type, props.title, EMAIL_PREVIEW.subjectNumber(props.number), props.version)",
+    // the formatter may break the call over lines (final-sweep-10 re-check 1)
+    expect(sendDialogSource).toMatch(
+      /EMAIL_PREVIEW\.subject\(\s*props\.type,\s*props\.title,\s*EMAIL_PREVIEW\.subjectNumber\(props\.number\),\s*props\.version,?\s*\)/,
     );
     expect(sendDialogSource).toContain("{shownNumber} v{props.version}");
     expect(sendDialogSource).not.toMatch(/props\.number \?\? "…"/);
@@ -127,7 +128,9 @@ describe("W-1 in admin: the statement's four figures never break inside the numb
     );
     expect(dd).toContain("white-space: nowrap;");
     expect(dd).not.toContain("anywhere");
-    expect(dd).toContain("font-size: min(var(--text-h4), calc(100cqi / (var(--chars, 16) * 0.66)));");
+    expect(dd).toContain(
+      "font-size: clamp(var(--text-caption), calc(100cqi / (var(--chars, 16) * 0.66)), var(--text-h4));",
+    );
   });
 });
 

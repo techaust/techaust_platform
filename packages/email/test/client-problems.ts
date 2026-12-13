@@ -43,9 +43,9 @@ export function emailClientProblems(html: string, text: string): string[] {
     !/<div role="article" aria-roledescription="email" aria-label="[^"]+" lang="en-IN" dir="ltr">/.test(html)
   )
     out.push("no article wrapper");
-  // final-sweep-10 W-3: the article sits in the one main landmark, so every visible line is inside a landmark (axe `landmark-one-main`, `region`)
-  if (!/<div role="main">\n<div role="article"/.test(html) || html.split('role="main"').length !== 2)
-    out.push("no main landmark around the article");
+  // final-sweep-10 re-check 3: no main landmark of our own. Webmail (Outlook on the web, Yahoo) keeps ARIA roles and has its own main, so a second one
+  // would sit inside it; the named article above is the email convention (W-3 was axe best practice only, not WCAG)
+  if (html.includes('role="main"')) out.push("a main landmark inside the email");
   // portal-10 D-V17: the plain text's footer comes after "-- ", and no URL shares a line with its label
   if (!/\n\n-- \n/.test(text)) out.push("text without the -- separator");
   // (a label is a short line with no sentence in it; a URL inside a sentence stays where the sentence puts it)
