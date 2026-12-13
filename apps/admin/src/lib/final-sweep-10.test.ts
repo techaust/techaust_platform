@@ -2,14 +2,18 @@
 // S39) and L3 (the receipt number on the admin statement screen). The pool has no DOM, so the screens are checked through their pure parts and, where
 // the words are placed in JSX, through the screens' source.
 import { describe, expect, it } from "vitest";
+import reportsCss from "../reports.css?raw";
 import legalHoldSource from "../routes/clients/legal-hold.tsx?raw";
+import statementSource from "../routes/clients/statement.tsx?raw";
 import sendDialogSource from "../routes/documents/send-dialog.tsx?raw";
 import invoiceEditorSource from "../routes/invoices/editor.tsx?raw";
 import proformaPartsSource from "../routes/invoices/proforma-parts.tsx?raw";
 import typesPartsSource from "../routes/invoices/types-parts.tsx?raw";
 import { ZR_HOLD } from "./copy-zr.ts";
 import { HOLD_LIFT_HINT, NUMBERED_WHEN_SENT, PRINTED_ON_PROFORMA } from "./copy-zw.ts";
+import { figureFit, moneyText } from "./format.ts";
 import { EMAIL_PREVIEW } from "./offers.ts";
+import { statementDocCell } from "./reports.ts";
 
 describe("07-ZW S35: lifting a legal hold has its own hint", () => {
   it("keeps the approved words, apart from the hint for setting a hold", () => {
@@ -58,5 +62,67 @@ describe("07-ZW S39: a proforma's statutory band is labelled as the line printed
       "<StatutoryBand label={PRINTED_ON_PROFORMA} line={v.proforma.notice} />",
     );
     expect(proformaPartsSource).toContain("<StatutoryBand label={PRINTED_ON_PROFORMA} line={notice} />");
+  });
+});
+
+describe("S-L3: a receipt line on the statement screen shows its receipt number, as the PDF does", () => {
+  it("a receipt with its receipt issued: the receipt's number, the invoice it paid as the reference under it", () => {
+    expect(
+      statementDocCell({ kind: "receipt", number: "TH/INV/2627/0007", receiptNumber: "TH/RCT/2627/0003" }),
+    ).toEqual({
+      number: "TH/RCT/2627/0003",
+      ref: "TH/INV/2627/0007",
+    });
+  });
+
+  it("no reference line when the line's own number is empty (as the PDF's docCell)", () => {
+    expect(statementDocCell({ kind: "receipt", number: "", receiptNumber: "TH/RCT/2627/0003" })).toEqual({
+      number: "TH/RCT/2627/0003",
+      ref: null,
+    });
+  });
+
+  it("a receipt without an issued receipt, and every other kind, show their number alone", () => {
+    expect(statementDocCell({ kind: "receipt", number: "TH/INV/2627/0007", receiptNumber: null })).toEqual({
+      number: "TH/INV/2627/0007",
+      ref: null,
+    });
+    expect(statementDocCell({ kind: "receipt", number: "TH/INV/2627/0007" })).toEqual({
+      number: "TH/INV/2627/0007",
+      ref: null,
+    });
+    expect(
+      statementDocCell({ kind: "tds", number: "TH/INV/2627/0007", receiptNumber: "TH/RCT/2627/0003" }),
+    ).toEqual({
+      number: "TH/INV/2627/0007",
+      ref: null,
+    });
+  });
+
+  it("the screen's Document cell uses it, the reference in its own quiet line", () => {
+    expect(statementSource).toContain("const doc = statementDocCell(r);");
+    expect(statementSource).toContain('{doc.ref && <span className="statement-doc-ref">{doc.ref}</span>}');
+    expect(reportsCss).toMatch(/\.statement-doc-ref \{\s*display: block;/);
+  });
+});
+
+describe("W-1 in admin: the statement's four figures never break inside the number", () => {
+  it("each figure passes its length to CSS, which steps the size down only as far as it must", () => {
+    expect(figureFit("₹1,37,15,494.00")).toEqual({ "--chars": "15" });
+    expect(
+      statementSource.match(/<dd style=\{figureFit\(moneyText\(page\.first\.range\.\w+Minor, cur\)\)\}>/g),
+    ).toHaveLength(4);
+    expect(moneyText(1_371_549_400, "INR")).toBe("₹1,37,15,494.00");
+  });
+
+  it("the tiles are size containers and the figure stays on one line", () => {
+    expect(reportsCss).toMatch(/\.statement-balances > div \{\s*container-type: inline-size;/);
+    const dd = reportsCss.slice(
+      reportsCss.indexOf("\n.statement-balances dd {"),
+      reportsCss.indexOf("}", reportsCss.indexOf("\n.statement-balances dd {")),
+    );
+    expect(dd).toContain("white-space: nowrap;");
+    expect(dd).not.toContain("anywhere");
+    expect(dd).toContain("font-size: min(var(--text-h4), calc(100cqi / (var(--chars, 16) * 0.66)));");
   });
 });

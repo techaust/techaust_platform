@@ -41,7 +41,7 @@ import {
   totalsRows,
   typeLabel,
 } from "../lib/invoices.ts";
-import { moneyText } from "../lib/money.ts";
+import { figureFit, moneyText } from "../lib/money.ts";
 import { dateText } from "../lib/offers.ts";
 import { paidRowOf, showsBankTransfer } from "../lib/pay.ts";
 
@@ -339,7 +339,7 @@ export function InvoicePage(props: {
               // P-V18: nothing left to pay is not the page's headline: a settled balance takes the other figures' size
               <div className={d.balanceMinor === 0 ? undefined : "inv-slip__balance"}>
                 <dt>{INV.balanceDue}</dt>
-                <dd>{d.balance}</dd>
+                <dd style={figureFit(d.balance)}>{d.balance}</dd>
               </div>
             )}
           </dl>
