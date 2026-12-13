@@ -2449,7 +2449,6 @@ textarea[aria-invalid="true"] {
 .inv-slip .inv-slip__balance dd {
   font-family: var(--font-display);
   font-stretch: var(--font-display--stretch);
-  font-size: var(--text-display-2);
   /* final-sweep-10 W-1: a money figure never breaks inside the number. It stays on one line and steps down with the slip's width instead, so a
      balance in crores (15 characters) fits the 237 px column of a 320 px screen; the display size is its ceiling. */
   font-size: min(var(--text-display-2), 10cqi);
