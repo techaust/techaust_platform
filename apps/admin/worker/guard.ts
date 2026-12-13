@@ -370,6 +370,8 @@ export const ROUTES: readonly RouteDef[] = [
   I("GET", "/receipts/:id/pdf/rebuilds", "payments.read"),
   // The owner's approval queue. Staff and Sales read only their own requests (the handler filters); only the owner decides.
   I("GET", "/approvals", "approvals.readOwn"),
+  // admin-10 T7: the queues' pending counts (the navigation's Approvals item and the page's tabs), one statement
+  I("GET", "/approvals/count", "approvals.readOwn"),
   I("POST", "/approvals/:id/decide", "approvals.decide", { audit: "approval.decide" }),
   // The bell, the global search and the audit viewer (M3.1, ADM-G-09, ADM-G-05, ADM-AUD-02).
   // M7.1 (POR-09, POR-11, L8; run file C): the requests clients send from the portal, and the close (Staff only for a contact change or a grievance: the

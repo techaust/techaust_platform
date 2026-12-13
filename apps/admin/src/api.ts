@@ -18,6 +18,7 @@ import type { StatementKind } from "@techaust/core/statement";
 import type { TermsBlockId } from "@techaust/core/terms";
 import type { UsageMetric } from "@techaust/core/usage";
 import type { HashRequest, HashResponse } from "./hash.worker.ts";
+import { changesApprovals } from "./lib/approvals-signal.ts";
 import type { DeedPage } from "./lib/deeds.ts";
 import type { CarePlanBilling } from "./lib/invoice-send.ts";
 
@@ -2460,15 +2461,18 @@ export const paymentsApi = {
       expectedRecordedAt: number;
     },
   ) =>
-    request<{
-      ok: true;
-      id: string;
-      status: "confirmed" | "rejected";
-      allocations: AllocationAsk[];
-      unallocatedMinor: number | null;
-      ra41?: Ra41Answer | null;
-      warnings: ReceiptWarning[];
-    }>(`/payments/${pid(id)}/verify`, { body }),
+    // admin-10 T7: a checked payment leaves the Owner's queue: the navigation's Approvals count reads again
+    changesApprovals(
+      request<{
+        ok: true;
+        id: string;
+        status: "confirmed" | "rejected";
+        allocations: AllocationAsk[];
+        unallocatedMinor: number | null;
+        ra41?: Ra41Answer | null;
+        warnings: ReceiptWarning[];
+      }>(`/payments/${pid(id)}/verify`, { body }),
+    ),
   /** Withdraw a confirmed entry made in error (Owner, fresh code). Codes: `payment_not_confirmed`, `payment_advance_backed`. */
   withdraw: (id: string, reason: string) =>
     request<{ ok: true; id: string; status: "withdrawn" }>(`/payments/${pid(id)}/withdraw`, {

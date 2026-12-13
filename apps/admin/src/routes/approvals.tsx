@@ -7,7 +7,6 @@
 import "./documents/parts.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { paymentsApi } from "../api.ts";
 import { type Column, DataTable, FilterBar } from "../components/data-table.tsx";
 import { Modal } from "../components/dialog.tsx";
 import { EmptyState, PageHeader, When } from "../components/display.tsx";
@@ -20,7 +19,7 @@ import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
 import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
-import { APPROVALS_CHANGED, waitingOf } from "../lib/approvals-nav.ts";
+import { publishApprovalsWaiting, readApprovalCounts, totalWaiting } from "../lib/approvals-nav.ts";
 import { APPROVALS_ISSUE_EMPTY, approvalsEmptyLine, firstWaitingTab } from "../lib/copy-zw.ts";
 import {
   APPROVAL_FILTERS,
@@ -86,22 +85,16 @@ function Approvals() {
   const probing = !!linked && invoices && kindP === null && probe.state === "loading";
   const probeFound = probe.state === "ready" && !!probe.data?.approvals.some((a) => a.id === linked);
   const kind: QueueKind = probeFound ? "issue" : urlKind;
-  // How many requests wait in each queue (the first page of each; "50+" past it), for the tabs.
-  const counts = useLoad(
-    () =>
-      invoices
-        ? Promise.all([
-            documentsApi.approvals({ status: "pending", limit: "50" }),
-            invoicesApi.issueApprovals({ status: "pending", limit: "50" }),
-            payments ? paymentsApi.approvals({ status: "pending" }) : Promise.resolve(null),
-          ])
-        : Promise.resolve(null),
-    String(invoices),
-  );
-  const waiting = waitingOf;
-  const discountWaiting = counts.state === "ready" ? waiting(counts.data?.[0]) : null;
-  const issueWaiting = counts.state === "ready" ? waiting(counts.data?.[1]) : null;
-  const paymentWaiting = counts.state === "ready" ? waiting(counts.data?.[2] ?? undefined) : null;
+  // How many requests wait in each queue (the first page of each; "50+" past it), for the tabs: one read (admin-10 T7, `GET /approvals/count`).
+  const counts = useLoad(() => (invoices ? readApprovalCounts() : Promise.resolve(null)), String(invoices));
+  const countsRead = counts.state === "ready" ? counts.data : null;
+  const discountWaiting = countsRead?.discount ?? null;
+  const issueWaiting = countsRead?.issue ?? null;
+  const paymentWaiting = countsRead?.payment ?? null;
+  // T7: the navigation's Approvals count takes what this page read, so it never reads the same counts again beside it (the Owner's; others have no count)
+  useEffect(() => {
+    if (owner && countsRead) publishApprovalsWaiting(totalWaiting(countsRead));
+  }, [owner, countsRead]);
   const switchTo = useCallback(
     (k: QueueKind) =>
       setParams(
@@ -137,10 +130,9 @@ function Approvals() {
   const everyTabEmpty = counts.state === "ready" && firstWaitingTab(tabOrder, waitingBy) === null;
   const emptyLine = (tabName: string, own?: string) =>
     approvalsEmptyLine(tabName, everyTabEmpty, DOC_COPY.approvalsEmpty, own);
-  // R11: a decision changes the queues: the tabs' counts and the navigation's count follow at once
+  // R11: a decision changes the queues: the tabs' counts follow at once, and the navigation's with them (published above once they are read, T7)
   const decided = () => {
     counts.reload(true);
-    window.dispatchEvent(new Event(APPROVALS_CHANGED));
   };
   const onLinkedDone = () => {
     if (linked)

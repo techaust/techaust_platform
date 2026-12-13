@@ -7,25 +7,21 @@ import approvalsSource from "../routes/approvals.tsx?raw";
 import dashboardFinanceSource from "../routes/dashboard-finance.tsx?raw";
 import inviteSource from "../routes/invite.tsx?raw";
 import shellSource from "../routes/shell.tsx?raw";
-import { APPROVALS_CHANGED, pendingBadge, sumWaiting, waitingOf } from "./approvals-nav.ts";
+import { APPROVALS_CHANGED, pendingBadge, sumWaiting } from "./approvals-nav.ts";
 
 describe("R11: the navigation's Approvals count and Clear filters", () => {
   it("adds the queues' first pages; '+' when any has more; the tabs' own words", () => {
-    const w = sumWaiting([
-      waitingOf({ approvals: [1, 2], next: null }),
-      null,
-      waitingOf({ approvals: [1], next: "c" }),
-    ]);
+    const w = sumWaiting([{ n: 2, more: false }, null, { n: 1, more: true }]);
     expect(w).toEqual({ n: 3, more: true });
     expect(pendingBadge(w)).toEqual({ text: "3+", label: "3+ pending" });
-    expect(pendingBadge(sumWaiting([waitingOf({ approvals: [], next: null })]))).toBeNull();
+    expect(pendingBadge(sumWaiting([{ n: 0, more: false }]))).toBeNull();
   });
 
-  it("the shell shows the count to the roles that decide, read once per section, and again when the Approvals page decides", () => {
-    expect(shellSource).toContain('allowed(user.role, "approvals.decide")');
+  it("the shell shows the count to the roles that decide (T7: read once and on its poll; the Approvals page publishes its counts after a decision)", () => {
+    expect(shellSource).toContain('useApprovalsCount(allowed(user.role, "approvals.decide"))');
     expect(shellSource).toContain("...(approvalsBadge ? { approvals: approvalsBadge } : {}),");
-    expect(shellSource).toMatch(/useEffect\(\(\) => \{\s*read\(\);\s*\}, \[read, section\]\);/);
-    expect(approvalsSource).toContain("window.dispatchEvent(new Event(APPROVALS_CHANGED));");
+    expect(approvalsSource).toMatch(/const decided = \(\) => \{\s*counts\.reload\(true\);\s*\};/);
+    expect(approvalsSource).toContain("publishApprovalsWaiting(totalWaiting(countsRead))");
     expect(APPROVALS_CHANGED).toBe("techaust:approvals-changed");
   });
 
