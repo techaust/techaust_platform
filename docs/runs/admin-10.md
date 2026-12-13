@@ -1,4 +1,4 @@
-Status: second review phase 2 (live) running
+Status: second review phase 2 (live) running: T5 and T6 (medium) and T7 (low) found so far; findings copied into the run file
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: builder b4 claude-opus-5-5/high, skills frontend-design:frontend-design (the Cloudflare skills aren't here); reviewer (review 1) claude-opus-5-5/high, skills code-review, security-review (harness failed), frontend-design:frontend-design; builder b5 claude-opus-5-5/high, skills none (none fits that isn't missing here); designer d2 running; designer d1 claude-opus-5-5/high, skills frontend-design:frontend-design, dataviz (done); builder b4w claude-opus-5-5/high, skills none (`cloudflare:workers-profiling`, `-best-practices`, `web-perf` answer "Unknown skill" here); analyst (b2 early check) claude-opus-5-5/high, skills security-review (harness failed: no `origin/HEAD`); builder b4a claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session; flagged by model-audit for that reason); reviewer (second live pass) claude-opus-5-5/high, skills code-review (stopped by the 5-hour limit once, resumed); analyst (b1 early check, S-M2 brief) claude-opus-5-5/high, skills security-review (its harness failed: no `origin/HEAD`); reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 76 at 2026-12-13T05:51+05:30; USAGE 67 at 2026-12-13T05:21+05:30; USAGE 59 at 2026-12-13T04:51+05:30; USAGE 49 at 2026-12-13T04:21+05:30 (resets 07:40 IST); USAGE 31 at 2026-12-13T03:21+05:30; USAGE 10 at 2026-12-13T02:51+05:30; USAGE 2 at 2026-12-13T02:46+05:30 (reset; next 07:40 IST; builder b4 and the reviewer started); USAGE 91 at 2026-12-13T00:51+05:30; USAGE 90 at 2026-12-13T00:21+05:30 (no new agent until 02:40 IST); USAGE 77 at 2026-12-12T23:52+05:30; USAGE 64 at 2026-12-12T23:22+05:30 (rising ~30 %/h; the 85 % stop expected ~23:55; resets 02:40 IST); USAGE 46 at 2026-12-12T22:51+05:30; USAGE 31 at 2026-12-12T22:22+05:30; USAGE 10 at 2026-12-12T21:51+05:30 (next reset 02:40 IST); USAGE 0 at 2026-12-12T21:44+05:30 (reset; analyst and designer started); USAGE 96 at 2026-12-12T20:17+05:30; USAGE 93 (main session, 19:15 IST; no new agent until the 21:40 IST reset); USAGE 85 at 2026-12-12T18:21+05:30; USAGE 83 at 2026-12-12T18:15+05:30 (no new agent until the 21:40 IST reset); USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST; no new agent unless needed to finish a running one); USAGE 44 at 2026-12-12T17:21+05:30 (climbing fast: the next agent starts only after the current one finishes); USAGE 14 at 2026-12-12T16:52+05:30 (resets 21:40 IST); USAGE 0 at 2026-12-12T16:45+05:30 (reset; the second live pass and builder b1 resumed); USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -1239,6 +1239,86 @@ Skills: `code-review` (its helper's seven points checked by hand: three kept as 
 - **T3:** an empty file is refused when picked (`empty_file`, 07-ZW S49, batch 8).
 - **b6 (the follow-up after #233):** the send dialog's preview mirrors the template for paid (X29), settled by credit notes (X45), part paid (X28, X54 subject), no bank on the seal (X30), settled proforma and debit note (X55), reading `balanceMinor`, `paidMinor`, `tdsMinor` and the sealed issuer's bank block by currency as jobs' `documentData` does; pinned against `packages/email`'s own rendering for 18 cases plus the bank-by-currency rule (`src/lib/invoice-send.test.ts`).
 Affected test files passed (invoice-send 50, admin10-tier-a, headers 11, password-change, panel: 104 in all). Then 07-ZW S48 (the recovery-code alert row) and S49 (reworded) went in (eccedea1), and on that tip: **`pnpm check` exit 0** (lint, typecheck in every package, the binding, Worker-config, SPA-header, migration and CSS-collision guards) and **the admin suite 224 files, 5,732 tests, all passed** (logs `.logs/admin10-check2.log`, `.logs/admin10-test5.log`). Phase 2 (live) of the second review waits for the 07:40 IST usage reset.
+
+## Second review, phase 2 (live) — in progress, copied by the lead at 09:10 IST
+#### Phase 2 (live, tip c5db86ec; side worktree's own local D1; `node scripts/dev.mjs admin` at offset 0)
+
+Data:
+- `e2e/sample-data.ts` (d2's long data): a crore invoice TH/INV/2627/0003 part-paid under a 58-character UTR with no break; an email to a 100-character address.
+- Review 1's extras: a 100-character client name, plus a 105-character service and billing address and a 98-character contact name I added; 56 leads; a crore credit payment and a pending Staff payment with 55-character references; a USD payment; a long requester address.
+- An invoice paid in full (TH/INV/2627/0004) for the send preview.
+- Throwaway members: Owner ×7, Accountant ×2, Staff ×2, Sales ×2. Scripts: /tmp/claude-0/s/999591512705/scratchpad/admin-10-review2/.
+
+##### Long-data reflow (rchecks.mjs; shots `shots-review2/flows/`)
+Pages: `/emails`, `/payments`, `/payments?tab=all`, two payment records, the crore invoice, the export invoice, `/`, `/time`, the long client, the notes, two documents, `/approvals`, `/reports/ageing`, `/reports/revenue`. Each at 320 light, 375 dark, 768 light, 375 with text spacing, and 640×450 @2x (200 % zoom).
+- No page scrolls sideways in any of them. The tab strips and report navs scroll inside their own box, by design.
+- R1: the address wraps at its `<wbr>`s inside the card (`_emails-320-light.png`). FIXED.
+- R2: UTRs wrap inside the card, and Amount stays clear of them (`_payments_tab_all-320-light.png`). FIXED.
+- R3: Invoiced tile: "This month" and "This financial year" stack, ₹1,25,95,678.50 stays inside the tile at 375 dark (`_-375-dark.png`) and with text spacing. FIXED.
+- R12: at 320 the week arrows are icons only, with room around them (`_time-320-light.png`). FIXED.
+- R13: text spacing at 375 on the notes' "Against invoice" strip: ok. The estimate-number cell can't be shown locally (no sent estimate: sending needs the jobs Worker's PDF), but `.docno.break` (screens.css) covers it. FIXED (code plus notes live).
+- The receipt link at 320: no receipt exists locally (receipts are issued by jobs). Code: `docno break` inside `.rf-receipt__link`, `max-width: 100%`. FIXED (code).
+
+##### Flows (flows-a.mjs, flows-b.mjs)
+- **R6** (Accountant, 1440): Statement's chunk blocked, so the failure box shows; Activity then renders its own panel ("Nothing here yet…"), no failure box (`r6-activity-after-failed-statement.png`); back on Statement the box shows again. FIXED.
+- **R8** (Staff, 375 dark): sign-out network failure shows the S2 notice, focused, axe 0. After moving to Clients the notice is gone. FIXED.
+- **R9**: the empty Issue tab reads "No invoices waiting for your approval to be issued" (S47). Discount: "No discounts waiting for your approval". FIXED.
+- **R11** (Owner, 1280 dark): no "Clear filters" while only the default Pending is chosen. The nav's Approvals item shows "1" with the accessible "1 pending" (`r9-r11-approvals-1280-dark.png`). FIXED.
+- **b4 F2, signed-out flow** (fresh context, 1280):
+  - `/invoices/<id>?x=1#frag` signed out loads only `sign-in.tsx` and `GET /auth/me`: no shell or screen module, no data request. h1 "Sign in", axe 0.
+  - After the right password, the shell and the invoice screen's modules are fetched while the code is typed.
+  - After the code, it lands on `/invoices/<id>?x=1#frag` (search and hash kept), h1 the invoice number.
+  - Expiry (cookies cleared, then a nav click): the 401 shows the sign-in with "Your session has ended…" at `/clients`.
+  - `/invite` signed out loads only `invite.tsx`.
+  - The server still refuses every API call signed out (only `/auth/me`'s 401 was sent).
+- **R5** (375 dark): a 429 on `/auth/invite/start` shows the "Set up your account" card with the server's line and "Try again" (`r5-429-375-dark.png`, axe 0). A second 429 after Try again moves focus to the line. With the real server, the bogus link then gets the broken-link card with the server's words. FIXED, with the Try again the lead asked for.
+- **S45 on sign-in** (hash Worker blocked): "Your browser couldn't prepare your password just now. Close other tabs or apps, then try again." shown and focused (`s45-sign-in-375.png`).
+- **S45 on Your account › Password** (Sales, 1280, hash Worker blocked): the S45 line, focused, no field marked (`s45-account-1280.png`). With the invite (code: `errorText`), S45 is VERIFIED on all three screens.
+- **T3** (Owner, 375 dark, Record a payment): an empty `scan.pdf` gives the field error "The file is empty. Choose another file." (S49), and it is never uploaded; axe 0 (`t3-empty-proof-375-dark.png`). The deed picker is code only (`routes/projects/deed.tsx:1102-1110`). FIXED.
+- **b6, send preview** (Owner): paid invoice TH/INV/2627/0004 shows "Subject Invoice … (paid)" and "…issued on 13 Dec 2026 for the payment we received. Nothing is due on it." (`send-preview-paid-1280.png`, axe 0). The crore part-paid invoice shows "…: ₹1,37,15,401.00 still due by 20 Dec 2026" and "₹1,37,15,401.00 is still due, by 20 Dec 2026." with no sideways scroll at 375 dark. The settled-by-credit-note and no-bank cases were not built live (unit tests pin them against `packages/email`).
+- The paid invoice's "The PDF couldn't be made. Try again." is the local state: no jobs Worker or Browser Run in this run. Not a finding.
+
+###### T5. MEDIUM: dismissing a toast throws the page back to the top (focus rescue's fallback)
+- Where: `apps/admin/src/components/focus-rescue.ts:53-63` (`fallbackTarget`) and `:117-121` (`target.focus(); target.scrollIntoView({ block: "nearest" })`), with the toast stack outside `#main` (`components/toast.tsx:78-95`).
+- Live (toastf.mjs, Owner, Settings › Company):
+  - save, then scroll to the bottom, then focus the toast's "Dismiss" and press Enter;
+  - focus goes to the h1 "Company profile" and the page jumps from scrollY 1451 to 55 (1280×600), or 2220 to 63 (375×640);
+  - shots `flows/toast-dismiss-1280.png`, `toast-dismiss-375.png`.
+- Why: the removed control's living ancestor is `.toasts__region`, which holds no heading, so the climb reaches the shell and takes the page h1, then scrolls to it. A keyboard or screen-reader user who dismisses a toast loses their place on a long page (a visible defect; WCAG 2.4.3 is met only loosely). A mouse click on Dismiss does the same (re-run with `.click()`: 1451 to 55, and 2220 to 63), so every member who dismisses a toast low on a long page is thrown back to the top. The same happens to any self-removing control outside `#main`.
+- Fix: when the lost control sat in `.toasts` (or anywhere outside `#main` and any open dialog), return focus to the last control focused inside `#main` before it, with `preventScroll`, and skip `scrollIntoView` when that target is already where the person was reading. Add a toast case to the focus-rescue tests.
+
+###### T6. MEDIUM (the L9/C5 family; from before this branch, and the brief's "in-app theme against the OS theme" gate): in forced colours the wordmark on the sign-in, invite, loading and failure cards fades into the system background
+- Where: `apps/admin/src/app.css:195-222` (`.logo-pair`: the card's logo follows `data-theme`) and `components/ui.tsx:16-30`. The rail has a forced-colours rule (`shell.css:276-300`, `.rail__brand { forced-color-adjust: none; background: var(--color-ink-900) }`); the card's lockup has none.
+- Live (forcedsign.mjs, signed out, 1280, `forced-colors: active`):
+  - in-app light with the OS dark: the colour lockup (ink "TecHaust") on the forced black card;
+  - in-app dark with the OS light: the on-dark lockup (pale "TecHaust", only the verdigris strokes visible) on the forced white card (`flows/forced-signin-inapp-dark.png`, `forced-signin-inapp-light.png`).
+  - The same card frames `Loading` (seen while a page loaded: `gates/forced-light-invoices_01a26d37_f662_….png`), `Failed`, the invite and the recovery steps.
+- Why: the first screen every member sees loses the company's wordmark in Windows High Contrast whenever the in-app theme differs from the OS theme. Logotypes are exempt from WCAG's contrast criteria, so this is not an AA failure, but it is the visible brand defect L9 fixed for the rail.
+- Fix: as the rail does, give `.card .logo-pair` (or `.card__top`) `forced-color-adjust: none` and a ground matching the shown lockup (ink behind `.logo--on-dark`, paper behind `.logo--on-light`). Alternatively, under `@media (forced-colors: active)`, pick the lockup by `prefers-color-scheme` instead of `data-theme`. Check both combinations.
+
+###### T7. LOW (efficiency): the nav's Approvals count reads three 50-row queue pages on every section change
+- Where: `apps/admin/src/routes/shell.tsx:255-277` (`useApprovalsCount(…, section)`) with `lib/approvals-nav.ts:44-52` (`readApprovalsWaiting`: the first page of discounts, issue requests and payments, only to count them). On `/approvals` the page reads the same three again for its tabs.
+- Live (reqcount.mjs, Owner, dev, so effects run twice): every section change now sends the three approvals reads besides the review and request counts (`/clients` client-side nav: 7 requests, 5 of them counts). In my sweep at one page per 1.5 s, six Owner loads at 1440 hit the per-session limiter (429) and stayed on their skeletons; review 1 at the same pace had none.
+- Why: D1 rows read and Worker requests for a badge (up to 150 rows per section change); the Free-plan budget, and the per-session 240/min limit reached sooner by quick navigation. No visible defect at a person's pace.
+- Fix: one count route (`COUNT(*)` per queue, capped at 51, indexed), or read on the poll and on `APPROVALS_CHANGED` only, not on every section change. Let `/approvals` publish its counts to the nav instead of the nav reading them again.
+
+##### Lead's fixes since phase 1
+- **T1**: one panel read per change. Live (t1.mjs, Owner 1440, "Use credit on this invoice" ₹1,000 on the crore invoice): after the POST, exactly one `GET /invoices/:id` and one `GET /invoices/:id/payments`, even with StrictMode's doubled effects in dev. FIXED.
+- **T2**: `worker/auth.ts:489` now has S24's revision. FIXED (code).
+- **T3**: live above (S49). FIXED.
+- **T4**: `scripts/check-spa-headers.mjs` `REQUIRED_BY_APP` has `admin: ["x-frame-options"]` (`_headers` sets it in `/*`). `checkEntryScripts` is held to `HASHED_ENTRY_APPS = ["admin"]` while the portal's `/theme-boot.js` waits for portal-10 (a follow-up). The lead's `pnpm check` is exit 0. FIXED (code).
+- **S48**: `recovery_code_used` reads "signed in with a recovery code" (07-ZW batch 8 approved 06:00 IST); no raw code left (`CHANGE_FACT_WORDS` empty). VERIFIED (code).
+- **b6 send preview**: live above; code mirrors the template's paid, settled, part-paid and bank branches (`lib/invoice-send.ts:347-483`). VERIFIED.
+
+##### More live checks
+- **R14** (r14.mjs, Accountant, 375 and 1440): the ageing bars' parts are focusable, with hit areas ≥ 24 px tall and as wide as their paint (the sample has one bucket per bar, so the narrow-bucket spread of `hitSpans` is proved by `src/lib/admin10-d2.test.ts` only). Revenue keeps its 19 px month bands with its two data tables on the page: the 2.5.8 "equivalent" exception, recorded by d2. FIXED.
+- **Sign-out under the F2 gate** (signout.mjs, Owner 1280, Settings › Company):
+  - sign-out shows "Sign in" at the same address with "You've signed out.", focus on Email;
+  - signing in again (password, then code) returns to `/settings/company` with its h1, the router reused.
+- **Gates for Owner** (gates.mjs on 19 routes): forced colours at 1280 (in-app light against an OS dark), text spacing at 375, 200 % zoom (640×450 @2x) and the keyboard at 375 dark. No sideways scroll. Focus is visible and never covered or out of view, and Tab cycles through to the browser and back (no trap). One exception: three routes stuck on a rate-limited load in the first run; re-run with a fresh session, clean.
+- **Gates for Staff** (dark: keyboard, zoom, forced colours): clean.
+- **Shell in forced colours**: the current rail item is in Highlight and the rail wordmark is visible (`gates/forced-light-home.png`). The sign-in card's wordmark is not: T6.
+- **Reduced motion**: no transition or animation is added since phase 1; every context ran with `reducedMotion: reduce`.
 
 ## Handover
 
