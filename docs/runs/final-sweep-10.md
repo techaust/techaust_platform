@@ -327,3 +327,8 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
   | 6 | low | no floor on fitted figures | `clamp(var(--text-caption), …)` |
 
 - **Checks at dc05e558, before the fixes:** `pnpm check`, core, db, email and jobs passed. After the fixes, check, jobs, admin, portal, web, lint and build are re-run on bc63f86a. A second re-check of bc63f86a follows, because finding 1 was high.
+
+## Merged (lead, 2026-12-13)
+- **#238** merged 19:44 IST as `main` 4d2a180d.
+- The second re-check APPROVED. Its two lows are done: the wiring test is in `receipt-issue.test.ts` and fails without the line; the figure comments now name the clamp.
+- The `fix/final-sweep-10*` branches and the merge worktree are removed.
