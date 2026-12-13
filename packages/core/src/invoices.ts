@@ -757,7 +757,11 @@ export type InvoiceSnapshotInput = {
    * FX-4 (A5 5): `gstEstimate` is present (always `true`) on every proforma issued from FX-4 on, absent on one sealed before it, so an older seal keeps
    * its hash and its PDF prints as it was (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma's GST is shown as an estimate).
    */
-  readonly proforma?: { readonly notice: string; readonly gstEstimate?: true };
+  /**
+   * core-10 (R-D6, 07-ZX X31): `noticeV` is present (always 2) on a proforma sealed with notice version 2 (`proformaSealBlock`), absent on one sealed before it;
+   * `sealedProformaNotice` reads the pair (Researched 2026-10-28, s.31 CGST Act, Rules 46 and 47 (08-C RA-28)).
+   */
+  readonly proforma?: { readonly notice: string; readonly gstEstimate?: true; readonly noticeV?: 2 };
   readonly advance?: {
     readonly proformaId: string;
     readonly proformaNumber: string;
