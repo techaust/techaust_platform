@@ -1361,7 +1361,8 @@ describe("core-10 (R-D6, 07-ZX X31; early check M3): the real chain of a proform
   it("early check L3: the payment request email preview's last sentence (admin, read only) is the notice's second sentence", () => {
     const second = PROFORMA_NOTICE.slice(PROFORMA_NOTICE.indexOf(". ") + 2);
     expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");
-    expect(invoiceSendSource).toContain(`Your client portal shows any other ways to pay. ${second}\``);
+    // admin-10 (#236) builds the how-to-pay sentence apart (07-ZX X30); the payment request still ends with the notice's second sentence
+    expect(invoiceSendSource).toContain(`${"${"}howToPay(f, \"payment request\")} \`}${second}\``);
   });
 });
 
