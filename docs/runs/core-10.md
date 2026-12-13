@@ -249,5 +249,32 @@ No dev server was started.
 - admin: `admin-proforma-{v2,v1}-{light,dark}-{360,768,1280}.png`;
 - reports: `portal-report.json`, `portal-keyboard.json` and `admin-report.json`.
 
+## Fixes after review
+
+Builder (2026-12-13; Opus 5.5, high), branch `fix/core-10-fixes` from `origin/fix/core-10` (5a30d459). The lead's triage: fix findings 2–8; finding 1 (the deploy window, M1) is kept with a reason in the integration notes; finding 9 (L8, the admin statement screen) is a follow-up after admin-10.
+
+**Skills loaded:** `cloudflare:workers-best-practices` (Worker code in jobs and the admin invoices/API Workers: no new binding, no unawaited work, nothing buffered), `cloudflare:wrangler` (no config change; builds only). `frontend-design` and `dataviz` don't apply (no screen, the email change is a label and a greeting, the PDF change is a CSS comment); `code-review` / `security-review` are the reviewer's.
+
+**Findings fixed**
+- **Finding 2 (L1, Tier A), `packages/db/src/receipts.ts`.** The freeze-WHERE guard now compares only documents the payment holds a non-zero amount on, on both sides: the read list (`receiptLedgerReadOf` keeps rows with `held <> 0`) and the live count (`count(*)` over `payment_allocations` of `?9` grouped by document `HAVING` net `<> 0`, still through `payment_allocations_payment`). The balance and held comparison per listed document is unchanged. `RECEIPT_ALLOCATIONS_SQL` is unchanged (the header already drops lines held ≤ 0), so no warm fixture moved. Tests:
+  - db `refund-statements.test.ts` "core-10 review finding 2": a document the payment released in full (q's withdraw moves its balance 0 → 117,000 between the read and the batch) and a third payment on a never-touched document: the receipt issues as TH/RCT/8612/0001 with one "applied to" line. Checked against the old guard: it fails there (`issue did not freeze`) and passes on the new one. The early-check race test (same invoice; this payment put on another document) still refuses.
+  - admin `receipt-issue.test.ts` "review finding 2": a second payment recorded on an unrelated invoice inside the race window: `issued`, `receipt_failures` 0, the sealed balance line unchanged. The existing `changed` race test still passes.
+- **Finding 3 (L2), `apps/jobs/src/refund-notify.ts`, `packages/email/src/notifications.ts`.** `refund.reversed` sends `button` (X34 `buttonList` "View invoices" when the link is the invoices list, else 07-ZT's "View invoice"); the template prints "View invoices" only for that exact value, any other or none is "View invoice" (as `refund.sent`). `REFUND_REVERSED_KEYS` gains `button`. Tests: email `m72-templates.test.ts` (label rule, text and HTML); jobs `audit-money-jobs.test.ts` (the invoice case now pins `button: "View invoice"`; a new case where the row names no invoice gives `url …/invoices` and "View invoices". A gateway refund always reaches a document through its checkout, so the test stands in for the SQL's last fallback by nulling `invoice_id` on the real row read; noted in the test).
+- **Finding 4 (L3), `packages/email/src/templates.ts`.** `staffNewDevice`, `staffTwoFaChange` (all four bodies) and `staffLockout` use the shared `hi` from `pieces.ts`. Test: `m24b-templates.test.ts` (empty name gives "Hi, …" in all six bodies and never "Hi ,"; the named snapshots are unchanged).
+- **Finding 5 (L4), `apps/admin/worker/invoice-view.ts`.** The `?? sealed.proforma?.notice` fallback is gone: a frozen proforma shows `sealedProformaNotice(...)` or null. Test: `invoice-types.test.ts` "review finding 5" (copies of an issued row: a third text, V2 words without the marker and V1 words under the V2 marker show null; V1 and V2 as sealed show their words).
+- **Finding 6 (L5), `docs/08-research-appendix/C-research-register.md`.** RA-28's Sources column reads "s.31; Rules 46, 47".
+- **Finding 7 (L6), `apps/admin/src/lib/invoice-types.ts`.** Comment only: the line is the notice as sealed (version 1 or 2, by `noticeV`). Nothing else in `apps/admin/src` touched.
+- **Finding 8 (L7), `packages/pdf/src/layout/statement.ts`.** `.stm-doc-ref` sits above the X38 comment under its own D-V13 comment. The rules keep their order, so the layout is unchanged: the statement cases of `layout-audit.spec.ts` give the same page counts (short 1, long 200 entries 8, long names 1, refund returned 1, long references 1, in credit 1, ageing 1).
+
+**Commits:** 0ca14b68 (finding 2), f50f9704 (findings 3, 4, 6, 8), d8a0616c (findings 5, 7), and this report.
+
+**Checks (each through `tools/heavy.sh`, one at a time):**
+- db 1,153 passed (66 files; was 1,152); email 240 (18; was 238); pdf 468 (29); jobs 856 (56; was 855); admin 5,493 (204; was 5,491). `warm-routes.test.ts` passed, so the warm fixtures were not regenerated.
+- PDF specs in local Chrome (a temporary config with `channel: "chrome"`, deleted after; no Chromium is installed for Playwright on this PC): `page-count.spec.ts` 42 passed; `layout-audit.spec.ts -g statement` 15 passed, 1 skipped (the 200-entry sweep, skipped by the spec).
+- Builds: admin (front 123,612 / 150,000; API 574,444 / 800,000; finance 440,732 / 800,000; invoices 584,607 / 800,000) and jobs (921,590 / 1,000,000). Startup within 200 ms everywhere.
+- `pnpm check` passed (lint, typecheck, guards; migrations 91, none rebuilds). `pnpm lint` (once): 0 errors, 3 infos in files this task didn't touch (`apps/admin/worker/reports.test.ts`, `apps/web/src/lib/catalogue.ts`).
+
+**Not verified:** the emails in a mail client (pinned by tests only); the jobs Worker's own render in Browser Run.
+**Open questions:** none.
 
 ## Integration notes
