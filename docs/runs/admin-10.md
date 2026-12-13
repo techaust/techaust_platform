@@ -1238,7 +1238,7 @@ Skills: `code-review` (its helper's seven points checked by hand: three kept as 
 - **T2:** the server line is S24's revision.
 - **T3:** an empty file is refused when picked (`empty_file`, 07-ZW S49, batch 8).
 - **b6 (the follow-up after #233):** the send dialog's preview mirrors the template for paid (X29), settled by credit notes (X45), part paid (X28, X54 subject), no bank on the seal (X30), settled proforma and debit note (X55), reading `balanceMinor`, `paidMinor`, `tdsMinor` and the sealed issuer's bank block by currency as jobs' `documentData` does; pinned against `packages/email`'s own rendering for 18 cases plus the bank-by-currency rule (`src/lib/invoice-send.test.ts`).
-Affected test files passed (invoice-send 50, admin10-tier-a, headers 11, password-change, panel: 104 in all); the full checks run next, then phase 2 (live) of the second review.
+Affected test files passed (invoice-send 50, admin10-tier-a, headers 11, password-change, panel: 104 in all). Then 07-ZW S48 (the recovery-code alert row) and S49 (reworded) went in (eccedea1), and on that tip: **`pnpm check` exit 0** (lint, typecheck in every package, the binding, Worker-config, SPA-header, migration and CSS-collision guards) and **the admin suite 224 files, 5,732 tests, all passed** (logs `.logs/admin10-check2.log`, `.logs/admin10-test5.log`). Phase 2 (live) of the second review waits for the 07:40 IST usage reset.
 
 ## Handover
 
