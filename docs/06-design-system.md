@@ -218,7 +218,7 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 
 **Website header** (owner, 2026-12-12; audit W-11): the full nav needs 1280 px with "Services" and "Industries" as dropdowns, so from 768 to 1279 px the header keeps the logo, the CTA and "Menu"; there is no partial nav with a "More" item.
 
-**Containers:** `--container-page` 1200 px · `--container-wide` 1360 px (pricing table, diagrams) · `--container-prose` 68 ch. Apps: fluid, with a side nav of 248 px (collapsible to 64 px).
+**Containers:** `--container-page` 1200 px · `--container-wide` 1360 px (pricing table, diagrams) · `--container-prose` 38.964 em (68 ch of Archivo body text), `--container-lede` 34.38 em (60 ch), `--container-heading` 15.136 em (22 ch of Archivo Expanded 560): set in em, never ch, because ch follows the font in use and the box would change width when Archivo replaces its fallback (perf-10). Apps: fluid, with a side nav of 248 px (collapsible to 64 px).
 
 ### 4.3 Shape, elevation, borders
 

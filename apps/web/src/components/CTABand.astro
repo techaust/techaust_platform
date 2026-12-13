@@ -88,6 +88,17 @@ const wa = site.whatsapp ? `https://wa.me/${site.whatsapp}` : "";
     margin-block-start: var(--space-3);
   }
 
+  /* The buttons stack, full width, one per row, wherever the row is too narrow for both with room to spare, so they
+     wrap the same way in the fallback face and in Archivo (perf-10: a row that only just fits wraps differently between
+     the two, and the band moves when Archivo arrives). Below 768 px the row is the page less 80 px; from 1024 px it is
+     the band's narrow column (about 330 to 400 px). Between, it is at least 624 px, and the widest pair needs 480 px in
+     the Arial Bold fallback. */
+  @media (max-width: 47.99rem), (min-width: 64rem) {
+    .band__actions {
+      flex-direction: column;
+    }
+  }
+
   /* Dark theme: one step up from the page, as the dark surfaces are (the footer below is ink-750). */
   :global(:root[data-theme="dark"]) .band {
     background: var(--color-ink-800);

@@ -9,22 +9,22 @@ export const FRONT_WARM: WarmFixture = {
   calls: [
     { method: "GET", path: "/health" },
     { method: "GET", path: "/auth/me" },
-    { method: "POST", path: "/auth/salt", body: { email: "probe-mw62uxvc@example.test" } },
+    { method: "POST", path: "/auth/salt", body: { email: "probe-mxl21hgp@example.test" } },
     {
       method: "POST",
       path: "/auth/login",
       body: {
-        email: "probe-mw62uxvc@example.test",
-        clientHash: "fU4v6vaWb0Jy9km-BSF5gGHHlNm2lYVgO1tr03jwWEc",
+        email: "probe-mxl21hgp@example.test",
+        clientHash: "CmxHw4Ii_ocHiXeZfAEWsKdBQ3DGnk4FX6qpq8yhlWQ",
       },
     },
-    { method: "GET", path: "/invoices/01a1b4e4-a2e3-7113-9eb3-48ef97b1e87e" },
+    { method: "GET", path: "/invoices/01a26c9e-5652-77a9-87ef-83412d983f42" },
     {
       method: "POST",
-      path: "/invoices/01a1b4e4-a3da-70c1-82ba-165bf09a3e77/issue",
+      path: "/invoices/01a26c9e-571f-7a85-b99b-15f58ffc0798/issue",
       body: {
-        expectedUpdatedAt: 1794036245466,
-        expectedContentSha256: "ad83bf93a5d57806a7691185a43f4d227ba0009ba983901cefe9dccfe30ef5ee",
+        expectedUpdatedAt: 1797118646047,
+        expectedContentSha256: "17d37c0ba16d681603ac4b79183e2f3affceb87dedbbc46cfc56943341643256",
       },
     },
     { method: "GET", path: "/notifications" },
@@ -37,14 +37,14 @@ export const FRONT_WARM: WarmFixture = {
       {
         r: [
           {
-            last_seen_at: 1794036248520,
+            last_seen_at: 1797118651619,
             idle_expires_at: 4102444800000,
             abs_expires_at: 4102444800000,
             revoked_at: null,
             step_up_until: 4102444800000,
-            id: "01a1b4e4-a12d-769f-9f05-f08b2b01fd83",
+            id: "01a26c9e-54de-756f-9bc6-818c3c997457",
             name: "Probe Owner (sample)",
-            email: "probe-mw62uxvc@example.test",
+            email: "probe-mxl21hgp@example.test",
             role: "owner",
           },
         ],
@@ -54,7 +54,7 @@ export const FRONT_WARM: WarmFixture = {
     "2ca61060": [
       {
         r: [
-          { status: "active", pw_salt: "lkDxz8NrCvoPl8WHE7YhqQ", pw_params: '{"v":1,"m":19456,"t":2,"p":1}' },
+          { status: "active", pw_salt: "QfiqFnSolPg9pLbz--ejrA", pw_params: '{"v":1,"m":19456,"t":2,"p":1}' },
         ],
         c: 0,
       },
@@ -65,12 +65,12 @@ export const FRONT_WARM: WarmFixture = {
       {
         r: [
           {
-            id: "01a1b4e4-a12d-769f-9f05-f08b2b01fd83",
+            id: "01a26c9e-54de-756f-9bc6-818c3c997457",
             status: "active",
             role: "owner",
-            pw_salt: "lkDxz8NrCvoPl8WHE7YhqQ",
-            pw_hmac: "jLWUme6asHfZ7xJ552jyzjWTa7QXTT3RnTUpDlp9e8g",
-            totp_enabled_at: 1794036244803,
+            pw_salt: "QfiqFnSolPg9pLbz--ejrA",
+            pw_hmac: "VTsYOLp5rE7BL4bHn4Cd2rmXVrrFtGrjmMOcWmyuxTg",
+            totp_enabled_at: 1797118645493,
           },
         ],
         c: 0,
