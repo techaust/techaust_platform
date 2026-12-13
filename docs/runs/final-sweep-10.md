@@ -159,3 +159,81 @@ Zone techaust.com: Free plan, active.
 - `_dmarc` resolves `p=quarantine`.
 
 Item 4 (the Zoho 2048-bit DKIM key) is the owner's.
+
+## Reviewer W
+
+Branch `fix/final-sweep-10-w` from `origin/main` f16d1a64 (#231 to #237 merged). Opus 5.5, high. Skills loaded: `frontend-design:frontend-design` (the docs/06 floor: visible focus, reduced motion, harmonious palette; it set what counted as a visible defect), `cloudflare:web-perf` (lab vitals and the CLS check; Lighthouse Performance itself can't run on this PC, see below), `dataviz` (ran its palette validator on the admin chart tones: finding W-2), `code-review` (low; the branch diff is empty, so it found nothing, as expected for a sweep of merged code). The Playwright MCP server timed out at start, so every browser check ran from scratch scripts (repo's `@playwright/test` + `axe-core` 4.14, system Chrome 159, `channel: "chrome"`); the scratch scripts live outside the repo. Screenshots: `.logs/shots/final-sweep-10/` in this worktree.
+
+### Part 1: the website (production build, served by `wrangler dev` with the real `_headers` and Worker)
+
+Build: `CLOUDFLARE_ENV=production astro build` + `build-og` + `check-web-dist` (through `tools/heavy.sh`): 37 pages, dist checks ok, no noindex except /blog and the 404 (by design).
+
+- **axe:** 37 pages × 1440/768/375 px × light/dark, the in-app theme set against the opposite OS theme: **222 runs, 0 violations at any impact** (minor and best-practice included, WCAG 2.0–2.2 A/AA tags). In every run: no sideways scroll, no text under 12 px, one h1, the chosen theme applied. Console: only the analytics beacon refused by CORS on localhost and Turnstile's own challenge requests (third party, headless); nothing from our code.
+- **Reflow:** every page at 320, 360, 412, 600, 768, 1024, 1280, 1600, 1920 px: no sideways scroll. 200 % zoom (640 CSS px at DPR 2): none. Text spacing (WCAG 1.4.12) at 320 and 1280 px, dark: no sideways scroll, no text cut off (the only boxes that hide overflow are the honeypot, visually hidden table heads and the footer's decorative mark). One small overlap at ≥ 1280 px: finding W-5.
+- **Forced colours:** both in-app themes against the opposite OS theme: readable; the OS colours win as they should; the hero's brand bar drops out (decorative). axe's contrast flags under forced-colours emulation are its known false positive (it reads author colours, not the forced ones).
+- **Reduced motion:** nothing animates at load with or without `reduce`; `scroll-behavior: auto`.
+- **Keyboard:** 8 templates at 1280 light and 375 dark: skip link first, logical order, no trap (a full lap of /get-a-quote returns to the skip link through the body), focus always visible (the service cards ring the whole card through `::after`, `focus-service-card-1280-light.png`; checkboxes and radios ring their label).
+- **Performance:** Lighthouse on this PC can't record the trace (Chrome 159 + Lighthouse 13.6.0: `NO_NAVSTART`, as perf-10 and site-10 found); Accessibility 100, Best Practices 100 (with the analytics host blocked; 96 only because of the localhost CORS line), SEO 100 on the home page. **Gate evidence instead: CI run 49083285072** (Renovate's zod PR, 0 commits behind f16d1a64, so main's web code) ran `pnpm --filter @techaust/web lhci` over the 10 templates × 3 runs and passed every assertion (Performance ≥ 95, Accessibility, Best Practices and SEO 100 on the indexable pages). Lab proxy here (412 × 823, DPR 1.75, 150 ms RTT, 1.6 Mbps, 4× CPU, cold): 14 templates × both themes, **CLS 0 everywhere**, FCP = LCP 876–1,188 ms, 76–123 KB per page; long-task time beyond 50 ms is 0–160 ms except /privacy (108–489 ms over 7 runs: one layout of a 1,700-node page under 4× CPU; CI's simulated throttling passes it). Local numbers are indicative only.
+
+### Part 2: the portal (dev server with the sample API, every `/preview` entry)
+
+88 routes: every entry of the portal's `/preview` index (Home in every state, proposals and estimates, every invoice kind and payment state, PayPal and Stripe returns, the `/o` and `/i` link pages, projects, receipts, profile, the 404s), the two email previews and the sign-in screen. The dev-only "Preview — sample data" banner is removed before axe (it puts a link ahead of the skip link; it never ships).
+
+- **axe (every route):** 1440 light and 375 dark, in-app theme over the opposite OS theme: 176 runs, **0 violations at any impact**; 320 dark and 1920 light: 176 runs, 0. No sideways scroll, no text under 12 px, one h1, the chosen theme applied, console only the expected `/me` 401 and Turnstile's own requests. (15 link-page loads first failed in my script, a hash-only navigation; re-run through `about:blank`: 0.)
+- **The rest of the matrix on 21 sampled routes** (Home on, empty, failed and no-finance; lists on and empty; invoice, long, export IGST, proforma, PayPal, credit note; projects; receipts; profile and its failure; another client's invoice; the email preview): 768 light and dark, 1440 dark, 375 light: 84 runs, 0.
+- **Manual, same 21 routes:** text spacing at 320 and 1280 and 200 % zoom: no sideways scroll; forced colours, both in-app themes against the opposite OS theme (8 screens each): readable, controls bordered; keyboard at 1280 light and 375 dark: skip link first after the dev banner, visible focus, full laps with no trap, the repeated "View" buttons are described by their card's title. Reduced motion: as portal-10 proved (no code change since).
+- **#237's one portal change** (a proforma shows its notice as sealed): V2 words on `pro-due`, V1 on `pro-old`, none on `pro-withdrawn` (`invoices_pro_due_sample_on-1440-light.png`).
+- **Split figures:** a scan of every route at 320 and 360 px for a money figure that breaks inside the number found two, both the 36 px "Balance due" at 320 px: finding W-1.
+
+Sampled, not re-run in full: the 1440/768/375 × both themes matrix on all 88 routes (portal-10 ran it in 492 runs on code that differs only by #237's notice line).
+
+### Part 3: admin (local dev server, local D1 with the realistic sample data)
+
+- **The admin sweep** (`E2E_SAMPLE=1 … playwright test e2e/sweep.spec.ts` through `tools/heavy.sh`, system Chrome through a temporary config, deleted afterwards): **14 passed (1.7 h)**. Every route (the 63 lists plus the record pages found from them: lead, client, project, care plan, catalogue item, template, payment, six invoices) signed in as an Owner: axe (WCAG 2.2 AA, moderate and up) and no sideways scroll at 375, 768, 1024 and 1440 px in light and dark with the in-app theme set against the opposite OS theme; tab titles; row-link targets; reflow at 320, 1280, 1600 and 1920; long data (100-character email, 58-character bank reference, crore amounts) at 320 and 375 with and without text spacing; 11 sideways-scrolling tables met by the keyboard and moved with the arrows.
+- **Not re-run:** the four roles (Accountant, Staff, Sales) and the sign-in, invite and password flows live; admin-10 ran them on code #237 didn't change on screen (#237 touched only `lib/invoice-types.ts` and the invoices Worker).
+
+### Part 4: documents
+
+- **PDFs:** `visual/page-count.spec.ts` + `visual/layout-audit.spec.ts` on the system Chrome (temporary config, deleted afterwards): **150 passed, 16 skipped (11.9 min)**; the skips are the sweeps the spec skips by design. Every kind (proposal, estimate, certificate, tax and export invoices LUT and IGST, proforma including the new notice v2, credit and debit notes, supplier duplicate, invoice for a payment received, receipt, statement, deed), short and long, INR and USD: page counts as pinned, no blank page, no lone closing line, no stranded heading, no split block, no cell overflow, through the push-down sweep. Browser Run's own Chromium and fonts were not seen.
+- **Emails:** `pnpm --filter @techaust/email test`: **18 files, 240 passed** (HTML and text snapshots of every template and variant, the mail-client rules, the plain text saying what the HTML says, the Outlook button width, the why line). The 42 HTML snapshots opened in Chrome at 600 and 375 px in light and dark (`prefers-color-scheme`) and 320 px dark: **210 renders**, no sideways scroll, no text under 12 px, one h1, no button under 44 px; axe WCAG 2.0–2.2 A/AA clean; only two best-practice notes on every template (finding W-3). Looked at: receipt, invoice, USD invoice, offer and the reminder stages (`email/`). The portal's `/preview/email` and `/preview/email-billing` pages passed axe in part 2.
+- **Manual sample, 11 key screens** (dashboard, invoices list, an invoice with a crore balance and a long bank reference, new invoice, payments list, a payment, clients list, a client, revenue report, Settings › Company, Your account): text spacing at 320 and 1280 px and 200 % zoom (640 CSS px at DPR 2): no sideways scroll except one case at 1280 with text spacing (finding W-6). Forced colours, both in-app themes against the opposite OS theme: every screen readable, the current rail item in Highlight, cards bordered (`admin/forced-*.png`). Keyboard at 1280 light and 375 dark: skip link first, visible focus (the column chart draws its ring as an SVG stroke), full laps with no trap.
+- **Charts** (`dataviz`): dashboard, revenue by month, kind and category, ageing, pipeline, care hours at 1440 light and dark, 768 light, 375 dark: 0 axe violations, one keyboard stop per chart, arrows move with the readout showing and a name on every mark, legend for two or more series, thin marks, quiet grid, a table under each chart. The palette validator flags the dark "kinds of work" tones (finding W-2); the sample data has only one kind, so it wasn't seen live.
+- **Sign-in:** not re-run here (admin-10 ran sign-in, invite and the password change live on screens #237 didn't touch).
+
+## Reviewer W: findings and verdict
+
+No critical or high finding. Two medium, four low.
+
+1. **W-1 MEDIUM** (portal; `apps/portal/src/portal.css:2448-2455`, `.inv-slip .inv-slip__balance dd`; `portal/W-1-balance-320-light.png`). At 320 px the 36 px "Balance due" breaks inside the number: "₹1,13,280.0" on one line and "0" on the next (`inv-long`, and `pro-race` with ₹1,06,200.00), in both themes. 320 px is also a 1280 px screen at 400 % zoom. It is fine at 360 px and up for six-figure amounts, but a crore balance (15 characters, ₹1,37,15,401.00) has three more characters to fit and will likely split on common phones too. The cause: `overflow-wrap: anywhere` on a display-size figure in a column about 237 px wide. **Fix:** never break inside a money figure (`overflow-wrap: normal; white-space: nowrap`) and fit it with a size that steps down: either a container query (`container-type: inline-size` on `.inv-slip__money`, then `font-size: min(var(--text-display-2), 11cqi)`) or a step down to `--text-h2` below 360 px. Test at 320 and 375 px with a crore balance in the sample data.
+2. **W-6 MEDIUM** (admin; `apps/admin/src/routes/payments/panel.tsx:521`, the `.pay-lines` table, `apps/admin/src/payments.css:144`; `admin/W-6-pay-lines-spacing-1280.png`). With WCAG 1.4.12 text spacing at 1280 px, the payments table on an invoice (one with a long bank reference) is 975 px wide in a 950 px panel. It runs past the card, and the page scrolls 8 px sideways, with "Receipt being prepared" cut at the window edge. No content is lost (an 8 px scroll reaches it); 1024, 1440, 1920 and 375 px are fine. The sweep's long-data text-spacing check only covers 320 and 375 px. **Fix:** put the table in the shared scroll region (`useCuedRegion`, a keyboard stop only while it scrolls, as the other wide tables do), or let the last two columns wrap (`overflow-wrap: anywhere` on `.pay-lines td`). Add 1280 px with text spacing to the sweep's long-data case.
+3. **W-2 LOW** (admin charts; `apps/admin/src/components/chart/chart.css:30-38` and `44-52`, the dark `--chart-k1..k3`). The dataviz validator on the dark "kinds of work" tones (verdigris-200, 500, 700 on surface #15211d) gives a normal-vision ΔE of 10.1 between Project (500) and Other (700), under the hard floor of 15. Other (700) is also at 2.61:1 against the surface. The share is printed in each block where it fits, and there are the 2 px gaps, the legend and the table, so identity never rests on colour alone. Not seen live, because the sample data has only one kind. **Fix:** dark k1 = verdigris-100, k2 = 300, k3 = 500. The validator passes it: CVD ΔE 14.5, normal 18.0, every tone at least 3:1. The light set passes as it is.
+4. **W-3 LOW** (emails; `packages/email/src/templates.ts`, the shell). axe's best-practice rules `landmark-one-main` and `region` flag all 42 templates (the content is `role="article"`, with no `main`). There is no WCAG violation, and mail clients strip landmarks unevenly. **Fix (optional):** keep it, or add `role="main"` on the outer wrapper and re-run the snapshots.
+5. **W-4 LOW** (website; `apps/web/src/components/SiteFooter.astro:266-271`; `web/spacing-footer-1280.png`). With text spacing at 1280 px and up, the footer's `contact@techaust.com` link is 22 px wider than its 215 px grid cell. It ends 2 px before the phone icon. It doesn't overlap, and there is no sideways scroll. **Fix:** `min-inline-size: 0` and `overflow-wrap: anywhere` on the link text, or one column for the contact items when the cell is too narrow.
+6. **W-5 LOW, one-line** (`apps/admin/src/components/chart/core.tsx:186`). The doc comment says the chart title is an h3; it renders an h2, which is correct in context. **Fix:** change the comment.
+
+**What ran:** see parts 1–4. Heavy runs, one at a time, through `tools/heavy.sh`: install, web production build, email tests, PDF specs, the email, web, portal and admin sweeps, the lab vitals and the admin e2e sweep. Logs are `.logs/w-*.log`. Screenshots and JSON results are in `.logs/shots/final-sweep-10/` (web, portal, admin, email, lh).
+
+**Not checked:** Safari, Firefox, real phones, NVDA or any screen reader, staging (behind Access), production hosts, Browser Run's Chromium and fonts, real mail clients (Outlook, Gmail, Apple Mail dark mode), Lighthouse Performance on this PC (NO_NAVSTART; CI run 49083285072 is the evidence), field Core Web Vitals and INP, the admin roles other than Owner, and live sign-in, invite and step-up flows. Admin text spacing, zoom, forced colours and keyboard were run on the 11-screen sample only. The portal's full 3 × 2 matrix was sampled on 21 routes.
+
+**Verdict: APPROVE.** No critical or high finding. W-1 and W-6 are medium visible defects to fix as follow-ups (or in this sweep's fix step); W-2 to W-5 are low, and W-5 is one line.
+
+## Triage (lead, 2026-12-13 16:40 IST)
+Both reviewers APPROVE: no critical or high. Every medium and low finding is fixed in this task (the 10/10 gate allows none open), by two agents in parallel on separate files:
+- **Builder** (`fix/final-sweep-10-b`):
+  - S-M1 (the "why" line on "Send receipt again"; `clientNameText` shared from core);
+  - S-L1 (email fixtures);
+  - S-L2 (`changed` is not counted as a receipt failure);
+  - S-L4 (the shared trailing-slash helper);
+  - S-L5 (unused `ReceiptLayoutId`);
+  - S-L8 (the Biome info);
+  - S-L6's docs/05 §6 and docs/08 §3.2/§3.6 lines for the staff password change.
+- **Designer** (`fix/final-sweep-10-d`):
+  - S-M2 (S35, S36, S39 shown);
+  - S-L3 (receipt numbers on the admin statement screen);
+  - W-1 (no break inside a money figure);
+  - W-2 (dark chart tones);
+  - W-3 (`role="main"` in emails);
+  - W-4 (the footer email link);
+  - W-5 (the chart comment);
+  - W-6 (the payments table under text spacing).
+- **Lead:** L7 (CHANGELOG) and L6's CLAUDE.md lines are done. L9 (start-up near 200 ms under load) is re-measured on an idle PC before the deploy.
