@@ -2,9 +2,18 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-13 [#237](https://github.com/techaust/techaust_platform/pull/237) feat(core,db,pdf,email,jobs): project-10 core-10: receipts seal the balance still due per document (`receipt-2`, guarded in the issue's freeze `WHERE`), statements print receipt numbers (`statement-7`), the client name in the emails' "why" line, "View invoices" on list links, "Hi," with no name, and new proformas seal notice V2 (`noticeV` 2; 08-C RA-28)
+- 2026-12-13 [#236](https://github.com/techaust/techaust_platform/pull/236) feat(admin): project-10 stream A, every admin screen at 10/10 (accessibility, states, widths, both themes, shared parts, one copy gate); staff change their own password (07-ZW)
+- 2026-12-13 [#235](https://github.com/techaust/techaust_platform/pull/235) test(portal): stylesheet gate tests without timer ticks; react pre-bundled for SSR in tests (a path with spaces loaded two Reacts on Windows)
+- 2026-12-13 [#234](https://github.com/techaust/techaust_platform/pull/234) perf(platform): perf-10: indexes (migration 0090), self-hosted font metrics without layout shift, a smaller website Worker
+- 2026-12-13 [#233](https://github.com/techaust/techaust_platform/pull/233) feat(portal,pdf,email): project-10 streams P and D: every portal screen, PDF layout and email at 10/10 (07-ZX)
+- 2026-12-12 [#232](https://github.com/techaust/techaust_platform/pull/232) feat(web): project-10 website at 10/10: the footer (layout B), Contact, print styles, meta descriptions, form states
+- 2026-12-12 [#231](https://github.com/techaust/techaust_platform/pull/231) fix(core,ui,db,jobs): project-10 security and code quality; paid and settled invoice emails; the NFR-3 first-visit bundle gate
 - 2026-12-12 [#230](https://github.com/techaust/techaust_platform/pull/230) fix(scripts): the legal effective-date check is exact again (launch day or the later change day)
 - 2026-12-12 [#229](https://github.com/techaust/techaust_platform/pull/229) fix(brand): the mark is one closed outline per colour (no step at the top of the T); every brand output rebuilt
 - 2026-12-12 [#225](https://github.com/techaust/techaust_platform/pull/225) copy(site): the founder's title is "Founder and CEO" on the website, in the request emails and on the business card; privacy and terms 0.4
+- 2026-12-12 [#224](https://github.com/techaust/techaust_platform/pull/224) docs: status after the 2026-12-12 production deploy and backup
+- 2026-12-12 [#221](https://github.com/techaust/techaust_platform/pull/221) docs: record for 2026-12-12 (repository standards, security updates deployed, Renovate's first PRs)
 - 2026-12-12 [#212](https://github.com/techaust/techaust_platform/pull/212) chore(deps): configure-aws-credentials v6.3.2 in the nightly backup (Renovate; the backup test's pin updated)
 - 2026-12-12 [#215](https://github.com/techaust/techaust_platform/pull/215) docs: record the Renovate security updates and the 2026-12-12 production deploy
 - 2026-12-12 [#216](https://github.com/techaust/techaust_platform/pull/216) chore(renovate): leave .nvmrc at the Node major
