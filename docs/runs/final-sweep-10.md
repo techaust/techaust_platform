@@ -279,3 +279,33 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
 5. The PR, auto-merge and Auto-fix.
 6. Staging, then the owner approves `deploy-prod.yml`.
 7. Check the live sites; record 12.
+
+## Designer fixes (`fix/final-sweep-10-d` @ b7714dae, 11 commits, pushed; copied by the lead)
+- **W-1:** money figures never break inside the number (`nowrap`). They step down by container query `min(<token>, calc(100cqi / (var(--chars) * 0.66)))`, with `--chars` from the new `figureFit()`. Applied to the portal invoice slip and offer total and the four admin statement balances. The portal preview gains `inv-crore` ("(sample)", dev only). A crore at 320 px is 23.9 px on one line.
+- **W-6:** the payments ledger tables are in a cued scroll region (`LinesBox`, `useCuedRegion`). The admin sweep's long-data case also runs at 1280 px (spec changed; checked by hand, not run in full).
+- **W-2:** dark chart tones verdigris-100/300/500; the share label is a surface tag (it also fixes light mode's 4.14:1); the `--chart-on-*` tokens are removed; new `tones.test.ts`.
+- **W-3:** the email shell wraps the article in `role="main"`; 56 snapshots updated.
+- **W-4:** the footer email breaks after the @ (`<wbr>`) and never overflows its cell.
+- **W-5:** comment fixed.
+- **S-M2:** S35 on the lift dialog, S36 in the send preview (subject and Number fact), S39 as the statutory band's label.
+- **S-L3:** receipt numbers on the admin statement screen, with the reference beneath.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| admin tests | 5,801 passed |
+| portal tests | 1,082 passed |
+| email tests | 240 passed |
+| web tests | 1,258 passed |
+| `pnpm check` | ok |
+| `pnpm lint` | 1 info |
+| admin and portal builds | ok |
+| axe on every changed screen | 0 |
+
+**Screenshots:** `.logs/shots/final-sweep-10-d/` in the main checkout.
+
+**Open, for the lead:**
+1. S36's subject reads "Estimate: Discovery Sprint ((numbered when sent) v1)", with nested brackets. A staff-only line: decide at integration.
+2. The email snapshots conflict with the builder's fixtures: re-run `vitest -u` after the merge and check the diff.
+3. A reviewer to look at the chart's share tag on the dashboard.
