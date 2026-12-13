@@ -58,5 +58,10 @@ export default defineConfig(async () => ({
       },
     }),
   ],
-  test: { include: ["worker/**/*.test.ts", "src/**/*.test.ts"], setupFiles: ["./worker/test-setup.ts"] },
+  test: {
+    include: ["worker/**/*.test.ts", "src/**/*.test.ts"],
+    setupFiles: ["./worker/test-setup.ts"],
+    // admin-10 T6: src/forced-colors.test.ts reads these stylesheets as text (`?raw`); Vitest empties every other stylesheet it is not told to keep.
+    css: { include: [/\/src\/(app|shell)\.css/] },
+  },
 }));

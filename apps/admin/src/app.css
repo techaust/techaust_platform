@@ -220,6 +220,27 @@ code {
   }
 }
 
+/* admin-10 T6 (the rail's L9/C5 rule, shell.css): forced colours (Windows High Contrast) paint the card in the OS's Canvas, while the lockup follows
+   the in-app theme, so an in-app theme against the OS theme would leave ink on black or the on-dark lockup on white. The card's lockup keeps its own
+   ground, chosen by the same selectors that choose the lockup above: paper behind the colour lockup, ink behind the on-dark one, with clear space. */
+@media (forced-colors: active) {
+  .logo-pair {
+    forced-color-adjust: none;
+    padding: var(--space-2);
+    background: var(--color-white);
+  }
+
+  :root[data-theme="dark"] .logo-pair {
+    background: var(--color-ink-900);
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo-pair {
+    background: var(--color-ink-900);
+  }
+}
+
 .back {
   display: inline-flex;
   align-items: center;
