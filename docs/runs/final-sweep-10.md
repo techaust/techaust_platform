@@ -178,3 +178,8 @@ Build: `CLOUDFLARE_ENV=production astro build` + `build-og` + `check-web-dist` (
 - **Split figures:** a scan of every route at 320 and 360 px for a money figure that breaks inside the number found two, both the 36 px "Balance due" at 320 px: finding W-1.
 
 Sampled, not re-run in full: the 1440/768/375 × both themes matrix on all 88 routes (portal-10 ran it in 492 runs on code that differs only by #237's notice line).
+
+### Part 3: admin (local dev server, local D1 with the realistic sample data)
+
+- **The admin sweep** (`E2E_SAMPLE=1 … playwright test e2e/sweep.spec.ts` through `tools/heavy.sh`, system Chrome through a temporary config, deleted afterwards): **14 passed (1.7 h)**. Every route (the 63 lists plus the record pages found from them: lead, client, project, care plan, catalogue item, template, payment, six invoices) signed in as an Owner: axe (WCAG 2.2 AA, moderate and up) and no sideways scroll at 375, 768, 1024 and 1440 px in light and dark with the in-app theme set against the opposite OS theme; tab titles; row-link targets; reflow at 320, 1280, 1600 and 1920; long data (100-character email, 58-character bank reference, crore amounts) at 320 and 375 with and without text spacing; 11 sideways-scrolling tables met by the keyboard and moved with the arrows.
+- **Not re-run:** the four roles (Accountant, Staff, Sales) and the sign-in, invite and password flows live; admin-10 ran them on code #237 didn't change on screen (#237 touched only `lib/invoice-types.ts` and the invoices Worker).
