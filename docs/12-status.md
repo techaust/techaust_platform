@@ -3,39 +3,66 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-12, early morning (IST), end of the day session: the repository is set up to standard (#210), three security updates are live on production, Renovate's first PRs are handled, and `main` at 6450b7e5 is deployed to production.** The next conversation starts with "start the day" (or "continue"); [13](13-decisions.md) (the 2026-12-12 rows) holds the decisions.
+**2026-12-13, end of the day (IST): project-10 is done and live. Every PR (#231–#238) merged, and `main` at 4d2a180d was deployed to production at 20:10 IST ([run 49122439421](https://github.com/techaust/techaust_platform/actions/runs/49122439421), owner's approval).** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
 
 ## Done
-- **GitHub and Cloudflare re-checked** after the Cloudflare GitHub app was uninstalled by accident: the Workers and Pages app reinstalled for `techaust_platform` only (link only, no Workers Builds); the old Workers Builds tokens deleted; wrangler signed in to TecHaust.
-- **Tools (#204):** Sentry on, the AWS connection kept off, `artifact-design` removed from the docs; React Router 8.5.4 and the dependency audit's allow-list renewed (11 entries to 2027-03-11, ws GHSA-37g9 for 90 days).
-- **Repository standards (#210, owner's yes, reviewed APPROVE after one send-back):** a new README, `LICENSE` (all rights reserved) and `LICENSES/lucide.txt`, `.github/` SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, SUPPORT, CODEOWNERS, issue and PR templates, `.gitattributes`, `"license": "UNLICENSED"` in every package, and the OpenSSF Scorecard workflow. GitHub's community checklist reads 100 %.
-- **GitHub settings (owner's yes):** private vulnerability reporting, Dependabot alerts, CodeQL default setup; About, topics and the social image; squash-only merges, branches deleted after merge, "Update branch"; `main` moved from classic protection to the ruleset `main` (the signed-commit rule added, then removed on the owner's word because it blocked squash merges of unsigned PR commits); the Renovate app installed for `techaust_platform` only (the Mend dashboard's sign-in not granted).
-- **Security updates (owner's yes):** Hono 4.13.16 (#206), Vite 8.3.3 (#205), Astro 7.4.7 (#207; the stale vite allow-list entry removed). **Deployed to production** (run 48887173022, owner's approval): all seven Workers deployed and health-checked.
-- **Renovate's routine PRs (owner's yes to the lead's suggestions):** #211 (pin `.nvmrc`) closed and Renovate's `nvm` manager turned off (#216); #212 (AWS credentials action v6.3.2) taken with the backup test's pin updated; #214 (axe 4.14.1) merged; #213 (Astro 7.4.14) held, because the website build fails on it.
-- **Checked live after the merges (00:25 UTC, read-only):** the four health endpoints answer `ok` for production; all 35 sitemap pages 200, a missing page 404, a trailing-slash address 301; HSTS, CSP and nosniff headers present; staging deployed every merge.
-- **Second production deploy** of `main` at 6450b7e5 ([run 48904816689](https://github.com/techaust/techaust_platform/actions/runs/48904816689), owner's approval, 2026-12-12): migrations, seed and all seven Workers deployed; every health check passed. Checked again from outside afterwards: the four health endpoints 200, all 35 sitemap pages 200, a missing page 404, a trailing-slash address 301, HSTS, CSP and nosniff present, admin and portal 200.
-- **Tonight's backup:** GitHub started none of the three scheduled tries (21:10, 23:10, 01:10 UTC), so the lead ran `gh workflow run backup.yml` at 02:42 UTC ([run 48920838026](https://github.com/techaust/techaust_platform/actions/runs/48920838026)): success, with configure-aws-credentials v6.3.2 and "Check the uploaded object" passing.
-- **Clean-up:** the `rec-day` worktree, the `repo-standards` and `rec9-side` worktrees and four merged local branches removed.
-- **Record:** CLAUDE.md (Astro 7.4, Renovate under "Supply chain"), README, docs 05 (pins, Renovate), 08 (§3.5), 13 (2026-12-12 rows), CHANGELOG (#204 to #216).
+- **project-10 (#231–#237, 2026-12-12/13):**
+  - every website page, admin screen, portal screen, PDF and email brought to the gates in project-10 "What 10/10 means" (WCAG 2.2 AA, Lighthouse, ASVS L2);
+  - the security and code-quality pass;
+  - perf-10 (indexes, fonts, a minified website Worker);
+  - core-10 (receipts `receipt-2`, statements `statement-7`, proforma notice V2);
+  - staff change their own password;
+  - two cloud sessions (admin-10, portal-10), finished and archived by the owner.
+- **Final sweep:**
+  - Reviewer S (code) and W (browser) both APPROVE.
+  - **Every** medium and low finding is fixed in #238 (builder + designer). The re-check sent it back once (one high, a broken source test; one medium on receipt refusals); a second re-check approved.
+  - **Checks:** all suites pass, `pnpm check` and lint are clean, and every Worker is under its byte ceiling and the 200 ms start-up.
+- **Cloudflare audit** (owner's request, read-only) and **three changes on the owner's yes:**
+  - DMARC `p=quarantine`;
+  - Cloudflare DMARC reports on;
+  - the redundant HTTP→HTTPS redirect rule removed (Always Use HTTPS covers it).
+
+  Stay on the Workers Free plan: production p99 CPU is 6.0 ms for jobs, 5.6 ms for web.
+- **Record:** CLAUDE.md (the project-10 bullet with #238's rules: money figures, the core helpers, receipt refusals, emails without main; the byte figures; the password change, `LinkScope` and NFR-3; `code-review` at high); docs/14 §9; the 2026-12-13 rows in 13; CHANGELOG #221–#238.
 
 ## In progress
 Nothing.
 
+## Checked live after the deploy (20:10–20:35 IST)
+- **Deploy run:** migrations, seed, all seven Workers and every health check succeeded.
+- **Health endpoints:** all four answer 200.
+- **Website:** all 34 sitemap pages answer 200; a missing page answers 404 and a trailing slash 301. HSTS, CSP and nosniff are present, and there is no `noindex`. The footer email's `<wbr>` is live.
+- **Admin and portal:** `noindex, nofollow`.
+- **Cloudflare analytics since the deploy:** 0 Worker errors. Server time is 2 ms for the website and 1 ms for admin and portal.
+- **Not a site problem:** requests from this PC to the Paris data centre stalled at times (7–60 s, the same page later in 1.3 s), while the Workers answered in milliseconds.
+- **core-10 M1:** production holds no payments or receipts, so there is nothing to re-render.
+
 ## Next
-1. **Check:** the next night's backup starts by itself; if no try has run by morning, run `gh workflow run backup.yml` (see Open follow-ups on GitHub's schedule).
-2. **Renovate #213 (Astro 7.4.14):** find why the build fails (`Cannot find the built path for /src/layouts/BaseLayout.astro?astro&type=script…` while rendering /404) as its own task, or wait for a later Astro release.
-3. **Carried from 2026-11-08 (not checked this session):** the owner's first production sign-in and Settings (`pnpm.cmd invite --email <their staff address> --role owner --production`), the contact-form test from a phone, the gateway TEST webhooks, Search Console, an uptime monitor, DNSSEC `active`.
-4. **Sentry:** sign Sentry in through `/mcp`, then check the Sentry and AWS connections.
-5. L11, the two-week watch, and L9 (live payments) when the owner says so.
+1. After the deploy: re-measure real-user page speed in Cloudflare Web Analytics a week later (about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
+2. Take the staging cold CPU reading for project-10 (`docs/runbooks/cpu-baseline.md`).
+3. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
+4. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
-- **The first sign-in and Settings,** the contact-form test, the gateway dashboards for the webhooks (Next 3).
-- **The OpenSSF Best Practices badge** (free registration at bestpractices.dev, in the owner's name) if wanted for the Scorecard.
-- **Dated duties:** the 13 Nov IFF and the 30 Nov EDF dates have passed (only if needed: confirm they were filed or not needed); the FY 2026-27 LUT before the next export invoice; DMARC `p=none` → `quarantine` (due from about 22 Nov), then the HSTS preload review.
-- **Live payments (L9):** live accounts and keys, then the go-live order in `docs/runbooks/payment-gateways.md`.
+- **Zoho Mail:** a 2048-bit DKIM key (the lead writes the steps on request).
+- **Owner decisions still open:**
+  - an uptime monitor and Workers Logs alerts;
+  - S3 Object Lock for the backups;
+  - the workflow changes proposed in the project-10 run files;
+  - the open Renovate PRs (#213, #217–#220, #222, #223, #226–#228).
+- **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 - **Model menu:** Opus 5.5, high, for every conversation.
 
 ## Open follow-ups
+- **2026-12-13, new (project-10):**
+  - **Full lists:** each run file's follow-up section. [runs/admin-10](runs/admin-10.md) "Follow-ups (for 12)", [runs/portal-10](runs/portal-10.md) "Follow-ups (for 12)", [runs/core-10](runs/core-10.md) "Integration", and [runs/final-sweep-10](runs/final-sweep-10.md).
+  - **Kept from the final sweep:**
+    - the admin sweep spec's new 1280 px text-spacing case wasn't run in full (about 1.7 h; checked by hand);
+    - the statement screenshots used patched receipt numbers (no issued receipts in the local database);
+    - Lighthouse Performance can't be measured on this PC (Chrome 159 `NO_NAVSTART`); CI's lhci holds the gate.
+  - **Start-up:** a Worker measured under load can read near or over 200 ms (jobs 331.8 ms while `pnpm build` built every app at once; 77.2 ms alone). Measure one app at a time.
+  - **Jobs bundle:** 921,560 of 1,000,000 bytes. Plan room before 950,000.
+  - **Model audit:** one skill helper ran at low effort, because a reviewer invoked `code-review` at `low`. Rule now in CLAUDE.md and docs/14 §9: brief every reviewer to run it at `high`.
 - **2026-12-12, new:**
   - **OpenSSF Scorecard 5/10** (first run): Vulnerabilities 0 (counts allow-listed dev advisories), SAST 0 (CodeQL only from today; rises over 30 commits), Maintained 0 (under 90 days old), Code-Review and Branch-Protection low (one maintainer), Dangerous-Workflow 0 kept (13, 2026-12-12). Re-read in January.
   - **Renovate:** a PR carrying our commit isn't rebased by Renovate (`gh pr update-branch`); Auto-fix can't be turned on for Renovate's PRs (not opened by the owner's account).
