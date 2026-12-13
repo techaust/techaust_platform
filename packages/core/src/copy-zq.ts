@@ -12,6 +12,15 @@
 export const APPROVED_07ZQ: boolean = true;
 const zq = (line: string): string => (APPROVED_07ZQ ? line : `[Placeholder] ${line}`);
 
+/**
+ * core-10 (portal-10 D-C20): an email's greeting by the other emails' rule (`hi` in `@techaust/email`): "Hi {first name}," and, with no first name, "Hi," (never
+ * "Hi ,"). The words around it are unchanged.
+ */
+export const greetingOf = (firstName: string): string => {
+  const first = firstName.trim();
+  return first ? `Hi ${first},` : "Hi,";
+};
+
 // ---- the refund email (C1 to C4; Q4 A: every completed refund except chargebacks) ----------------------------------------------------------------------------
 
 export const REFUND_EMAIL_COPY = {
@@ -20,7 +29,7 @@ export const REFUND_EMAIL_COPY = {
   /** C2 */
   body: (firstName: string, amount: string, documentNumber: string, date: string) =>
     zq(
-      `Hi ${firstName}, we've refunded ${amount} for ${documentNumber} on ${date}. Banks and card networks may take longer to show it.`,
+      `${greetingOf(firstName)} we've refunded ${amount} for ${documentNumber} on ${date}. Banks and card networks may take longer to show it.`,
     ),
   /** C3, only when a credit note records the refund */
   creditNote: (creditNoteNumber: string) => zq(`Credit note ${creditNoteNumber} records this refund.`),
@@ -106,7 +115,7 @@ export const EMAIL_STATUS_LABELS = {
 export const SIGNIN_UNFINISHED_COPY = {
   subject: "Your TecHaust admin password was used",
   body: (firstName: string, time: string) =>
-    `Hi ${firstName}, your TecHaust admin password was used to start a sign-in on ${time}, but the 6-digit code was never entered, so the sign-in wasn't finished.`,
+    `${greetingOf(firstName)} your TecHaust admin password was used to start a sign-in on ${time}, but the 6-digit code was never entered, so the sign-in wasn't finished.`,
   /** The lead's words (review 1, finding 2): no route lets a member change their own password, so the advice names the owner's reset and break-glass. */
   advice:
     "If this wasn't you, someone else may know your password: ask an owner to reset it under Settings › Users (if you are the only owner, follow the break-glass steps in the security runbook). If it was you, for example a code page you closed, you can ignore this email.",
