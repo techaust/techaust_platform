@@ -858,10 +858,10 @@ The worker was read only for `payment-ledger.ts:420-432, 690-730`, `dashboard.ts
 
 | Worker | main e4902fc6 (2026-12-12) | branch tip | ceiling |
 |---|---|---|---|
-| admin front | 123,612 bytes, startup 30.5 ms | 126,682 (+3,070), 31.4 ms (b1–b3, 61d6367) | 150,000 |
-| admin API | 573,964 bytes, startup 74.3 ms | 574,152 (+188), 92.7 ms | 800,000 |
-| admin finance | 440,538 bytes, startup 70.7 ms | 441,236 (+698), 66.6 ms | 800,000 (plan line 500,000) |
-| admin invoices | 581,356 bytes, startup 90.3 ms | 593,704 after b4w (+12,348; plan line 650,000), 86.8–105.2 ms | 800,000 (plan line 650,000) |
+| admin front | 123,612 bytes, startup 30.5 ms | 126,958 at the tip (+3,346), 30.8 ms | 150,000 |
+| admin API | 573,964 bytes, startup 74.3 ms | 575,087 at the tip (+1,123) | 800,000 |
+| admin finance | 440,538 bytes, startup 70.7 ms | 441,460 at the tip (+922) | 800,000 (plan line 500,000) |
+| admin invoices | 581,356 bytes, startup 90.3 ms | 586,755 at the tip (+5,399; plan line 650,000), 93.4 ms | 800,000 (plan line 650,000) |
 
 Measured in the cloud session: `pnpm --filter @techaust/admin build` (vite build), then `check-spa-headers` and `worker-budget.mjs` per Worker. Locally the plain build copies each Worker's `.dev.vars` into `dist/` and `check-spa-headers` refuses it (as designed); the copies were deleted from `dist/` before the budget run. The SPA's largest lazy chunks are the password-strength dictionaries (1.2 MB and 428 KB, loaded only by the password screens).
 
@@ -1424,8 +1424,17 @@ Setup:
 - `APPROVALS_CHANGED` after a payment check or "Confirm by issuing": code only.
 - The time-out case with the toast unfocused: covered by b7's stand-in tests.
 
+## Integration notes (lead, 2026-12-13)
+- **Merges:** every sub-branch (b1, b4a, b4w, d1, b4, b5, d2, b7) merged into `design/admin-10` by the lead; `origin/main` taken in up to #235 (4625a254 and the later test-only #235); no migrations on this branch.
+- **Last fix by the lead (2930df07):** b4's client-only treeshake option (`lib/documents.ts` side-effect free) moved into a Vite plugin `configEnvironment` hook, because `apps/web/test/spa-headers.test.ts` pins `environments.client.build` to `{ assetsInlineLimit: 0 }`; the built bytes are identical (NFR-3 client 239,905, invoice route 194,722).
+- **Final checks on the tip (both through `tools/heavy.sh`):** `pnpm check` **exit 0** (lint, typecheck everywhere, binding, Worker-config, SPA-header, migration and CSS-collision guards). Tests: **663 files, 14,205 tests passed** (packages: testing 4, ui 484 + 2 skipped, core 2,765, auth 156, email 235, db 1,150, pdf 456; apps: web 1,255 + 22 skipped, admin 5,775, portal 1,078, jobs 847). The web suite ran against real local `build:staging` outputs of admin and portal (its "today's real staging builds pass" check included); admin, portal and jobs ran one at a time after the full `pnpm test` run had stopped them (pnpm aborts siblings when one package fails; that failure was a stale local build marker, `apps/admin/.wrangler/deploy/config.json`, with no build beside it).
+- **Builds:** the Vite builds pass; locally each plain or staging build copies the Workers' `.dev.vars` into `dist/` and `check-spa-headers` refuses that by design, so the guards were run by hand after deleting the copies: `check-spa-headers` ok (admin, portal); `worker-budget.mjs`: admin front 126,958 (30.8 ms), API 575,087, finance 441,460, invoices 586,755 (93.4 ms), all within ceilings and plan lines; NFR-3 entry 124,111 + shell 16,547, landing dashboard 222,068, heaviest client 239,905 (limit 250,000; `scripts/spa-budget-allow.json` `[]`).
+- **Reviews:** review 1 SEND BACK (2 high, 3 medium, 9 low) → all fixed; review 2 APPROVE (T5, T6 medium, T7 low) → fixed; re-check of b7 APPROVE. Every Tier A part had the analyst's early check.
+- **Kept with a reason:** the reviewer's scripted pace (a page every 1.5 s) still meets one 429 on `/reports/pipeline` (several report reads of its own); not a person's pace.
+
 ## Handover
 
+2026-12-13: done. Every review APPROVE, `pnpm check` and every test suite green on the tip, `origin/main` in, PR opened (Status line). For the main session: copy "Lead decisions (for 13)" and "Follow-ups (for 12)", the CHANGELOG line, and the proposed CLAUDE.md text (none needed beyond the follow-ups). The session stays open for merge, renumbering or CI fixes.
 2026-12-12 15:20 IST: run file created; audit agents starting.
 
 ## Builder report b4a (builder claude-opus-5-5/high, 2026-12-12, on `fix/admin-10-b4a` from `origin/design/admin-10` df80efe9)
