@@ -74,7 +74,7 @@ Each line: where it shows, the current text (if any), the proposed text, and the
   - **S21** labels: "Current password", "New password", "Type the new password again"
   - **S22** button and busy text: "Change password" / "Changing your password…"
   - **S23** the two entries differ: "The two new passwords don't match."
-  - **S24** same as the current one: "Choose a password you haven't used here before." (shown when the new password equals the current one)
+  - **S24** same as the current one: "Choose a password that's different from your current one." (shown when the new password equals the current one; revised and approved 2026-12-13, see "S24, revision" below; first drafted as "Choose a password you haven't used here before.")
   - **S25** wrong current password: "That isn't your current password."
   - **S26** locked after too many wrong tries: "Too many wrong passwords. Your account is locked for {wait}; try again after that." ({wait} as the sign-in screen writes it)
   - **S27** success: "Password changed. You're still signed in here; every other device has been signed out."
