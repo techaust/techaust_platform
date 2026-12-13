@@ -15,6 +15,7 @@
     "./care": "./src/care.ts",
     "./care-billing": "./src/care-billing.ts",
     "./clients": "./src/clients.ts",
+    "./client-name": "./src/client-name.ts",
     "./company": "./src/company.ts",
     "./consent": "./src/consent.ts",
     "./dashboard": "./src/dashboard.ts",
@@ -85,6 +86,7 @@
     "./terms": "./src/terms.ts",
     "./text": "./src/text.ts",
     "./time": "./src/time.ts",
+    "./url": "./src/url.ts",
     "./usage": "./src/usage.ts",
     "./route-inventory": "./src/route-inventory.ts",
     "./user-agent": "./src/user-agent.ts"

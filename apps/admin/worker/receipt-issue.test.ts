@@ -2,6 +2,7 @@
 // read batch and seals it as `receiptOf.remaining` (`receipt-2`); a settled invoice has no line, and a later payment never moves a sealed receipt. Invented test data.
 import { env } from "cloudflare:workers";
 import { RECEIPT_LAYOUT_ID, type ReceiptOf, receiptSealOf } from "@techaust/core/receipts";
+import { RECEIPT_ISSUE_MAX_FAILURES, RECEIPTS_DUE_SQL } from "@techaust/db/receipts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { issueReceipt } from "./receipt-issue.ts";
 import { one, sessionFor } from "./test-helpers.ts";
@@ -83,7 +84,7 @@ describe("X43: the balance remaining on a receipt (receipt-2) [ADM-PAY-09]", () 
     expect(after.receiptOf.v === 2 && after.receiptOf.remaining).toEqual([]);
   });
 
-  it("early check (option (b)): a payment confirmed on the same invoice between the read and the issue is `changed`, counted once, nothing written; the next issue seals the new balance", async () => {
+  it("early check (option (b)): a payment confirmed on the same invoice between the read and the issue is `changed`, not counted (final-sweep-10 S-L2), nothing written; the next issue seals the new balance", async () => {
     const o = await owner();
     const clientId = await mkReportClient("INR");
     const inv = await addDoc({ clientId, issueDate: "2026-10-05" });
@@ -117,13 +118,63 @@ describe("X43: the balance remaining on a receipt (receipt-2) [ADM-PAY-09]", () 
         "SELECT receipt_failures, receipt_fail_reason, receipt_document_id FROM payments WHERE id = ?",
         first.id,
       ),
-    ).toEqual({ receipt_failures: 1, receipt_fail_reason: "changed", receipt_document_id: null });
+    ).toEqual({ receipt_failures: 0, receipt_fail_reason: null, receipt_document_id: null });
     // the sweep's next try reads the ledger again and seals the balance as it now is
     expect((await issueReceipt(env, first.id as string)).result).toBe("issued");
     const { receiptOf } = await sealedOf(first.id as string);
     expect(receiptOf.v === 2 && receiptOf.remaining).toEqual([
       { documentId: inv.id, number: inv.number, amountMinor: TOTAL - 18_000 - 20_000 },
     ]);
+  });
+
+  it("final-sweep-10 S-L2: three `changed` refusals never take the payment out of the sweep and ring no bell; only the try's time moves", async () => {
+    const o = await owner();
+    const clientId = await mkReportClient("INR");
+    const inv = await addDoc({ clientId, issueDate: "2026-10-05" });
+    const first = await recorded(
+      o,
+      recordBody(clientId, 8_000, [{ documentId: inv.id, amountMinor: 8_000 }]),
+    );
+    const pid = first.id as string;
+    // a later failure under another FY or numbering version would start again at 1; a race leaves an earlier real failure's count as it is
+    await env.DB.prepare(
+      "UPDATE payments SET receipt_failures = 1, receipt_fail_reason = 'allocation_invalid', receipt_fail_version = (SELECT version FROM settings WHERE key = 'numbering'), receipt_tried_at = ?2 WHERE id = ?1",
+    )
+      .bind(pid, Date.now() - 1_000)
+      .run();
+    const before = await one<{ receipt_tried_at: number }>(
+      "SELECT receipt_tried_at FROM payments WHERE id = ?",
+      pid,
+    );
+    for (let i = 0; i < RECEIPT_ISSUE_MAX_FAILURES; i++) {
+      let fired = 0;
+      const racing = beforeBatchHolding("INSERT INTO doc_counters", async () => {
+        if (fired++ > 0) return;
+        await recorded(o, recordBody(clientId, 1_000, [{ documentId: inv.id, amountMinor: 1_000 }]));
+      });
+      expect(await issueReceipt(racing, pid)).toEqual({ result: "not_eligible", why: "changed" });
+      expect(fired).toBe(1);
+    }
+    const row = await one<{
+      receipt_failures: number;
+      receipt_fail_reason: string;
+      receipt_tried_at: number;
+    }>("SELECT receipt_failures, receipt_fail_reason, receipt_tried_at FROM payments WHERE id = ?", pid);
+    expect(row).toMatchObject({ receipt_failures: 1, receipt_fail_reason: "allocation_invalid" });
+    expect(row?.receipt_tried_at).toBeGreaterThan(before?.receipt_tried_at ?? 0);
+    // still due: the sweep's own query (cut-off in the future, so the fresh confirmation is in) lists it
+    const due = await env.DB.prepare(RECEIPTS_DUE_SQL)
+      .bind(Date.now() + 60_000)
+      .all<{ id: string }>();
+    expect(due.results.map((r) => r.id)).toContain(pid);
+    expect(
+      await one(
+        "SELECT count(*) AS n FROM notifications WHERE kind = 'receipt.blocked' AND entity_id = ?",
+        pid,
+      ),
+    ).toEqual({ n: 0 });
+    // the next try issues it
+    expect((await issueReceipt(env, pid)).result).toBe("issued");
   });
 
   it("review finding 2: a second payment on a document this payment holds nothing on, between the read and the issue, does not refuse it", async () => {

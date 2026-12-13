@@ -1,6 +1,6 @@
 // Small reads and helpers the invoice send, the offer send and the reminders share (M5.4; review L6): one copy of the settings row they read, the lenient reader of its stored value,
 // the portal's base URL, and the not-sent mark of a send (test-hardening review L5).
-import { withoutTrailingSlashes } from "./url.ts";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 
 /** The `payment_terms` settings row the reminder window comes from. */
 export const TERMS_READ = "SELECT value FROM settings WHERE key = 'payment_terms'";

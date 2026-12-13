@@ -22,6 +22,7 @@ import {
   receiptFailureStatements,
   receiptIssueStatements,
   receiptLedgerReadOf,
+  receiptRetryStatement,
 } from "@techaust/db/receipts";
 import { Hono } from "hono/tiny";
 import * as z from "zod/mini";
@@ -152,7 +153,8 @@ export async function issueReceipt(
   });
   const numberingVersion = numRow?.version ?? null;
   // M6–M7 audit AU3 (B0 7, B6 L4): a refusal of a payment that is due is counted, so the sweep tries it after the others and leaves it out after
-  // RECEIPT_ISSUE_MAX_FAILURES (one owners' bell then); `series_full` has its own reason and line.
+  // RECEIPT_ISSUE_MAX_FAILURES (one owners' bell then); `series_full` has its own reason and line. A `changed` refusal (a ledger race) is not counted
+  // (final-sweep-10 S-L2, `receiptRetryStatement` below).
   const refused = async (why: string): Promise<IssueReceiptResult> => {
     await db.batch(
       receiptFailureStatements(db, {
@@ -215,7 +217,11 @@ export async function issueReceipt(
       .prepare("SELECT next_no FROM doc_counters WHERE series = ?1 AND fy = ?2")
       .bind(RECEIPT_SERIES_SQL, issueFyOf(now))
       .first<{ next_no: number }>();
-    return refused(counter && counter.next_no > maxNumber(format) ? "series_full" : "changed");
+    if (counter && counter.next_no > maxNumber(format)) return refused("series_full");
+    // final-sweep-10 S-L2: `changed` is a race, not a failure: never counted towards RECEIPT_ISSUE_MAX_FAILURES and no bell; only the try's time moves, so the
+    // next sweep tries it again after the others
+    await receiptRetryStatement(db, { paymentId, now, numberingVersion }).run();
+    return { result: "not_eligible", why: "changed" };
   }
   await enqueueReceiptPdf(env, receiptId);
   return number ? { result: "issued", number } : { result: "issued" };

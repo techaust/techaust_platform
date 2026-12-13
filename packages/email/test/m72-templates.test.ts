@@ -42,11 +42,13 @@ describe("the M7.2 templates", () => {
   });
 
   it("the refund email names the credit note only when one records the refund; values are escaped", () => {
+    // final-sweep-10 S-L1: the fixture is the list case (a refund from credit, no credit note); the note is set here
     const base = sampleData("refund.sent", who, "x");
-    expect(renderEmail("refund.sent", base, opts).text).toContain("TH/CN/2627/0001");
-    expect(renderEmail("refund.sent", { ...base, credit_note_number: "" }, opts).text).not.toContain(
-      "Credit note",
-    );
+    expect(base.credit_note_number).toBe("");
+    expect(
+      renderEmail("refund.sent", { ...base, credit_note_number: "TH/CN/2627/0001" }, opts).text,
+    ).toContain("Credit note TH/CN/2627/0001 records this refund.");
+    expect(renderEmail("refund.sent", base, opts).text).not.toContain("Credit note");
     const html = renderEmail("refund.sent", { ...base, first_name: "<b>x</b>" }, opts).html;
     expect(html).not.toContain("<b>x</b>");
   });

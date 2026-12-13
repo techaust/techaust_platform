@@ -1,4 +1,4 @@
-// portal-10 CodeQL (leads.ts:85, staff-alerts.ts:158 and the other base URLs of jobs): a base URL's trailing slashes are dropped by an index walk, not `/\/+$/`,
+// portal-10 CodeQL and final-sweep-10 S-L4 (jobs leads.ts:85, staff-alerts.ts:158 and the other base URLs of jobs): a base URL's trailing slashes are dropped by an index walk, not `/\/+$/`,
 // which backtracks on a long run of slashes followed by anything else.
 import { describe, expect, it } from "vitest";
 import { withoutTrailingSlashes } from "../src/url.ts";

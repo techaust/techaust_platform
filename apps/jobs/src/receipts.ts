@@ -16,6 +16,7 @@
 // ever stored write-once or emailed (finding 5: skipped, nothing counted; the sweep renders it once the switch flips); the email is queued BEFORE the PDF is
 // marked made, so a failed send is retried with the message (finding 7; the email log keeps one email per receipt and recipient).
 import type { EmailMessage } from "@techaust/core";
+import { clientNameText } from "@techaust/core/client-name";
 import { APPROVED_07ZO } from "@techaust/core/copy-zo";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
 import { canonicalJson, sha256Hex } from "@techaust/core/hash";
@@ -40,7 +41,6 @@ import {
 import { billingJobs } from "./billing-rpc.ts";
 import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
-import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
