@@ -43,6 +43,9 @@ export function emailClientProblems(html: string, text: string): string[] {
     !/<div role="article" aria-roledescription="email" aria-label="[^"]+" lang="en-IN" dir="ltr">/.test(html)
   )
     out.push("no article wrapper");
+  // final-sweep-10 W-3: the article sits in the one main landmark, so every visible line is inside a landmark (axe `landmark-one-main`, `region`)
+  if (!/<div role="main">\n<div role="article"/.test(html) || html.split('role="main"').length !== 2)
+    out.push("no main landmark around the article");
   // portal-10 D-V17: the plain text's footer comes after "-- ", and no URL shares a line with its label
   if (!/\n\n-- \n/.test(text)) out.push("text without the -- separator");
   // (a label is a short line with no sentence in it; a URL inside a sentence stays where the sentence puts it)
