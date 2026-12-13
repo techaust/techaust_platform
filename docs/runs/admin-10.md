@@ -1,4 +1,4 @@
-Status: b7 (T5–T7) merged with origin/main (#235); reviewer re-check of b7 running
+Status: every review APPROVE (review 2 and the re-check of b7); final pnpm check, pnpm test and build running; PR next
 Tier: B (items touching money, tax, payments, client scoping, staff auth or deletion are Tier A: analyst early check first)
 Usage: builder b4 claude-opus-5-5/high, skills frontend-design:frontend-design (the Cloudflare skills aren't here); reviewer (review 1) claude-opus-5-5/high, skills code-review, security-review (harness failed), frontend-design:frontend-design; builder b5 claude-opus-5-5/high, skills none (none fits that isn't missing here); designer d2 running; designer d1 claude-opus-5-5/high, skills frontend-design:frontend-design, dataviz (done); builder b4w claude-opus-5-5/high, skills none (`cloudflare:workers-profiling`, `-best-practices`, `web-perf` answer "Unknown skill" here); analyst (b2 early check) claude-opus-5-5/high, skills security-review (harness failed: no `origin/HEAD`); builder b4a claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session; flagged by model-audit for that reason); reviewer (second live pass) claude-opus-5-5/high, skills code-review (stopped by the 5-hour limit once, resumed); analyst (b1 early check, S-M2 brief) claude-opus-5-5/high, skills security-review (its harness failed: no `origin/HEAD`); reviewer (code read 1) claude-opus-5-5/high, skills code-review (+ its general-purpose helper, opus-5-5/high); reviewer (code read 2) claude-opus-5-5/high, skills code-review; reviewer (live sweep) claude-opus-5-5/high, skills code-review; builder b1 claude-opus-5-5/high, skills none (the Cloudflare skills aren't in this cloud session); 5-hour readings at the starts: 23 % (audit), 36 % (builder b1), 72 % (analyst). Readings: USAGE 20 at 2026-12-13T08:51+05:30 (weekly 76 %; agents only as the task needs); USAGE 7 at 08:21; USAGE 0 at 07:51 (reset); USAGE 84 at 07:21; USAGE 82 at 06:21; USAGE 76 at 2026-12-13T05:51+05:30; USAGE 67 at 2026-12-13T05:21+05:30; USAGE 59 at 2026-12-13T04:51+05:30; USAGE 49 at 2026-12-13T04:21+05:30 (resets 07:40 IST); USAGE 31 at 2026-12-13T03:21+05:30; USAGE 10 at 2026-12-13T02:51+05:30; USAGE 2 at 2026-12-13T02:46+05:30 (reset; next 07:40 IST; builder b4 and the reviewer started); USAGE 91 at 2026-12-13T00:51+05:30; USAGE 90 at 2026-12-13T00:21+05:30 (no new agent until 02:40 IST); USAGE 77 at 2026-12-12T23:52+05:30; USAGE 64 at 2026-12-12T23:22+05:30 (rising ~30 %/h; the 85 % stop expected ~23:55; resets 02:40 IST); USAGE 46 at 2026-12-12T22:51+05:30; USAGE 31 at 2026-12-12T22:22+05:30; USAGE 10 at 2026-12-12T21:51+05:30 (next reset 02:40 IST); USAGE 0 at 2026-12-12T21:44+05:30 (reset; analyst and designer started); USAGE 96 at 2026-12-12T20:17+05:30; USAGE 93 (main session, 19:15 IST; no new agent until the 21:40 IST reset); USAGE 85 at 2026-12-12T18:21+05:30; USAGE 83 at 2026-12-12T18:15+05:30 (no new agent until the 21:40 IST reset); USAGE 69 at 2026-12-12T17:51+05:30 (resets 21:40 IST; no new agent unless needed to finish a running one); USAGE 44 at 2026-12-12T17:21+05:30 (climbing fast: the next agent starts only after the current one finishes); USAGE 14 at 2026-12-12T16:52+05:30 (resets 21:40 IST); USAGE 0 at 2026-12-12T16:45+05:30 (reset; the second live pass and builder b1 resumed); USAGE 96 at 2026-12-12T16:22+05:30 (no new agent until the main session posts a reading after the 16:40 IST reset; the earlier "reset at 16:40" note was premature); USAGE 72 at 2026-12-12T16:15+05:30; USAGE 61 at 2026-12-12T15:52+05:30 (received after the 16:00 reading; window resets 16:40 IST); USAGE 36 at 2026-12-12T16:00+05:30; USAGE 23 at 2026-12-12T15:17+05:30 (audit agents started); USAGE 33 at 2026-12-12T15:55+05:30
 
@@ -1361,6 +1361,68 @@ Every review 1 finding is fixed and verified, live where local data allows. b4's
 
 ### Lead's triage of builder b7 (2026-12-13)
 Merged `fix/admin-10-b7` (76db5e38) and `origin/main` (#235, test-only) into `design/admin-10` (c280ce2a). b7's results: admin typecheck 0; admin suite **227 files, 5,775 tests passed**; `pnpm lint` 0; admin build guards ok. NFR-3: entry 124,111, shell 16,547, dashboard 222,068, client 239,905 (heaviest), `spa-budget-allow.json` `[]`. Workers: front 126,958, API 575,087, finance 441,460, invoices 586,755 (+2,083). T5 (focus returns to the last control used in the reading area, no scroll), T6 (the card lockup's forced-colours ground, as the rail's; a new stylesheet source test, `test.css.include` for `app.css` and `shell.css` in `vitest.config.ts`) and T7 (one count route `GET /api/v1/approvals/count` on the invoices Worker, `approvals.readOwn`, one statement with `LIMIT 51` per queue, the nav reads on open, poll and `APPROVALS_CHANGED`; `/approvals` publishes its counts). Accepted behaviour changes: the payments queue now counts to 50 like the others; changes made elsewhere reach the nav badge at the next 2-minute poll (payment checks and "Confirm by issuing" at once). Next: the reviewer's re-check of b7 (live T5, T6, T7 and the code), then `pnpm check`, the full `pnpm test`, the PR.
+
+## Re-check of b7 (reviewer claude-opus-5-5/high, 2026-12-13, on d0fa9fd6): APPROVE
+T5, T6 and T7 fixed in code and live; nothing new. b7's six test files re-run in the side worktree: 576 passed. Live: toast dismiss by mouse (1280) and keyboard (375) keeps the scroll position; the card lockup has its own ground in both forced-colours theme combinations and on the Loading card; a client-side section change sends no approvals read (`/clients` 4 requests, was 7); the Accountant never calls the count route; all four roles axe 0, no sideways scroll, one h1 on the shell and `/approvals` at 1440, 375 and 320. One 429 left in the reviewer's own scripted pace (a page every 1.5 s) on `/reports/pipeline`, which sends several report reads (six before b7): not a person's pace, kept (lead). Not verified live: the nav update right after a payment check or "Confirm by issuing" (code), a toast timing out unfocused (tests). Copied from `.logs/admin-10/review-2.md`:
+ (reviewer claude-opus-5-5/high, 2026-12-13, on d0fa9fd6): APPROVE
+
+**APPROVE:** T5, T6 and T7 are fixed, verified in code and live. No new finding.
+
+Setup:
+- Side worktree /home/user/admin10-review3 with its own local D1, `node scripts/dev.mjs admin` at offset 0.
+- Data: the e2e sample plus review 2's extras.
+- Scripts: /tmp/claude-0/s/999591512705/scratchpad/admin-10-review3/. Shots: `.logs/admin-10/shots-review3/flows/`.
+- b7's tests re-run in the worktree: `focus-rescue.test.ts`, `forced-colors.test.ts`, `lib/approvals-count.test.ts`, `admin10-d2.test.ts`, `worker/approvals-count.test.ts`, `split.test.ts`: 6 files, 576 tests passed.
+- Not re-run: the full suite, typecheck, lint and build (b7's results and the lead's triage stand).
+
+##### Code (`git diff c5db86ec..d0fa9fd6 -- apps/admin scripts`)
+- **T5** (`components/focus-rescue.ts`):
+  - The reading area is `#main`, a `<main>` or an open `<dialog>` (`inReadingArea`). The last control focused there is remembered.
+  - A control lost outside the reading area returns focus to that control with `preventScroll` and no `scrollIntoView` ("return"). If it can't take focus, nothing moves ("stay").
+  - A loss inside the reading area keeps the heading rule.
+  - A reading-area control the person left for nowhere is forgotten (`focusout`), so a toast never pulls focus back to it.
+  - Pure `fallbackPlan` and `canTakeFocus`, with tests.
+- **T6** (`app.css:223-242`): under `forced-colors: active`, `.logo-pair` gets `forced-color-adjust: none`, `--space-2` clear space and a ground: paper by default, ink under the same two selectors that show the on-dark lockup. Tokens only.
+  - `src/forced-colors.test.ts` reads `app.css` and `shell.css` as text.
+  - `vitest.config.ts` `test.css.include: [/\/src\/(app|shell)\.css/]` keeps only those two stylesheets as text; others stay emptied as before.
+- **T7**: `GET /api/v1/approvals/count` (an `I` row on the invoices Worker, `approvals.readOwn`).
+  - Permission per role: Owner, Staff and Sales are allowed; the Accountant is denied (403).
+  - The shell's `useApprovalsCount` is enabled only for `approvals.decide` (Owner), so the Accountant never calls it. Live: no `/approvals*` request and no 403 for the Accountant.
+  - One statement, `APPROVALS_COUNT_SQL`: each queue is `count(*)` over a `LIMIT 51` subquery. The only interpolations are constant kinds and the page size, and the member id is bound (`?1`) when `own` is set. Staff and Sales count only their own requests. Issue requests are counted only for `invoices.read`, payments only for `payments.read`, else NULL.
+  - `waitingOfCount` caps the number shown at 50 with `more`.
+  - EXPLAIN: the budget sweep in `worker/approvals-count.test.ts` passes (no bare SCAN).
+  - Read points: shell open, the 2-minute bell poll, and `APPROVALS_CHANGED`. That event is now sent after `paymentsApi.verify` and `invoicesApi.advance` resolve (`lib/approvals-signal.ts`, import-free). It is never sent on a section change.
+  - `/approvals` reads the same route for its tabs and publishes the total (`APPROVALS_COUNTED`, Owner only). The shell validates the event's detail (`publishedWaiting`) before showing it.
+  - The route is matched before `/:id` (no GET `/:id` row exists), and split.test counts 49 rows on the invoices Worker.
+
+##### Live
+- **T5** (toastf.mjs and toast2.mjs, Owner, Settings › Company, after a save):
+  - Dismiss by mouse at 1280×600 and by keyboard at 375×640: scrollY stays (1451 and 2220).
+  - With focus on the form's last field before dismissing, focus returns to that field, in view.
+  - In toastf.mjs (the page scrolled by script, not by focus), focus returns to the h1, where the save's own focus had put it, without scrolling. That is "the last control used".
+  - A toast timing out under a reading-area focus leaves focus and scroll as they were. At 375 the focused toast stays paused, by design.
+  - FIXED.
+- **T6** (forcedsign.mjs, signed out, 1280, forced colours):
+  - In-app light against an OS dark: the colour lockup on a paper ground on the black card (`forced-signin-inapp-light.png`).
+  - In-app dark against an OS light: the on-dark lockup on an ink ground (rgb 20 35 31) on the white card.
+  - The Loading card (with `/auth/me` held) is the same in both combinations (`forced-loading-inapp-dark.png`).
+  - FIXED.
+- **T7** (reqcount.mjs, Owner, client-side navigation, dev with doubled effects):
+  - A section change sends no approvals request: `/clients` 4 requests, `/settings/terms` 2, `/invoices` 4. Before b7 it was 7 with three approvals page reads.
+  - The shell's count is read once at open (`/approvals/count`); `/approvals` sends its list and one count.
+  - Owner sweep at the earlier pace (88 routes, 1440 light, 1.5 s, axe): one 429 (`/reports/pipeline`, its own several report reads) against six at that pace before. axe 0, no sideways scroll, one h1.
+  - FIXED.
+- **Shell and Approvals per role** (rolepass.mjs; `/` and `/approvals` at 1440 light, 375 dark and 320 light):
+  - Owner, Accountant, Staff and Sales: axe 0, no sideways scroll, one h1 everywhere.
+  - Owner's nav: "Approvals 1" (accessible "1 pending").
+  - Accountant: no Approvals item; `/approvals` shows "You don't have access" with no approvals request.
+  - Staff: `/approvals/count` only on the Approvals page (200).
+  - Sales: no count read (the page shows only the discount list).
+  - Shots: `role-*.png`.
+
+##### Not verified
+- `APPROVALS_CHANGED` after a payment check or "Confirm by issuing": code only.
+- The time-out case with the toast unfocused: covered by b7's stand-in tests.
 
 ## Handover
 
