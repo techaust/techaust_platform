@@ -130,6 +130,17 @@ export type ReceiptOfV2 = ReceiptOfCommon & {
   readonly remaining: readonly ReceiptRemaining[];
 };
 
+/**
+ * Early check L1 (core-10): a stored `receiptOf` is a sealed receipt's data only as one of the versions ever written: (`v: 1`, `receipt-1`), or (`v: 2`,
+ * `receipt-2`) with a `remaining` array. The jobs Worker refuses anything else (`receipt_seal`) even when its hash matches.
+ */
+export function isReceiptOfVersion(r: unknown): r is ReceiptOf {
+  if (typeof r !== "object" || r === null) return false;
+  const o = r as { v?: unknown; layout?: unknown; remaining?: unknown };
+  if (o.v === 1) return o.layout === "receipt-1";
+  return o.v === 2 && o.layout === RECEIPT_LAYOUT_ID && Array.isArray(o.remaining);
+}
+
 /** The X43 lines of a stored receipt: its `remaining` on `receipt-2`, none on a receipt sealed before it (or on damaged data). */
 export function remainingOf(r: {
   readonly v?: unknown;

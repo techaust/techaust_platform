@@ -28,6 +28,7 @@ import {
   RECEIPTS_DUE_SQL,
   receiptFailureStatements,
   receiptIssueStatements,
+  receiptLedgerReadOf,
 } from "../src/receipts.ts";
 import {
   BANK_MATCH_BY_ID_SQL,
@@ -619,7 +620,12 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
   async function issue(
     paymentId: string,
     fy: string,
-    opts: { amount?: number; numberingVersion?: number | null } = {},
+    opts: {
+      amount?: number;
+      numberingVersion?: number | null;
+      /** core-10: changes the ledger between the read and the issue batch (a stale read must be refused) */
+      between?: () => Promise<void>;
+    } = {},
   ) {
     const p = await first<{
       client_id: string;
@@ -664,6 +670,7 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
       issuedOn: "2026-11-03",
     });
     if (!h.ok) throw new Error(h.code);
+    await opts.between?.();
     const now = Date.now() + next();
     const s = receiptIssueStatements(db(), {
       paymentId,
@@ -679,6 +686,7 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
       amountMinor: opts.amount ?? p.amount_minor,
       currency: p.currency,
       clientId: p.client_id,
+      ledgerRead: receiptLedgerReadOf(allocations),
       now,
     });
     await db().batch([...s.main, ...s.postAudit]);
@@ -714,6 +722,56 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
     });
     await rejects(issue(p, fy), /issue did not freeze|issue_result/);
     expect((await counter(fy))?.next_no).toBe(2);
+    expect(await all(RECEIPTS_DUE_SQL, Number.MAX_SAFE_INTEGER)).toEqual(
+      expect.not.arrayContaining([{ id: p }]),
+    );
+  });
+
+  it("core-10 (X43, early check option (b)): a ledger that moved between the read and the batch refuses the freeze and burns no number; a fresh read issues", async () => {
+    const { owner, clientId } = await setup();
+    const fy = "8611";
+    const inv = await mkIssued(clientId);
+    const other = await mkIssued(clientId);
+    const p = await pay(clientId, owner);
+    await alloc(p, inv, 50_000);
+    await recompute(inv);
+    // another payment lands on the same invoice in between: its balance moved
+    const q = await pay(clientId, owner);
+    await rejects(
+      issue(p, fy, {
+        between: async () => {
+          await alloc(q, inv, 10_000);
+          await recompute(inv);
+        },
+      }),
+      /issue did not freeze|issue_result/,
+    );
+    expect(await first("SELECT id FROM documents WHERE id = ?", `rct_${p}`)).toBeNull();
+    expect(await counter(fy)).toBeNull();
+    // this payment is put on another document in between: its "applied to" lines moved
+    await rejects(
+      issue(p, fy, {
+        between: async () => {
+          await alloc(p, other, 1_000);
+          await recompute(other);
+        },
+      }),
+      /issue did not freeze|issue_result/,
+    );
+    // a fresh read seals the ledger as it now is
+    await issue(p, fy);
+    const sealed = await first<{ remaining: string }>(
+      "SELECT json_extract(header_extras, '$.receiptOf.remaining') AS remaining FROM documents WHERE id = ?",
+      `rct_${p}`,
+    );
+    const balances = await all<{ id: string; balance_minor: number }>(
+      "SELECT id, balance_minor FROM documents WHERE id IN (?1, ?2) ORDER BY number_display",
+      inv,
+      other,
+    );
+    expect(JSON.parse(sealed?.remaining ?? "[]").map((r: { amountMinor: number }) => r.amountMinor)).toEqual(
+      balances.map((b) => b.balance_minor).filter((b) => b > 0),
+    );
     expect(await all(RECEIPTS_DUE_SQL, Number.MAX_SAFE_INTEGER)).toEqual(
       expect.not.arrayContaining([{ id: p }]),
     );

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { PA_CB_RATE_MAX_AGE_DAYS, paCbCheck } from "../src/pa-cb.ts";
 import {
+  isReceiptOfVersion,
   paymentIdOfReceipt,
   RECEIPT_APPLIED_MAX,
   RECEIPT_EMAIL_WINDOW_MS,
@@ -276,6 +277,27 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
       }),
     ).toEqual([{ number: "X", amountMinor: 5 }]);
     expect(remainingOf({ v: 2, remaining: "x" })).toEqual([]);
+  });
+
+  it("early check L1: isReceiptOfVersion accepts only (1, receipt-1) and (2, receipt-2) with a remaining list", () => {
+    const h = receiptHeaderOf({
+      payment: payment(),
+      allocations: [],
+      client,
+      issuer,
+      issuedOn: "2026-11-03",
+    });
+    if (!h.ok) throw new Error(h.code);
+    expect(isReceiptOfVersion(h.value)).toBe(true);
+    expect(isReceiptOfVersion({ v: 1, layout: "receipt-1" })).toBe(true);
+    expect(isReceiptOfVersion({ v: 1, layout: "receipt-2" })).toBe(false);
+    expect(isReceiptOfVersion({ v: 2, layout: "receipt-1", remaining: [] })).toBe(false);
+    expect(isReceiptOfVersion({ v: 2, layout: "receipt-2" })).toBe(false);
+    expect(isReceiptOfVersion({ v: 2, layout: "receipt-2", remaining: {} })).toBe(false);
+    expect(isReceiptOfVersion({ v: 3, layout: "receipt-3", remaining: [] })).toBe(false);
+    expect(isReceiptOfVersion({})).toBe(false);
+    expect(isReceiptOfVersion(null)).toBe(false);
+    expect(isReceiptOfVersion("x")).toBe(false);
   });
 
   it("L5: emailed only within 3 days of the confirmation", () => {

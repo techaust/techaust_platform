@@ -5,8 +5,10 @@ import { RECEIPT_LAYOUT_ID, type ReceiptOf, receiptSealOf } from "@techaust/core
 import { beforeEach, describe, expect, it } from "vitest";
 import { issueReceipt } from "./receipt-issue.ts";
 import { one, sessionFor } from "./test-helpers.ts";
+import { currentFy } from "./test-invoice-types.ts";
 import { putCompany } from "./test-invoices.ts";
 import { recordBody, recorded } from "./test-payments.ts";
+import { beforeBatchHolding } from "./test-quotes.ts";
 import { addDoc, mkReportClient } from "./test-reports.ts";
 
 const owner = () => sessionFor("owner", { stepUp: true });
@@ -79,6 +81,49 @@ describe("X43: the balance remaining on a receipt (receipt-2) [ADM-PAY-09]", () 
     expect(await sealedOf(first.id as string)).toEqual(before);
     const after = await sealedOf(second.id as string);
     expect(after.receiptOf.v === 2 && after.receiptOf.remaining).toEqual([]);
+  });
+
+  it("early check (option (b)): a payment confirmed on the same invoice between the read and the issue is `changed`, counted once, nothing written; the next issue seals the new balance", async () => {
+    const o = await owner();
+    const clientId = await mkReportClient("INR");
+    const inv = await addDoc({ clientId, issueDate: "2026-10-05" });
+    const first = await recorded(
+      o,
+      recordBody(clientId, 18_000, [{ documentId: inv.id, amountMinor: 18_000 }]),
+    );
+    let fired = 0;
+    const racing = beforeBatchHolding("INSERT INTO doc_counters", async () => {
+      if (fired++ > 0) return;
+      await recorded(o, recordBody(clientId, 20_000, [{ documentId: inv.id, amountMinor: 20_000 }]));
+    });
+    const counterBefore = await one<{ next_no: number }>(
+      "SELECT next_no FROM doc_counters WHERE series = 'receipt' AND fy = ?",
+      currentFy(),
+    );
+    expect(await issueReceipt(racing, first.id as string)).toEqual({
+      result: "not_eligible",
+      why: "changed",
+    });
+    expect(fired).toBe(1);
+    expect(await one("SELECT id FROM documents WHERE id = ?", `rct_${first.id}`)).toBeNull();
+    expect(
+      await one<{ next_no: number }>(
+        "SELECT next_no FROM doc_counters WHERE series = 'receipt' AND fy = ?",
+        currentFy(),
+      ),
+    ).toEqual(counterBefore);
+    expect(
+      await one(
+        "SELECT receipt_failures, receipt_fail_reason, receipt_document_id FROM payments WHERE id = ?",
+        first.id,
+      ),
+    ).toEqual({ receipt_failures: 1, receipt_fail_reason: "changed", receipt_document_id: null });
+    // the sweep's next try reads the ledger again and seals the balance as it now is
+    expect((await issueReceipt(env, first.id as string)).result).toBe("issued");
+    const { receiptOf } = await sealedOf(first.id as string);
+    expect(receiptOf.v === 2 && receiptOf.remaining).toEqual([
+      { documentId: inv.id, number: inv.number, amountMinor: TOTAL - 18_000 - 20_000 },
+    ]);
   });
 
   it("money kept as credit only: no applied line, no balance line", async () => {

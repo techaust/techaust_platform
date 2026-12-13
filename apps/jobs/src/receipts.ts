@@ -28,7 +28,7 @@ import {
   RECEIPT_SWEEP_AFTER_MS,
   type ReceiptRenderMessage,
 } from "@techaust/core/pdf-jobs";
-import { type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
+import { isReceiptOfVersion, type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
 import { RECEIPT_PDF_PENDING_SQL, RECEIPTS_DUE_SQL } from "@techaust/db/receipts";
 import {
   pdfOptionsFor,
@@ -190,8 +190,10 @@ export async function receiptPlan(
   if (!rendersAllowed(env)) return { ok: false, code: "copy_unapproved", skip: true };
   const receiptOf = receiptOfRow(row.header_extras);
   const label = row.fy ? fyLabelOfToken(row.fy) : null;
+  // Early check L1 (core-10): only a version ever written (`receipt-1`, or `receipt-2` with its `remaining` list) is printed, whatever its hash
   const sealed =
     receiptOf !== null &&
+    isReceiptOfVersion(receiptOf) &&
     row.snapshot_sha256 !== null &&
     (await sha256Hex(canonicalJson(receiptOf))) === row.snapshot_sha256 &&
     row.number_display !== null &&
