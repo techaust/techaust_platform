@@ -116,10 +116,14 @@ export const RECEIPT_PAYMENT_SQL = `SELECT p.id, p.client_id, p.kind, p.status, 
        (SELECT 1 FROM documents x WHERE x.id = 'rct_' || p.id) AS receipt_exists
    FROM payments p JOIN clients k ON k.id = p.client_id WHERE p.id = ?1`;
 
-/** The payment's net holdings by document at issue (`?1`), with each document's number and type (the receipt's "Applied to" lines). */
-export const RECEIPT_ALLOCATIONS_SQL = `SELECT a.document_id, d.number_display, d.type, sum(CASE a.kind WHEN 'allocate' THEN a.amount_minor ELSE -a.amount_minor END) AS held
+/**
+ * The payment's net holdings by document at issue (`?1`), with each document's number and type (the receipt's "Applied to" lines) and its balance as the ledger
+ * holds it now (`balance_minor`; core-10, 07-ZX X43: the receipt's "Balance remaining on {invoice}" from `receipt-2`). The same join as before: no extra row read.
+ */
+export const RECEIPT_ALLOCATIONS_SQL = `SELECT a.document_id, d.number_display, d.type, d.balance_minor,
+       sum(CASE a.kind WHEN 'allocate' THEN a.amount_minor ELSE -a.amount_minor END) AS held
    FROM payment_allocations a INDEXED BY payment_allocations_payment JOIN documents d ON d.id = a.document_id
-   WHERE a.payment_id = ?1 GROUP BY a.document_id, d.number_display, d.type ORDER BY d.number_display, a.document_id`;
+   WHERE a.payment_id = ?1 GROUP BY a.document_id, d.number_display, d.type, d.balance_minor ORDER BY d.number_display, a.document_id`;
 
 /** M6–M7 audit AU3 (B0 7, B6 L4): after this many refused issues under the same numbering settings, the sweep leaves a payment out (one owners' bell). */
 export const RECEIPT_ISSUE_MAX_FAILURES = 3;

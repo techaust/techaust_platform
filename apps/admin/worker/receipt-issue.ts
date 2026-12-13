@@ -129,6 +129,7 @@ export async function issueReceipt(
         document_id: string;
         number_display: string | null;
         type: string;
+        balance_minor: number;
         held: number;
       }[]
     ).map((a) => ({
@@ -136,6 +137,8 @@ export async function issueReceipt(
       number: a.number_display ?? "",
       type: a.type,
       amountMinor: a.held,
+      // core-10 (07-ZX X43): the invoice's balance from the ledger this read batch holds, sealed as `receiptOf.remaining` (`receipt-2`)
+      balanceMinor: a.balance_minor,
     })),
     client: { name: p.client_name, gstin: p.client_gstin },
     issuer: {

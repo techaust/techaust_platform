@@ -638,6 +638,7 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
       document_id: string;
       number_display: string;
       type: string;
+      balance_minor: number;
       held: number;
     }>(RECEIPT_ALLOCATIONS_SQL, paymentId);
     const h = receiptHeaderOf({
@@ -656,6 +657,7 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
         number: x.number_display,
         type: x.type,
         amountMinor: x.held,
+        balanceMinor: x.balance_minor,
       })),
       client: { name: p.client_name, gstin: p.client_gstin },
       issuer: { tradeName: "Supplier", legalName: null, address: null, gstin: null, email: null },

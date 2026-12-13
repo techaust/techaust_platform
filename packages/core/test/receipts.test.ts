@@ -7,11 +7,13 @@ import {
   RECEIPT_APPLIED_MAX,
   RECEIPT_EMAIL_WINDOW_MS,
   RECEIPT_LAYOUT_ID,
+  RECEIPT_LAYOUT_IDS,
   type ReceiptPayment,
   receiptEmailDue,
   receiptHeaderOf,
   receiptIdOf,
   receiptSealOf,
+  remainingOf,
 } from "../src/receipts.ts";
 import { matchItem, RECON_PAGE_MAX, readRazorpayRecon, reconQueryOf, warmRecon } from "../src/recon.ts";
 
@@ -34,6 +36,13 @@ const issuer = {
   email: "billing@example.test",
 };
 const client = { name: "Client Pvt Ltd", gstin: null };
+const line = (documentId: string, number: string, balanceMinor = 0, type = "tax_invoice") => ({
+  documentId,
+  number,
+  type,
+  amountMinor: 1,
+  balanceMinor,
+});
 
 describe("the receipt id (L4)", () => {
   it("is rct_ + the payment id, within the 64 characters of an RPC id; the payment is read back", () => {
@@ -52,10 +61,10 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
     const r = receiptHeaderOf({
       payment: payment(),
       allocations: [
-        { documentId: "b", number: "TH/INV/2627/0002", type: "tax_invoice", amountMinor: 30_000 },
-        { documentId: "a", number: "TH/INV/2627/0001", type: "tax_invoice", amountMinor: 100_000 },
-        { documentId: "b", number: "TH/INV/2627/0002", type: "tax_invoice", amountMinor: -10_000 },
-        { documentId: "c", number: "TH/INV/2627/0003", type: "tax_invoice", amountMinor: 0 },
+        { ...line("b", "TH/INV/2627/0002"), amountMinor: 30_000 },
+        { ...line("a", "TH/INV/2627/0001"), amountMinor: 100_000 },
+        { ...line("b", "TH/INV/2627/0002"), amountMinor: -10_000 },
+        { ...line("c", "TH/INV/2627/0003"), amountMinor: 0 },
       ],
       client,
       issuer,
@@ -63,7 +72,7 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
     });
     if (!r.ok) throw new Error(r.code);
     expect(r.value).toMatchObject({
-      v: 1,
+      v: 2,
       layout: RECEIPT_LAYOUT_ID,
       amountWords: "Rupees One Thousand Five Hundred Only",
       appliedTo: [
@@ -99,6 +108,7 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
       number: `N/${String(i).padStart(3, "0")}`,
       type: "tax_invoice",
       amountMinor: 1,
+      balanceMinor: 0,
     }));
     const r = receiptHeaderOf({
       payment: payment(),
@@ -124,7 +134,7 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
     expect(
       receiptHeaderOf({
         payment: payment(),
-        allocations: [{ documentId: "a", number: "N", type: "t", amountMinor: 1.5 }],
+        allocations: [{ documentId: "a", number: "N", type: "t", amountMinor: 1.5, balanceMinor: 0 }],
         client,
         issuer,
         issuedOn: "2026-11-03",
@@ -133,7 +143,7 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
     expect(
       receiptHeaderOf({
         payment: payment(),
-        allocations: [{ documentId: "a", number: "N", type: "t", amountMinor: 150_001 }],
+        allocations: [{ documentId: "a", number: "N", type: "t", amountMinor: 150_001, balanceMinor: 0 }],
         client,
         issuer,
         issuedOn: "2026-11-03",
@@ -160,6 +170,112 @@ describe("receiptHeaderOf: the frozen header [RA-39: no tax fields]", () => {
     expect(await receiptSealOf(a.value)).toMatch(/^[0-9a-f]{64}$/);
     expect(await receiptSealOf(a.value)).toBe(await receiptSealOf({ ...a.value }));
     expect(await receiptSealOf(a.value)).not.toBe(await receiptSealOf(b.value));
+  });
+
+  it("X43 (receipt-2): the balance still due on each printed invoice, as read with the allocations; settled ones and non-invoices print none", () => {
+    const r = receiptHeaderOf({
+      payment: payment(),
+      allocations: [
+        { ...line("b", "TH/INV/2627/0002", 25_000), amountMinor: 40_000 },
+        { ...line("a", "TH/INV/2627/0001", 0), amountMinor: 50_000 },
+        { ...line("d", "TH/DN/2627/0001", 1_000, "debit_note"), amountMinor: 5_000 },
+        { ...line("e", "TH/EXP/2627/0001", 7, "export_invoice"), amountMinor: 5_000 },
+        // a document a payment can never be on (L5): its balance is not a "balance remaining"
+        { ...line("p", "TH/PI/2627/0001", 9_000, "proforma"), amountMinor: 5_000 },
+        // nothing held on it any more: no applied line, so no balance line either
+        { ...line("z", "TH/INV/2627/0009", 3_000), amountMinor: 0 },
+      ],
+      client,
+      issuer,
+      issuedOn: "2026-11-03",
+    });
+    if (!r.ok) throw new Error(r.code);
+    expect(r.value.v).toBe(2);
+    expect(r.value.layout).toBe("receipt-2");
+    expect(r.value.remaining).toEqual([
+      { documentId: "d", number: "TH/DN/2627/0001", amountMinor: 1_000 },
+      { documentId: "e", number: "TH/EXP/2627/0001", amountMinor: 7 },
+      { documentId: "b", number: "TH/INV/2627/0002", amountMinor: 25_000 },
+    ]);
+    // the balance is an input only: the sealed "applied to" lines carry no balance key
+    expect(r.value.appliedTo.every((l) => !("balanceMinor" in l))).toBe(true);
+    expect(remainingOf(r.value)).toEqual(r.value.remaining);
+  });
+
+  it("X43: every invoice settled → an empty list; only the printed lines (the first 50) can carry a balance line", () => {
+    const settled = receiptHeaderOf({
+      payment: payment(),
+      allocations: [{ ...line("a", "TH/INV/2627/0001", 0), amountMinor: 150_000 }],
+      client,
+      issuer,
+      issuedOn: "2026-11-03",
+    });
+    expect(settled.ok && settled.value.remaining).toEqual([]);
+    const many = Array.from({ length: RECEIPT_APPLIED_MAX + 2 }, (_, i) =>
+      line(`d${String(i).padStart(3, "0")}`, `N/${String(i).padStart(3, "0")}`, 5),
+    );
+    const capped = receiptHeaderOf({
+      payment: payment(),
+      allocations: many,
+      client,
+      issuer,
+      issuedOn: "2026-11-03",
+    });
+    if (!capped.ok) throw new Error(capped.code);
+    expect(capped.value.remaining).toHaveLength(RECEIPT_APPLIED_MAX);
+    expect(capped.value.remaining.at(-1)?.number).toBe(capped.value.appliedTo.at(-1)?.number);
+  });
+
+  it("X43: a negative, unsafe or inconsistent balance is refused (allocation_invalid), never sealed", () => {
+    const of = (allocations: ReturnType<typeof line>[]) =>
+      receiptHeaderOf({ payment: payment(), allocations, client, issuer, issuedOn: "2026-11-03" });
+    expect(of([line("a", "N", -1)])).toEqual({ ok: false, code: "allocation_invalid" });
+    expect(of([line("a", "N", 1.5)])).toEqual({ ok: false, code: "allocation_invalid" });
+    expect(of([line("a", "N", 2 ** 53)])).toEqual({ ok: false, code: "allocation_invalid" });
+    expect(of([line("a", "N", 10), line("a", "N", 11)])).toEqual({ ok: false, code: "allocation_invalid" });
+    expect(of([line("a", "N", 10), line("a", "N", 10)]).ok).toBe(true);
+  });
+
+  it("a receipt sealed as receipt-1 keeps its data and seal and prints no balance line (remainingOf)", async () => {
+    const old = {
+      v: 1 as const,
+      layout: "receipt-1" as const,
+      paymentId: "pay-1",
+      issuedOn: "2026-11-03",
+      receivedOn: "2026-11-01",
+      currency: "INR" as const,
+      amountMinor: 150_000,
+      amountWords: "Rupees One Thousand Five Hundred Only",
+      provider: "manual",
+      mode: "neft",
+      reference: "UTR123",
+      receivedFrom: client,
+      issuer,
+      appliedTo: [{ documentId: "a", number: "TH/INV/2627/0001", type: "tax_invoice", amountMinor: 100_000 }],
+      appliedMore: 0,
+      heldAsCreditMinor: 50_000,
+    };
+    expect(remainingOf(old)).toEqual([]);
+    // the seal of a receipt-1 object is the hash of exactly its stored keys: nothing new is added to it
+    const before = await receiptSealOf(old);
+    expect(await receiptSealOf(JSON.parse(JSON.stringify(old)))).toBe(before);
+    expect(Object.keys(old)).not.toContain("remaining");
+    expect(RECEIPT_LAYOUT_IDS).toEqual(["receipt-1", "receipt-2"]);
+    // damaged data or a v1 object that somehow holds the key prints nothing either
+    expect(remainingOf({ ...old, remaining: [{ number: "X", amountMinor: 5 }] })).toEqual([]);
+    expect(
+      remainingOf({
+        v: 2,
+        remaining: [
+          { number: "X", amountMinor: 5 },
+          { number: "Y", amountMinor: 0 },
+          { number: 3, amountMinor: 5 },
+          null,
+          { number: "Z", amountMinor: 1.5 },
+        ],
+      }),
+    ).toEqual([{ number: "X", amountMinor: 5 }]);
+    expect(remainingOf({ v: 2, remaining: "x" })).toEqual([]);
   });
 
   it("L5: emailed only within 3 days of the confirmation", () => {

@@ -3,7 +3,7 @@
 // INR, en-US for USD), dates as the PDFs write them.
 import { paidByWords } from "@techaust/core/copy-zo";
 import { formatMoney, money } from "@techaust/core/money";
-import type { ReceiptOf } from "@techaust/core/receipts";
+import { type ReceiptOf, remainingOf } from "@techaust/core/receipts";
 import { DEFAULT_CONTACT_EMAIL, footerLine } from "./footer.ts";
 import { shortIsoDate } from "./format.ts";
 import type { ReceiptLayoutView } from "./layout/receipt.ts";
@@ -42,6 +42,8 @@ export function receiptView(r: ReceiptOf, number: string): ReceiptLayoutView {
     appliedTo: r.appliedTo.map((a) => ({ number: a.number, amount: fmt(a.amountMinor) })),
     appliedMore: r.appliedMore,
     heldAsCredit: r.heldAsCreditMinor > 0 ? fmt(r.heldAsCreditMinor) : null,
+    // core-10 (07-ZX X43): "Balance remaining on {invoice number}: {amount}" for each invoice still due at issue; a receipt sealed as `receipt-1` has none
+    remaining: remainingOf(r).map((x) => ({ number: x.number, amount: fmt(x.amountMinor) })),
     logo: "logo-primary-color.svg",
     footerBrand: footerLine(r.issuer.email || DEFAULT_CONTACT_EMAIL),
   };
