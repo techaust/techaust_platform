@@ -1,9 +1,9 @@
 # core-10: the shared-package follow-ups of portal-10 (project-10)
 
-Status: brief ready (2026-12-13); builder next
+Status: PR open (2026-12-13); review APPROVE, fixes in, main (#236) merged in
 Tier: A (sealed receipt data and a proforma's sealed statutory line; the analyst's early check before the review)
 Branch: `fix/core-10` from `origin/main` (after #233 and #234). The builder works on `fix/core-10-builder`, made from `origin/fix/core-10` in its own worktree, and pushes only that.
-Usage:
+Usage: (2026-12-13, node tools/model-audit.mjs) builder claude-opus-5-5/high (skills cloudflare:workers-best-practices, cloudflare:wrangler); analyst early check claude-opus-5-5/high (same skills); reviewer claude-opus-5-5/high (code-review, security-review, frontend-design:frontend-design); builder fixes claude-opus-5-5/high (cloudflare:workers-best-practices, cloudflare:wrangler)
 
 ## Why
 - portal-10 (stream P, portal; stream D, PDFs and emails) merged in #233.
@@ -278,3 +278,7 @@ Builder (2026-12-13; Opus 5.5, high), branch `fix/core-10-fixes` from `origin/fi
 **Open questions:** none.
 
 ## Integration notes
+
+## Integration (lead, 2026-12-13)
+- Review triage: finding 1 (medium, the deploy window: a receipt confirmed between the invoices and jobs deploys gets a PDF without the balance lines) **kept**: the window is minutes, the sealed data is right, and payments stay on test keys until L9; at the production deploy the lead re-renders any receipt frozen inside the window. Findings 2–8 fixed (above). Finding 9 (the admin statement screen prints `receiptNumber`) is a follow-up for 12.
+- `origin/main` (#236, admin-10) merged in with no conflicts (ce420a22). `pnpm check` ok. Admin suite: 5,780 passed, 3 failed: two 5-second timeouts under load (`documents.test.ts` instalments, `invoice-advance.test.ts` ended session; both pass on a re-run) and core-10's L3 check, which read the old shape of the payment request preview: #236 builds the how-to-pay sentence apart (07-ZX X30), and the preview still ends with V2's second sentence. The check now matches that shape (15005a9b, 83c80f6b); the three files pass (121).
