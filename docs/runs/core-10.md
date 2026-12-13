@@ -222,6 +222,19 @@ No dev server was started.
 - **L8 (low, follow-up, already listed by the builder):** the admin statement screen (`apps/admin/src/api.ts` `StatementEntry`) doesn't print `receiptNumber` yet, so staff and client see different Document cells. This is admin-10's.
 
 **Tests run (each through `tools/heavy.sh`, one at a time):** core 2,775 passed (138 files; coverage: statements 98.09 %, lines 98.47 %); db 1,152 (66); pdf 468 (29); email 238 (18); jobs 855 (56); admin 5,491 (204); portal 1,079 (60), with `portal-styles.test.ts` passing now that `main` is merged.
+- **`pnpm check`:** passes. The first run failed only on the reviewer's own scratch spec, which was typechecked because it sat in `packages/pdf/visual/__snapshots__` (git-ignored, but inside the package's tsconfig). The second run, without that file, passed everything: lint, typecheck, binding, content, Worker-config, SPA-header, migration (91, none rebuilds a referenced table) and CSS guards.
+
+**Visual review** (local Chrome 159 through playwright-core 1.64.1, `channel: "chrome"`; one browser at a time; every dev server was started and stopped by Playwright's `webServer`; screenshots in `.logs/shots/core-10-review/`, git-ignored):
+- **PDF pins:** the repository's own `visual/page-count.spec.ts` and `visual/layout-audit.spec.ts` passed in Chrome, 150 passed and 16 skipped, none failed. That covers what the builder couldn't run: `proforma-v2-inr` and `proforma-v2-usd` at 1 page each in both specs, `receipt-balance-remaining` at 1, and every statement case unchanged (`statement-long-200-entries` at 8).
+- **PDFs through the real view functions** (a scratch spec, not committed):
+  - **Proformas:** the V1 and V2 proformas each print their own sealed sentence on one line in the notice band at A4. V2 is about 20 characters longer and fits, and the band and the page are unchanged otherwise.
+  - **Receipt:** made by `receiptHeaderOf` with a part-paid invoice, a settled invoice and a debit note the payment holds 0 on, then `receiptView`. It is sealed `v: 2` / `receipt-2` and prints one line, "Balance remaining on TH/INV/2627/0007: ₹88,000.00", under "Applied to". The settled invoice and the held-0 note get no line.
+  - **Statement (`statement-7`):** the receipt lines print TH/RCT/… with the invoice or bank reference beneath, small and muted. A receipt line without a receipt prints the reference alone, and a TDS line given a receipt number by mistake prints none (the view drops it). The long gateway reference wraps inside the column, and no figure runs into another.
+- **Portal invoice page** (dev-only preview `/invoices/{pro-due,pro-old,pro-withdrawn}?sample=on`; the sample API stands in for the worker, whose sealed-notice path is covered by `apps/portal/worker/invoices.test.ts`), at 360, 768 and 1280 px, light and dark:
+  - **Words:** the V2 request shows X31's words, the V1 request the old words, and the withdrawn one no notice.
+  - **Checks:** text is 16 px; there is no sideways scroll; axe (WCAG 2.0–2.2 A/AA) finds nothing; there are no console errors.
+  - **Themes:** the band keeps the docs/06 notice style in both (light ink on the sunk surface, dark ink on the dark surface).
+  - **Keyboard** (1280, reduced motion on): Tab runs "All sample screens", skip link, Client portal, account menu, the six tabs, "Bank transfer", "Download PDF", "I've paid", the contact link, then cycles back. Focus is visible everywhere (2 px solid), and there is no trap. Targets are 44 px or more except the inline contact link, which WCAG 2.5.8 exempts and this change didn't touch.
 
 
 ## Integration notes
