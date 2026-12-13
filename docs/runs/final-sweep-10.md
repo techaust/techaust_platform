@@ -339,3 +339,20 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
 - **Receipts:** none exist in production, so the M1 re-render isn't needed.
 
 Status: done.
+
+## Usage (from `node tools/model-audit.mjs`, 2026-12-13)
+Usage: every agent on Opus 5.5 at high, with the skills loaded:
+
+| Agent | Skills |
+|---|---|
+| reviewer S | `security-review`, `cloudflare:workers-best-practices`, `cloudflare:wrangler`, `code-review` |
+| reviewer W | `frontend-design`, `cloudflare:web-perf`, `dataviz`, `code-review` |
+| builder | `cloudflare:workers-best-practices`, `cloudflare:wrangler` |
+| designer | `frontend-design`, `dataviz` |
+| re-check reviewer | `code-review`, `security-review` |
+| skill helpers (`general-purpose`) | high, **except one** |
+
+**Flag:** reviewer W invoked `code-review` at `low`, so its helper ran at low effort (agent-a9cc79401c9eb3481, read-only). The re-check reviewer covered the same code at high afterwards. Rule added to CLAUDE.md and docs/14 §9: invoke `code-review` at `high`.
+
+## Handover
+The task is done and live on production. Nothing is left in this run. The follow-ups are in docs/12 ("Open follow-ups", 2026-12-13).

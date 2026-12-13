@@ -3,7 +3,7 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-13, evening (IST): project-10 is done and live. Every PR (#231–#238) merged, and `main` at 4d2a180d was deployed to production at 20:10 IST ([run 49122439421](https://github.com/techaust/techaust_platform/actions/runs/49122439421), owner's approval).** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
+**2026-12-13, end of the day (IST): project-10 is done and live. Every PR (#231–#238) merged, and `main` at 4d2a180d was deployed to production at 20:10 IST ([run 49122439421](https://github.com/techaust/techaust_platform/actions/runs/49122439421), owner's approval).** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
 
 ## Done
 - **project-10 (#231–#237, 2026-12-12/13):**
@@ -23,7 +23,7 @@ _Replaced (never appended) at the end of every session._
   - the redundant HTTP→HTTPS redirect rule removed (Always Use HTTPS covers it).
 
   Stay on the Workers Free plan: production p99 CPU is 6.0 ms for jobs, 5.6 ms for web.
-- **Record:** CLAUDE.md (project-10 bullet, byte figures, the password change, `LinkScope`, NFR-3); 13 rows of 2026-12-13; CHANGELOG #221–#237.
+- **Record:** CLAUDE.md (the project-10 bullet with #238's rules: money figures, the core helpers, receipt refusals, emails without main; the byte figures; the password change, `LinkScope` and NFR-3; `code-review` at high); docs/14 §9; the 2026-12-13 rows in 13; CHANGELOG #221–#238.
 
 ## In progress
 Nothing.
@@ -62,6 +62,7 @@ Nothing.
     - Lighthouse Performance can't be measured on this PC (Chrome 159 `NO_NAVSTART`); CI's lhci holds the gate.
   - **Start-up:** a Worker measured under load can read near or over 200 ms (jobs 331.8 ms while `pnpm build` built every app at once; 77.2 ms alone). Measure one app at a time.
   - **Jobs bundle:** 921,560 of 1,000,000 bytes. Plan room before 950,000.
+  - **Model audit:** one skill helper ran at low effort, because a reviewer invoked `code-review` at `low`. Rule now in CLAUDE.md and docs/14 §9: brief every reviewer to run it at `high`.
 - **2026-12-12, new:**
   - **OpenSSF Scorecard 5/10** (first run): Vulnerabilities 0 (counts allow-listed dev advisories), SAST 0 (CodeQL only from today; rises over 30 commits), Maintained 0 (under 90 days old), Code-Review and Branch-Protection low (one maintainer), Dangerous-Workflow 0 kept (13, 2026-12-12). Re-read in January.
   - **Renovate:** a PR carrying our commit isn't rebased by Renovate (`gh pr update-branch`); Auto-fix can't be turned on for Renovate's PRs (not opened by the owner's account).
