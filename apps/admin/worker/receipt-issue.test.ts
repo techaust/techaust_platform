@@ -214,3 +214,37 @@ describe("X43: the balance remaining on a receipt (receipt-2) [ADM-PAY-09]", () 
     expect(receiptOf).toMatchObject({ v: 2, appliedTo: [], remaining: [], heldAsCreditMinor: 5_000 });
   });
 });
+
+describe("final-sweep-10 re-check 2: a lasting refusal is counted", () => {
+  it("a number already taken is `number_taken`, counted; after three tries the payment leaves the sweep with the owners' bell", async () => {
+    const o = await owner();
+    const clientId = await mkReportClient("INR");
+    const inv = await addDoc({ clientId, issueDate: "2026-10-05" });
+    const p = await recorded(o, recordBody(clientId, 6_000, [{ documentId: inv.id, amountMinor: 6_000 }]));
+    const pid = p.id as string;
+    // the issue batch fails as D1 words a number_display clash (it can't be a race: D1 batches run one at a time)
+    const taken = beforeBatchHolding("INSERT INTO doc_counters", async () => {
+      throw new Error("D1_ERROR: UNIQUE constraint failed: documents.number_display: SQLITE_CONSTRAINT");
+    });
+    for (let i = 0; i < RECEIPT_ISSUE_MAX_FAILURES; i++)
+      expect(await issueReceipt(taken, pid, Date.now() + i)).toEqual({
+        result: "not_eligible",
+        why: "number_taken",
+      });
+    expect(await one("SELECT receipt_failures, receipt_fail_reason FROM payments WHERE id = ?", pid)).toEqual(
+      {
+        receipt_failures: RECEIPT_ISSUE_MAX_FAILURES,
+        receipt_fail_reason: "number_taken",
+      },
+    );
+    const due = await env.DB.prepare(RECEIPTS_DUE_SQL)
+      .bind(Date.now() + 60_000)
+      .all<{ id: string }>();
+    expect(due.results.map((r) => r.id)).not.toContain(pid);
+    const bells = await one<{ n: number }>(
+      "SELECT count(*) AS n FROM notifications WHERE kind = 'receipt.blocked' AND entity_id = ?",
+      pid,
+    );
+    expect(bells?.n ?? 0).toBeGreaterThan(0);
+  });
+});

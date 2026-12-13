@@ -9,7 +9,7 @@ export const moneyText = (minor: number, currency: Currency): string => formatMo
 
 /**
  * final-sweep-10 W-1: a large money figure never breaks inside the number. Its length in characters goes to CSS as `--chars`, and the figure's rule
- * takes `min(<its size>, calc(100cqi / (var(--chars) * 0.66)))` inside a size container: full size wherever it fits, a step down only as far as it must
+ * takes `clamp(var(--text-caption), calc(100cqi / (var(--chars) * 0.66)), <its size>)` inside a size container, never under the caption size: full size wherever it fits, a step down only as far as it must
  * (0.66 em a character is the display face's widest figures with WCAG 1.4.12's extra letter spacing).
  */
 export const figureFit = (text: string): CSSProperties =>
