@@ -3,7 +3,9 @@
 // confirmation; the sealed header (the endorsement and the notice are literals here); the service date; the purpose code; the view the screens read.
 import { env } from "cloudflare:workers";
 import { sha256Hex } from "@techaust/core/catalogue";
+import { PROFORMA_NOTICE, sealedProformaNotice } from "@techaust/core/invoices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import invoiceSendSource from "../src/lib/invoice-send.ts?raw";
 import { call, one, sessionFor } from "./test-helpers.ts";
 import {
   currentFy,
@@ -1290,6 +1292,33 @@ describe("the frozen header extras [LD37]: what was sealed is what is shown, wha
       snapshot: true,
     });
     expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+  });
+});
+
+describe("core-10 (R-D6, 07-ZX X31; early check M3): the real chain of a proforma's notice", () => {
+  it("an issued proforma's stored block passes sealedProformaNotice as version 2, its seal matches snapshot_sha256, and the view and the draft say the same words", async () => {
+    const o = await owner();
+    const pf = await mkProforma(o);
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+    expect((await issueInvoice(o, pf.id)).status).toBe(200);
+    const row = await one<{ header_extras: string; snapshot_sha256: string }>(
+      "SELECT header_extras, snapshot_sha256 FROM documents WHERE id = ?",
+      pf.id,
+    );
+    const block = (JSON.parse(row?.header_extras ?? "null") as { proforma: unknown }).proforma;
+    expect(sealedProformaNotice(block as { notice: string; noticeV?: number })).toBe(
+      PROFORMA_NOTICE_V2_LITERAL,
+    );
+    expect(sealedProformaNotice(block as { notice: string })).toBe(PROFORMA_NOTICE);
+    // invoiceSealOf over the stored parts gives the stored snapshot hash (sealCheck recomputes it)
+    expect(await sealCheck(pf.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({ content: true, snapshot: true });
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
+  });
+
+  it("early check L3: the payment request email preview's last sentence (admin, read only) is the notice's second sentence", () => {
+    const second = PROFORMA_NOTICE.slice(PROFORMA_NOTICE.indexOf(". ") + 2);
+    expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");
+    expect(invoiceSendSource).toContain(`Your client portal shows any other ways to pay. ${second}\``);
   });
 });
 

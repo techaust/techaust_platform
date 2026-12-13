@@ -50,8 +50,8 @@ describe("the proforma notice versions [R-D6, X31; 08-C RA-28]", () => {
       gstEstimate: true,
       noticeV: 2,
     });
-    // what the issue path seals today (until it adopts `proformaSealBlock`, the lead's call): version 1, with no marker
-    expect(PROFORMA_NOTICE).toBe(LITERAL_PROFORMA_NOTICE);
+    // what the issue path seals and a draft shows: version 2
+    expect(PROFORMA_NOTICE).toBe(LITERAL_PROFORMA_NOTICE_V2);
   });
 
   it("sealedProformaNotice: version 1's words without a marker, version 2's with `noticeV: 2`; anything else is null", () => {

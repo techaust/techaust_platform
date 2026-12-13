@@ -49,18 +49,17 @@ export const PROFORMA_NOTICE_V2 =
 export const PROFORMA_NOTICE_VERSION = 2;
 
 /**
- * The notice a proforma issued now seals and a draft shows.
- * core-10: stays version 1 until the issue path seals `proformaSealBlock()` (apps/admin/worker/invoice-model.ts, fenced for this task: the lead's call), so a
- * proforma never seals the new words without the marker the check below needs.
+ * The sealed `header_extras.proforma` block of a proforma issued now (core-10: notice version 2): the words, the FX-4 estimate marker and the notice marker. The
+ * issue path (`invoice-model.ts`) seals exactly this.
  */
-export const PROFORMA_NOTICE = PROFORMA_NOTICE_V1;
-
-/** The sealed `header_extras.proforma` block of a proforma issued with notice version 2: the words, the FX-4 estimate marker and the notice marker. */
 export const proformaSealBlock = (): {
   readonly notice: typeof PROFORMA_NOTICE_V2;
   readonly gstEstimate: true;
   readonly noticeV: typeof PROFORMA_NOTICE_VERSION;
 } => ({ notice: PROFORMA_NOTICE_V2, gstEstimate: true, noticeV: PROFORMA_NOTICE_VERSION });
+
+/** The notice a proforma issued now seals and a draft shows: the words of `proformaSealBlock()` (core-10, version 2). */
+export const PROFORMA_NOTICE: string = proformaSealBlock().notice;
 
 /**
  * The one notice a sealed proforma block may print (LD33, the check before rendering; core-10 R-D6): version 1's words on a block without a `noticeV` marker

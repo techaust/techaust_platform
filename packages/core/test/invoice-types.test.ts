@@ -173,8 +173,9 @@ describe("the export endorsement and the proforma notice [Rule 46; 07-S §1, §2
     expect(EXPORT_ENDORSEMENT.igst_paid).toBe(
       "SUPPLY MEANT FOR EXPORT/SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS ON PAYMENT OF INTEGRATED TAX",
     );
+    // core-10 (R-D6, 07-ZX X31): the notice a proforma issued now seals is version 2
     expect(PROFORMA_NOTICE).toBe(
-      "This is not a tax invoice. A tax invoice will be issued when payment is received.",
+      "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.",
     );
   });
 
@@ -195,6 +196,8 @@ describe("the export endorsement and the proforma notice [Rule 46; 07-S §1, §2
     expect(sealedProformaNotice({ notice: V2, noticeV: "2" })).toBeNull();
     expect(sealedProformaNotice({})).toBeNull();
     expect(sealedProformaNotice(null)).toBeNull();
+    // early check M3: the block the issue path seals reads back as the notice a draft shows
+    expect(sealedProformaNotice(proformaSealBlock())).toBe(PROFORMA_NOTICE);
   });
 
   it("core-10: proformaNoticeOfHeaderExtras reads the sealed notice from the stored row's text (the portal's reader)", () => {

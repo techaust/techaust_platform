@@ -440,7 +440,9 @@ describe("the proforma panel's statutory line (ADM-INV-10, review L5)", () => {
   it("an issued, part-paid or converted proforma keeps the line it was sealed with", () => {
     for (const s of ["issued", "part_paid", "converted"])
       expect(proformaNoticeOf(view(s))).toBe(PROFORMA_NOTICE);
-    expect(PROFORMA_NOTICE).toContain("A tax invoice will be issued when payment is received.");
+    expect(PROFORMA_NOTICE).toContain(
+      "A tax invoice will follow once payment is received or the work is delivered.",
+    );
   });
   it("a void proforma, withdrawn or voided, promises no tax invoice: no line, as on the portal", () => {
     expect(proformaNoticeOf(view("void"))).toBeNull();

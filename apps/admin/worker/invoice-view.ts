@@ -29,6 +29,7 @@ import {
   proformaWarnAt,
   proformaWarnDate,
   refundDueOf,
+  sealedProformaNotice,
   voidBlockers,
   withdrawBlockers,
 } from "@techaust/core/invoices";
@@ -501,7 +502,10 @@ export function invoiceView(i: InvoiceViewInput) {
     /** A proforma's own facts: the notice it carries, what is left, the tax invoices made from it, and the 25-day warning of delivered work (Rule 47). */
     proforma: isProforma
       ? {
-          notice: frozen ? (sealed.proforma?.notice ?? null) : PROFORMA_NOTICE,
+          // core-10 (early check L4): the words its marker allows (`sealedProformaNotice`), else the stored text as it is; a draft shows what it will seal
+          notice: frozen
+            ? (sealedProformaNotice(sealed.proforma) ?? sealed.proforma?.notice ?? null)
+            : PROFORMA_NOTICE,
           /**
            * FX-4 (A5 5): label the tax heads "(estimate)". A frozen proforma says what it was sealed with (one issued before FX-4 has no marker and
            * shows as it was); a draft will be issued with the marker (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28)).

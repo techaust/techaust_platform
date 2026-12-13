@@ -18,7 +18,11 @@ import { type DeedFixtureName, deedFixture } from "../test/fixtures/deed.ts";
 import { buildFixture, type FixtureName } from "../test/fixtures/index.ts";
 import {
   buildInvoiceLayoutFixture,
+  buildInvoiceLayoutSpec,
   type InvoiceLayoutFixture,
+  LAYOUT_PROFORMA_NOTICE_V2,
+  PROFORMA_V2_SPECS,
+  type ProformaV2Fixture,
   SAMPLE_SIGNATURE_PNG,
 } from "../test/fixtures/invoice-layout.ts";
 import { buildNoteFixture, type NoteFixtureName } from "../test/fixtures/notes.ts";
@@ -43,6 +47,11 @@ const INVOICE_PAGES: Record<InvoiceLayoutFixture, number> = {
   "advance-export": 1,
   "advance-export-igst": 1,
   udyam: 1,
+};
+/** core-10 (early check M4): proformas sealed with notice version 2 (07-ZX X31), INR and USD. */
+const PROFORMA_V2_PAGES: Record<ProformaV2Fixture, number> = {
+  "proforma-v2-inr": 1,
+  "proforma-v2-usd": 1,
 };
 const NOTE_PAGES: Record<NoteFixtureName, number> = {
   credit_lines: 1,
@@ -149,6 +158,14 @@ test.describe("page counts, and the closing line never alone on a page", () => {
   for (const [name, pages] of Object.entries(INVOICE_PAGES) as [InvoiceLayoutFixture, number][])
     test(`invoice ${name}: ${pages} page(s)`, async ({ page }) => {
       await checkDocument(page, await invoiceFixtureHtml(name), pages, INTEGRITY);
+    });
+
+  for (const [name, pages] of Object.entries(PROFORMA_V2_PAGES) as [ProformaV2Fixture, number][])
+    test(`invoice ${name}: ${pages} page(s)`, async ({ page }) => {
+      const { envelope } = await buildInvoiceLayoutSpec(name, PROFORMA_V2_SPECS[name]);
+      const html = invoiceHtml(envelope);
+      expect(html).toContain(LAYOUT_PROFORMA_NOTICE_V2);
+      await checkDocument(page, html, pages, INTEGRITY);
     });
 
   for (const [name, pages] of Object.entries(NOTE_PAGES) as [NoteFixtureName, number][])

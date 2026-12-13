@@ -33,7 +33,6 @@ export const INVT_COPY = {
   purposeCode: "Purpose code",
   // §2
   validUntil: "Valid until",
-  proformaNotice: "This is not a tax invoice. A tax invoice will be issued when payment is received.",
   // §3
   checklistTitle: "What every invoice must show",
   // Researched 2026-10-28, Rule 46 CGST (08-C RA-05, RA-06).

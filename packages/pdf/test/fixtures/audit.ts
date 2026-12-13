@@ -24,6 +24,7 @@ import {
   buildInvoiceLayoutSpec,
   type InvoiceLayoutFixture,
   type InvoiceLayoutSpec,
+  PROFORMA_V2_SPECS,
   SAMPLE_SIGNATURE_PNG,
 } from "./invoice-layout.ts";
 import { buildNoteFixture, buildNoteSpec, type NoteFixtureName, type NoteSpec } from "./notes.ts";
@@ -129,6 +130,7 @@ const oneLine = (description: string, rateMinor: number): InvoiceLayoutSpec["lin
 ];
 
 const INVOICE_SPECS: Record<string, InvoiceLayoutSpec> = {
+  ...PROFORMA_V2_SPECS,
   // every catalogue unit at a long quantity and at 1, so the unit words ("12.5 lump sums", "1 connector") are seen in the Qty cell
   "tax-units": {
     recipient: wb,
@@ -686,6 +688,9 @@ export const AUDIT_CASES: AuditCase[] = [
   fromSpec("proforma INR", "long", "proforma-inr-long"),
   fromSpec("proforma USD", "short", "proforma-usd-short"),
   fromSpec("proforma USD", "long (IGST route)", "proforma-usd-igst-long"),
+  // core-10 (early check M4): the notice version 2 (07-ZX X31) every proforma issued from core-10 on carries
+  fromSpec("proforma INR", "notice v2", "proforma-v2-inr"),
+  fromSpec("proforma USD", "notice v2", "proforma-v2-usd"),
   fromFixture("invoice for a payment received", "INR", "advance"),
   fromFixture("invoice for a payment received", "export LUT", "advance-export"),
   fromFixture("invoice for a payment received", "export IGST (owner's case)", "advance-export-igst"),
