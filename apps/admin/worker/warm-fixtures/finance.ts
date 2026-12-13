@@ -7,9 +7,9 @@ import type { WarmFixture } from "../warm-routes.ts";
 
 export const FINANCE_WARM: WarmFixture = {
   calls: [
-    { method: "GET", path: "/invoices/01a1b4e4-a2e3-7113-9eb3-48ef97b1e87e/payments" },
+    { method: "GET", path: "/invoices/01a26c9e-5652-77a9-87ef-83412d983f42/payments" },
     { method: "GET", path: "/payments/review" },
-    { method: "POST", path: "/payments/review/eb94f320-c537-4e7e-afc6-fa45d02e8f0e/retry", body: {} },
+    { method: "POST", path: "/payments/review/2d0f8142-3237-4a20-bef8-e132e005984f/retry", body: {} },
     { method: "GET", path: "/payments" },
   ],
   rows: {
@@ -17,14 +17,14 @@ export const FINANCE_WARM: WarmFixture = {
       {
         r: [
           {
-            last_seen_at: 1794036252545,
+            last_seen_at: 1797118655538,
             idle_expires_at: 4102444800000,
             abs_expires_at: 4102444800000,
             revoked_at: null,
             step_up_until: 4102444800000,
-            id: "01a1b4e4-a12d-769f-9f05-f08b2b01fd83",
+            id: "01a26c9e-54de-756f-9bc6-818c3c997457",
             name: "Probe Owner (sample)",
-            email: "probe-mw62uxvc@example.test",
+            email: "probe-mxl21hgp@example.test",
             role: "owner",
           },
         ],
@@ -35,21 +35,21 @@ export const FINANCE_WARM: WarmFixture = {
       {
         r: [
           {
-            id: "01a1b4e4-a2e3-7113-9eb3-48ef97b1e87e",
+            id: "01a26c9e-5652-77a9-87ef-83412d983f42",
             type: "tax_invoice",
             status: "partially_credited",
-            client_id: "3f3f9611-4284-4213-9069-679be642d4eb",
+            client_id: "8677bea5-4732-48df-b861-7fe620c20b44",
             currency: "INR",
-            frozen_at: 1794036245245,
+            frozen_at: 1797118645864,
             voided_at: null,
-            issue_date: "2026-11-07",
+            issue_date: "2026-12-13",
             number_display: "TH/INV/2627/0001",
             total_minor: 10620000,
             paid_minor: 0,
             credited_minor: 590000,
             tds_minor: 0,
             balance_minor: 10030000,
-            updated_at: 1794036245293,
+            updated_at: 1797118645904,
             supply_type: "intra",
             fx_rate_micros: null,
             fx_date: null,
@@ -64,7 +64,7 @@ export const FINANCE_WARM: WarmFixture = {
     "62044a16": [{ r: [], c: 0 }],
     e8326b0b: [{ r: [], c: 0 }],
     a8671226: [{ r: [], c: 0 }],
-    "76d70b4c": [{ r: [], c: 0 }],
+    "0fc78b16": [{ r: [], c: 0 }],
     "2d053e6b": [{ r: [], c: 0 }],
     a4d5054d: [{ r: [], c: 0 }],
     "555cf640": [{ r: [{ n: 0 }], c: 0 }],
@@ -87,7 +87,7 @@ export const FINANCE_WARM: WarmFixture = {
         r: [
           {
             value:
-              '{"defaultRateBp":1800,"allowLineOverride":true,"sacByCategory":{"advise":"998313","build":"998314","automate":"998314","connect":"998314","run":"998313"},"defaultSac":"","rounding":{"lineTax":"half_up","totalInr":"nearest_rupee","totalUsd":"none"},"exportMode":"lut","lut":{"arn":null,"fy":null},"luts":[{"fy":"2627","arn":"AD1900000000001","filedOn":null}],"invoiceChecklist":{"bankDetails":true,"paymentLink":false},"fxMaxAgeDays":4,"advanceMode":"proforma","fxSource":"FBIL/RBI","eInvoicing":false,"reverseChargeText":"Tax payable on reverse charge: No","invoiceAlertDays":25,"creditNoteCutoff":{"month":11,"day":30},"gstr1Frequency":"quarterly","annualReturnsFiled":[],"b2cDetailsThresholdInrMinor":5000000,"realisation":{"warnMonths":9,"inrMonths":12,"escalateMonths":12,"escalateExtraDays":15},"b2clThresholdInrMinor":10000000,"crossBorderWarnInrMinor":250000000,"excessProvisoMinor":100000}',
+              '{"defaultRateBp":1800,"allowLineOverride":true,"sacByCategory":{"advise":"998313","build":"998314","automate":"998314","connect":"998314","run":"998313"},"defaultSac":"","rounding":{"lineTax":"half_up","totalInr":"nearest_rupee","totalUsd":"none"},"exportMode":"lut","luts":[{"fy":"2627","arn":"AD1900000000001","filedOn":null}],"invoiceChecklist":{"bankDetails":true,"paymentLink":false},"fxMaxAgeDays":4,"advanceMode":"proforma","fxSource":"FBIL/RBI","eInvoicing":false,"reverseChargeText":"Tax payable on reverse charge: No","invoiceAlertDays":25,"creditNoteCutoff":{"month":11,"day":30},"gstr1Frequency":"quarterly","annualReturnsFiled":[],"b2cDetailsThresholdInrMinor":5000000,"realisation":{"warnMonths":9,"inrMonths":12,"escalateMonths":12,"escalateExtraDays":15},"b2clThresholdInrMinor":10000000,"crossBorderWarnInrMinor":250000000,"excessProvisoMinor":100000}',
             version: 2,
           },
         ],
@@ -99,19 +99,19 @@ export const FINANCE_WARM: WarmFixture = {
       {
         r: [
           {
-            id: "eb94f320-c537-4e7e-afc6-fa45d02e8f0e",
+            id: "2d0f8142-3237-4a20-bef8-e132e005984f",
             source: "dlq",
             provider: "razorpay",
             kind: "dead_letter",
             status: "open",
             webhook_event_id: null,
             payment_id: "rzp_pay_warm0001",
-            document_id: "01a1b4e4-a7d0-7c3a-a95c-92a5ab86da6e",
-            client_id: "7adac8b1-9ae9-4718-9fac-dcfee0739e79",
+            document_id: "01a26c9e-5951-7b97-8b00-d5a5b5972bac",
+            client_id: "275d440d-0f3d-4c47-98aa-6f01c747676c",
             amount_minor: 10620000,
             currency: "INR",
             facts: null,
-            created_at: 1794036246568,
+            created_at: 1797118646674,
             resolved_by: null,
             resolved_at: null,
             resolution: null,
@@ -129,19 +129,19 @@ export const FINANCE_WARM: WarmFixture = {
       {
         r: [
           {
-            id: "eb94f320-c537-4e7e-afc6-fa45d02e8f0e",
+            id: "2d0f8142-3237-4a20-bef8-e132e005984f",
             source: "dlq",
             provider: "razorpay",
             kind: "dead_letter",
             status: "open",
             webhook_event_id: null,
             payment_id: "rzp_pay_warm0001",
-            document_id: "01a1b4e4-a7d0-7c3a-a95c-92a5ab86da6e",
-            client_id: "7adac8b1-9ae9-4718-9fac-dcfee0739e79",
+            document_id: "01a26c9e-5951-7b97-8b00-d5a5b5972bac",
+            client_id: "275d440d-0f3d-4c47-98aa-6f01c747676c",
             amount_minor: 10620000,
             currency: "INR",
             facts: null,
-            created_at: 1794036246568,
+            created_at: 1797118646674,
             resolved_by: null,
             resolved_at: null,
             resolution: null,
@@ -156,7 +156,7 @@ export const FINANCE_WARM: WarmFixture = {
         r: [
           {
             id: "rzp_pay_warm0002",
-            client_id: "5fdfd715-d1f1-4a6b-a2d6-8a2eb510e0f0",
+            client_id: "9dbd7da6-671b-42b2-bba0-ef5a0802c14c",
             client_code: "C-PROBEADV5",
             client_name: "Riverside Traders (sample)",
             client_gone: 0,
@@ -166,12 +166,12 @@ export const FINANCE_WARM: WarmFixture = {
             currency: "INR",
             amount_minor: 10620000,
             charges_minor: 0,
-            received_on: "2026-11-07",
+            received_on: "2026-12-13",
             mode: "upi",
-            reference_norm: "PAY-A10620000R01A1B4E4A9A47C3FB84B9CEAA527B4D3",
+            reference_norm: "PAY-A10620000R01A26C9E5B297127A6A96F07C0FFB5AC",
             inr_received_minor: null,
             requested_allocations:
-              '[{"documentId":"01a1b4e4-a984-7acf-80c7-8f4a89dd9189","amountMinor":10620000}]',
+              '[{"documentId":"01a26c9e-5aaf-7f0e-a9eb-31fd34f99ad7","amountMinor":10620000}]',
             tds_section: null,
             tds_rate_bp: null,
             tds_certificate_no: null,
@@ -185,7 +185,7 @@ export const FINANCE_WARM: WarmFixture = {
             note: null,
             recorded_by: null,
             recorded_by_name: null,
-            recorded_at: 1794036246978,
+            recorded_at: 1797118647405,
             verified_by: null,
             verified_by_name: null,
             verified_at: null,
@@ -194,7 +194,7 @@ export const FINANCE_WARM: WarmFixture = {
             withdrawn_at: null,
             withdraw_reason: null,
             provider_payment_id: "pay_warm0002",
-            proforma_id: "01a1b4e4-a984-7acf-80c7-8f4a89dd9189",
+            proforma_id: "01a26c9e-5aaf-7f0e-a9eb-31fd34f99ad7",
             waits_refund: 0,
           },
         ],

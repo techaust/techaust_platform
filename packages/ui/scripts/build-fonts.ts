@@ -2,12 +2,14 @@
 // Run: pnpm --filter @techaust/ui build:fonts
 //   --measure-system  also re-measure the system fonts (config `SYSTEM_FONTS`: Arial, Arial Bold) from the local Windows
 //                     files (CI has no Arial, so their numbers are committed in fonts/metrics.json).
+// The system fonts we have no file of (config `CAPSIZE_SYSTEM_FONTS`: Roboto, Helvetica Neue) are written from config on every run.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import subsetFont from "subset-font";
 import {
+  CAPSIZE_SYSTEM_FONTS,
   codePoints,
   FACES,
   fallbackKey,
@@ -18,7 +20,14 @@ import {
   SYSTEM_FONTS,
 } from "../src/fonts/config.ts";
 import { fontsCssFromDisk } from "../src/fonts/disk.ts";
-import { type Metrics, type MetricsFile, measure, parseFont } from "../src/fonts/metrics.ts";
+import {
+  capsizeWidth,
+  type MetricsFile,
+  measure,
+  parseFont,
+  type SystemMetrics,
+  type WebMetrics,
+} from "../src/fonts/metrics.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(join(root, "package.json"));
@@ -29,7 +38,7 @@ const metricsPath = join(fontsDir, "metrics.json");
 const previous: MetricsFile = existsSync(metricsPath)
   ? JSON.parse(readFileSync(metricsPath, "utf8"))
   : { web: {}, system: {} };
-const web: Record<string, Metrics> = {};
+const web: Record<string, WebMetrics> = {};
 
 for (const face of FACES) {
   for (const file of face.files) {
@@ -50,7 +59,8 @@ for (const face of FACES) {
       String.fromCodePoint(...codePoints(MAIN_RANGES)),
       { targetFormat: "truetype", variationAxes: fb.instance },
     );
-    web[fallbackKey(fb)] = measure(parseFont(pinned));
+    const font = parseFont(pinned);
+    web[fallbackKey(fb)] = { ...measure(font), capsizeWidth: capsizeWidth(font) };
   }
 }
 
@@ -67,7 +77,9 @@ for (const f of PDF_FALLBACK_FONTS) {
   console.log(`${pdfFallbackFileName(f)}  ${(out.length / 1024).toFixed(1)} KB`);
 }
 
-let system = previous.system;
+let system: Record<string, SystemMetrics> = Object.fromEntries(
+  Object.entries(previous.system).filter(([, m]) => m.weighting !== "capsize"),
+);
 if (process.argv.includes("--measure-system")) {
   system = {};
   for (const [name, path] of Object.entries(SYSTEM_FONTS)) {
@@ -77,6 +89,9 @@ if (process.argv.includes("--measure-system")) {
       source: `Windows 11 ${path.split("/").pop()}`,
     };
   }
+}
+for (const [name, { xWidthAvg, ...m }] of Object.entries(CAPSIZE_SYSTEM_FONTS)) {
+  system[name] = { ...m, avgWidth: xWidthAvg, weighting: "capsize" };
 }
 writeFileSync(metricsPath, `${JSON.stringify({ web, system }, null, 2)}\n`);
 

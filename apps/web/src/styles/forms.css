@@ -315,7 +315,7 @@
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   color: var(--color-text-muted);
-  max-inline-size: 52ch;
+  max-inline-size: 29.796em; /* 52ch in Archivo 400 (perf-10) */
   text-wrap: pretty;
 }
 

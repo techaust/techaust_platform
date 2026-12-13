@@ -11,7 +11,7 @@
 // page loads with import() (admin's shell), plus that route's chunk with its static imports. Every route is printed; the heaviest is the gate. A reviewed,
 // dated exception lives in scripts/spa-budget-allow.json (30 days at most; an expired or stale entry fails).
 // The real gate stays the staging cold reading per milestone (docs/runbooks/cpu-baseline.md). Pure helpers are exported for
-// packages/core/test/worker-budget.test.ts; `node scripts/worker-budget.mjs <app>` runs the check after `vite build`.
+// packages/core/test/worker-budget.test.ts; `node scripts/worker-budget.mjs <app>` runs the check after `vite build` (admin, portal) or the `wrangler deploy --dry-run` of the jobs and web builds.
 import { readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,6 +182,28 @@ export const BUDGETS = {
         name: "packages/db/src/triggers.ts (drizzle and the schema)",
         re: /packages\/db\/src\/triggers\.ts$/,
       },
+    ],
+  },
+  // perf-10 finding 7 (2026-12-12): the website's Worker (`/api/*` only: health, geo, the contact and quote forms). Unminified it was about 306,000 bytes
+  // with no budget; minified since perf-10 (apps/web/wrangler.jsonc `minify`), measured 145,905 bytes, startup 27.9 ms fastest of 7 (local probe,
+  // 2026-12-12). The ceiling 220,000 is about 1.5 times that. Classic zod is allowed here, as in jobs: the shared form schemas (core `schemas/forms.ts`)
+  // always brought it.
+  web: {
+    file: "apps/web/.wrangler/dry-run/worker.js",
+    maxBytes: 220_000,
+    maxStartupMs: 200,
+    forbidden: [PDF_LIB, PUPPETEER, PDF_FONTS, GST_CORE],
+    // Minified, so the inputs are checked from the build's metafile too (`wrangler deploy --dry-run --metafile`, as jobs).
+    metafile: "apps/web/.wrangler/dry-run/bundle-meta.json",
+    forbiddenInputs: [
+      { name: "pdf-lib (PDFs are rendered with Browser Run)", re: /node_modules\/(?:.*\/)?pdf-lib\// },
+      { name: "@cloudflare/puppeteer", re: /@cloudflare[+/]puppeteer/ },
+      { name: "@techaust/core/gst (SPA only, LD16)", re: /packages\/core\/src\/gst\// },
+      {
+        name: "@techaust/db (the website has no database, CI guard check-web-bindings)",
+        re: /packages\/db\/src\//,
+      },
+      { name: "@techaust/pdf (jobs Worker only)", re: /packages\/pdf\/src\// },
     ],
   },
 };

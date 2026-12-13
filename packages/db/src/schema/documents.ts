@@ -326,6 +326,22 @@ export const documents = sqliteTable(
     index("documents_export_issued")
       .on(t.issueDate, t.id)
       .where(sql`${t.frozenAt} is not null and ${t.type} = 'export_invoice'`),
+    // perf-10 (NFR-2, ADM-DASH-01, ADM-REP-07; CREATE INDEX only, 0090): the exports a stage reader or the realisation list's "open" page must look at, less
+    // those settled in full (nothing outstanding and paid in full), which only an LUT export with a proof-awaited card or PayPal payment can still need (RA-38;
+    // the readers take those through `payments_proof_awaited` as a second arm, `openExportArms` in src/reports.ts). Without it the dashboard and the list read
+    // every export ever issued. The predicate is written as the readers write it (SQLite needs the query to imply it for `INDEXED BY`).
+    index("documents_export_open")
+      .on(t.issueDate, t.id)
+      .where(
+        sql`${t.frozenAt} is not null and ${t.type} = 'export_invoice' and ${t.voidedAt} is null and (${t.balanceMinor} > 0 or ${t.paidMinor} < ${t.totalMinor})`,
+      ),
+    // perf-10 (ADM-REP-02 C9; CREATE INDEX only, 0090): the clients with an open balance, by client, for the ageing walk; the IN lists in exactly the order of
+    // `DEBIT_DOCS` and `OPEN_STATUSES` (src/reports.ts, pinned by packages/db/test/perf10-indexes.test.ts), so the ageing cost follows owed documents, not every client.
+    index("documents_owed_client")
+      .on(t.clientId)
+      .where(
+        sql`${t.type} in ('tax_invoice', 'export_invoice', 'debit_note') and ${t.status} in ('issued', 'partially_paid', 'partially_credited') and ${t.balanceMinor} > 0 and ${t.voidedAt} is null`,
+      ),
     index("documents_client_issued")
       .on(t.clientId, t.issueDate, t.id)
       .where(

@@ -357,21 +357,35 @@ export function jobsConfigProblems(jobs, target) {
   return problems;
 }
 
+/** Each key must be `true` at the top level (wrangler inherits it into every environment), and no environment may set it to anything but `true`. */
+function buildKeyProblems(config, keys, tag) {
+  const problems = [];
+  for (const key of keys) {
+    if (config[key] !== true) problems.push(`(top level): ${key} must be true (${tag})`);
+    for (const [name, env] of Object.entries(config.env ?? {})) {
+      if (env && key in env && env[key] !== true)
+        problems.push(`env.${name}: ${key} must not be switched off (${tag})`);
+    }
+  }
+  return problems;
+}
+
 /**
  * L9 (owner, 2026-10-31; PR #138): the jobs Worker is minified with its source maps uploaded. Both keys must be `true` at the top
  * level (wrangler inherits them into every environment), and no environment may set either to anything but `true` (a `false`
  * there would quietly ship the unminified bundle, about a third bigger, or drop the readable stack traces). Empty = passes.
  */
 export function jobsBuildProblems(jobs) {
-  const problems = [];
-  for (const key of ["minify", "upload_source_maps"]) {
-    if (jobs[key] !== true) problems.push(`(top level): ${key} must be true (L9)`);
-    for (const [name, env] of Object.entries(jobs.env ?? {})) {
-      if (env && key in env && env[key] !== true)
-        problems.push(`env.${name}: ${key} must not be switched off (L9)`);
-    }
-  }
-  return problems;
+  return buildKeyProblems(jobs, ["minify", "upload_source_maps"], "L9");
+}
+
+/**
+ * perf-10 finding 7 (2026-12-12): the website Worker (`/api/*` only) is minified like the others, so its bundle stays well under its
+ * budget (scripts/worker-budget.mjs `web`), and uploads its source maps as jobs does (re-check, 2026-12-13). Both keys must be `true`
+ * at the top level and no environment may switch either off. Empty = passes.
+ */
+export function webBuildProblems(web) {
+  return buildKeyProblems(web, ["minify", "upload_source_maps"], "perf-10");
 }
 
 /** M7.2 (run file F): the jobs Worker's SES-events and one-click names. */
@@ -898,6 +912,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.error(`apps/jobs: ${p}`);
     failed = true;
   }
+  for (const p of webBuildProblems(read("web/wrangler.jsonc"))) {
+    console.error(`apps/web: ${p}`);
+    failed = true;
+  }
   for (const p of notificationConfigProblems(read("jobs/wrangler.jsonc"), [
     ["admin", front],
     ["admin api", api],
@@ -920,6 +938,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   }
   if (failed) process.exit(1);
   console.log(
-    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the front's, the portal's and the website's rate limits in every scope)",
+    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the website minified; the front's, the portal's and the website's rate limits in every scope)",
   );
 }

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node ../../scripts/dev.mjs web",
     "dev:worker": "astro build && node ../../scripts/dev.mjs webWorker",
-    "build": "astro build && node ../../scripts/build-og.mjs && node ../../scripts/check-web-dist.mjs && wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "build": "astro build && node ../../scripts/build-og.mjs && node ../../scripts/check-web-dist.mjs && wrangler deploy --dry-run --outdir .wrangler/dry-run --metafile && node ../../scripts/worker-budget.mjs web",
     "typecheck": "wrangler types && astro check && tsc -p tsconfig.worker.json",
     "test": "vitest run",
     "e2e": "playwright test",

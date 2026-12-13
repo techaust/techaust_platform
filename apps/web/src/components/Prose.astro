@@ -99,6 +99,9 @@ const { class: cls } = Astro.props;
     background: var(--color-surface);
     font-size: var(--text-code);
     line-height: var(--text-code--line-height);
+    /* 68 columns of the system monospace the box is set in: no web font swaps here, so ch stays (perf-10 moved
+       --container-prose to em, the width in Archivo, which would make this box wider). */
+    max-inline-size: 68ch;
   }
 
   .prose :global(pre code) {
