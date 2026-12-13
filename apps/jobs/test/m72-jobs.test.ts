@@ -542,6 +542,54 @@ describe("the refund email (Q4 A; C.2 recipient rule)", () => {
       date: "04 Nov 2026",
       // review 1, finding 13: "View invoice" opens the refunded document, not the invoice list
       url: `https://portal.example/invoices/${r.doc.id}`,
+      // 07-ZX X34: one invoice, "View invoice"
+      button: "View invoice",
+    });
+  });
+
+  it('core-10 (07-ZX X34): a refund from credit named only by its receipt opens the invoices list, and its button says "View invoices"', async () => {
+    const now = Date.now();
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const paymentId = uuidv7();
+    await run(
+      `INSERT INTO payments (id, client_id, kind, provider, status, currency, amount_minor, received_on, mode, reference_norm, recorded_by, recorded_at, verified_by, verified_at)
+       VALUES (?1, ?2, 'payment', 'manual', 'confirmed', 'INR', 42000, '2026-11-01', 'neft', ?3, ?4, ?5, ?4, ?5)`,
+      paymentId,
+      clientId,
+      `UTRX34${uuidv7().slice(-10)}`,
+      owner.id,
+      now - 60_000,
+    );
+    const receiptId = `rct_${paymentId}`;
+    await run(
+      `INSERT INTO documents (id, type, status, client_id, currency, series, fy, number, number_display, frozen_at, issue_date, subtotal_minor, taxable_minor, total_minor,
+         balance_minor, content_sha256, snapshot_sha256, header_extras, updated_at)
+       VALUES (?1, 'receipt', 'issued', ?2, 'INR', 'receipt', '9899', 7301, 'TH/RCT/9899/7301', ?3, '2026-11-01', 42000, 0, 42000, 0, ?4, ?4, '{"receiptOf":{}}', ?3)`,
+      receiptId,
+      clientId,
+      now - 30_000,
+      "h".repeat(64),
+    );
+    await run("UPDATE payments SET receipt_document_id = ?2 WHERE id = ?1", paymentId, receiptId);
+    const refundId = uuidv7();
+    await run(
+      `INSERT INTO payment_refunds (id, payment_id, client_id, provider, origin, status, mode, paid_to, reason_code, currency, amount_minor, reference_norm, paid_on,
+         requested_by, requested_at, settled_at, settled_on, updated_at)
+       VALUES (?1, ?2, ?3, 'manual', 'owner', 'succeeded', 'neft', 'original', 'overpayment', 'INR', 2000, 'UTRX34REFUND', '2026-11-04', ?4, ?5, ?5, '2026-11-04', ?5)`,
+      refundId,
+      paymentId,
+      clientId,
+      owner.id,
+      now,
+    );
+    await mkContact(clientId);
+    expect(await processRefundNotify(env(), { kind: "refund.notify", refundId }, IN_WINDOW)).toBe("queued");
+    const mail = emailsOf("refund.sent").find((m) => m.entity?.id === refundId);
+    expect(mail?.data).toMatchObject({
+      document_number: "TH/RCT/9899/7301",
+      url: "https://portal.example/invoices",
+      button: "View invoices",
     });
   });
 

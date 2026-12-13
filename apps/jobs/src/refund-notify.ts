@@ -12,7 +12,7 @@
 // the consumer answers `none` (`no_document`); the run file records it.
 // 07-ZQ's client lines were approved by the owner on 2026-11-05; the gate stays so that an unapproved line can never leave "local" (`refundCopyGate`, the M6.5 receipt gate's pattern): the message is acknowledged.
 import type { EmailMessage } from "@techaust/core";
-import { APPROVED_07ZQ } from "@techaust/core/copy-zq";
+import { APPROVED_07ZQ, REFUND_EMAIL_COPY } from "@techaust/core/copy-zq";
 import { APPROVED_07ZT } from "@techaust/core/copy-zt";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
 import { reminderWindowFromStored, windowDelaySeconds } from "@techaust/core/invoices";
@@ -167,6 +167,8 @@ export async function processRefundNotify(
       date,
       credit_note_number: row.credit_note_number ?? "",
       url,
+      // 07-ZX X34: "View invoices" when the button opens the invoices list, "View invoice" when it opens the refunded invoice
+      button: row.invoice_id ? REFUND_EMAIL_COPY.button : REFUND_EMAIL_COPY.buttonList,
     },
     entity: { type: "refund", id: row.id },
   }));

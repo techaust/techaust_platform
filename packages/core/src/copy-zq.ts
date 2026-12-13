@@ -24,8 +24,10 @@ export const REFUND_EMAIL_COPY = {
     ),
   /** C3, only when a credit note records the refund */
   creditNote: (creditNoteNumber: string) => zq(`Credit note ${creditNoteNumber} records this refund.`),
-  /** C4 (the existing portal button label) */
+  /** C4 (the existing portal button label), when the email opens one invoice */
   button: "View invoice",
+  /** 07-ZX X34 (approved by the owner, 2026-12-12): the button when the email opens the invoices list (a refund named only by a receipt) */
+  buttonList: "View invoices",
 } as const;
 
 // ---- the weekly digest (07 §8, S1 to S3) ------------------------------------------------------------------------------------------------------------------------

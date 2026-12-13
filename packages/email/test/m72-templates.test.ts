@@ -51,6 +51,21 @@ describe("the M7.2 templates", () => {
     expect(html).not.toContain("<b>x</b>");
   });
 
+  it('core-10 (07-ZX X34): the button says "View invoices" only when the sender picked the list; any other value, or none, is "View invoice"', () => {
+    const base = sampleData("refund.sent", who, "x");
+    const label = (button?: string) => {
+      const d: Record<string, string> = { ...base };
+      if (button === undefined) delete d.button;
+      else d.button = button;
+      return renderEmail("refund.sent", d, opts).text;
+    };
+    expect(label("View invoices")).toContain("View invoices:\n");
+    expect(label("View invoice")).toContain("View invoice:\n");
+    expect(label()).toContain("View invoice:\n");
+    expect(label("Click here")).toContain("View invoice:\n");
+    expect(label("Click here")).not.toContain("Click here");
+  });
+
   it("a staff notification's subject is the bell's title, header-safe", () => {
     const d = sampleData("staff.notification", who, "x");
     const r = renderEmail("staff.notification", { ...d, title: "Line one\r\nBcc: x@y.z" }, opts);
