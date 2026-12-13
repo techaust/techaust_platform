@@ -237,3 +237,45 @@ Both reviewers APPROVE: no critical or high. Every medium and low finding is fix
   - W-5 (the chart comment);
   - W-6 (the payments table under text spacing).
 - **Lead:** L7 (CHANGELOG) and L6's CLAUDE.md lines are done. L9 (start-up near 200 ms under load) is re-measured on an idle PC before the deploy.
+
+## Builder fixes (`fix/final-sweep-10-b` @ 78fdb531, pushed; copied by the lead)
+- **S-M1:** `clientNameText` moved to core (`@techaust/core/client-name`; jobs' copy deleted, six senders import it). `receipt-send.ts` reads `k.display_name`, and the pure `resendData()` fills `client_name` (anonymised → `ANONYMISED_CLIENT`). Tests in `m72-routes.test.ts` and core `client-name.test.ts`.
+- **S-L1:** `SAMPLE_CLIENT` in all 12 client fixtures. The refund fixtures are the list case ("View invoices"), and the C3 line has its own `refund.sent.invoice` variant. Snapshots: 4 updated, 2 new.
+- **S-L2:** `receiptRetryStatement` replaces `refused("changed")`: no failure count, no bell, the reason kept, and `receipt_tried_at` set so the payment goes to the back of the sweep. Tests in admin `receipt-issue.test.ts` and db `refund-statements.test.ts`.
+- **S-L4:** `withoutTrailingSlashes` moved to `@techaust/core/url` (jobs' `url.ts` deleted; `receipt-send.ts` uses it). Still hand-written, for the lead: `packages/core/src/offers.ts:138,146` and `apps/web/src/lib/og.ts:8`.
+- **S-L5:** `ReceiptLayoutId` removed.
+- **S-L8:** template literal in `catalogue.ts`.
+- **S-L6:** docs/05 §6.1 gains a "Password change (signed in)" row. docs/08 gains §3.2, §3.6 V6 (with the deviation) and V7, and a change-log row.
+
+**Checks**
+- **Tests:**
+
+  | Suite | Passed |
+  |---|---|
+  | core | 2,778 |
+  | email | 241 |
+  | db | 1,154 |
+  | jobs | 854 (one LD33 timeout under load passed on its own and on the re-run) |
+  | admin | 5,785 |
+
+- `pnpm check` and `pnpm lint`: clean, no infos.
+- **Builds:** admin and jobs ok.
+- **Bytes:**
+
+  | Worker | Bytes | Change |
+  |---|---|---|
+  | API | 575,774 | +538 |
+  | finance | 441,869 | +256 |
+  | invoices | 589,508 | +451 |
+  | jobs | 921,590 | none |
+
+  The invoices start-up was 198.2 ms under load: re-measure on an idle PC (L9).
+
+**Next (lead):**
+1. The designer's report.
+2. Merge `-b` and `-d` into `fix/final-sweep-10`; switch the two leftover regexes to the core helper.
+3. Run the checks and re-measure start-up on an idle PC.
+4. A reviewer re-check.
+5. The PR, auto-merge and Auto-fix.
+6. Staging, then the owner approves `deploy-prod.yml`.
+7. Check the live sites; record 12.
