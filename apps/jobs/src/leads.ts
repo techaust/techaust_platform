@@ -27,11 +27,11 @@ import {
   uuidv7,
 } from "@techaust/core";
 import { firstNameOf } from "@techaust/core/offers";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { CATALOGUE } from "@techaust/db/catalogue";
 import { leadHashOrNull } from "./erasure.ts";
 import { countStatements, limitKeys, withinLimitsSql } from "./form-limits.ts";
 import { logEvent } from "./log.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 export type LeadResult = "created" | "duplicate" | "limited" | "invalid";
 

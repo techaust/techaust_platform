@@ -213,6 +213,27 @@ export function receiptFailureStatements(
 }
 
 /**
+ * final-sweep-10 S-L2: an issue refused as `changed` (the ledger moved between the issue's read and its batch: a race, not a fault of the payment) is NOT a
+ * failure. It never moves `receipt_failures` towards `RECEIPT_ISSUE_MAX_FAILURES`, never sets `receipt_fail_reason` (a `series_full` payment keeps its reason,
+ * so AU38's return on 1 April still holds) and never rings a bell, so the next sweep tries it again. It only records the try's time, so the sweep's order
+ * (`RECEIPTS_DUE_SQL`: least recently tried first) puts it after the others and a payment that keeps racing can never hold the front of every sweep. As
+ * `receiptFailureStatements` (AU47), a count from another numbering version or an earlier IST FY is spent: it goes back to 0 here, so the next real failure
+ * counts from 1 as it would have. Binds `?1` payment, `?2` now, `?3` the numbering settings' version.
+ */
+export function receiptRetryStatement(
+  db: D1Database,
+  a: { paymentId: string; now: number; numberingVersion: number | null },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE payments SET receipt_failures = CASE WHEN receipt_fail_version IS ?3 AND ${istFyOfMsSql("receipt_tried_at")} = ${istFyOfMsSql("?2")} THEN receipt_failures ELSE 0 END,
+         receipt_tried_at = ?2
+       WHERE id = ?1 AND status = 'confirmed' AND kind = 'payment' AND receipt_document_id IS NULL`,
+    )
+    .bind(a.paymentId, a.now, a.numberingVersion);
+}
+
+/**
  * A payment's receipt (`?1` payment): its number, day, status and PDF state (the Payments panel's "Receipt being prepared"), and whether the payment has been
  * refunded in full (M7.2 review 1, finding 5: "Send receipt again" is hidden then; the route refuses it with 409 `receipt_refunded`).
  */

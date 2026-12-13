@@ -18,7 +18,6 @@ import { amountInWords } from "./words.ts";
 export const RECEIPT_LAYOUT_ID = "receipt-2";
 /** Every sealed data version a stored receipt can carry (the reader accepts each; only the newest is ever written). */
 export const RECEIPT_LAYOUT_IDS = ["receipt-1", RECEIPT_LAYOUT_ID] as const;
-export type ReceiptLayoutId = (typeof RECEIPT_LAYOUT_IDS)[number];
 /** The receipt's id prefix (`rct_` + the payment's id). */
 export const RECEIPT_ID_PREFIX = "rct_";
 /** The most "applied to" lines a receipt prints (a payment is put on at most 10 invoices per request; credit used later may add more). */

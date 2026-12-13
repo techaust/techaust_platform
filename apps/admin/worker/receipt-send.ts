@@ -8,9 +8,11 @@
 // has all gone back (`paymentRefundedInFullSql`: nothing held net and its live refunds at least its amount), so no receipt is sent again; a payment held as
 // credit (net 0, nothing refunded) or partly refunded still has its receipt sent. The rule is in the pre-check and in the INSERT's WHERE; 404.
 import type { EmailMessage } from "@techaust/core"; // type only
+import { clientNameText } from "@techaust/core/client-name";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
 import { uuidv7 } from "@techaust/core/ids";
 import { formatMoney, money } from "@techaust/core/money";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { paymentRefundedInFullSql } from "@techaust/db/sql-rules";
 import { Hono } from "hono/tiny";
 import * as z from "zod/mini";
@@ -50,6 +52,7 @@ type Receipt = {
   pdf_r2_key: string | null;
   attach_pdf: number;
   client_anonymised_at: number | null;
+  client_name: string | null;
   amount_minor: number | null;
   currency: "INR" | "USD" | null;
   received_on: string | null;
@@ -57,7 +60,7 @@ type Receipt = {
 };
 
 const RECEIPT_SQL = `SELECT d.id, d.client_id, d.status, d.version_group_id, d.number_display, d.pdf_r2_key, k.attach_pdf, k.anonymised_at AS client_anonymised_at,
-     p.amount_minor, p.currency, p.received_on, ${paymentRefundedInFullSql("p")} AS refunded_in_full
+     k.display_name AS client_name, p.amount_minor, p.currency, p.received_on, ${paymentRefundedInFullSql("p")} AS refunded_in_full
    FROM documents d JOIN clients k ON k.id = d.client_id LEFT JOIN payments p ON p.receipt_document_id = d.id
    WHERE d.id = ?1 AND d.type = 'receipt'`;
 
@@ -85,6 +88,31 @@ const recipientRefusal = (c: Parameters<typeof err>[0], contactIds: readonly str
     },
     409,
   );
+
+/**
+ * The `receipt.sent` email's data for a resend, read from the receipt's own row (`RECEIPT_SQL`), as jobs' first send builds it
+ * (`apps/jobs/src/receipts.ts`). `client_name` carries the 07-ZX X36 "why you got this" line by the shared rule (final-sweep-10 S-M1): an anonymised
+ * client is `ANONYMISED_CLIENT`, never its old name (the route refuses an anonymised client before this; the rule holds here as well).
+ * M6–M7 audit AU13 (B3 L1): the button opens the portal's own receipts page (M7.1 `/receipts`), never the invoices list.
+ */
+export function resendData(
+  r: Pick<
+    Receipt,
+    "number_display" | "amount_minor" | "currency" | "received_on" | "client_name" | "client_anonymised_at"
+  >,
+  attach: boolean,
+  portalUrl: string,
+) {
+  const day = r.received_on ? parseIsoDate(r.received_on) : null;
+  return {
+    number: r.number_display ?? "",
+    amount: r.amount_minor !== null && r.currency ? formatMoney(money(r.amount_minor, r.currency)) : "",
+    date: day ? formatDate(day) : (r.received_on ?? ""),
+    attached: attach ? "1" : "0",
+    url: `${withoutTrailingSlashes(portalUrl)}/receipts`,
+    client_name: clientNameText(r.client_name, r.client_anonymised_at !== null),
+  };
+}
 
 export const receiptSend = new Hono<AppEnv>().post("/:id/send", param(idParam), body(sendBody), async (c) => {
   const { id } = c.req.valid("param");
@@ -137,16 +165,8 @@ export const receiptSend = new Hono<AppEnv>().post("/:id/send", param(idParam), 
     },
   });
   if (!done) return err(c, NOT_FOUND, 404);
-  const day = r.received_on ? parseIsoDate(r.received_on) : null;
-  const data = {
-    number: r.number_display ?? "",
-    amount: r.amount_minor !== null && r.currency ? formatMoney(money(r.amount_minor, r.currency)) : "",
-    date: day ? formatDate(day) : (r.received_on ?? ""),
-    attached: attach ? "1" : "0",
-    // finance's own var (wrangler.finance.jsonc; the generated Env is the front's, which has no PORTAL_URL). M6–M7 audit AU13 (B3 L1): the portal's own
-    // receipts page (M7.1 `/receipts`), as the first send from jobs (`apps/jobs/src/receipts.ts`), never the invoices list.
-    url: `${String(Reflect.get(c.env, "PORTAL_URL") ?? "").replace(/\/+$/, "")}/receipts`,
-  };
+  // finance's own var (wrangler.finance.jsonc; the generated Env is the front's, which has no PORTAL_URL)
+  const data = resendData(r, attach, String(Reflect.get(c.env, "PORTAL_URL") ?? ""));
   for (const s of written) {
     const message: EmailMessage = {
       template: "receipt.sent",

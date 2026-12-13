@@ -19,6 +19,7 @@
 // words are 07-ZJ lines 8 to 11.
 // No personal data in a log line or a bell title: ids, numbers, codes.
 import { type DeedSignedMessage, deedSignedMessage, type EmailMessage } from "@techaust/core";
+import { clientNameText } from "@techaust/core/client-name";
 import { istDate, toIsoDate } from "@techaust/core/dates";
 import { deedText, deedUnsignedKey, parseDeedSnapshot } from "@techaust/core/deeds";
 import { sha256Hex } from "@techaust/core/hash";
@@ -27,7 +28,6 @@ import type { PdfDeedMessage } from "@techaust/core/pdf-jobs";
 import { DEED_LAYOUT_PLACEHOLDER, DEED_PDF_LAYOUT_ID, pdfOptionsFor, renderDeedHtml } from "@techaust/pdf";
 import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
-import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {

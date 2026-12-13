@@ -5,7 +5,7 @@
 // and the SES client).
 
 import { POSTAL_ADDRESS } from "@techaust/core/company";
-import { M72_TEMPLATE_NAMES, PREF_GROUP_LABELS } from "@techaust/core/copy-zq";
+import { M72_TEMPLATE_NAMES, PREF_GROUP_LABELS, REFUND_EMAIL_COPY } from "@techaust/core/copy-zq";
 import { M74_TEMPLATE_NAMES, RULE9_BLOCK } from "@techaust/core/copy-zr";
 import { AUDIT_TEMPLATE_NAMES } from "@techaust/core/copy-zt";
 import type { EmailTemplate } from "@techaust/core/email-templates";
@@ -53,6 +53,11 @@ export const TEMPLATE_NAMES: Record<EmailTemplate, string> = {
 };
 
 const SAMPLE = "https://example.test/sample";
+/**
+ * final-sweep-10 S-L1 (07-ZX X36): the made-up client every client email's sample names, so the test send and the previews show the "why you got this" line
+ * (`whyLineFor` in the package index), as the real senders fill `client_name`.
+ */
+const SAMPLE_CLIENT = "Sample Company";
 
 /** The data a template renders with. `time` is the moment of the test, in IST, as the real alerts write it. */
 export function sampleData(
@@ -115,6 +120,7 @@ export function sampleData(
         url: `${SAMPLE}/offer`,
         attached: "1",
         sender_name: who.name,
+        client_name: SAMPLE_CLIENT,
       };
     case "offer.accepted.client":
     case "offer.accepted.staff":
@@ -126,6 +132,8 @@ export function sampleData(
         version: "1",
         url: `${SAMPLE}/offer`,
         next_step: "we'll confirm the start date with you",
+        // the client's confirmation names the client in its "why" line; the team's notice has no client line
+        ...(template === "offer.accepted.client" ? { client_name: SAMPLE_CLIENT } : {}),
       };
     case "offer.declined.staff":
       return {
@@ -177,6 +185,7 @@ export function sampleData(
         paid: "",
         settled: "",
         bank: template === "credit_note.sent" ? "" : "1",
+        client_name: SAMPLE_CLIENT,
       };
       return template === "reminder.sent"
         ? { ...document, offset_days: "3", when: "after", kind: "invoice" }
@@ -185,7 +194,7 @@ export function sampleData(
     case "alert.unbilled":
       return {
         owner_first_name: first_name,
-        client_name: "Sample Company",
+        client_name: SAMPLE_CLIENT,
         admin_url: SAMPLE,
         milestone_title: "Sample milestone",
         delivered_date: "1 Oct 2026",
@@ -194,7 +203,7 @@ export function sampleData(
     case "alert.proforma_due":
       return {
         owner_first_name: first_name,
-        client_name: "Sample Company",
+        client_name: SAMPLE_CLIENT,
         admin_url: SAMPLE,
         milestone_title: "Sample milestone",
         delivered_date: "1 Oct 2026",
@@ -219,6 +228,7 @@ export function sampleData(
         date: "3 Nov 2026",
         attached: "0",
         url: SAMPLE,
+        client_name: SAMPLE_CLIENT,
       };
     case "deed.signed":
       return {
@@ -228,6 +238,7 @@ export function sampleData(
         offer_number: "TH/PRP/2627/0001",
         offer_version: "1",
         url: SAMPLE,
+        client_name: SAMPLE_CLIENT,
       };
     case "realisation.alert":
       return {
@@ -269,17 +280,28 @@ Regards, ${who.name}, TecHaust Technologies`,
         group: PREF_GROUP_LABELS.offerViewed,
         settings_url: SAMPLE,
       };
+    // final-sweep-10 S-L1 (07-ZX X34): the list case, as jobs sends it for a refund from credit named only by its receipt: the button opens the invoices
+    // list and reads "View invoices"; no credit note records a refund from credit, so C3 isn't shown here (its own snapshot tests cover it)
     case "refund.sent":
       return {
         first_name,
         amount: "₹11,800.00",
-        document_number: "TH/INV/2627/0001",
+        document_number: "TH/RCT/2627/0001",
         date: "4 Nov 2026",
-        credit_note_number: "TH/CN/2627/0001",
-        url: SAMPLE,
+        credit_note_number: "",
+        url: `${SAMPLE}/invoices`,
+        button: REFUND_EMAIL_COPY.buttonList,
+        client_name: SAMPLE_CLIENT,
       };
     case "refund.reversed":
-      return { first_name, amount: "₹11,800.00", document_number: "TH/INV/2627/0001", url: SAMPLE };
+      return {
+        first_name,
+        amount: "₹11,800.00",
+        document_number: "TH/RCT/2627/0001",
+        url: `${SAMPLE}/invoices`,
+        button: REFUND_EMAIL_COPY.buttonList,
+        client_name: SAMPLE_CLIENT,
+      };
     case "staff.signin_unfinished":
       return { first_name, time };
     case "request.received":
@@ -288,6 +310,7 @@ Regards, ${who.name}, TecHaust Technologies`,
         date: "6 Nov 2026",
         due_date: "6 Dec 2026",
         rule9: RULE9_BLOCK(POSTAL_ADDRESS),
+        client_name: SAMPLE_CLIENT,
       };
   }
 }

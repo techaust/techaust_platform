@@ -2,9 +2,18 @@
 // millisecond of its IST day) prints as the day alone, never "23:59 IST" (FX-3, A3 10: core `formatIstMoment`).
 import { daysBetween, formatIstMoment, isIstDayEnd, istDate } from "@techaust/core/dates";
 import { type Currency, formatMoney, money } from "@techaust/core/money";
+import type { CSSProperties } from "react";
 
 /** An amount in its currency's words (₹1,23,456.00, $1,234.00): integer minor units through core, never floats. admin-10 C24: the one name for it. */
 export const moneyText = (minor: number, currency: Currency): string => formatMoney(money(minor, currency));
+
+/**
+ * final-sweep-10 W-1: a large money figure never breaks inside the number. Its length in characters goes to CSS as `--chars`, and the figure's rule
+ * takes `clamp(var(--text-caption), calc(100cqi / (var(--chars) * 0.66)), <its size>)` inside a size container, never under the caption size: full size wherever it fits, a step down only as far as it must
+ * (0.66 em a character is the display face's widest figures with WCAG 1.4.12's extra letter spacing).
+ */
+export const figureFit = (text: string): CSSProperties =>
+  ({ "--chars": String([...text].length) }) as CSSProperties;
 
 export const when = (utcMs: number | null | undefined) => (utcMs ? formatIstMoment(utcMs) : "Never");
 

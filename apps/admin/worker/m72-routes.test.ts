@@ -4,6 +4,7 @@
 // scoping: another client's contact, no finance access, no portal access, voided, anonymised), and the refund email's route producer.
 import { env } from "cloudflare:workers";
 import { CHALLENGE_TTL_MS } from "@techaust/auth";
+import { ANONYMISED_CLIENT } from "@techaust/core/clients";
 import { uuidv7 } from "@techaust/core/ids";
 import { SIGNIN_CHALLENGE_TTL_MS } from "@techaust/db/signin-pending";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +12,7 @@ import { DELIVERY_SQL } from "./document-offer.ts";
 import { clearBouncedSql, emailListStatement } from "./emails.ts";
 import { setStubTransport } from "./gateway/config.ts";
 import { issueReceipt } from "./receipt-issue.ts";
+import { resendData } from "./receipt-send.ts";
 import { mkClient, mkContact } from "./test-clients.ts";
 import { stub } from "./test-gateway.ts";
 import { call, captureQueue, one, sessionFor } from "./test-helpers.ts";
@@ -334,6 +336,13 @@ describe("Send receipt again (C.2; Tier A scoping) and the refund email's route 
     ]);
     // M6–M7 audit AU13 (B3 L1): the button opens the portal's receipts page, never the invoices list
     expect((q.sent[0] as { data: { url: string } }).data.url).toMatch(/^https?:\/\/[^/]+\/receipts$/);
+    // final-sweep-10 S-M1 (07-ZX X36): the resend carries the client's name for its "why you got this" line, as jobs' first send does
+    const named = await one<{ display_name: string }>(
+      "SELECT display_name FROM clients WHERE id = ?1",
+      clientId,
+    );
+    expect(named?.display_name).toBeTruthy();
+    expect((q.sent[0] as { data: { client_name: string } }).data.client_name).toBe(named?.display_name);
     expect(await one("SELECT kind, contact_id FROM document_sends WHERE document_id = ?1", rid)).toEqual({
       kind: "resend",
       contact_id: ok.id,
@@ -357,6 +366,26 @@ describe("Send receipt again (C.2; Tier A scoping) and the refund email's route 
     expect(gone.status).toBe(409);
     expect((await json(gone)).error?.code).toBe("client_anonymised");
     expect(q.sent).toHaveLength(before);
+  });
+
+  it("final-sweep-10 S-M1 and S-L4: resendData names the client by the shared rule (an anonymised one as ANONYMISED_CLIENT) and drops the base URL's trailing slashes", () => {
+    const row = {
+      number_display: "TH/RC/2627/0001",
+      amount_minor: 200_000,
+      currency: "INR" as const,
+      received_on: "2026-12-01",
+      client_name: "  Sample Company ",
+      client_anonymised_at: null,
+    };
+    const live = resendData(row, false, "https://portal.example.test///");
+    expect(live).toMatchObject({
+      number: "TH/RC/2627/0001",
+      attached: "0",
+      url: "https://portal.example.test/receipts",
+      client_name: "Sample Company",
+    });
+    expect(resendData({ ...row, client_anonymised_at: 1 }, true, "").client_name).toBe(ANONYMISED_CLIENT);
+    expect(resendData({ ...row, client_name: null }, true, "").client_name).toBe("");
   });
 
   it("M6–M7 audit AU21 and AU16 (B4 L2, B2 2): a suppressed contact is refused, named at the top level as `contactIds`; nothing written or queued", async () => {

@@ -144,6 +144,14 @@
   border-inline-start: 3px solid var(--color-text);
 }
 
+/* 07-ZW S39: the quiet label above a proforma's statutory line ("Printed on the proforma:"); the line keeps its weight. */
+.inv-band__label {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
 .inv-band__line {
   margin: 0;
   max-width: 62ch;

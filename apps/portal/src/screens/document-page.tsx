@@ -13,6 +13,7 @@ import { Alert, ArrowLeft, ArrowRight, Clock, Download, Info } from "../componen
 import { Moment } from "../components/moment.tsx";
 import { StatusPill } from "../components/status-pill.tsx";
 import { N, WORDS } from "../copy-documents.ts";
+import { figureFit } from "../lib/money.ts";
 import { kindWord } from "../lib/offers.ts";
 
 function Aside(props: { view: PdfView; d: DecisionProps; onDownload: () => void; extra?: ReactNode }) {
@@ -29,7 +30,11 @@ function Aside(props: { view: PdfView; d: DecisionProps; onDownload: () => void;
           <StatusPill status={m.status} />
         </div>
         <p className="docside__label">{WORDS.doc.total}</p>
-        <p className="docside__total">{m.total}</p>
+        <p className="docside__total">
+          <span className="docside__figure" style={figureFit(m.total)}>
+            {m.total}
+          </span>
+        </p>
         <p className="docside__when">
           {m.acceptance ? (
             <>

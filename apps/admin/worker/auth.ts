@@ -526,7 +526,7 @@ export const auth = new Hono<AppEnv>()
   })
 
   /**
-   * S-M2: change one's own password. The order: CSRF, the address limit (`RL_SIGNIN`, this router's middleware), the session (the guard), the body's shape,
+   * S-M2: change one's own password. The order: CSRF, the guard (the per-session limit, then the session), the address limit (`RL_SIGNIN`, this router's middleware), the body's shape,
    * the step-up; then the sign-in's own account counter under the member's `acct:` key (a wrong current password counts towards the same lock as a wrong
    * sign-in password; a lock answers as sign-in's, with `retryAfterS`), the current password, the same-password check (the new password under the stored
    * salt), and ONE batch: the new password, the audit row, the 2FA-change alert, every other session of the member ended and the counter cleared. This

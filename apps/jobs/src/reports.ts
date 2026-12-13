@@ -21,6 +21,7 @@ import {
 import { ANONYMISED_CLIENT } from "@techaust/core/clients";
 import { realisationParamsFromStoredTax } from "@techaust/core/invoices";
 import { todayIst } from "@techaust/core/offers";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { PAYMENTS_WITHOUT_ADVICE_COUNT_SQL } from "@techaust/db/advices";
 import { type AlertStage, STAGE_BELL_KIND } from "@techaust/db/realisation";
 import {
@@ -33,7 +34,6 @@ import {
 import { firstName, moneyText } from "./invoice-mail.ts";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 const TAX_READ = "SELECT value FROM settings WHERE key = 'tax'";
 const OWNERS_READ =

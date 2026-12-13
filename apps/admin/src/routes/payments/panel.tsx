@@ -51,7 +51,7 @@ import {
   PayPalPayments,
   useDocReview,
 } from "./gateway-parts.tsx";
-import { day, PaymentPill, useDialogState } from "./parts.tsx";
+import { day, LinesBox, PaymentPill, useDialogState } from "./parts.tsx";
 import { PaCbNotice, Ra41Notice, ReceiptCell, RefundRows } from "./refund-parts.tsx";
 
 // admin-10 b3 (NFR-3): the panel's big dialogs load when they are first opened
@@ -518,138 +518,142 @@ function Entries(props: {
     );
   const refHead = referenceHeading(props.panel);
   return (
-    <table className="pay-lines">
-      <caption className="visually-hidden">{PAY_COPY.heading}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{PAY_COPY.dateReceived}</th>
-          <th scope="col">{PAY_COPY.mode}</th>
-          <th scope="col">{refHead}</th>
-          <th scope="col" className="num">
-            {PAY_UI.colAmount}
-          </th>
-          <th scope="col">{PAY_UI.colStatus}</th>
-          <th scope="col">{PAY_COPY.proof}</th>
-          {props.panel.receipts !== undefined && <th scope="col">{ZO_UI.receipt}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => {
-          const online = gatewayOf(props.panel, r.paymentId);
-          const refLabel = referenceLabel(props.panel, r);
-          // At table width a value the column heading doesn't name names itself; the cards below md show the row's own label instead (payments.css).
-          const ownLabel =
-            refLabel === refHead ? null : (
-              <span className="pay-lines__meta pay-lines__ref-label">{refLabel}</span>
-            );
-          return (
-            <tr key={r.paymentId}>
-              <th scope="row" className="tnum">
-                <Link to={paymentHref(r.paymentId)} className="pay-row__link">
-                  {day(r.receivedOn)}
-                </Link>
-              </th>
-              <td data-label={PAY_COPY.mode}>
-                {online ? (
-                  <OnlineMode row={online} />
-                ) : r.kind === "tds" ? (
-                  <span className="pay-tds">
-                    <span>{PAY_UI.kindTds}</span>
-                    {r.tds?.section && (
-                      <span className="pay-lines__meta">
-                        {r.tds.section}
-                        {r.tds.rateBp !== null ? ` · ${bpToPercent(r.tds.rateBp)}\u00a0%` : ""}
-                      </span>
-                    )}
-                  </span>
-                ) : r.mode ? (
-                  MODE_LABELS[r.mode]
-                ) : (
-                  ""
-                )}
-              </td>
-              <td data-label={refLabel}>
-                {ownLabel}
-                {r.kind === "tds" ? (
-                  r.tds?.certificateAwaited ? (
-                    <span className="pay-await">
-                      <span className="pay-badge">
-                        <Calendar size={16} />
-                        {PAY_COPY.certificateAwaited}
-                      </span>
-                      {props.canCert && (
-                        <button
-                          type="button"
-                          className="btn btn--text"
-                          onClick={() => props.onCertificate(r.paymentId)}
-                        >
-                          {PAY_UI.addCertificate}
-                        </button>
+    <LinesBox label={PAY_COPY.heading}>
+      <table className="pay-lines">
+        <caption className="visually-hidden">{PAY_COPY.heading}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{PAY_COPY.dateReceived}</th>
+            <th scope="col">{PAY_COPY.mode}</th>
+            <th scope="col">{refHead}</th>
+            <th scope="col" className="num">
+              {PAY_UI.colAmount}
+            </th>
+            <th scope="col">{PAY_UI.colStatus}</th>
+            <th scope="col">{PAY_COPY.proof}</th>
+            {props.panel.receipts !== undefined && <th scope="col">{ZO_UI.receipt}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const online = gatewayOf(props.panel, r.paymentId);
+            const refLabel = referenceLabel(props.panel, r);
+            // At table width a value the column heading doesn't name names itself; the cards below md show the row's own label instead (payments.css).
+            const ownLabel =
+              refLabel === refHead ? null : (
+                <span className="pay-lines__meta pay-lines__ref-label">{refLabel}</span>
+              );
+            return (
+              <tr key={r.paymentId}>
+                <th scope="row" className="tnum">
+                  <Link to={paymentHref(r.paymentId)} className="pay-row__link">
+                    {day(r.receivedOn)}
+                  </Link>
+                </th>
+                <td data-label={PAY_COPY.mode}>
+                  {online ? (
+                    <OnlineMode row={online} />
+                  ) : r.kind === "tds" ? (
+                    <span className="pay-tds">
+                      <span>{PAY_UI.kindTds}</span>
+                      {r.tds?.section && (
+                        <span className="pay-lines__meta">
+                          {r.tds.section}
+                          {r.tds.rateBp !== null ? ` · ${bpToPercent(r.tds.rateBp)}\u00a0%` : ""}
+                        </span>
                       )}
                     </span>
+                  ) : r.mode ? (
+                    MODE_LABELS[r.mode]
                   ) : (
-                    <span className="docno">{r.tds?.certificateNo}</span>
-                  )
-                ) : (
-                  // review 2 finding 2: a gateway's id keeps one line at table width (payments.css); a typed bank reference wraps as before
-                  <span className={online?.providerPaymentId ? "docno pay-lines__gateway-id" : "docno break"}>
-                    {online?.providerPaymentId ?? r.reference}
-                  </span>
-                )}
-              </td>
-              <td className="num tnum" data-label={PAY_UI.colAmount}>
-                {moneyText(r.heldMinor, r.currency)}
-                {r.heldMinor !== r.amountMinor && (
-                  <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${moneyText(r.amountMinor, r.currency)}`}</span>
-                )}
-              </td>
-              <td data-label={PAY_UI.colStatus}>
-                <PaymentPill status={r.status} />
-              </td>
-              <td data-label={PAY_COPY.proof}>
-                {online?.provider === "stripe" || online?.provider === "paypal" ? (
-                  // M6.3 (L11, S15): a card payment's proof is Stripe's payment advice or the bank's e-FIRA, attached here. M6.4: a PayPal payment's too, and
-                  // either may be proved by a remittance advice instead (Step 0.2 item 6)
-                  <CardProof
-                    paymentId={r.paymentId}
-                    hasProof={r.hasProof}
-                    onAdvice={online.onAdvice === true}
-                    canAttach={
-                      props.canCert && (r.status === "confirmed" || r.status === "pending_verification")
-                    }
-                    onAttach={props.onProof}
-                  />
-                ) : online ? (
-                  // M6.2: the gateway's own record is the proof of an online payment; nothing to attach (its name, never a hard-coded one: M6.3 staging fix)
-                  <span className="pay-lines__meta pay-lines__nowrap">{gatewayName(online.provider)}</span>
-                ) : r.hasProof ? (
-                  <a href={paymentsApi.proofHref(r.paymentId)} className="pay-proof-link">
-                    <FileText size={16} />
-                    {PAY_UI.openProof}
-                  </a>
-                ) : (
-                  <span className="pay-lines__meta pay-lines__nowrap">{PAY_UI.noProof}</span>
-                )}
-              </td>
-              {/* M6.5 (G1, S1–S4): the entry's receipt; a TDS entry gets none */}
-              {props.panel.receipts !== undefined && (
-                <td data-label={ZO_UI.receipt}>
-                  {r.kind === "tds" ? (
-                    <span className="pay-lines__meta pay-lines__nowrap">{"–"}</span>
-                  ) : (
-                    <ReceiptCell
-                      receipt={props.panel.receipts[r.paymentId]}
-                      role={props.role}
-                      status={r.status}
-                    />
+                    ""
                   )}
                 </td>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                <td data-label={refLabel}>
+                  {ownLabel}
+                  {r.kind === "tds" ? (
+                    r.tds?.certificateAwaited ? (
+                      <span className="pay-await">
+                        <span className="pay-badge">
+                          <Calendar size={16} />
+                          {PAY_COPY.certificateAwaited}
+                        </span>
+                        {props.canCert && (
+                          <button
+                            type="button"
+                            className="btn btn--text"
+                            onClick={() => props.onCertificate(r.paymentId)}
+                          >
+                            {PAY_UI.addCertificate}
+                          </button>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="docno">{r.tds?.certificateNo}</span>
+                    )
+                  ) : (
+                    // review 2 finding 2: a gateway's id keeps one line at table width (payments.css); a typed bank reference wraps as before
+                    <span
+                      className={online?.providerPaymentId ? "docno pay-lines__gateway-id" : "docno break"}
+                    >
+                      {online?.providerPaymentId ?? r.reference}
+                    </span>
+                  )}
+                </td>
+                <td className="num tnum" data-label={PAY_UI.colAmount}>
+                  {moneyText(r.heldMinor, r.currency)}
+                  {r.heldMinor !== r.amountMinor && (
+                    <span className="pay-lines__meta">{`${PAY_UI.colAmount} ${moneyText(r.amountMinor, r.currency)}`}</span>
+                  )}
+                </td>
+                <td data-label={PAY_UI.colStatus}>
+                  <PaymentPill status={r.status} />
+                </td>
+                <td data-label={PAY_COPY.proof}>
+                  {online?.provider === "stripe" || online?.provider === "paypal" ? (
+                    // M6.3 (L11, S15): a card payment's proof is Stripe's payment advice or the bank's e-FIRA, attached here. M6.4: a PayPal payment's too, and
+                    // either may be proved by a remittance advice instead (Step 0.2 item 6)
+                    <CardProof
+                      paymentId={r.paymentId}
+                      hasProof={r.hasProof}
+                      onAdvice={online.onAdvice === true}
+                      canAttach={
+                        props.canCert && (r.status === "confirmed" || r.status === "pending_verification")
+                      }
+                      onAttach={props.onProof}
+                    />
+                  ) : online ? (
+                    // M6.2: the gateway's own record is the proof of an online payment; nothing to attach (its name, never a hard-coded one: M6.3 staging fix)
+                    <span className="pay-lines__meta pay-lines__nowrap">{gatewayName(online.provider)}</span>
+                  ) : r.hasProof ? (
+                    <a href={paymentsApi.proofHref(r.paymentId)} className="pay-proof-link">
+                      <FileText size={16} />
+                      {PAY_UI.openProof}
+                    </a>
+                  ) : (
+                    <span className="pay-lines__meta pay-lines__nowrap">{PAY_UI.noProof}</span>
+                  )}
+                </td>
+                {/* M6.5 (G1, S1–S4): the entry's receipt; a TDS entry gets none */}
+                {props.panel.receipts !== undefined && (
+                  <td data-label={ZO_UI.receipt}>
+                    {r.kind === "tds" ? (
+                      <span className="pay-lines__meta pay-lines__nowrap">{"–"}</span>
+                    ) : (
+                      <ReceiptCell
+                        receipt={props.panel.receipts[r.paymentId]}
+                        role={props.role}
+                        status={r.status}
+                      />
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </LinesBox>
   );
 }
 

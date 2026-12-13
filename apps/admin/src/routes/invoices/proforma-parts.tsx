@@ -8,6 +8,7 @@ import { Alert, Receipt } from "../../components/icons.tsx";
 import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { ZP_UI } from "../../lib/copy-zp.ts";
+import { PRINTED_ON_PROFORMA } from "../../lib/copy-zw.ts";
 import { moneyText } from "../../lib/format.ts";
 import { childLine, day, INVT_COPY, proformaNoticeOf, warn25Line } from "../../lib/invoice-types.ts";
 import { typeLabel } from "../../lib/invoices.ts";
@@ -108,7 +109,7 @@ export function ProformaPanel(props: { view: InvoiceView; onIssued: () => void; 
           <span>{INVT_COPY.advanceSupplyChanged}</span>
         </p>
       )}
-      {notice && <StatutoryBand line={notice} />}
+      {notice && <StatutoryBand label={PRINTED_ON_PROFORMA} line={notice} />}
       {late && (
         <p className="approval-line" data-state="expired">
           <Alert size={16} />

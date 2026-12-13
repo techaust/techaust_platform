@@ -4,12 +4,13 @@
 // face the document numbers use, and one chip for its state (icon and words, never colour alone; docs/06 §5.5).
 import "../invoices/parts.tsx";
 import "../../payments.css";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import type { PaymentStatus } from "../../api.ts";
 import { stepUpActive } from "../../api.ts";
 import { StatusPill } from "../../components/display.tsx";
 import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Upload, X } from "../../components/icons.tsx";
+import { ScrollCue, useCuedRegion } from "../../components/scroll-cue.tsx";
 import { CodeField, FieldError, LiveRegion } from "../../components/ui.tsx";
 import { dayText } from "../../lib/doc-shared.ts";
 import { typeLabel } from "../../lib/invoices.ts";
@@ -77,6 +78,22 @@ export function EarlierMonthWarning({ month }: { month: string | null }) {
         </div>
       )}
     </LiveRegion>
+  );
+}
+
+/**
+ * final-sweep-10 W-6: the box around a ledger table (the Payments panel's entries and refunds). At table width the columns can need more than the panel
+ * (WCAG 1.4.12's wider text spacing at 1280 px made the entries 975 px in a 950 px panel): the box then scrolls sideways with the edge shade, and is a
+ * named keyboard stop only while it scrolls (admin-10 C26); the page itself never scrolls sideways. Below the panel's card width nothing scrolls.
+ */
+export function LinesBox(props: { label: string; children: ReactNode }) {
+  const [box, more, region] = useCuedRegion<HTMLDivElement>(props.label);
+  return (
+    <ScrollCue more={more}>
+      <div ref={box} className="pay-lines-box" {...region}>
+        {props.children}
+      </div>
+    </ScrollCue>
   );
 }
 

@@ -27,6 +27,7 @@ import {
   offerSendMessage,
   parseIsoDate,
 } from "@techaust/core";
+import { clientNameText } from "@techaust/core/client-name";
 import { guardFigures } from "@techaust/core/documents";
 import { INVOICE_FLOW_TYPES, isInvoiceFlowType } from "@techaust/core/invoices";
 import {
@@ -40,10 +41,9 @@ import {
   todayIst,
 } from "@techaust/core/offers";
 import type { OfferSweepMessage, PdfCertificateMessage } from "@techaust/core/pdf-jobs";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { markNotSent, portalBase } from "./billing-shared.ts";
-import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 /** The jobs Env (PORTAL_URL arrived with M4.4 phase 2). */
 type OfferEnv = Env;

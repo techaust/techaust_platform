@@ -29,6 +29,7 @@ import {
   receiptFailureStatements,
   receiptIssueStatements,
   receiptLedgerReadOf,
+  receiptRetryStatement,
 } from "../src/receipts.ts";
 import {
   BANK_MATCH_BY_ID_SQL,
@@ -3091,7 +3092,7 @@ describe("AU3 (B0 7, B6 L4): the receipt sweep tries the least recently tried fi
     const lastTry = Date.parse("2030-03-31T18:20:00Z");
     for (const [id, reason] of [
       [full, "series_full"],
-      [other, "changed"],
+      [other, "over_applied"],
     ] as const)
       for (let i = 2; i >= 0; i--)
         await db().batch(
@@ -3171,6 +3172,78 @@ describe("AU3 (B0 7, B6 L4): the receipt sweep tries the least recently tried fi
     expect(again).toHaveLength(rung.length);
     expect(again.every((b) => b.read_at === null)).toBe(true);
     expect(await due(april + 3)).not.toContain(p);
+  });
+
+  it("final-sweep-10 S-L2: a `changed` race is no failure: the count and reason stay, no bell, the payment stays due and moves to the back; a count from an earlier FY or another version is spent", async () => {
+    const { owner, clientId } = await setup();
+    const p = await pay(clientId, owner, { amount: 1_400 });
+    const version =
+      (await first<{ version: number }>("SELECT version FROM settings WHERE key = 'numbering'"))?.version ??
+      null;
+    const fail = (now: number, reason = "series_full") =>
+      db().batch(
+        receiptFailureStatements(db(), {
+          paymentId: p,
+          reason,
+          numberingVersion: version,
+          now,
+          bellTitle: "Receipts can't be numbered",
+          link: "/payments",
+        }),
+      );
+    const retry = (now: number, v: number | null = version) =>
+      receiptRetryStatement(db(), { paymentId: p, now, numberingVersion: v }).run();
+    const state = () =>
+      first<{
+        receipt_failures: number;
+        receipt_fail_reason: string | null;
+        receipt_tried_at: number | null;
+      }>("SELECT receipt_failures, receipt_fail_reason, receipt_tried_at FROM payments WHERE id = ?", p);
+    const bells = async () =>
+      (
+        await first<{ n: number }>(
+          "SELECT count(*) AS n FROM notifications WHERE kind = 'receipt.blocked' AND entity_id = ?",
+          p,
+        )
+      )?.n;
+    const due = async (cutoff: number) =>
+      (await all<{ id: string }>(RECEIPTS_DUE_SQL.replace("LIMIT 20", "LIMIT 100000"), cutoff)).map(
+        (r) => r.id,
+      );
+    // FY 2034-35: never failed, three races: no count, no reason, no bell, still due, the try's time recorded
+    const day = Date.parse("2034-06-01T06:00:00Z");
+    for (const at of [day, day + 1, day + 2]) expect((await retry(at)).meta.changes).toBe(1);
+    expect(await state()).toEqual({
+      receipt_failures: 0,
+      receipt_fail_reason: null,
+      receipt_tried_at: day + 2,
+    });
+    expect(await bells()).toBe(0);
+    expect(await due(day + 3)).toContain(p);
+    // two real failures, then a race: the count and the reason stay as they were
+    await fail(day + 10, "over_applied");
+    await fail(day + 11, "over_applied");
+    await retry(day + 12);
+    expect(await state()).toEqual({
+      receipt_failures: 2,
+      receipt_fail_reason: "over_applied",
+      receipt_tried_at: day + 12,
+    });
+    // a race under another numbering version spends the old count (the next real failure counts 1, as receiptFailureStatements would)
+    await retry(day + 13, (version ?? 0) + 1);
+    expect((await state())?.receipt_failures).toBe(0);
+    // a series_full block in March keeps its reason through a race in April, so AU38's return on 1 April still holds; the count is spent
+    const march = Date.parse("2035-03-31T18:20:00Z");
+    for (const at of [march - 2, march - 1, march]) await fail(at);
+    expect(await due(march + 60_000)).not.toContain(p);
+    const april = Date.parse("2035-03-31T18:35:00Z");
+    await retry(april);
+    expect(await state()).toEqual({
+      receipt_failures: 0,
+      receipt_fail_reason: "series_full",
+      receipt_tried_at: april,
+    });
+    expect(await due(april + 1)).toContain(p);
   });
 
   it("istFyOfMsSql is core fyOf's twin across the 31 March / 1 April IST boundary", async () => {

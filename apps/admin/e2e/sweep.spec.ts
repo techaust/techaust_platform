@@ -214,7 +214,9 @@ test.describe("admin sweep", () => {
 
   // admin-10 d2 (review 1 R1–R3, R13): the screens that hold long data, at the phone widths, as they are and with WCAG 1.4.12's text spacing: no sideways page
   // scroll, and nothing drawn past its card's or tile's border (the dashboard's crore figures crossed the Invoiced tile's border without scrolling the page).
-  test("long data at 320 and 375 px, with and without text spacing: no sideways scroll, nothing past its card", async ({
+  // final-sweep-10 W-6: and at 1280 px, where text spacing made an invoice's payments table 975 px in a 950 px panel; a table that scrolls in its own box
+  // ([data-scrolls]) is that box's to show, so only what is drawn outside such a box counts.
+  test("long data at 320, 375 and 1280 px, with and without text spacing: no sideways scroll, nothing past its card", async ({
     page,
   }) => {
     const SPACING =
@@ -227,7 +229,7 @@ test.describe("admin sweep", () => {
       ...routes.filter((r) => /^\/(payments|invoices|documents)\//.test(r)),
     ];
     const problems: string[] = [];
-    for (const width of [320, 375] as const) {
+    for (const width of [320, 375, 1280] as const) {
       await page.setViewportSize({ width, height: 900 });
       for (const spaced of [false, true]) {
         for (const route of long) {
@@ -251,6 +253,7 @@ test.describe("admin sweep", () => {
                 box.querySelectorAll<HTMLElement>(".fin-money__value, .docno, .ml-to"),
               )) {
                 const r = el.getBoundingClientRect();
+                if (el.closest("[data-scrolls]")) continue;
                 if (r.width > 0 && r.right > edge + 0.5)
                   out.push(
                     `"${(el.textContent ?? "").slice(0, 40)}" ends ${Math.round(r.right - edge)} px past its box`,
