@@ -20,7 +20,8 @@ import { useToast } from "../components/toast.tsx";
 import { Notice } from "../components/ui.tsx";
 import { useShowMore } from "../components/use-show-more.ts";
 import { allowed } from "../lib/access.ts";
-import { approvalsEmptyLine, firstWaitingTab } from "../lib/copy-zw.ts";
+import { APPROVALS_CHANGED, waitingOf } from "../lib/approvals-nav.ts";
+import { APPROVALS_ISSUE_EMPTY, approvalsEmptyLine, firstWaitingTab } from "../lib/copy-zw.ts";
 import {
   APPROVAL_FILTERS,
   APPROVAL_LABELS,
@@ -69,7 +70,8 @@ function Approvals() {
     invoices && kindP === "issue" ? "issue" : payments && kindP === "payment" ? "payment" : "discount";
   // The owner starts on what waits for them; a bell link shows every state, so the request is on the page whatever happened to it.
   const stateP = params.get("state");
-  const state = stateP === "all" ? null : isState(stateP) ? stateP : owner && !linked ? "pending" : null;
+  const defaultState = owner && !linked ? "pending" : null;
+  const state = stateP === "all" ? null : isState(stateP) ? stateP : defaultState;
   // A bell's link names a request; an older bell's link has no kind: the request is looked up by its id in the issue queue, and found there
   // it switches to that tab.
   const probe = useLoad(
@@ -96,8 +98,7 @@ function Approvals() {
         : Promise.resolve(null),
     String(invoices),
   );
-  const waiting = (r: { approvals: unknown[]; next: string | null } | undefined) =>
-    r ? { n: r.approvals.length, more: r.next !== null } : null;
+  const waiting = waitingOf;
   const discountWaiting = counts.state === "ready" ? waiting(counts.data?.[0]) : null;
   const issueWaiting = counts.state === "ready" ? waiting(counts.data?.[1]) : null;
   const paymentWaiting = counts.state === "ready" ? waiting(counts.data?.[2] ?? undefined) : null;
@@ -134,7 +135,13 @@ function Approvals() {
   });
   // S17: an empty tab says what it is empty of; the shared line stays when every tab is empty
   const everyTabEmpty = counts.state === "ready" && firstWaitingTab(tabOrder, waitingBy) === null;
-  const emptyLine = (tabName: string) => approvalsEmptyLine(tabName, everyTabEmpty, DOC_COPY.approvalsEmpty);
+  const emptyLine = (tabName: string, own?: string) =>
+    approvalsEmptyLine(tabName, everyTabEmpty, DOC_COPY.approvalsEmpty, own);
+  // R11: a decision changes the queues: the tabs' counts and the navigation's count follow at once
+  const decided = () => {
+    counts.reload(true);
+    window.dispatchEvent(new Event(APPROVALS_CHANGED));
+  };
   const onLinkedDone = () => {
     if (linked)
       navigate(
@@ -173,6 +180,7 @@ function Approvals() {
         })
       }
       result=""
+      atDefault={state === defaultState}
     />
   );
   const queue = probing ? (
@@ -191,8 +199,8 @@ function Approvals() {
       linked={linked}
       linkedFirst={probeFound ? probe.data : undefined}
       onLinkedDone={onLinkedDone}
-      onDecided={() => counts.reload(true)}
-      emptyLine={emptyLine(INV_COPY.kindIssue)}
+      onDecided={decided}
+      emptyLine={emptyLine(INV_COPY.kindIssue, APPROVALS_ISSUE_EMPTY)}
     />
   ) : (
     <DiscountQueue
@@ -200,7 +208,7 @@ function Approvals() {
       state={state}
       linked={linked}
       onLinkedDone={onLinkedDone}
-      onDecided={() => counts.reload(true)}
+      onDecided={decided}
       emptyLine={emptyLine(DOC_COPY.colDiscount)}
     />
   );

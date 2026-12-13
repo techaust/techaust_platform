@@ -113,10 +113,11 @@ describe("R5: the invite page calls only a broken link broken", () => {
 
   it("the page shows the broken-link card only for a refused link; anything else keeps the setup card with its line", () => {
     expect(inviteSource).toMatch(
-      /if \(inviteLinkRefused\(e\)\) setInvalid\(text\);\s*else setFailed\(text\);/,
+      /if \(inviteLinkRefused\(e\)\) setInvalid\(text\);\s*else \{\s*setFailed\(text\);/,
     );
+    // d2: the line now sits with its "Try again" in the notice (the button retries the check without a reload)
     expect(inviteSource).toMatch(
-      /if \(failed\)\s*return \(\s*<Card title="Set up your account">\s*<Notice tone="error">\{failed\}<\/Notice>/,
+      /if \(failed\)\s*return \(\s*<Card title="Set up your account">\s*<Notice tone="error" ref=\{retryRefusal\.ref\}>\s*<p>\{failed\}<\/p>/,
     );
   });
 });

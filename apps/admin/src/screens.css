@@ -119,6 +119,13 @@ body:has(.savebar) .toasts {
   white-space: nowrap;
 }
 
+/* admin-10 R2: a number or reference marked `break` (a gateway id, a bank UTR, a receipt number in a narrow card) may wrap where it must. `.docno`'s nowrap
+   would otherwise beat `.break` (app.css), so the cell overflows at 320 px and runs into the amount beside it. */
+.docno.break {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .num-preview {
   display: flex;
   flex-wrap: wrap;

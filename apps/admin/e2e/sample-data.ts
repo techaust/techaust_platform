@@ -8,6 +8,8 @@
 //     "Last 12 billing periods" table is full.
 //   - Invoices through the API, as the SPA makes them: a tax invoice issued with a credit note issued against it and a debit note left as
 //     a draft; an export invoice under the LUT, issued (so Reports › Export realisation has a row); a tax invoice issued and voided.
+//   - Long data (admin-10 d2, review 1 R1–R3): a crore invoice with a part payment under a 58-character bank reference, and an email to a 100-character
+//     address.
 // Rows the API has no route for (bank accounts, clients, projects, time, care plans) are written straight to the table, as the Worker tests do.
 import { createHmac, randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
@@ -372,4 +374,80 @@ export async function sampleData(opts: {
       body: { expectedUpdatedAt: (await read(v.id)).updatedAt, reason: "Issued in error (sample)" },
     }),
   );
+
+  // 4. admin-10 d2 (review 1 R2, R3): long data the screens must hold at 320 px. A crore invoice (the dashboard's Invoiced tile: ₹1,24,70,678.50 this
+  //    month and this FY), and a part payment on it with a 58-character bank reference that has no break opportunity (Payments, the payment record, the
+  //    invoice's Payments panel), confirmed by the Owner.
+  const big = await draft(inr);
+  must(
+    "crore line",
+    await call(`/invoices/${big.id}`, {
+      method: "PATCH",
+      body: {
+        expectedUpdatedAt: (await read(big.id)).updatedAt,
+        lines: [
+          {
+            description: "Platform build for every company of the group, phase one (sample)",
+            sac: "998314",
+            qtyMilli: 1000,
+            unit: "fixed",
+            rateMinor: 1_24_70_678_50,
+          },
+        ],
+      },
+    }),
+  );
+  await issue(big.id);
+  const payId = uuid7();
+  must(
+    "record payment",
+    await call("/payments", {
+      body: {
+        id: payId,
+        clientId: inr,
+        kind: "payment",
+        currency: "INR",
+        amountMinor: 10_00_000_00,
+        receivedOn: istDay(),
+        mode: "rtgs",
+        reference: LONG_REFERENCE,
+        allocations: [{ documentId: big.id, amountMinor: 10_00_000_00 }],
+      },
+    }),
+  );
+  const recorded = must("GET payment", await call(`/payments/${payId}`)).payment as J;
+  if (recorded.status === "pending")
+    must(
+      "confirm payment",
+      await call(`/payments/${payId}/verify`, {
+        body: { decision: "confirm", expectedRecordedAt: recorded.recordedAt },
+      }),
+    );
+
+  // 5. admin-10 d2 (review 1 R1): an email to a 100-character address (the Emails log's "To" link must wrap, not push the page sideways).
+  d1(
+    row("email_log", {
+      id: randomUUID(),
+      to_email: LONG_EMAIL,
+      template: "invoice.sent",
+      entity_type: null,
+      entity_id: null,
+      status: "sent",
+      created_at: t,
+      updated_at: t,
+    }),
+  );
+}
+
+/** admin-10 d2: a 100-character address, the first audit's long address made longer (R1). */
+export const LONG_EMAIL =
+  "a.very.long.invited.staff.member.address.for.wrapping.checks.number.one@accounts.example-sample.test";
+/** admin-10 d2: a bank reference of 58 letters and digits with no break opportunity (R2); `normaliseReference` keeps up to 60. */
+export const LONG_REFERENCE = "SBINR52026121212345678901234567890SAMPLEUTRLONGREFERENCE01";
+
+/** A uuidv7, as the screens make a payment's id (`POST /payments` takes no other form). */
+function uuid7(): string {
+  const ts = Date.now().toString(16).padStart(12, "0");
+  const r = randomUUID().replaceAll("-", "");
+  return `${ts.slice(0, 8)}-${ts.slice(8, 12)}-7${r.slice(13, 16)}-${(8 | (Number.parseInt(r[16] ?? "0", 16) & 3)).toString(16)}${r.slice(17, 20)}-${r.slice(20, 32)}`;
 }

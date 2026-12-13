@@ -442,6 +442,27 @@
   }
 }
 
+/* admin-10 R12: the narrowest phones (320 px) can't hold three worded buttons with room inside their borders: Previous and Next become their chevrons
+   (44 px squares, still named "Previous week" and "Next week" for screen readers) and "This week" takes the rest of the row. */
+@media (max-width: 22.49rem) {
+  .week-nav__buttons {
+    grid-template-columns: var(--target-min) minmax(0, 1fr) var(--target-min);
+  }
+
+  .week-nav__buttons .btn {
+    padding-inline: var(--space-2);
+  }
+
+  .week-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .week-totals {
   display: flex;
   flex-wrap: wrap;

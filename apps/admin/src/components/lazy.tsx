@@ -3,7 +3,15 @@
 // Suspense boundary with the shared loading rows (docs/06 §5.3: skeletons, not spinners), so nothing on the screen changes but when its code arrives.
 // admin-10 d1 (analyst's check of b3, items 1 and 9): a part whose code can't load (a release replaced the file while the screen was open) fails inside
 // its own box with the app's own "didn't load" words and Reload, never by replacing the whole shell; the loading rows say "Loading…" to screen readers.
-import { Component, type ComponentType, lazy, type ReactNode, Suspense } from "react";
+import {
+  Children,
+  Component,
+  type ComponentType,
+  isValidElement,
+  lazy,
+  type ReactNode,
+  Suspense,
+} from "react";
 import { SkeletonRows } from "./ui.tsx";
 
 /** A module's named component, loaded on first render. */
@@ -27,11 +35,42 @@ export function LazyFailed() {
   );
 }
 
-/** Catches a part's failed load (or its crash) so the screen around it stays. */
-export class LazyBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+/** What a boundary's children are: each child's component type and key, in order (a tab's panel, a report, a dialog). */
+export function partShape(children: ReactNode): unknown[] {
+  const out: unknown[] = [];
+  Children.forEach(children, (c) => {
+    out.push(isValidElement(c) ? c.type : null, isValidElement(c) ? c.key : c);
+  });
+  return out;
+}
+
+const sameShape = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+
+type BoundaryState = { failed: boolean; shape: unknown[] };
+
+/**
+ * Catches a part's failed load (or its crash) so the screen around it stays. admin-10 R6: the failure belongs to the part that failed: when the boundary is
+ * given another part (the next tab, another report), it tries again, so one tab whose code didn't load never stands in for the others.
+ */
+type BoundaryProps = {
+  children: ReactNode;
+  /** The part whose shape decides a retry (LazyPart's own children, inside its Suspense); the children when left out. */
+  watch?: ReactNode;
+};
+
+export class LazyBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = {
+    failed: false,
+    shape: partShape(this.props.watch ?? this.props.children),
+  };
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
+  }
+  static getDerivedStateFromProps(props: BoundaryProps, state: BoundaryState): BoundaryState | null {
+    const shape = partShape(props.watch ?? props.children);
+    if (sameShape(shape, state.shape)) return null;
+    return { failed: false, shape };
   }
   override render() {
     return this.state.failed ? <LazyFailed /> : this.props.children;
@@ -53,7 +92,7 @@ export function LoadingRows({ n }: { n: number }) {
 /** Where a lazily loaded part shows: its loading rows until its code has arrived (`fallback: null` for a dialog, which has nothing to show yet). */
 export function LazyPart({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   return (
-    <LazyBoundary>
+    <LazyBoundary watch={children}>
       <Suspense fallback={fallback === undefined ? <LoadingRows n={3} /> : fallback}>{children}</Suspense>
     </LazyBoundary>
   );

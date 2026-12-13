@@ -28,6 +28,8 @@
 }
 
 .doc-strip .docno {
+  /* admin-10 R13: nowrap would stop the break (text spacing at 375 px pushed the page 3 px sideways) */
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 

@@ -272,6 +272,8 @@ export function FilterBar(props: {
   extra?: ReactNode | undefined;
   /** How many of the `extra` filters are set (for "Clear filters" and the phone button's count). */
   extraOn?: number | undefined;
+  /** admin-10 R11: the filters are the screen's own defaults (Approvals opens on "Pending"), so "Clear filters" has nothing of the person's to clear. */
+  atDefault?: boolean | undefined;
 }) {
   const extraOn = props.extraOn ?? 0;
   const query = props.query ?? "";
@@ -351,7 +353,7 @@ export function FilterBar(props: {
         <p className="filters__result" role="status">
           {props.result}
         </p>
-        {active && (
+        {active && !props.atDefault && (
           <button type="button" className="btn btn--text" onClick={props.onClear}>
             <X size={16} />
             Clear filters
