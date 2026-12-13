@@ -1,7 +1,8 @@
 // core-10 (07-ZX X36, R-D2): the client's name every client email carries for its "why you got this" line.
+
+import { clientNameText } from "@techaust/core/client-name";
 import { ANONYMISED_CLIENT } from "@techaust/core/clients";
 import { describe, expect, it } from "vitest";
-import { clientNameText } from "../src/client-name.ts";
 import { documentData } from "../src/invoice-mail.ts";
 
 describe("clientNameText [07-ZX X36]", () => {

@@ -12,13 +12,13 @@
 import { alertsDailyMessage, daysBetween, type EmailMessage, formatDate, istDate } from "@techaust/core";
 import { alertDaysFromStoredTax, unbilledCutoff } from "@techaust/core/invoices";
 import { todayIst } from "@techaust/core/offers";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { newestUsageDay, USAGE_METRICS, usageBellTitle, usageCrossings } from "@techaust/core/usage";
 import { UNBILLED_SQL } from "@techaust/db/billing";
 import { PROFORMA_TAX_INVOICE_DUE_SQL } from "@techaust/db/issue";
 import { firstName, moneyText } from "./invoice-mail.ts";
 import { logEvent } from "./log.ts";
 import { decideLut, ringLutBell } from "./lut-check.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 const CHUNK = 100;
 

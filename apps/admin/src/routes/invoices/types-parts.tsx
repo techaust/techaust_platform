@@ -36,9 +36,16 @@ export const focusField = (id: string) =>
 export const ROUTE_LABELS = { lut: INVT_COPY.routeLut, igst_paid: INVT_COPY.routeIgst } as const;
 
 /** The statutory line in its band (07-S §1, §2): the words exactly as they print, with the LUT line or the extra note under them. */
-export function StatutoryBand(props: { line: string; sub?: string | null; note?: string | null }) {
+export function StatutoryBand(props: {
+  line: string;
+  sub?: string | null;
+  note?: string | null;
+  label?: string | null;
+}) {
   return (
     <div className="inv-band">
+      {/* 07-ZW S39: a proforma's band says it is the line printed on the proforma, so beside "Tax invoice … issued" it never reads as a contradiction */}
+      {props.label && <p className="inv-band__label">{props.label}</p>}
       <p className="inv-band__line">{props.line}</p>
       {props.sub && <p className="inv-band__sub">{props.sub}</p>}
       {props.note && <p className="inv-band__note">{props.note}</p>}

@@ -3,10 +3,10 @@
 // money and dates already formatted for a person.
 
 import { formatDate, formatMoney, money, parseIsoDate } from "@techaust/core";
+import { clientNameText } from "@techaust/core/client-name";
 import { noteReasonWords } from "@techaust/core/invoice-email";
 import type { InvoiceFlowType } from "@techaust/core/invoices";
 import { firstNameOf } from "@techaust/core/offers";
-import { clientNameText } from "./client-name.ts";
 
 /** The template of the first email about a document, by its type (tax and export invoices share one). */
 export const SEND_TEMPLATE = {

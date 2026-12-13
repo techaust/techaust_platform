@@ -720,6 +720,20 @@ export const statementDetailsText = (e: { kind: StatementKind; againstNumber?: s
 export const statementLineIsDocument = (kind: StatementKind): boolean =>
   kind === "tax_invoice" || kind === "export_invoice" || kind === "debit_note" || kind === "credit_note";
 
+/**
+ * The Document cell of a statement line (core-10, D-V13; final-sweep-10 S-L3), as the statement PDF prints it (`packages/pdf` `docCell`): a receipt line
+ * with its receipt issued shows the receipt's number, with the line's own number (the tax invoice an advance paid, else the bank reference) as the
+ * reference under it, none when that is empty; every other line shows its number alone.
+ */
+export const statementDocCell = (e: {
+  kind: StatementKind;
+  number: string;
+  receiptNumber?: string | null;
+}): { number: string; ref: string | null } =>
+  e.kind === "receipt" && e.receiptNumber
+    ? { number: e.receiptNumber, ref: e.number || null }
+    : { number: e.number, ref: null };
+
 /** AU45 (07-ZU U2): the note under the Statement tab's table, once, when any loaded line is a refund that came back; else null. */
 export const statementReturnedNote = (entries: readonly { kind: StatementKind }[]): string | null =>
   returnedNoteFor(entries);

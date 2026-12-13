@@ -183,7 +183,7 @@ export function Legend(props: { items: { tone: Tone; label: string }[]; shape?: 
 }
 
 /**
- * A chart's frame: its title (h3), an optional legend and note, then the plot. A figure, captioned by its title; the plot inside is a group named by the same
+ * A chart's frame: its title (h2), an optional legend and note, then the plot. A figure, captioned by its title; the plot inside is a group named by the same
  * words, so its marks read as a set.
  */
 export function ChartFrame(props: {

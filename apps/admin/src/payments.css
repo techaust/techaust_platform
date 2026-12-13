@@ -141,6 +141,15 @@
   color: var(--color-text-muted);
 }
 
+/* final-sweep-10 W-6: the ledger tables scroll inside their own box when their columns need more than the panel (routes/payments/parts.tsx `LinesBox`). */
+.pay-lines-box {
+  position: relative;
+  overflow-x: auto;
+  /* room for a focus ring on the first and last columns, which a scrolling box would otherwise clip; the table keeps its alignment */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+}
+
 .pay-lines {
   width: 100%;
   border-collapse: collapse;

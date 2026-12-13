@@ -18,9 +18,9 @@ import {
   staffAlertMessage,
 } from "@techaust/core";
 import { firstNameOf } from "@techaust/core/offers";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { primeSesSigning } from "@techaust/email";
 import { logEvent } from "./log.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 export type StaffAlertResult = "queued" | "none" | "missing" | "ignored" | "invalid";
 

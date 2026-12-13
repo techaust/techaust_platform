@@ -23,7 +23,7 @@ export function appRoot(): string {
     if (existsSync(join(dir, "astro.config.mjs"))) return dir;
     dir = dirname(dir);
   }
-  throw new Error("catalogue: cannot find apps/web (astro.config.mjs) above " + import.meta.url);
+  throw new Error(`catalogue: cannot find apps/web (astro.config.mjs) above ${import.meta.url}`);
 }
 /** The default snapshot path, found only when needed (the walk throws outside apps/web; CATALOGUE_SNAPSHOT skips it). */
 export const snapshotFile = (): string => join(appRoot(), "catalogue-snapshot.json");

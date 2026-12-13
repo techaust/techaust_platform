@@ -10,11 +10,11 @@ import type { EmailMessage } from "@techaust/core";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
 import { digestDataOf, digestWeekOf, parseDigestMessage } from "@techaust/core/digest";
 import { NOTIFICATIONS_PATH } from "@techaust/core/notifications";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { digestFiguresOf, digestStatements, digestWindowOf } from "@techaust/db/digest";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
 import { unsubscribeToken, unsubscribeUrl } from "./unsubscribe.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 /** The owners the digest goes to: active, role owner, the switch on or no row yet (the default is on). At most 20 (a handful in practice). */
 export const DIGEST_OWNERS_SQL = `SELECT u.id, u.email FROM staff_users u

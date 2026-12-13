@@ -35,7 +35,7 @@ import {
   refundsApi,
 } from "../../lib/refunds-api.ts";
 import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
-import { day } from "./parts.tsx";
+import { day, LinesBox } from "./parts.tsx";
 
 /** A refund row as the screens draw it (the panel's rows lack the gateway's id: such a row can't say whether it can be cancelled, so it doesn't offer it). */
 export type RefundRowData = Pick<
@@ -223,63 +223,65 @@ export function RefundRows(props: {
   const linked = props.linkPayments !== false;
   const acts = owner && props.rows.some((r) => isOpen(r.status) || needsInr(r));
   return (
-    <table className="pay-lines rf-lines">
-      <caption className="visually-hidden">{props.caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{ZO_UI.colRequested}</th>
-          {props.client && <th scope="col">{ZO_UI.colClient}</th>}
-          <th scope="col">{ZO_UI.colWay}</th>
-          <th scope="col">{ZO_UI.colReason}</th>
-          <th scope="col" className="num">
-            {ZO_UI.colAmount}
-          </th>
-          <th scope="col">{ZO_UI.colStatus}</th>
-          {acts && (
-            <th scope="col">
-              <span className="visually-hidden">{ZO_UI.tryAgain}</span>
+    <LinesBox label={props.caption}>
+      <table className="pay-lines rf-lines">
+        <caption className="visually-hidden">{props.caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{ZO_UI.colRequested}</th>
+            {props.client && <th scope="col">{ZO_UI.colClient}</th>}
+            <th scope="col">{ZO_UI.colWay}</th>
+            <th scope="col">{ZO_UI.colReason}</th>
+            <th scope="col" className="num">
+              {ZO_UI.colAmount}
             </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {props.rows.map((r) => (
-          <tr key={r.id}>
-            <th scope="row" className="tnum">
-              {r.paymentId && linked ? (
-                <Link to={`/payments/${encodeURIComponent(r.paymentId)}`} className="pay-row__link">
-                  {day(new Date(r.requestedAt + 19_800_000).toISOString().slice(0, 10))}
-                </Link>
-              ) : (
-                day(new Date(r.requestedAt + 19_800_000).toISOString().slice(0, 10))
-              )}
-            </th>
-            {props.client && (
-              <td data-label={ZO_UI.colClient}>
-                {r.clientName ?? ""} {r.clientCode && <span className="docno">{r.clientCode}</span>}
-              </td>
-            )}
-            <td data-label={ZO_UI.colWay}>{ZO_UI.origin(r.origin, r.provider)}</td>
-            <td data-label={ZO_UI.colReason}>{ZO_UI.reason[r.reasonCode]}</td>
-            <td className="num tnum" data-label={ZO_UI.colAmount}>
-              {moneyText(r.amountMinor, r.currency)}
-            </td>
-            <td data-label={ZO_UI.colStatus}>
-              <RefundState row={r} />
-            </td>
+            <th scope="col">{ZO_UI.colStatus}</th>
             {acts && (
-              <td className="rf-lines__acts">
-                {isOpen(r.status) ? (
-                  <RefundActions row={r} onChanged={props.onChanged} />
-                ) : needsInr(r) ? (
-                  <RefundInrButton row={r} onChanged={props.onChanged} />
-                ) : null}
-              </td>
+              <th scope="col">
+                <span className="visually-hidden">{ZO_UI.tryAgain}</span>
+              </th>
             )}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {props.rows.map((r) => (
+            <tr key={r.id}>
+              <th scope="row" className="tnum">
+                {r.paymentId && linked ? (
+                  <Link to={`/payments/${encodeURIComponent(r.paymentId)}`} className="pay-row__link">
+                    {day(new Date(r.requestedAt + 19_800_000).toISOString().slice(0, 10))}
+                  </Link>
+                ) : (
+                  day(new Date(r.requestedAt + 19_800_000).toISOString().slice(0, 10))
+                )}
+              </th>
+              {props.client && (
+                <td data-label={ZO_UI.colClient}>
+                  {r.clientName ?? ""} {r.clientCode && <span className="docno">{r.clientCode}</span>}
+                </td>
+              )}
+              <td data-label={ZO_UI.colWay}>{ZO_UI.origin(r.origin, r.provider)}</td>
+              <td data-label={ZO_UI.colReason}>{ZO_UI.reason[r.reasonCode]}</td>
+              <td className="num tnum" data-label={ZO_UI.colAmount}>
+                {moneyText(r.amountMinor, r.currency)}
+              </td>
+              <td data-label={ZO_UI.colStatus}>
+                <RefundState row={r} />
+              </td>
+              {acts && (
+                <td className="rf-lines__acts">
+                  {isOpen(r.status) ? (
+                    <RefundActions row={r} onChanged={props.onChanged} />
+                  ) : needsInr(r) ? (
+                    <RefundInrButton row={r} onChanged={props.onChanged} />
+                  ) : null}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </LinesBox>
   );
 }
 

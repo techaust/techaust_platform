@@ -23,9 +23,9 @@ import {
   wantsEmail,
 } from "@techaust/core/notifications";
 import { firstNameOf } from "@techaust/core/offers";
+import { withoutTrailingSlashes } from "@techaust/core/url";
 import { logEvent } from "./log.ts";
 import { sendChunked } from "./send-batch.ts";
-import { withoutTrailingSlashes } from "./url.ts";
 
 /** At most this many bell rows a message (one per member; a bell rings the owners and at most one sender). */
 export const NOTIFY_ROWS_MAX = 50;

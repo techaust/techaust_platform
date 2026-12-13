@@ -7,6 +7,8 @@
 //
 // Staff lines (lead's delegation, run file H): S3, drafted here for the lead, `{name} at {client} sent a request: {kind}` and
 // `{client} says they paid {amount} for {number}`; the kind words below are part of S3.
+
+import { clientNameText } from "@techaust/core/client-name";
 import { ANONYMISED_CLIENT } from "@techaust/core/clients";
 import { POSTAL_ADDRESS } from "@techaust/core/company";
 import { offerViewedTitle } from "@techaust/core/copy-zq";
@@ -22,7 +24,6 @@ import {
   type RequestKind,
   staffBelled,
 } from "@techaust/core/portal";
-import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 
 export type PortalAlertResult = "belled" | "missing" | "ignored" | "invalid";

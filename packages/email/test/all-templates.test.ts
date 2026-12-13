@@ -55,11 +55,8 @@ const missing = (a: string[], b: string[]): string[] => {
 function cases(): Case[] {
   const out: Case[] = [];
   for (const t of EMAIL_TEMPLATES) {
-    // the client's name, which the client emails' "why" line needs (07-ZX X36; the jobs Worker's messages carry it once a follow-up adds it)
-    const base = {
-      ...sampleData(t, WHO, TIME),
-      ...(CLIENT.includes(t) ? { client_name: "Sample Company" } : {}),
-    };
+    // final-sweep-10 S-L1: the fixtures themselves carry the client's name every client email's "why" line needs (07-ZX X36)
+    const base = sampleData(t, WHO, TIME);
     out.push({ name: t, template: t, data: base });
     if (t === "reminder.sent") {
       const stages: [string, string, string][] = [
@@ -80,8 +77,19 @@ function cases(): Case[] {
         template: t,
         data: { ...base, total: "$1,200.00", balance: "$1,200.00", number: "TH/EXP/2627/0001" },
       });
+    // final-sweep-10 S-L1: the fixture is the list case ("View invoices", no credit note); the invoice case opens one invoice and names its credit note
     if (t === "refund.sent")
-      out.push({ name: `${t}.no-note`, template: t, data: { ...base, credit_note_number: "" } });
+      out.push({
+        name: `${t}.invoice`,
+        template: t,
+        data: {
+          ...base,
+          document_number: "TH/INV/2627/0001",
+          credit_note_number: "TH/CN/2627/0001",
+          url: "https://example.test/sample/invoices/1",
+          button: "View invoice",
+        },
+      });
   }
   return out;
 }
@@ -169,6 +177,19 @@ describe("every email template (ADM-MAIL-01)", () => {
     );
     expect(WHY.website).toBe("You're receiving this because you sent us a message on techaust.com.");
     expect(WHY.staff).toBe("You're receiving this because you're a member of TecHaust admin.");
+  });
+
+  it("final-sweep-10 S-L1: every client email's fixture names the sample client; the refund fixtures carry the list button", () => {
+    for (const t of CLIENT)
+      expect(sampleData(t as EmailTemplate, WHO, TIME).client_name, t).toBe("Sample Company");
+    for (const t of ["refund.sent", "refund.reversed"] as const) {
+      const d = sampleData(t, WHO, TIME);
+      expect(d.button, t).toBe("View invoices");
+      expect(d.url, t).toBe("https://example.test/sample/invoices");
+      expect(renderEmail(t, d, OPTS).html, t).toContain(">View invoices</a>");
+    }
+    // the team's acceptance notice is not a client email: no client name in its fixture
+    expect(sampleData("offer.accepted.staff", WHO, TIME).client_name).toBeUndefined();
   });
 
   it("core-10 (07-ZX X36, R-D2): every client email's data list carries client_name, the key the why line reads", () => {

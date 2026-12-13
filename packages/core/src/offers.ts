@@ -4,6 +4,7 @@
 import { addDays, fromIst, istIsoDay, parseIsoDate } from "./dates.ts";
 import { pdfKeys } from "./pdf-jobs.ts";
 import type { SummaryRow } from "./tax/types.ts";
+import { withoutTrailingSlashes } from "./url.ts";
 
 /** The reason codes of a decline, in the order the portal lists them. Their words are `DECLINE_REASON_LABELS`. */
 export const DECLINE_REASONS = ["price", "timing", "other_option", "not_needed", "other"] as const;
@@ -135,7 +136,7 @@ export const ATTACHMENT_MAX_BYTES = 1024 * 1024;
 
 /** The browser link of an offer: the token is in the URL FRAGMENT (never sent to a server, never in a log); the page reads it, strips it from the address bar and opens the offer at once (owner-approved preview: no Continue click). */
 export const offerLinkUrl = (portalBase: string, token: string): string =>
-  `${portalBase.replace(/\/+$/, "")}/o#t=${token}`;
+  `${withoutTrailingSlashes(portalBase)}/o#t=${token}`;
 
 /** An invoice link lives this many days from the moment it is minted (each email mints its own, LD63). "Paid + 30 days" is M6's (it needs `paid_at`). */
 export const INVOICE_LINK_DAYS = 180;
@@ -143,7 +144,7 @@ export const invoiceLinkExpiry = (mintedAt: number): number => mintedAt + INVOIC
 
 /** The browser link of an invoice, proforma or note: the token is in the URL FRAGMENT, like an offer link's; the portal page reads it and opens the document at once. */
 export const invoiceLinkUrl = (portalBase: string, token: string): string =>
-  `${portalBase.replace(/\/+$/, "")}/i#t=${token}`;
+  `${withoutTrailingSlashes(portalBase)}/i#t=${token}`;
 
 const toBase64Url = (bytes: Uint8Array): string => {
   let s = "";
