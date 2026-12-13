@@ -184,4 +184,44 @@ No dev server was started.
 
 ## Review
 
+### Reviewer (2026-12-13, head c0d7f678; Opus 5.5, high)
+
+**Verdict: APPROVE** (no critical or high finding; the visual part is below).
+
+**Skills loaded:** `code-review` (its findings were checked by hand: the deploy window on receipts and the held-0 guard are kept below; the `refund.reversed` button and the staff "Hi ," are kept as pre-existing follow-ups), `security-review` (its run saw an empty diff because the reviewer's worktree was not yet on the branch, so the security pass was done by hand on `git diff origin/main...origin/fix/core-10`: no new route, no new input from a client, no change to auth, sessions or webhooks; the statement's receipt number and the portal's notice are read from rows already bound to the client; nothing found), `frontend-design` (for the visual pass: the notice band, the receipt's balance lines and the statement's Document column against docs/06).
+
+**The early-check decisions (13, 2026-12-13), each checked:**
+- **Balance-race guard, option (b):** `packages/db/src/receipts.ts:76-81`: the INSERT's WHERE compares the count of distinct documents, and per document the balance and the payment's net holding, with `?14` (`receiptLedgerReadOf`). A missing document refuses (`d.id IS NULL`). A refusal is the existing `changed` path (no row, no number). Tests: db `refund-statements.test.ts:757`, admin `receipt-issue.test.ts:86`. Done as decided.
+- **H1 (the proforma switch in one PR):** `proformaSealBlock()` is sealed by `invoice-model.ts:949`; `PROFORMA_NOTICE` is V2; the dead admin key is gone and `invoice-types.test.ts:443` expects V2; the warm fixture was regenerated. Done.
+- **M1:** the RA-28 row has the line (see L5 below for the source column). **M2:** the portal reads the sealed notice (`invoice-summary.ts:455`, `proformaNoticeOfHeaderExtras`) and the screen prints it only when non-null and not withdrawn. **M3:** core and an admin route test prove that the issued block passes `sealedProformaNotice` and that its seal matches `snapshot_sha256`. **M4:** the V2 page-count pins and audit cases are in; CI runs the page-count spec. Done.
+- **L1** `isReceiptOfVersion` in `receiptPlan`; **L2** the `receipt-1` object and its seal pinned literally; **L3** the email sentence equals V2's second sentence; **L4** the admin view reads the sealed notice (see L4 below). Done.
+
+**Checks on the brief's list:**
+- **Sealed data:** a stored `receipt-1` is read as stored, its hash taken over the stored object; nothing rewrites it. No reader compares a stored receipt with `RECEIPT_LAYOUT_ID` (only `isReceiptOfVersion`). Proformas: every `headerExtrasOf` caller is an issue path; an issued proforma's header is never rebuilt. The layout prints the sealed notice, so both versions render as sealed.
+- **Guards:** every new guard is in the freeze WHERE. No route was added or changed.
+- **Money:** integers only; `remaining` amounts pass `isSafe`; the core free-money guard covers the new SQL.
+- **Client scoping:** the statement's `receipt` is a primary-key seek from a `payments` row already bound to `?1`; the portal summary reads the `header_extras` of a row it already scoped.
+- **Anonymised clients:** `clientNameText` gives `ANONYMISED_CLIENT`; every sender passes its anonymised flag (refunds read only clients that are not anonymised, so `false` there is right).
+- **D1 budget:** no new statement in any batch; one extra seek per receipt line on the statement page and PDF (at most 50 on a page); the balance, totals and count forms are unchanged.
+- **Worker bytes** (the builder's table, against the ceilings): admin front 123,612 / 150,000; API 574,444 / 800,000; finance 440,732 / 800,000; invoices 584,474 / 800,000; jobs 921,477 / 1,000,000; portal 169,729 / 200,000. All under.
+- **Tags:** `Researched 2026-10-28, s.31 CGST Act, Rules 46 and 47 (08-C RA-28)` on the V2 notice, the integrity check and the snapshot type.
+- **Copy:** only X31, X34, X36 and X43 words; no `[Placeholder` added (the only matches in the diff are the brief's own lines).
+- **Limits:** no migration, no workflow, no wrangler config; `PAYMENTS_LIVE_ALLOWED` untouched.
+- **Rollback:** an old jobs Worker renders a V2 proforma (it prints the sealed words and checks them), and a new jobs Worker renders V1 proformas and `receipt-1`. An older invoices Worker would seal V1 and `receipt-1` again, which the new jobs Worker accepts. An older portal would show the current constant (V1) on every proforma (on screen only). Safe in either direction, apart from M1.
+
+**Findings**
+
+- **M1 (medium), deploy window, `apps/jobs/src/receipts.ts:196` and the deploy order.** The invoices Worker deploys before jobs (staging and `deploy-prod.yml`). A payment confirmed between the two deploys is sealed as `receipt-2`, but the old jobs consumer renders it without the "Balance remaining on …" lines, stores the PDF write-once and emails it. The client's receipt then lacks the X43 line for good; its data is still sealed correctly. **Fix:** in the integration notes, check for receipts issued during the deploy window (`documents.type = 'receipt'` with `frozen_at` between the two deploy times) and re-render any that are affected. Or ship the jobs side first, which is safe because the new jobs Worker reads both versions. A workflow change isn't needed for so short a window.
+- **L1 (low), `packages/db/src/receipts.ts:76-81`.** The guard also compares documents the payment now holds 0 on (released). Their balances move with other payments and notes that don't touch this receipt, so each such move is a counted `changed`, and 3 of them leave the payment out of the sweep with a bell. That needs the race three times, so it is unlikely. **Fix:** compare only documents with `held <> 0`, on both sides (`HAVING held <> 0` in the read, and the same filter in the count).
+- **L2 (low, pre-existing, follow-up), `apps/jobs/src/refund-notify.ts:262` and `packages/email/src/notifications.ts`.** `refund.reversed` uses the same link rule (`/invoices` when there is no invoice), but its button still says "View invoice". **Fix:** apply the approved X34 label there too (send `button`, pick `buttonList`).
+- **L3 (low, pre-existing, follow-up), `packages/email/src/templates.ts:682, 705, 767`.** The staff new-device, 2FA-change and lockout emails still build "Hi ${first_name}," by hand, so an empty first name gives "Hi ,". **Fix:** use `greetingOf` / `hi`.
+- **L4 (low, one-line), `apps/admin/worker/invoice-view.ts:507`.** When `sealedProformaNotice` refuses the block, admin still shows the stored words through `?? sealed.proforma?.notice`. The portal hides the line in that case and jobs refuses the PDF, so staff could see a line the client never does. It only happens on damaged data. **Fix:** drop the fallback (show null), as the portal does.
+- **L5 (low, one-line), `docs/08-research-appendix/C-research-register.md:44`.** The RA-28 row now cites Rule 47 in its text, but its Sources column still says "s.31, Rule 46". **Fix:** "s.31; Rules 46, 47".
+- **L6 (low, one-line), `apps/admin/src/lib/invoice-types.ts:127-128`.** The doc comment of `proformaNoticeOf` still quotes V1 as the line. **Fix:** say "the notice as sealed (version 1 or 2, by `noticeV`)".
+- **L7 (low, one-line), `packages/pdf/src/layout/statement.ts:277`.** `.stm-doc-ref` sits under the comment that describes `.stm-in-credit` (X38). **Fix:** move it above that comment, with its own comment (D-V13).
+- **L8 (low, follow-up, already listed by the builder):** the admin statement screen (`apps/admin/src/api.ts` `StatementEntry`) doesn't print `receiptNumber` yet, so staff and client see different Document cells. This is admin-10's.
+
+**Tests run (each through `tools/heavy.sh`, one at a time):** core 2,775 passed (138 files; coverage: statements 98.09 %, lines 98.47 %); db 1,152 (66); pdf 468 (29); email 238 (18); jobs 855 (56); admin 5,491 (204); portal 1,079 (60), with `portal-styles.test.ts` passing now that `main` is merged.
+
+
 ## Integration notes
