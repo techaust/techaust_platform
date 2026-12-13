@@ -1315,6 +1315,49 @@ describe("core-10 (R-D6, 07-ZX X31; early check M3): the real chain of a proform
     expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
   });
 
+  it("review finding 5: a stored notice its marker does not allow (damaged data) shows no notice at all, as the portal; V1 and V2 show as sealed", async () => {
+    const o = await owner();
+    const pf = await mkProforma(o);
+    expect((await issueInvoice(o, pf.id)).status).toBe(200);
+    // Copies of the issued row with other stored headers (the frozen-update trigger forbids editing the original).
+    const cols = (
+      await env.DB.prepare("SELECT name FROM pragma_table_info('documents')").all<{ name: string }>()
+    ).results.map((r) => r.name);
+    let n = 800;
+    const copyWith = async (proforma: Record<string, unknown>) => {
+      n += 1;
+      const pick = cols
+        .map((c) =>
+          c === "id"
+            ? "?2"
+            : c === "number"
+              ? `number + ${n}`
+              : c === "number_display"
+                ? `printf('TH/PI/%s/%04d', fy, number + ${n})`
+                : c === "header_extras"
+                  ? "?3"
+                  : c === "milestone_id"
+                    ? "NULL"
+                    : c,
+        )
+        .join(", ");
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO documents (${cols.join(", ")}) SELECT ${pick} FROM documents WHERE id = ?1`,
+      )
+        .bind(pf.id, id, JSON.stringify({ proforma }))
+        .run();
+      return (await getInvoice(o, id)).proforma.notice;
+    };
+    expect(await copyWith({ notice: "This is a tax invoice." })).toBeNull();
+    expect(await copyWith({ notice: PROFORMA_NOTICE_V2_LITERAL })).toBeNull(); // V2's words without V2's marker
+    expect(await copyWith({ notice: PROFORMA_NOTICE_LITERAL, noticeV: 2 })).toBeNull(); // V1's words under V2's marker
+    expect(await copyWith({ notice: PROFORMA_NOTICE_LITERAL })).toBe(PROFORMA_NOTICE_LITERAL);
+    expect(await copyWith({ notice: PROFORMA_NOTICE_V2_LITERAL, noticeV: 2 })).toBe(
+      PROFORMA_NOTICE_V2_LITERAL,
+    );
+  });
+
   it("early check L3: the payment request email preview's last sentence (admin, read only) is the notice's second sentence", () => {
     const second = PROFORMA_NOTICE.slice(PROFORMA_NOTICE.indexOf(". ") + 2);
     expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");

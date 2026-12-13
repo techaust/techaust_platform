@@ -125,7 +125,7 @@ export const proformaLockedLine = (date: string, name: string) =>
   `Issued ${date} by ${name}. This proforma is locked. ${PROFORMA_LOCKED_END}`;
 
 /**
- * 07-ZA 15's statutory line on an issued proforma ("This is not a tax invoice. A tax invoice will be issued when payment is received."). A void
+ * The statutory line on an issued proforma: the notice as sealed (version 1 or 2, by `noticeV`; the view sends only what `sealedProformaNotice` allows). A void
  * proforma, withdrawn ones included, promises no tax invoice, so the panel leaves the line out, as the portal does (ADM-INV-10, review L5).
  */
 export const proformaNoticeOf = (v: {
