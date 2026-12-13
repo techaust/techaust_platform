@@ -1,10 +1,1 @@
-[
-  {
-    "app": "admin",
-    "upTo": 350000,
-    "reason": "admin-10 is code-splitting the dashboard and shell under project-10 (stream A). Measured 2026-12-12: heaviest first visit (clients/:id) 339,741 bytes gzipped, landing (dashboard) 259,942.",
-    "addedBy": "Lead",
-    "added": "2026-12-12",
-    "expires": "2027-01-11"
-  }
-]
+[]

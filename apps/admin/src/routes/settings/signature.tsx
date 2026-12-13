@@ -8,8 +8,13 @@ import { errorText, RequestError, signatureApi, signatureSrc } from "../../api.t
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Upload } from "../../components/icons.tsx";
 import { FieldError } from "../../components/ui.tsx";
-import { SIGNATURE_ACCEPT, SIGNATURE_COPY, signatureErrorIsWrongFile } from "../../lib/pdf.ts";
-import { browserImageIo, prepareSignature } from "../../lib/signature-scale.ts";
+import { SIGNATURE_COPY } from "../../lib/pdf.ts";
+import {
+  browserImageIo,
+  prepareSignature,
+  SIGNATURE_ACCEPT,
+  signatureErrorIsWrongFile,
+} from "../../lib/signature-scale.ts";
 
 /** "Remove the signature? Invoices issued already keep theirs.": the question is the dialog's title, the rest its body. */
 const [REMOVE_TITLE, REMOVE_BODY] = (() => {

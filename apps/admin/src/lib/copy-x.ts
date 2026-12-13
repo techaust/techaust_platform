@@ -2,10 +2,11 @@
 // "[Placeholder] " mark before the designer's recommended words until the owner approves the page; then `APPROVED_07X` turns true and the
 // marks go (the M5.4 pattern). Its own module, so the Catalogue screens can mark their line without loading the proposal screens' words.
 
+import { copyGate } from "./copy-gate.ts";
 export const APPROVED_07X = true;
-export const PLACEHOLDER_MARK = "[Placeholder]";
+export { PLACEHOLDER_MARK } from "./copy-gate.ts";
 /** A 07-X line as the screen shows it: marked until the owner approves 07-X. */
-export const X = (line: string): string => (APPROVED_07X ? line : `${PLACEHOLDER_MARK} ${line}`);
+export const X = copyGate(APPROVED_07X);
 
 /** §4.2 (sweep finding 9): under the Catalogue's "Deliverables, assumptions and exclusions", what the three texts are for. */
 export const CATALOGUE_TEXTS_HINT = X(

@@ -40,7 +40,6 @@ import { cachedSetting } from "./settings-cache.ts";
 
 const e = (code: string, message: string): ApiError => ({ code, message });
 export const FROZEN = e("frozen", "This version has been sent and can't be changed");
-export const NOT_DRAFT = e("not_draft", "Only a draft can be changed");
 export const NOT_A_QUOTE = e("not_a_quote", "That is not a proposal or an estimate");
 // The fourth admin Worker (2026-11-03): defined in anonymised.ts, so the finance Worker's payment routes take it without this module.
 export { CLIENT_GONE };
@@ -68,7 +67,6 @@ export const RATE_REQUIRED = e("rate_required", "Give the rate of this line");
 export const CONTACT_INVALID = e("contact_invalid", "That contact does not belong to this client");
 export const CONTACT_GONE = e("contact_anonymised", "That contact was anonymised");
 export const SECTIONS_INVALID = e("sections_invalid", "The sections don't follow the rules");
-export const SCHEDULE_INVALID = e("schedule_invalid", "The payment schedule is not valid");
 export const CONTENT_CHANGED = e(
   "content_changed",
   "The document changed since it was last saved. Save it again first",
@@ -106,8 +104,6 @@ export const TERMS_MISSING = e(
 export const QUOTE_TYPES_SQL = "'proposal', 'estimate'";
 /** Lines per document: the engine's own cap (core `MAX_LINES`). */
 export const LINES_MAX = 100;
-export const SCHEDULE_STEPS_MAX = 24;
-export const SECTIONS_PARSE_MAX = 32;
 
 // ---- settings ----------------------------------------------------------------------------------------------------------------
 

@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { api, type ContactView, RequestError } from "../../api.ts";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { Send } from "../../components/icons.tsx";
+import { LoadFailed } from "../../components/states.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { ZQ_UI, zqErrorText } from "../../lib/copy-zq.ts";
 import { invoiceRecipientChoices, MAX_RECIPIENTS } from "../../lib/invoice-send.ts";
@@ -43,7 +44,13 @@ export function ReceiptSendDialog(props: {
   const refusal = useRefusalFocus();
   const groupId = useId();
   const { clientId } = props;
+  // admin-10 D13: a refusal that isn't about the contacts (the connection, the server) shows in a notice that takes the focus, and the contacts' read
+  // can be tried again
+  const [failure, setFailure] = useState<string | null>(null);
+  const failed = useRefusalFocus();
+  const [attempt, setAttempt] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the trigger of "Try again"
   useEffect(() => {
     let alive = true;
     api.client(clientId).then(
@@ -57,7 +64,7 @@ export function ReceiptSendDialog(props: {
     return () => {
       alive = false;
     };
-  }, [clientId]);
+  }, [clientId, attempt]);
 
   const choices = loaded.state === "ready" ? invoiceRecipientChoices(loaded.contacts).choices : [];
   const noneCan = loaded.state === "ready" && !choices.some((c) => c.block === null);
@@ -67,7 +74,9 @@ export function ReceiptSendDialog(props: {
     if (busy || loaded.state !== "ready") return;
     if (picked.size === 0) {
       setError(ZQ_UI.sendReceiptChooseOne);
-      document.getElementById(`${groupId}-0`)?.focus();
+      // admin-10 D13: the first contact that can be ticked (a blocked one is disabled and can't take the focus)
+      const first = choices.findIndex((c) => c.block === null);
+      document.getElementById(`${groupId}-${Math.max(0, first)}`)?.focus();
       return;
     }
     if (picked.size > MAX_RECIPIENTS) {
@@ -76,6 +85,7 @@ export function ReceiptSendDialog(props: {
     }
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       const ids = choices.filter((c) => picked.has(c.id)).map((c) => c.id);
       const r = await m72Api.sendReceipt(props.receiptId, ids);
@@ -86,9 +96,13 @@ export function ReceiptSendDialog(props: {
         refusal.show();
         return;
       }
-      if (err instanceof RequestError && err.code === "recipient_invalid" && err.extra.contactIds?.length)
+      if (err instanceof RequestError && err.code === "recipient_invalid" && err.extra.contactIds?.length) {
         setInvalid(new Set(err.extra.contactIds));
-      setError(zqErrorText(err));
+        setError(zqErrorText(err));
+        return;
+      }
+      setFailure(zqErrorText(err));
+      failed.show();
     } finally {
       setBusy(false);
     }
@@ -118,7 +132,16 @@ export function ReceiptSendDialog(props: {
               {ZQ_UI.loading}
             </p>
           )}
-          {loaded.state === "failed" && <Notice tone="error">{zqErrorText(loaded.error)}</Notice>}
+          {loaded.state === "failed" && (
+            <LoadFailed
+              error={loaded.error}
+              headingLevel={3}
+              onRetry={() => {
+                setLoaded({ state: "loading" });
+                setAttempt((n) => n + 1);
+              }}
+            />
+          )}
           {noneCan && (
             <Notice tone="info">
               {ZQ_UI.sendReceiptNoneCan}{" "}
@@ -182,6 +205,11 @@ export function ReceiptSendDialog(props: {
           )}
           {error && !(loaded.state === "ready" && choices.length > 0) && (
             <Notice tone="error">{error}</Notice>
+          )}
+          {failure && (
+            <Notice tone="error" ref={failed.ref}>
+              {failure}
+            </Notice>
           )}
         </div>
         <div className="dialog__actions">

@@ -14,15 +14,13 @@ import {
   type InvoicePaymentsPanel,
   type PaymentLinkRow,
   paymentsApi,
-  RequestError,
   type ReviewItem,
 } from "../../api.ts";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
-import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
 import {
   Alert,
+  ChevronDown,
   Clock,
   Copy,
   CreditCard,
@@ -31,12 +29,14 @@ import {
   RefreshCw,
   Wallet,
 } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
 import { CARD_ZM } from "../../lib/copy-zm.ts";
 import { ZN, ZN_UI } from "../../lib/copy-zn.ts";
+import { paidOnLine } from "../../lib/copy-zw.ts";
 import {
   cardBodyText,
   feeCurrencyOf,
@@ -46,20 +46,20 @@ import {
   gwErrorText,
   itemReason,
   LINK_CHIPS,
-  linkHint,
   payPalCapturing,
   payPalChip,
   payPalFacts,
   portalInvoiceUrl,
   portalLinkOffered,
+  readDocReview,
   stripeFacts,
 } from "../../lib/gateway.ts";
-import { INVT_COPY } from "../../lib/invoice-types.ts";
-import { INV_COPY } from "../../lib/invoices.ts";
 import type { InvoiceView } from "../../lib/invoices-api.ts";
-import { amountText, PAY_UI, plainAmount } from "../../lib/payments.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { moneyText, PAY_UI } from "../../lib/payments.ts";
 import { day, PaymentPill } from "./parts.tsx";
+
+// admin-10 b4 (NFR-3): the link dialog loads when it is first opened
+const LinkDialog = lazyNamed(() => import("./link-dialog.tsx"), "LinkDialog");
 
 type Panel = InvoicePaymentsPanel;
 const ONLINE_TYPES: readonly string[] = ["tax_invoice", "debit_note", "proforma"];
@@ -134,7 +134,7 @@ export function OnlineMode({ row }: { row: GatewayPaymentRow }) {
       {/* Razorpay's fee, in rupees (Stripe's and PayPal's are among their facts below) */}
       {row.provider !== "stripe" && row.provider !== "paypal" && row.feeMinor > 0 && (
         <span className="pay-lines__meta">
-          {GW.feeAbsorbed(amountText(row.feeMinor, feeCurrencyOf(row.provider)))}
+          {GW.feeAbsorbed(moneyText(row.feeMinor, feeCurrencyOf(row.provider)))}
         </span>
       )}
       {facts.map((f) => (
@@ -192,12 +192,15 @@ export function CardProof(props: {
  * Only asked when the panel says there are some.
  */
 export function useDocReview(documentId: string, count: number) {
+  // admin-10 D23: every page until this document's items are found (bounded), not only the first page of all open items
   const r = useLoad(
-    () => (count > 0 ? paymentsApi.review({ status: "open" }) : Promise.resolve(null)),
+    () =>
+      readDocReview(documentId, count, (after) =>
+        paymentsApi.review(after ? { status: "open", after } : { status: "open" }),
+      ),
     `${documentId}:${count}`,
   );
-  const items: ReviewItem[] =
-    r.state === "ready" && r.data ? r.data.items.filter((i) => i.document_id === documentId) : [];
+  const items: ReviewItem[] = r.state === "ready" ? r.data : [];
   return { items, ready: r.state !== "loading" };
 }
 
@@ -247,17 +250,32 @@ export function OnlineWaiting({
                 {gatewayLine(w.provider, w.mode, w.providerPaymentId)}
               </span>
             </span>
-            <span className="tnum pay-waiting__amount">{amountText(w.amountMinor, currency)}</span>
+            <span className="tnum pay-waiting__amount">{moneyText(w.amountMinor, currency)}</span>
             <PaymentPill status={w.status} />
             <Link to={paymentHref(w.paymentId)} className="btn btn--secondary pay-waiting__go">
               {GW.openPayment}
-              <span className="visually-hidden">{` ${day(w.receivedOn)} ${amountText(w.amountMinor, currency)}`}</span>
+              <span className="visually-hidden">{` ${day(w.receivedOn)} ${moneyText(w.amountMinor, currency)}`}</span>
             </Link>
           </li>
         ))}
       </ul>
     </div>
   );
+}
+
+/**
+ * admin-10 M2 (07-ZW S43): the day the newest paid link among `links` was paid, as the admin writes a day ("12 Dec 2026"): the day its payment arrived (the
+ * gateway row of `paidPaymentId`). Null when none was paid, or its payment isn't among the rows.
+ */
+export function paidLinkDay(
+  links: readonly Pick<PaymentLinkRow, "status" | "paidPaymentId" | "createdAt">[],
+  payments: readonly Pick<GatewayPaymentRow, "paymentId" | "receivedOn">[],
+): string | null {
+  const paid = links
+    .filter((l) => l.status === "paid" && l.paidPaymentId)
+    .sort((a, b) => b.createdAt - a.createdAt)[0];
+  const row = paid ? payments.find((g) => g.paymentId === paid.paidPaymentId) : undefined;
+  return row ? day(row.receivedOn) : null;
 }
 
 /**
@@ -279,6 +297,8 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
   // A proforma whose online payment waits for its tax invoice still shows its balance: no second link until that invoice is issued (the client paid already).
   const waitingInvoice = p.gateway.payments.some((g) => g.proformaPending);
   const canCreate = can && !live && !making && !waitingInvoice && p.balanceMinor > 0;
+  // admin-10 M2 (07-ZW S43): a card left with only earlier links says when the paid one was paid (the day its payment arrived, from the gateway row)
+  const paidOn = !live && !making && !canCreate ? paidLinkDay(earlier, p.gateway.payments) : null;
 
   async function copy(url: string) {
     try {
@@ -300,7 +320,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
       {live ? (
         <>
           <div className="pay-link__ask">
-            <span className="pay-link__amount tnum">{amountText(live.amountMinor, "INR")}</span>
+            <span className="pay-link__amount tnum">{moneyText(live.amountMinor, "INR")}</span>
             <span className="pay-lines__meta">{expiresText(live.expiresAt)}</span>
           </div>
           <div className="pay-link__perf" aria-hidden="true" />
@@ -336,8 +356,10 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
           </div>
         </>
       ) : making ? (
-        <p className="pay-lines__meta">{amountText(making.amountMinor, "INR")}</p>
-      ) : earlier.length > 0 && !canCreate ? null : (
+        <p className="pay-lines__meta">{moneyText(making.amountMinor, "INR")}</p>
+      ) : earlier.length > 0 && !canCreate ? (
+        paidOn && <p className="pay-lines__meta">{paidOnLine(paidOn)}</p>
+      ) : (
         <div className="pay-link__none">
           {earlier.length === 0 && <p className="pay-lines__meta">{GW_UI.noLink}</p>}
           {canCreate && (
@@ -352,11 +374,14 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         <details className="pay-link__earlier">
           <summary>
             {GW_UI.earlierLinks} <span className="tnum">({earlier.length})</span>
+            <span className="pay-link__chevron" aria-hidden="true">
+              <ChevronDown size={16} />
+            </span>
           </summary>
           <ul className="pay-link__list">
             {earlier.map((l) => (
               <li key={l.checkoutId}>
-                <span className="tnum">{amountText(l.amountMinor, "INR")}</span>
+                <span className="tnum">{moneyText(l.amountMinor, "INR")}</span>
                 <span className="pay-lines__meta tnum">{formatIstMoment(l.createdAt)}</span>
                 <LinkChip status={l.status} />
               </li>
@@ -365,17 +390,20 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         </details>
       )}
       {dialog === "create" && (
-        <LinkDialog
-          view={v}
-          panel={p}
-          role={role}
-          onClose={() => setDialog(null)}
-          onDone={(reused) => {
-            setDialog(null);
-            toast("success", reused ? GW_UI.linkReused : GW_UI.linkMade);
-            props.onChanged();
-          }}
-        />
+        <LazyPart fallback={null}>
+          <LinkDialog
+            view={v}
+            panel={p}
+            role={role}
+            onClose={() => setDialog(null)}
+            onStale={props.onChanged}
+            onDone={(reused) => {
+              setDialog(null);
+              toast("success", reused ? GW_UI.linkReused : GW_UI.linkMade);
+              props.onChanged();
+            }}
+          />
+        </LazyPart>
       )}
       {dialog === "cancel" && live && (
         <ConfirmDialog
@@ -395,7 +423,7 @@ export function LinkCard(props: { view: InvoiceView; panel: Panel; role: Role; o
         >
           <p>{GW_UI.cancelBody}</p>
           <p className="tnum">
-            {amountText(live.amountMinor, "INR")}{" "}
+            {moneyText(live.amountMinor, "INR")}{" "}
             <span className="pay-lines__meta">{expiresText(live.expiresAt)}</span>
           </p>
         </ConfirmDialog>
@@ -453,7 +481,7 @@ export function CardPayments(props: { view: InvoiceView; panel: Panel }) {
       {last && (
         <div className="pay-link__ask">
           <span className="pay-link__amount pay-link__amount--sm tnum">
-            {amountText(last.amountMinor, "USD")}
+            {moneyText(last.amountMinor, "USD")}
           </span>
           <span className="pay-lines__meta tnum">
             {last.status === "live" ? expiresText(last.expiresAt) : formatIstMoment(last.createdAt)}
@@ -489,6 +517,7 @@ export function PayPalPayments(props: {
   const toast = useToast();
   const headId = useId();
   const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const checkouts = (p.gateway?.links ?? []).filter(isPayPal);
   // The server lists them newest first; an open one (being made, live, held by PayPal) is the one that matters.
@@ -505,12 +534,17 @@ export function PayPalPayments(props: {
 
   async function check() {
     setChecking(true);
+    setCheckFailed(null);
     try {
       const r = await paymentsApi.refreshLink(id);
-      toast(r.result === "retry" ? "error" : "success", ZN_UI.checked[r.result] ?? ZN_UI.checkedOther);
+      const said = ZN_UI.checked[r.result] ?? ZN_UI.checkedOther;
+      // admin-10 C17: a check that has to be tried again says so on the card too (the toast is its echo)
+      if (r.result === "retry") setCheckFailed(said);
+      toast(r.result === "retry" ? "error" : "success", said);
       props.onChanged();
     } catch (e) {
       // 409 `payment_processing` (a capture in flight) and 502 come with the server's own words (S11)
+      setCheckFailed(gwErrorText(e));
       toast("error", gwErrorText(e));
     } finally {
       setChecking(false);
@@ -529,7 +563,7 @@ export function PayPalPayments(props: {
       <p className="pay-link__body">{ZN_UI.payPalBody}</p>
       <div className="pay-link__ask">
         <span className="pay-link__amount pay-link__amount--sm tnum">
-          {amountText(last.amountMinor, "USD")}
+          {moneyText(last.amountMinor, "USD")}
         </span>
         <span className="pay-lines__meta tnum">
           {last.status === "live" ? expiresText(last.expiresAt) : formatIstMoment(last.createdAt)}
@@ -561,15 +595,19 @@ export function PayPalPayments(props: {
           )}
         </div>
       )}
+      {checkFailed && <Notice tone="error">{checkFailed}</Notice>}
       {earlier.length > 0 && (
         <details className="pay-link__earlier">
           <summary>
             {ZN_UI.earlier} <span className="tnum">({earlier.length})</span>
+            <span className="pay-link__chevron" aria-hidden="true">
+              <ChevronDown size={16} />
+            </span>
           </summary>
           <ul className="pay-link__list">
             {earlier.map((l) => (
               <li key={l.checkoutId}>
-                <span className="tnum">{amountText(l.amountMinor, "USD")}</span>
+                <span className="tnum">{moneyText(l.amountMinor, "USD")}</span>
                 <span className="pay-lines__meta tnum">{formatIstMoment(l.createdAt)}</span>
                 <PayPalChip status={l.status} />
               </li>
@@ -595,7 +633,7 @@ export function PayPalPayments(props: {
         >
           <p>{ZN_UI.cancelBody}</p>
           <p className="tnum">
-            {amountText(last.amountMinor, "USD")}{" "}
+            {moneyText(last.amountMinor, "USD")}{" "}
             <span className="pay-lines__meta">{expiresText(last.expiresAt)}</span>
           </p>
         </ConfirmDialog>
@@ -620,102 +658,5 @@ export function LinkChip({ status }: { status: PaymentLinkRow["status"] }) {
     <StatusPill tone={c.tone} icon={c.icon}>
       {c.label}
     </StatusPill>
-  );
-}
-
-/**
- * "Create payment link": one amount, the balance prefilled. The hint gives the range from the panel's `minimumMinor` (fix round 3 item 4: the server works it
- * out from Settings › Payment terms for every role, so a Staff member, who can't read the settings, sees it too); without it (an older API) the balance only.
- */
-function LinkDialog(props: {
-  view: InvoiceView;
-  panel: Panel;
-  role: Role;
-  onClose: () => void;
-  onDone: (reused: boolean) => void;
-}) {
-  const { view: v, panel: p } = props;
-  const proforma = v.type === "proforma";
-  // `linkHint` takes a floor; the minimum is one (`onlineMinimumOf(minimum, balance)` is the minimum itself).
-  const floor = p.gateway?.minimumMinor ?? null;
-  const [text, setText] = useState(plainAmount(p.balanceMinor, "INR"));
-  const [error, setError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const refusal = useRefusalFocus();
-
-  async function submit() {
-    const m = moneyFrom(text, "INR");
-    const e = !m.ok ? m.error : m.minor <= 0 ? INVT_COPY.amountZero : null;
-    setError(e);
-    setFailure(null);
-    if (e || !m.ok) {
-      document.getElementById("pay-link-amount")?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
-      const r = await paymentsApi.createLink(v.id, { amountMinor: m.minor, expectedUpdatedAt: p.updatedAt });
-      props.onDone(r.reused);
-    } catch (err) {
-      // The amount's own refusals (S24, the server's words with the minimum or the balance) go under the field; anything else above the actions.
-      if (err instanceof RequestError && err.status === 400 && err.code.startsWith("amount_")) {
-        setError(gwErrorText(err));
-        document.getElementById("pay-link-amount")?.focus();
-        return;
-      }
-      setFailure(gwErrorText(err));
-      refusal.show();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal open title={GW.createLink} onClose={props.onClose} busy={busy}>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="dialog__body pay-form">
-          <p>{GW_UI.createLede}</p>
-          <FormField
-            id="pay-link-amount"
-            label={GW_UI.linkAmount}
-            hint={linkHint(p.balanceMinor, floor, proforma)}
-            error={error}
-          >
-            {(a) => (
-              <div className="money-in">
-                <span aria-hidden="true">₹</span>
-                <input
-                  {...a}
-                  inputMode={proforma ? "numeric" : "decimal"}
-                  autoComplete="off"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                />
-              </div>
-            )}
-          </FormField>
-        </div>
-        {failure && (
-          <Notice tone="error" ref={refusal.ref}>
-            {failure}
-          </Notice>
-        )}
-        <div className="dialog__actions">
-          <button type="button" className="btn btn--secondary" onClick={props.onClose} disabled={busy}>
-            {INV_COPY.cancel}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy || undefined}>
-            {busy ? "Working…" : GW.createLink}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

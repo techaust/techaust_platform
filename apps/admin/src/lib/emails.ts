@@ -2,6 +2,7 @@
 // email belongs to as a link where the admin has a page for it, and the IST day a "Sent on or after" filter starts. Pure, so it is tested without a browser.
 import { fromIst, parseIsoDate } from "@techaust/core/dates";
 import type { PillTone } from "../components/display.tsx";
+import { ZQ_UI } from "./copy-zq.ts";
 
 export type StatusLook = {
   tone: PillTone;
@@ -77,14 +78,13 @@ export function sinceOf(iso: string): string {
   return d ? String(fromIst(d)) : "";
 }
 
-/** The log's breadcrumbs: Settings › Email for a role that can open them (the Owner); none for Staff, who reads the log but not Settings. */
-export const logCrumbs = (canSettings: boolean): { label: string; to: string }[] =>
-  canSettings
-    ? [
-        { label: "Settings", to: "/settings" },
-        { label: "Email", to: "/settings/email" },
-      ]
-    : [];
+/**
+ * An email's breadcrumbs (admin-10 live C8, lead decision): the trail follows the menu, where the log is "Emails" of its own, so the log has none and an
+ * email's page has "Emails" alone (it was "Settings › Email", which disagreed with the menu).
+ */
+export const emailCrumbs = (): { label: string; to: string }[] => [
+  { label: ZQ_UI.detailCrumb, to: "/emails" },
+];
 
 /** A full address, the shape the list's exact-recipient filter takes (the API lower-cases it). */
 export const isAddress = (v: string): boolean =>

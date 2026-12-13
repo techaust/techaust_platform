@@ -46,10 +46,10 @@ const REQUIRED_HEADERS = [
 
 /**
  * Headers one app must also set (P-S1, portal-10; security stream row M1): the portal sends `X-Frame-Options: DENY` beside the CSP's
- * `frame-ancestors 'none'`, for older browsers and the header scanners. Admin joins it in its own task (admin-10).
+ * `frame-ancestors 'none'`, for older browsers and the header scanners. The admin sends it too (admin-10 S-M1).
  */
 export const REQUIRED_BY_APP = {
-  admin: [],
+  admin: ["x-frame-options"],
   portal: ["x-frame-options"],
 };
 
@@ -206,6 +206,34 @@ export function checkRobotsFile(app, file) {
   return checkRobots(app, readFileSync(file, "utf8"));
 }
 
+/**
+ * The built page's own scripts (admin-10 F3, NFR-3): every same-origin `<script src>` of `dist/client/index.html` must be a Vite-hashed file under
+ * `/assets/`, which `_headers` serves immutable for a year. A render-blocking script under any other name (the admin's theme script was `/theme-boot.js`,
+ * copied from public/) is revalidated on every visit before the first paint. Scripts of another host (none today) are not ours to name.
+ */
+export function checkEntryScripts(app, html) {
+  return [...html.matchAll(/<script\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)/gi)]
+    .map((m) => m[1] ?? "")
+    .filter((src) => !/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(src) && !src.startsWith("/assets/"))
+    .map(
+      (src) =>
+        `${app} index.html: <script src="${src}"> is not a hashed /assets/ file, so every visit revalidates it before the first paint (emit it through the Vite build)`,
+    );
+}
+
+/**
+ * The apps whose built page is held to checkEntryScripts. The admin's theme script is emitted through the Vite build (admin-10 F3); the portal's own
+ * `/theme-boot.js` (#233) joins once portal-10 does the same (a follow-up), so the shared build stays green meanwhile.
+ */
+export const HASHED_ENTRY_APPS = ["admin"];
+
+/** checkEntryScripts over a built app's `dist/client/index.html` (none to check before a build, or for an app not in HASHED_ENTRY_APPS yet). */
+export function checkBuiltEntryScripts(app, base = root) {
+  if (!HASHED_ENTRY_APPS.includes(app)) return [];
+  const file = join(base, "apps", app, "dist", "client", "index.html");
+  return existsSync(file) ? checkEntryScripts(app, readFileSync(file, "utf8")) : [];
+}
+
 /** checkInlinedFonts over `dist/client/assets/*.css` of a built app. */
 export function checkBuiltAssets(app, base = root) {
   const client = join(base, "apps", app, "dist", "client");
@@ -233,6 +261,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ...checkSpaHeadersFile(app, file),
     ...checkRobotsFile(app, arg === "--source" ? sourceRobotsFile(app) : builtRobotsFile(app)),
     ...(arg === "--source" ? [] : checkBuiltAssets(app)),
+    ...(arg === "--source" ? [] : checkBuiltEntryScripts(app)),
     // M7.1 L17: no local secrets file in a built app's output.
     ...(arg === "--source" ? [] : devVarsProblems(app, join(root, "apps", app, "dist"))),
   ]);

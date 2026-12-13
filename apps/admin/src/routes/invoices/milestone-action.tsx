@@ -9,7 +9,7 @@ import type { MilestoneView } from "../../api.ts";
 import { FileText, Receipt } from "../../components/icons.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
-import { DOC_TOASTS } from "../../lib/documents.ts";
+import { DOC_TOASTS } from "../../lib/doc-shared.ts";
 import { INV_COPY, invErrorText, milestoneBillable, milestoneHasInvoice } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
 

@@ -5,7 +5,6 @@
 // Copy: 07-K (docs/07-content-appendix/K-m3.4-project-screens.md) is approved by the owner (with 07-Q, 2026-10-26). A
 // sentence the screens need that 07-K lacked sits in `PENDING` below, in its 07-Q words (no tag). Labels (buttons, columns, field
 // names) come from the PRD and the existing screens.
-import { formatMoney, money } from "@techaust/core";
 import { isAllowedExtension, MAX_UPLOAD_BYTES } from "@techaust/core/file-types";
 import { canMoveProject, PROJECT_TRANSITIONS } from "@techaust/core/projects";
 import type {
@@ -212,7 +211,10 @@ export function projectErrorText(
 // ---- money and dates ---------------------------------------------------------------------------------------------------------
 
 /** Minor units in the project's currency, e.g. ₹1,20,000.00 (formatting only through core). */
-export const moneyText = (minor: number, currency: Currency) => formatMoney(money(minor, currency));
+// admin-10 C24: one money formatter, lib/format.ts `moneyText`, re-exported here for the screens that import it from this module.
+import { moneyText } from "./format.ts";
+
+export { moneyText };
 
 /** "12.5 %" from basis points. */
 export const percentText = (bp: number) => `${bpToPercent(bp)} %`;

@@ -46,7 +46,7 @@ function loadZxcvbn() {
   return factory;
 }
 
-/** Start loading the dictionaries early (on focus of the password field) so the meter is ready when typing starts. */
+/** Start loading the dictionaries on the new password's first keystroke (admin-10 F4: not on focus, which a Tab through the form reaches). */
 export const preloadStrength = () => {
   loadZxcvbn().catch(() => undefined);
 };

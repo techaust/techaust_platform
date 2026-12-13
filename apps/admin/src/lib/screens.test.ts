@@ -224,7 +224,7 @@ describe("the audit log in words and as CSV [ADM-AUD-02]", () => {
     const { changes, facts } = readSummary(entry({}).summary);
     expect(changes).toEqual([
       { field: "Account number", before: "Masked", after: "Masked", masked: true },
-      { field: "IFSC", before: "Empty", after: "SMPL0001234", masked: false },
+      { field: "IFSC", before: "none", after: "SMPL0001234", masked: false },
     ]);
     expect(facts).toEqual([{ field: "Kind", value: "INR" }]);
   });
@@ -248,7 +248,7 @@ describe("the audit log in words and as CSV [ADM-AUD-02]", () => {
     expect(row).toContain(
       '"24 Oct 2026, 12:00 IST",Meera Sample,Owner,changed the bank details,Bank details,',
     );
-    expect(row).toContain("Account number: Masked to Masked; IFSC: Empty to SMPL0001234; Kind: INR");
+    expect(row).toContain("Account number: Masked to Masked; IFSC: none to SMPL0001234; Kind: INR");
     expect(csv).not.toMatch(/\d{9,}/); // no account number can appear: the API never sends one
   });
 });

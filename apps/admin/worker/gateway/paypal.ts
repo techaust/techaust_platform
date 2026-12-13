@@ -45,6 +45,7 @@ import {
 import { type GatewayRefund, readPayPalRefund } from "@techaust/core/refund-gateways";
 import { isRedirect, readJsonCapped } from "./answer.ts";
 import { dropPayPalToken, payPalToken } from "./paypal-token.ts";
+import { REFUND_ID_SHAPES } from "./refund-ids.ts";
 
 export const PAYPAL_TIMEOUT_MS = 8_000;
 
@@ -235,8 +236,8 @@ export function payPalApi(cfg: PayPalConfig): PayPalApi {
       return f ? { ok: true, value: { ...f, paymentRef: captureId } } : { ok: false, code: "bad_answer" };
     },
     async getRefund(refundId) {
-      if (!/^[A-Z0-9]{1,64}$/.test(refundId)) return { ok: false, code: "not_found" };
-      const r = await call("GET", `/v2/payments/refunds/${refundId}`);
+      if (!REFUND_ID_SHAPES.paypal.test(refundId)) return { ok: false, code: "not_found" };
+      const r = await call("GET", `/v2/payments/refunds/${encodeURIComponent(refundId)}`);
       if (!r.ok) return r;
       const f = readPayPalRefund(r.value);
       return f ? { ok: true, value: f } : { ok: false, code: "bad_answer" };

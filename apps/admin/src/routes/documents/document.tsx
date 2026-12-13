@@ -4,14 +4,17 @@
 import { Navigate, useLocation, useParams } from "react-router";
 import { RequestError } from "../../api.ts";
 import { PageHeader, Skeleton } from "../../components/display.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, NotFound, useLoad } from "../../components/states.tsx";
 import { allowed } from "../../lib/access.ts";
 import { DOC_COPY } from "../../lib/documents.ts";
 import { type DocumentView, documentsApi } from "../../lib/documents-api.ts";
 import { useUser } from "../../session.tsx";
-import { DraftEditor } from "./editor.tsx";
 import { DocsGate, docHref } from "./parts.tsx";
-import { ReadView } from "./read.tsx";
+
+// admin-10 b3 (NFR-3): the editor and the read view load with the document they show (the invoice page's pattern).
+const DraftEditor = lazyNamed(() => import("./editor.tsx"), "DraftEditor");
+const ReadView = lazyNamed(() => import("./read.tsx"), "ReadView");
 
 // The view loaded at `/documents/:id`, handed to the type's own address so it is not read twice.
 let handed: DocumentView | null = null;
@@ -53,8 +56,16 @@ function DocumentScreen({ id }: { id: string }) {
     return <Navigate to={want} replace />;
   }
   if (!v.frozen && allowed(user.role, "proposals.draft"))
-    return <DraftEditor key={v.updatedAt} view={v} reload={() => page.reload(true)} />;
-  return <ReadView view={v} reload={() => page.reload(true)} />;
+    return (
+      <LazyPart fallback={<DocSkeleton />}>
+        <DraftEditor key={v.updatedAt} view={v} reload={() => page.reload(true)} />
+      </LazyPart>
+    );
+  return (
+    <LazyPart fallback={<DocSkeleton />}>
+      <ReadView view={v} reload={() => page.reload(true)} />
+    </LazyPart>
+  );
 }
 
 function DocSkeleton() {

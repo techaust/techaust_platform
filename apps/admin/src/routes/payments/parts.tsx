@@ -8,22 +8,24 @@ import { useCallback, useRef, useState } from "react";
 import type { PaymentStatus } from "../../api.ts";
 import { stepUpActive } from "../../api.ts";
 import { StatusPill } from "../../components/display.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Upload, X } from "../../components/icons.tsx";
-import { CodeField, FieldError } from "../../components/ui.tsx";
-import { dayText } from "../../lib/documents.ts";
+import { CodeField, FieldError, LiveRegion } from "../../components/ui.tsx";
+import { dayText } from "../../lib/doc-shared.ts";
 import { typeLabel } from "../../lib/invoices.ts";
 import {
   type AllocRow,
-  amountText,
   earlierMonthLine,
+  moneyText,
   type OpenDoc,
   PAY_COPY,
+  PAY_ERRORS,
   PAY_UI,
   STATUS_LABELS,
   STATUS_PILLS,
 } from "../../lib/payments.ts";
-import { isWrongCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode } from "../../lib/step-up.ts";
+import { EMPTY_FILE_LINE, PROOF_UPLOAD, uploadProblem } from "../../lib/upload-limits.ts";
 
 /**
  * Which dialog is open, for a screen that mounts its dialogs only while open: focus goes back to the control that opened one when it closes (WCAG 2.4.3;
@@ -51,8 +53,6 @@ export function useDialogState<T>(fallbackId: string) {
   return [value, set] as const;
 }
 
-export const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
-
 export function PaymentPill({ status }: { status: PaymentStatus }) {
   const p = STATUS_PILLS[status];
   return (
@@ -67,12 +67,16 @@ export function PaymentPill({ status }: { status: PaymentStatus }) {
  * and icon, never colour alone), said politely when it appears. Never a block; the server answers the same warning after the write.
  */
 export function EarlierMonthWarning({ month }: { month: string | null }) {
-  if (!month) return null;
+  // admin-10 D26: the region is there before the month is, so the warning is announced when it appears
   return (
-    <div className="pay-seen pay-warn" role="status">
-      <Alert size={20} />
-      <p>{earlierMonthLine(month)}</p>
-    </div>
+    <LiveRegion>
+      {month && (
+        <div className="pay-seen pay-warn">
+          <Alert size={20} />
+          <p>{earlierMonthLine(month)}</p>
+        </div>
+      )}
+    </LiveRegion>
   );
 }
 
@@ -131,13 +135,16 @@ export function FilePick(props: {
   hint?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  // admin-10 D7: a file the server would refuse (over 5 MB, not a PDF, JPEG or PNG) is refused here when picked, with the server's own words, so it is never
+  // hashed or sent. The caller's error (a required file missing, a server refusal) comes first.
+  const [picked, setPicked] = useState<string | null>(null);
   return (
     <FormField
       id={props.id}
       label={props.label}
       optional={props.optional}
       hint={props.hint ?? PAY_UI.proofFileHint}
-      error={props.error}
+      error={props.error || picked}
     >
       {(a) => (
         <div className="file-pick">
@@ -148,8 +155,11 @@ export function FilePick(props: {
             className="file-pick__input"
             accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
             onChange={(e) => {
-              props.onFile(e.target.files?.[0] ?? null);
+              const f = e.target.files?.[0] ?? null;
               e.target.value = "";
+              const problem = f ? uploadProblem(f, PROOF_UPLOAD) : null;
+              setPicked(problem === "empty_file" ? EMPTY_FILE_LINE : problem ? PAY_ERRORS[problem] : null);
+              props.onFile(problem ? null : f);
             }}
           />
           {props.file ? (
@@ -159,6 +169,7 @@ export function FilePick(props: {
                 type="button"
                 className="icon-btn"
                 onClick={() => {
+                  setPicked(null);
                   props.onFile(null);
                   input.current?.focus();
                 }}
@@ -243,14 +254,14 @@ export function AllocationTable(props: {
                   {`${PAY_UI.allocAmount}: ${name}`}
                 </label>
                 <div className="money-in alloc__in">
-                  <span aria-hidden="true">{props.symbol}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={props.symbol} />
                   <input
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
                     value={row?.text ?? ""}
                     aria-invalid={(row?.text.trim() ?? "") !== "" ? true : undefined}
-                    aria-describedby={`${id}-error`}
+                    aria-describedby={describedWith(`${id}-cur`, `${id}-error`)}
                     onChange={(e) => props.onRow(d.id, e.target.value)}
                   />
                 </div>
@@ -274,21 +285,21 @@ export function AllocationTable(props: {
                 </span>
               </th>
               <td className="num tnum" data-label={PAY_COPY.balance}>
-                {amountText(d.balanceMinor, d.currency)}
+                {moneyText(d.balanceMinor, d.currency)}
               </td>
               <td className="num alloc__cell" data-label={PAY_UI.allocAmount}>
                 <label className="visually-hidden" htmlFor={id}>
                   {`${PAY_UI.allocAmount}: ${d.number ?? ""}`}
                 </label>
                 <div className="money-in alloc__in">
-                  <span aria-hidden="true">{props.symbol}</span>
+                  <CurrencyMark id={`${id}-cur`} symbol={props.symbol} />
                   <input
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
                     value={row?.text ?? ""}
                     aria-invalid={err ? true : undefined}
-                    aria-describedby={err ? `${id}-error` : undefined}
+                    aria-describedby={describedWith(`${id}-cur`, err ? `${id}-error` : null)}
                     onChange={(e) => props.onRow(d.id, e.target.value)}
                   />
                 </div>

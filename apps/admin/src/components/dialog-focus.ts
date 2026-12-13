@@ -55,3 +55,18 @@ export function endDialog(
   }
   return false;
 }
+
+/**
+ * admin-10 C4: the browser closed a dialog by itself. Chromium's close-watcher rules make a second Escape with no user activation since the first a
+ * non-cancelable `cancel`, so a `preventDefault()` while busy no longer holds and the dialog closes with React still holding it open. On its `close` event:
+ * nothing to do when React didn't show it (or already ended it, or it is still open); `reopen` while a request runs (its answer must be seen); else `close`
+ * (React follows: the screen's `onClose`, so the next open shows it again).
+ */
+export function nativeCloseAction(s: {
+  shown: boolean;
+  stillOpen: boolean;
+  busy: boolean;
+}): "ignore" | "reopen" | "close" {
+  if (!s.shown || s.stillOpen) return "ignore";
+  return s.busy ? "reopen" : "close";
+}

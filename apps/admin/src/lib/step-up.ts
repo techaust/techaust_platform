@@ -2,6 +2,9 @@
 // checked first, then the action runs. A wrong code reads the same as in the step-up dialog.
 import { api, RequestError, stepUpActive } from "../api.ts";
 
+/** The step-up code field left short of its 6 digits (admin-10 D18: one copy, it was typed in eight screens). */
+export const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
+
 export const WRONG_CODE =
   "That code didn't work. It may be the one you signed in with, which can't be used again. Wait for the next code and enter it.";
 

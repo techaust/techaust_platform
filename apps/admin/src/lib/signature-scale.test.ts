@@ -2,7 +2,6 @@
 // again as a PNG at its own size (PNG only, docs/13 2026-10-29); an unreadable one is refused. The browser's canvas is replaced by a fake `ImageIo`, so the rules run here.
 import { SIGNATURE_MAX_HEIGHT, SIGNATURE_MAX_WIDTH } from "@techaust/core/settings";
 import { describe, expect, it } from "vitest";
-import { SIGNATURE_INPUT_MAX, SIGNATURE_MAX } from "./pdf.ts";
 import {
   type DecodedImage,
   decodeFitted,
@@ -11,6 +10,8 @@ import {
   type ImageIo,
   imageHeaderSize,
   prepareSignature,
+  SIGNATURE_INPUT_MAX,
+  SIGNATURE_MAX,
   scaleSignature,
   signatureFit,
 } from "./signature-scale.ts";

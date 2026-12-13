@@ -3,7 +3,6 @@
 // `reports.finance`). M6.5 (B4; L13, RB-43): "Amount realised" is the invoice's `paid_minor` from the page's facts, and the CSV is `edf-v2` (with credit notes,
 // the bank's Reg. 6 reductions and "Proof awaited"); the old note that the column stays blank went with `edf-v1`.
 import { istDate } from "@techaust/core/dates";
-import { countryName } from "@techaust/core/form-labels";
 import { type EdfRow, edfMonth } from "@techaust/core/gst";
 import { useId } from "react";
 import { useSearchParams } from "react-router";
@@ -11,6 +10,7 @@ import { DataTable } from "../../components/data-table.tsx";
 import { EmptyState } from "../../components/display.tsx";
 import { Download, FileText } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
+import { countryName } from "../../lib/countries.ts";
 import { dateText, EDF_COPY, GST_COPY, monthLabel, previousMonth } from "../../lib/reports.ts";
 import { csvBlob, readAll, reportsApi, saveFile } from "../../lib/reports-api.ts";
 import { buildEdf } from "../../lib/reports-build.ts";

@@ -37,6 +37,7 @@ import {
   verifyStripeSignature,
 } from "@techaust/core/stripe";
 import { isRedirect, readJsonCapped } from "./answer.ts";
+import { REFUND_ID_SHAPES } from "./refund-ids.ts";
 
 export const STRIPE_TIMEOUT_MS = 8_000;
 
@@ -92,7 +93,6 @@ export type StripeApi = {
 };
 
 const SESSION_ID = /^cs_[A-Za-z0-9_]{1,252}$/;
-const REFUND_ID = /^(?:re|pyr)_[A-Za-z0-9_]{1,250}$/;
 const PI_ID = /^pi_[A-Za-z0-9_]{1,252}$/;
 const CHECKOUT_HOST = "checkout.stripe.com";
 const EXPAND = `expand[]=${encodeURIComponent("payment_intent.latest_charge.balance_transaction")}`;
@@ -204,8 +204,8 @@ export function stripeApi(cfg: StripeConfig): StripeApi {
       return { ok: true, value: data.map(readStripeRefund).filter((x): x is GatewayRefund => x !== null) };
     },
     async fetchRefund(refundId) {
-      if (!REFUND_ID.test(refundId)) return { ok: false, code: "not_found" };
-      const r = await call("GET", `/v1/refunds/${refundId}`);
+      if (!REFUND_ID_SHAPES.stripe.test(refundId)) return { ok: false, code: "not_found" };
+      const r = await call("GET", `/v1/refunds/${encodeURIComponent(refundId)}`);
       if (!r.ok) return r;
       const f = readStripeRefund(r.value);
       return f ? { ok: true, value: f } : { ok: false, code: "bad_answer" };

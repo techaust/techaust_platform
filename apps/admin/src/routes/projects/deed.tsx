@@ -68,6 +68,7 @@ import {
 import { typeLabel } from "../../lib/invoices.ts";
 import { PDF_POLL_MS } from "../../lib/pdf.ts";
 import { withCode } from "../../lib/step-up.ts";
+import { DEED_UPLOAD, EMPTY_FILE_LINE, uploadProblem } from "../../lib/upload-limits.ts";
 import "../../deeds.css";
 
 /** The deed's one-line status under the heading, by stage. */
@@ -434,7 +435,18 @@ function SchedulesPanel(props: {
 
   const summary = [
     ...Object.entries(errors).map(([k, text]) => ({ id: `deed-${k}`, text: text as string })),
-    ...(dateErr ? [{ id: "deed-date-0", text: dateErr }] : []),
+    // admin-10 D21: the summary links to the first date that can't be read, not always the first date
+    ...(dateErr
+      ? [
+          {
+            id: `deed-date-${Math.max(
+              0,
+              form.dates.findIndex((_, i) => dates.unread[`date-${i}` as DateKey] === true),
+            )}`,
+            text: dateErr,
+          },
+        ]
+      : []),
   ];
 
   const none = (field: "tools" | "thirdParty") => (
@@ -643,12 +655,15 @@ function ReadTheDeed({ deed }: { deed: DeedRecord }) {
   );
   return (
     <section className="lead-panel deed-read" aria-labelledby="deed-read-h">
+      {/* admin-10 D25: the section's heading sits outside the summary (a summary's children are presentational, so heading navigation would miss
+          it); the summary shows the same words as its button name */}
+      <h2 id="deed-read-h" className="visually-hidden">
+        {C.read.heading}
+      </h2>
       <details className="deed-read__details" open={open || undefined}>
         <summary className="deed-read__summary">
           <FileText size={20} />
-          <h2 id="deed-read-h" className="deed-read__title">
-            {C.read.heading}
-          </h2>
+          <span className="deed-read__title">{C.read.heading}</span>
         </summary>
         {deed.status === "draft" && <p className="hint deed-read__note">{C.read.draftNote}</p>}
         {deed.text ? (
@@ -824,12 +839,15 @@ function DraftActions(props: { page: DeedPage; deed: DeedRecord; reload: () => v
     return undefined;
   }
 
+  // admin-10 D21: one error, on the field (thrown from the action, the dialog said it a second time in its own notice and took the focus from the field)
+  function reasonGiven() {
+    if (reason.trim() !== "") return true;
+    setReasonError(C.cancel.noReason);
+    document.getElementById("deed-cancel-reason")?.focus();
+    return false;
+  }
+
   async function cancel() {
-    if (reason.trim() === "") {
-      setReasonError(C.cancel.noReason);
-      document.getElementById("deed-cancel-reason")?.focus();
-      throw new Error(C.cancel.noReason);
-    }
     try {
       await deedsApi.cancel(deed.id, deed.updatedAt, reason.trim());
       toast("success", C.cancel.done);
@@ -898,6 +916,7 @@ function DraftActions(props: { page: DeedPage; deed: DeedRecord; reload: () => v
           setReasonError(null);
         }}
         onConfirm={cancel}
+        validate={reasonGiven}
       >
         <p>{C.cancel.body}</p>
         <FormField id="deed-cancel-reason" label={C.cancel.reason} error={reasonError}>
@@ -930,8 +949,11 @@ function FinalActions(props: {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
+  // admin-10 C17: a refused "Make the PDF again" says why under the button (the toast is its echo)
+  const [failed, setFailed] = useState<string | null>(null);
   async function renderAgain() {
     setBusy(true);
+    setFailed(null);
     try {
       await deedsApi.renderPdf(deed.id);
       setAsked(true);
@@ -941,7 +963,10 @@ function FinalActions(props: {
       if (e instanceof RequestError && e.code === "pdf_done") {
         toast("success", C.pdf.done);
         props.reload();
-      } else toast("error", errorText(e));
+      } else {
+        setFailed(errorText(e));
+        toast("error", errorText(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -977,6 +1002,7 @@ function FinalActions(props: {
                 {C.pdf.again}
               </button>
             )}
+            {failed && <Notice tone="error">{failed}</Notice>}
           </>
         )}
       </section>
@@ -1070,8 +1096,25 @@ function UploadSigned({
                 className="deed-file__input"
                 accept=".pdf,application/pdf"
                 onChange={(ev) => {
-                  setFile(ev.target.files?.[0] ?? null);
+                  // admin-10 D7: a file the server would refuse (not a PDF, over 10 MB) is refused when picked, never hashed or sent
+                  const f = ev.target.files?.[0] ?? null;
                   ev.target.value = "";
+                  const problem = f ? uploadProblem(f, DEED_UPLOAD) : null;
+                  setErrors((x) => {
+                    const { file: _old, ...rest } = x;
+                    return problem
+                      ? {
+                          ...rest,
+                          file:
+                            problem === "empty_file"
+                              ? EMPTY_FILE_LINE
+                              : problem === "file_too_large"
+                                ? C.upload.tooLarge
+                                : C.upload.notPdf,
+                        }
+                      : rest;
+                  });
+                  setFile(problem ? null : f);
                 }}
               />
               {file && (

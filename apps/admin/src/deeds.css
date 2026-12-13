@@ -790,3 +790,33 @@
 .deed-dates__hint {
   margin: 0 0 var(--space-1);
 }
+
+/* admin-10 C5: forced colours drop the nodes' fills; each node keeps its state as a shape in system colours (done: filled, here: highlighted,
+   next: an outline), so the rail still reads without its colours (aria-current names the step for assistive technology). */
+@media (forced-colors: active) {
+  .deed-rail__node,
+  .deed-rail__node::after,
+  .deed-rail__step:not(:last-child)::after {
+    forced-color-adjust: none;
+  }
+
+  .deed-rail__node {
+    background: CanvasText;
+  }
+
+  .deed-rail__node::after {
+    background: Canvas;
+  }
+
+  .deed-rail__step--here .deed-rail__node {
+    background: Highlight;
+  }
+
+  .deed-rail__step:not(:last-child)::after {
+    background: GrayText;
+  }
+
+  .deed-rail__step--done:not(:last-child)::after {
+    background: CanvasText;
+  }
+}

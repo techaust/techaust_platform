@@ -3,16 +3,19 @@
 import { useParams } from "react-router";
 import { RequestError } from "../../api.ts";
 import { PageHeader, Skeleton } from "../../components/display.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, NotFound, useLoad } from "../../components/states.tsx";
 import { allowed } from "../../lib/access.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
 import { invoicesApi } from "../../lib/invoices-api.ts";
 import { useUser } from "../../session.tsx";
-import { InvoiceEditor } from "./editor.tsx";
-import { NoteDraft } from "./note-draft.tsx";
 import { isNoteView } from "./notes-parts.tsx";
 import { InvoicesGate } from "./parts.tsx";
-import { InvoiceRead } from "./read.tsx";
+
+// admin-10 b3 (NFR-3): the page loads the one view it shows (the draft editor, a note's draft, or the issued invoice), not all three
+const InvoiceEditor = lazyNamed(() => import("./editor.tsx"), "InvoiceEditor");
+const InvoiceRead = lazyNamed(() => import("./read.tsx"), "InvoiceRead");
+const NoteDraft = lazyNamed(() => import("./note-draft.tsx"), "NoteDraft");
 
 export function Component() {
   const { id = "" } = useParams();
@@ -39,10 +42,22 @@ function InvoiceScreen({ id }: { id: string }) {
   const v = page.data;
   // M5.3: a credit or debit note's lines come from its invoice, so its draft has its own page (never the line editor).
   if (!v.frozen && isNoteView(v) && allowed(user.role, "invoices.draft") && !v.client.anonymised)
-    return <NoteDraft key={v.updatedAt} view={v} role={user.role} reload={() => page.reload(true)} />;
+    return (
+      <LazyPart fallback={<InvoiceSkeleton />}>
+        <NoteDraft key={v.updatedAt} view={v} role={user.role} reload={() => page.reload(true)} />
+      </LazyPart>
+    );
   if (!v.frozen && allowed(user.role, "invoices.draft") && !v.client.anonymised)
-    return <InvoiceEditor key={v.updatedAt} view={v} reload={() => page.reload(true)} />;
-  return <InvoiceRead view={v} role={user.role} reload={() => page.reload(true)} />;
+    return (
+      <LazyPart fallback={<InvoiceSkeleton />}>
+        <InvoiceEditor key={v.updatedAt} view={v} reload={() => page.reload(true)} />
+      </LazyPart>
+    );
+  return (
+    <LazyPart fallback={<InvoiceSkeleton />}>
+      <InvoiceRead view={v} role={user.role} reload={() => page.reload(true)} />
+    </LazyPart>
+  );
 }
 
 function InvoiceSkeleton() {

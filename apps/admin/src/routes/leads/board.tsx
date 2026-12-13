@@ -19,8 +19,10 @@ import {
 import { Grip } from "../../components/icons.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { useToast } from "../../components/toast.tsx";
+import { Notice } from "../../components/ui.tsx";
 import { allowed } from "../../lib/access.ts";
-import { STAGE_LABELS, STAGES } from "../../lib/leads.ts";
+import { answerGuard } from "../../lib/keyset-pages.ts";
+import { STAGE_LABELS, STAGES } from "../../lib/lead-stages.ts";
 import { useUser } from "../../session.tsx";
 import { LostDialog, MoveMenu, NextAction } from "./parts.tsx";
 
@@ -52,14 +54,23 @@ export function Board() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [lost, setLost] = useState<{ lead: LeadItem; from: LeadStage } | null>(null);
   const [said, setSaid] = useState("");
+  const [moveFailed, setMoveFailed] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [more, setMore] = useState<LeadStage | null>(null);
+  // admin-10 C16–C18: a lane's failed "Show more" says so under its button (and in the board's status line), not only in a toast; one press at a time;
+  // a board read again drops an answer for the old lanes. The board keeps its own pager: its lanes are one state that cards move between.
+  const [moreFailed, setMoreFailed] = useState<{ stage: LeadStage; text: string } | null>(null);
+  const [guard] = useState(answerGuard);
   const scroller = useRef<HTMLDivElement>(null);
   const suppressClick = useRef(false);
 
   useEffect(() => {
-    if (board.state === "ready") setCols(board.data.stages);
-  }, [board.state, board.data]);
+    if (board.state !== "ready") return;
+    guard.reset();
+    setMore(null);
+    setMoreFailed(null);
+    setCols(board.data.stages);
+  }, [board.state, board.data, guard]);
 
   // After a move, focus goes to the moved card's own "Move to…" button (the one used is gone with its old place).
   useEffect(() => {
@@ -114,18 +125,25 @@ export function Board() {
     place(lead, from, to, null);
     setSaid(`Moved ${lead.name} to ${STAGE_LABELS[to]}.`);
     if (keyboard) setFocusId(lead.id);
+    setMoveFailed(null);
     api.setLeadStage(lead.id, to).catch((e) => {
       place({ ...lead, stage: to }, to, from, lead.lostReason);
       setSaid(`${lead.name} is back in ${STAGE_LABELS[from]}: the move wasn't saved.`);
-      toast("error", `Couldn't move ${lead.name}. ${errorText(e)}`);
+      // admin-10 C17: the reason stays above the board (the toast is its echo)
+      const text = `Couldn't move ${lead.name}. ${errorText(e)}`;
+      setMoveFailed(text);
+      toast("error", text);
     });
   }
 
   async function showMore(c: BoardColumn) {
-    if (!c.next) return;
+    if (!c.next || more !== null) return;
+    const ticket = guard.ask();
     setMore(c.stage);
+    setMoreFailed(null);
     try {
       const r = await api.leads({ stage: c.stage, sort: "activity", after: c.next });
+      if (!guard.fresh(ticket)) return;
       setCols((cs) =>
         (cs ?? []).map((x) =>
           x.stage === c.stage
@@ -138,9 +156,13 @@ export function Board() {
         ),
       );
     } catch (e) {
-      toast("error", `Couldn't load more leads. ${errorText(e)}`);
+      if (!guard.fresh(ticket)) return;
+      const text = `Couldn't load more leads. ${errorText(e)}`;
+      setMoreFailed({ stage: c.stage, text });
+      setSaid(text);
+      toast("error", text);
     } finally {
-      setMore(null);
+      if (guard.fresh(ticket)) setMore(null);
     }
   }
 
@@ -211,6 +233,7 @@ export function Board() {
       <p className="visually-hidden" role="status">
         {board.state === "loading" ? "Loading the board" : said}
       </p>
+      {moveFailed && <Notice tone="error">{moveFailed}</Notice>}
       <div className="board__scroll" ref={scroller} data-dragging={drag?.moving || undefined}>
         <ol className="board__lanes">
           {STAGES.map((stage) => {
@@ -289,6 +312,7 @@ export function Board() {
                     {more === stage ? "Loading…" : `Show more in ${STAGE_LABELS[stage]}`}
                   </button>
                 )}
+                {moreFailed?.stage === stage && <p className="keyset-foot__line">{moreFailed.text}</p>}
               </li>
             );
           })}

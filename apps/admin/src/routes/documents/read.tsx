@@ -19,8 +19,9 @@ import { allowed } from "../../lib/access.ts";
 import { TIER_LABELS } from "../../lib/care.ts";
 import { erasedBanner, isErased } from "../../lib/copy-zg.ts";
 import {
-  CONVERTED_TO_INVOICE,
   careOfLines,
+  convertedDraftLine,
+  convertedLine,
   convertedToCare,
   DOC_COPY,
   DOC_PENDING,
@@ -31,6 +32,7 @@ import {
   isRequiredSection,
   moneyText,
   OPEN_IT,
+  openDraftLabel,
   recipientLine,
   STATUS_LABELS,
   sectionLabel,
@@ -104,9 +106,7 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
   const canInvoice = convertible && allowed(user.role, "invoices.draft");
   // M5.1 (docs/13 2026-10-26): "Converted to invoice {number or "a draft"}." with a link, for the roles that open invoices; Sales keeps DOC37.
   const canOpenInvoice = allowed(user.role, "invoices.read");
-  const invoiceNumber = useInvoiceNumber(
-    converted?.kind === "invoice" && canOpenInvoice ? converted.id : null,
-  );
+  const invoiceRead = useInvoiceNumber(converted?.kind === "invoice" && canOpenInvoice ? converted.id : null);
   const canCare = convertible && allowed(user.role, "carePlans.write");
   const hasMonthly = v.lines.some((l) => l.unit === "month");
   // 07-ZE line 5: the reply to an acceptance by email, for the roles that write to clients about offers (they hold proposals.send).
@@ -255,11 +255,22 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
                     {converted.kind === "invoice" ? (
                       canOpenInvoice ? (
                         <>
-                          {convertedToInvoice(invoiceNumber)}{" "}
-                          <Link to={`/invoices/${encodeURIComponent(converted.id)}`}>{OPEN_IT}</Link>
+                          {/* admin-10 M12 (07-ZW S34): a draft is named by its type; an issued one by its number, as before */}
+                          {invoiceRead.number === null && invoiceRead.type !== null
+                            ? convertedDraftLine(invoiceRead.type)
+                            : convertedToInvoice(invoiceRead.number)}{" "}
+                          <Link
+                            to={`/invoices/${encodeURIComponent(converted.id)}`}
+                            className="btn btn--text next-line__open"
+                          >
+                            {invoiceRead.number === null && invoiceRead.type !== null
+                              ? openDraftLabel(invoiceRead.type)
+                              : OPEN_IT}
+                          </Link>
                         </>
                       ) : (
-                        CONVERTED_TO_INVOICE
+                        // admin-10 M12 (07-ZW S34): a role that can't open invoices reads the line by the made type; S46 (b5): without "draft" once issued
+                        convertedLine(converted.type, converted.status)
                       )
                     ) : (
                       <>
@@ -396,6 +407,7 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
         totalMinor={v.totals?.totalMinor ?? null}
         currency={v.currency}
         client={v.client.name}
+        convertsTo={v.convertsTo ?? null}
         onDone={reload}
         onClose={() => setDialog(null)}
       />
@@ -415,7 +427,9 @@ export function ReadView({ view, reload }: { view: DocumentView; reload: () => v
 }
 
 /** The number of the invoice an estimate became (null while it is a draft, or not loaded yet). */
-function useInvoiceNumber(id: string | null): string | null {
+function useInvoiceNumber(id: string | null): { number: string | null; type: string | null } {
   const r = useLoad(() => (id ? invoicesApi.get(id) : Promise.resolve(null)), id ?? "");
-  return r.state === "ready" && r.data ? r.data.number : null;
+  return r.state === "ready" && r.data
+    ? { number: r.data.number, type: r.data.type }
+    : { number: null, type: null };
 }

@@ -7,11 +7,14 @@ import { Link } from "react-router";
 import { type Currency, paymentsApi } from "../../api.ts";
 import { Modal } from "../../components/dialog.tsx";
 import { RotateCcw } from "../../components/icons.tsx";
+import { LazyPart, lazyNamed } from "../../components/lazy.tsx";
 import { LoadFailed, useLoad } from "../../components/states.tsx";
 import { ZO_UI } from "../../lib/copy-zo.ts";
-import { amountText } from "../../lib/payments.ts";
+import { moneyText } from "../../lib/payments.ts";
 import { type RefundView, refundsApi } from "../../lib/refunds-api.ts";
-import { RefundDialog } from "./refund-dialog.tsx";
+
+// admin-10 b3 (NFR-3): the refund dialog loads when it is first opened
+const RefundDialog = lazyNamed(() => import("./refund-dialog.tsx"), "RefundDialog");
 
 /** Every page of one client's refunds in one state (`GET /refunds?clientId=&status=`; open refunds are few: one per payment at most). */
 async function clientRefundsIn(clientId: string, status: "requested" | "processing"): Promise<RefundView[]> {
@@ -57,7 +60,7 @@ export function RefundsInProgress(props: { rows: readonly RefundView[] }) {
               to={`/payments/${encodeURIComponent(r.paymentId)}`}
               className="acct__amount rf-inflight__amount"
             >
-              {amountText(r.amountMinor, r.currency)}
+              {moneyText(r.amountMinor, r.currency)}
             </Link>
           </dd>
         </div>
@@ -99,17 +102,19 @@ export function ClientRefundDialog(props: {
       </Modal>
     );
   return (
-    <RefundDialog
-      mode="refund"
-      clientOverseas={props.clientOverseas === true}
-      payments={sources.map((s) => ({
-        id: s.paymentId,
-        receivedOn: s.receivedOn,
-        currency: props.currency,
-        freeMinor: s.availableMinor,
-      }))}
-      onClose={props.onClose}
-      onDone={props.onDone}
-    />
+    <LazyPart fallback={null}>
+      <RefundDialog
+        mode="refund"
+        clientOverseas={props.clientOverseas === true}
+        payments={sources.map((s) => ({
+          id: s.paymentId,
+          receivedOn: s.receivedOn,
+          currency: props.currency,
+          freeMinor: s.availableMinor,
+        }))}
+        onClose={props.onClose}
+        onDone={props.onDone}
+      />
+    </LazyPart>
   );
 }

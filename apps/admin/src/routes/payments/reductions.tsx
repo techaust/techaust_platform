@@ -9,16 +9,16 @@ import { useState } from "react";
 import type { Currency } from "../../api.ts";
 import { DateField, useUnreadDates } from "../../components/date-field.tsx";
 import { Modal, useRefusalFocus } from "../../components/dialog.tsx";
-import { FormField } from "../../components/form.tsx";
+import { CurrencyMark, describedWith, FormField } from "../../components/form.tsx";
 import { Alert, Plus } from "../../components/icons.tsx";
 import { useLoad } from "../../components/states.tsx";
 import { Notice } from "../../components/ui.tsx";
 import { ZO_UI } from "../../lib/copy-zo.ts";
 import { dateError } from "../../lib/date-field.ts";
 import { INV_COPY } from "../../lib/invoices.ts";
-import { amountText, payErrorText, todayIst } from "../../lib/payments.ts";
+import { moneyText, payErrorText, todayIst } from "../../lib/payments.ts";
 import { refundsApi } from "../../lib/refunds-api.ts";
-import { moneyFrom } from "../../lib/settings-form.ts";
+import { AMOUNT_ZERO, moneyFrom } from "../../lib/settings-form.ts";
 import { withCode } from "../../lib/step-up.ts";
 import { day, useCodeSlot } from "./parts.tsx";
 
@@ -59,7 +59,7 @@ export function Reductions(props: {
           {rows.map((r) => (
             <li key={r.id}>
               <span className="tnum">
-                {ZO_UI.reductionRow(amountText(r.amount_minor, r.currency), day(r.approved_on), r.bank_ref)}
+                {ZO_UI.reductionRow(moneyText(r.amount_minor, r.currency), day(r.approved_on), r.bank_ref)}
               </span>
               {r.declaration === 1 && <span className="pay-lines__meta">{ZO_UI.reductionDeclaration}</span>}
             </li>
@@ -91,7 +91,7 @@ export function ReductionDialog(props: {
   async function submit() {
     const m = moneyFrom(amount, props.currency);
     const e = {
-      ...(!m.ok ? { amount: m.error } : m.minor <= 0 ? { amount: "Enter an amount above zero." } : {}),
+      ...(!m.ok ? { amount: m.error } : m.minor <= 0 ? { amount: AMOUNT_ZERO } : {}),
       ...((dateError(dates.unread.approvedOn) ?? (approvedOn ? undefined : ZO_UI.requiredText))
         ? { approvedOn: dateError(dates.unread.approvedOn) ?? ZO_UI.requiredText }
         : {}),
@@ -142,9 +142,10 @@ export function ReductionDialog(props: {
           <FormField id="rd-amount" label={ZO_UI.reductionAmount} error={errors.amount}>
             {(a) => (
               <div className="money-in">
-                <span aria-hidden="true">{props.currency === "INR" ? "₹" : "$"}</span>
+                <CurrencyMark id={`${a.id}-cur`} symbol={props.currency === "INR" ? "₹" : "$"} />
                 <input
                   {...a}
+                  aria-describedby={describedWith(a["aria-describedby"], `${a.id}-cur`)}
                   inputMode="decimal"
                   autoComplete="off"
                   value={amount}

@@ -17,7 +17,6 @@ import { APPROVED_07Y, PLACEHOLDER_MARK } from "./copy-y.ts";
 import { CN_CUTOFF_HINT, GSTR1_FILING_COPY, IMS_HELD_ROW, imsHeldLine } from "./copy-zd.ts";
 import {
   byUrgency,
-  FINANCE_COPY,
   fileDownloadText,
   GST_COPY,
   GST_ERRORS,
@@ -87,7 +86,6 @@ describe("07-V is approved word for word", () => {
       GST_COPY.make,
       GST_COPY.downloadAll,
       STATEMENT_COPY.makePdf,
-      FINANCE_COPY.collectedArrives,
       TAX_FIELDS_COPY.b2clLabel,
       STAGE_LABELS.fema_overdue,
     ])
@@ -1069,8 +1067,10 @@ describe("FX-4 (A5 8): a LUT added on the screen says it isn't saved yet", () =>
 
 describe("FX-4 review L5: the wide list's scroll cue measures from observers, not after every render", () => {
   it("no effect without a dependency list; content changes are watched", () => {
-    // The cue moved to components/scroll-cue.tsx (final sweep A7: the invoice lines share it); the wide list uses it.
-    expect(reportPartsSource).toMatch(/useScrollCue</);
+    // The cue moved to components/scroll-cue.tsx (final sweep A7: the invoice lines share it); the wide list uses it, with its keyboard stop only while
+    // it scrolls (admin-10 C26: `useCuedRegion` = `useScrollCue` + `useScrollRegion`).
+    expect(reportPartsSource).toMatch(/useCuedRegion</);
+    expect(scrollCueSource).toMatch(/useScrollCue<T>\(\)/);
     expect(scrollCueSource).not.toMatch(/useEffect\(measure\)/);
     expect(scrollCueSource).toMatch(/new MutationObserver\(/);
     expect(scrollCueSource).toMatch(/\}, \[measure\]\);/);

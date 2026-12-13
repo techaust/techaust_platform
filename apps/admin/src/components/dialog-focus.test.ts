@@ -3,7 +3,8 @@
 // checked to run it on unmount as well as on `open` going false.
 import { describe, expect, it } from "vitest";
 import modalSource from "./dialog.tsx?raw";
-import { endDialog } from "./dialog-focus.ts";
+import { endDialog, nativeCloseAction } from "./dialog-focus.ts";
+import appShellSource from "./shell/app-shell.tsx?raw";
 
 function stage(o: { open?: boolean; connected?: boolean } = {}) {
   const log: string[] = [];
@@ -132,8 +133,8 @@ describe("endDialog's fallback (M1.5 M2)", () => {
 
 describe("Modal", () => {
   it("ends the dialog both when `open` goes false and when it unmounts while shown", () => {
-    // Two calls: the `open` effect's close branch and the unmount cleanup (guarded by `shown`).
-    expect(modalSource.match(/finish\(d, opener\.current\)/g)?.length).toBe(2);
+    // Three calls: the `open` effect's close branch, the unmount cleanup (guarded by `shown`) and admin-10 C4's native close (guarded the same way).
+    expect(modalSource.match(/finish\(d, opener\.current\)/g)?.length).toBe(3);
     expect(modalSource).toMatch(/return \(\) => \{\s*if \(!shown\.current\) return;/);
     expect(modalSource).toMatch(/useEffect\(\(\) => \{\s*const d = ref\.current;\s*return \(\) =>/);
   });
@@ -146,5 +147,22 @@ describe("Modal", () => {
     // the shown list follows showModal() and every end
     expect(modalSource).toMatch(/d\.showModal\(\);\s*shownDialogs\.push\(d\);/);
     expect(modalSource).toMatch(/shownDialogs\.splice\(at, 1\)/);
+  });
+});
+
+describe("admin-10 C4: a dialog the browser closed by itself (a second Escape) keeps React in step", () => {
+  it("reopens while busy, follows React's close otherwise, and ignores a close React made or a dialog still open", () => {
+    expect(nativeCloseAction({ shown: true, stillOpen: false, busy: true })).toBe("reopen");
+    expect(nativeCloseAction({ shown: true, stillOpen: false, busy: false })).toBe("close");
+    expect(nativeCloseAction({ shown: false, stillOpen: false, busy: true })).toBe("ignore");
+    expect(nativeCloseAction({ shown: true, stillOpen: true, busy: false })).toBe("ignore");
+  });
+
+  it("Modal and the menu drawer listen to the dialog's close event", () => {
+    expect(modalSource).toMatch(
+      /onClose=\{\(\) => \{\s*const d = ref\.current;[\s\S]{0,200}nativeCloseAction\(/,
+    );
+    expect(modalSource).toContain('if (act === "reopen") d.showModal();');
+    expect(appShellSource).toContain("if (props.open && !ref.current?.open) props.onClose();");
   });
 });

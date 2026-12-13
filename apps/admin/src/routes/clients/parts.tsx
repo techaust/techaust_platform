@@ -23,7 +23,7 @@ import {
   withCountry,
   withGstin,
 } from "../../lib/clients.ts";
-import { countryOptions } from "../../lib/leads.ts";
+import { countryOptions } from "../../lib/countries.ts";
 import { useUser } from "../../session.tsx";
 
 export const CRUMBS = [{ label: "Clients", to: "/clients" }];

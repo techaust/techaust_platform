@@ -8,7 +8,7 @@
 //
 // No value import of `@techaust/core/gst` here (the gst core is fetched only by the reports screens: ./reports-build.ts); types only. Money is formatted
 // through core (`moneyText`); nothing here adds up an amount.
-import { compareDocNumbers, formatMoney, money } from "@techaust/core";
+import { compareDocNumbers } from "@techaust/core";
 import { STATEMENT_REFUND_WORD } from "@techaust/core/copy-zo";
 import { returnedNoteFor, STATEMENT_REFUND_RETURNED_WORD } from "@techaust/core/copy-zu";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
@@ -18,9 +18,11 @@ import type { StatementKind } from "@techaust/core/statement";
 import { RequestError } from "../api.ts";
 import type { PillTone } from "../components/display.tsx";
 import { Y } from "./copy-y.ts";
+import { moneyText } from "./format.ts";
+import { AMOUNT_ZERO } from "./settings-form.ts";
 
 /** An INR amount in words for a line (core formats it; nothing here adds up). */
-const inr = (minor: number): string => formatMoney(money(minor, "INR"));
+const inr = (minor: number): string => moneyText(minor, "INR");
 
 /** "1 document" / "3 documents": the count words 07-V's lines use ({count} documents). */
 const docs = (n: number) => `${n} ${n === 1 ? "document" : "documents"}`;
@@ -850,7 +852,6 @@ export const FINANCE_COPY = {
   noneOverdue: "Nothing overdue.",
   noneProformas: "No payment requests open.",
   noneExports: "No export deadlines coming up.",
-  collectedArrives: "Collected figures arrive with payments.",
   /** Not in 07-V: the tile's line when the stored realisation settings can't be read (the API withholds the figures, never guesses). */
   exportsSettings: "Export deadlines can't be worked out until the Tax settings are saved again.",
   /** Not in 07-V: the link of the exports tile and of the overdue tile. */
@@ -871,7 +872,7 @@ export const TAX_FIELDS_COPY = {
   // Researched 2026-10-28, FEMA 23(R)/2026-RB Reg. 5(1) (08-C RB-01).
   inrMonthsHint:
     "Months within which payment must arrive for an export invoiced or settled in Indian Rupees. Default 12. A foreign-currency invoice has 9 months; ask your bank before treating one as settled in rupees.",
-  b2clError: "Enter an amount above zero.",
+  b2clError: AMOUNT_ZERO,
   inrMonthsError: "Enter a whole number of months from 1 to 120.",
 } as const;
 

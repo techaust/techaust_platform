@@ -920,9 +920,11 @@ export const CASES = {
     worker: "finance",
     call: (m) => ({ path: `/invoices/${m.detail}/payments`, cookie: m.cookie }),
   },
-  // Not in the start-up dry run (`warm: false`, fix round decision 1c): it reaches its first new id with no refusal on the way, and global scope refuses it.
+  // In the start-up dry run since admin-10 F5 (NFR-3; first call 6.5 ms locally without it): its new ids (the audit row, the access row) come from the warm
+  // request's counter (apps/admin/worker/context.ts `newId`), so it runs to its 200 with no refused operation. The invoices answer book keeps one row per
+  // answer (ROWS_KEPT), so the draft it reads has one line: the dry run sends that first line only (a second id would be `line_unknown`).
   "PATCH /invoices/:id": {
-    warm: false,
+    warmBody: (body) => ({ ...body, lines: body.lines.slice(0, 1) }),
     worker: "invoices",
     call: (m, i) => ({
       path: `/invoices/${m.patchDrafts[i].id}`,
@@ -931,9 +933,9 @@ export const CASES = {
       body: m.patchDrafts[i].body,
     }),
   },
-  // Not in the start-up dry run (`warm: false`, fix round decision 1c): as PATCH.
+  // In the start-up dry run since admin-10 F5 (first call 7.0 ms locally without it): the new invoice's, its lines', its receipt's, the audit row's and the
+  // access row's ids come from the warm request's counter (`newId`), so it runs to its 201 on the made-up rows; the batch's writes are dropped.
   "POST /invoices/:id/advance-invoice": {
-    warm: false,
     worker: "invoices",
     call: (m, i) => ({
       path: `/invoices/${m.proformas[i].id}/advance-invoice`,

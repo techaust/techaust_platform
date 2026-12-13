@@ -357,6 +357,8 @@ describe("the dialog's email preview says what the template says", () => {
           parentNumber: parent,
           reason: note ? { code: "price_correction", text: "rate typed wrong" } : null,
           parentBalanceMinor: type === "credit_note" ? 1_180_000 : null,
+          // an unpaid document whose seal carries bank details (the template data below says the same)
+          issuer: { bank: { inr: { account: "made-up" } } },
         });
         const body = previewBody(f, "Asha", attached);
         const r = renderEmail(
@@ -393,6 +395,85 @@ describe("the dialog's email preview says what the template says", () => {
       });
     }
   }
+});
+
+describe("the preview follows paid, settled, part paid and bank as the template does (07-ZX X28, X29, X30, X45, X54, X55) [ADM-INV-15]", () => {
+  const base = {
+    number: "TH/INV/2627/0007",
+    issueDate: "2026-11-05",
+    dueDate: "2026-11-12",
+    totalMinor: 2_360_000,
+    currency: "INR" as const,
+  };
+  const states = [
+    { name: "unpaid, bank on the seal", balanceMinor: 2_360_000, paidMinor: 0, tdsMinor: 0, bank: true },
+    { name: "unpaid, no bank on the seal", balanceMinor: 2_360_000, paidMinor: 0, tdsMinor: 0, bank: false },
+    { name: "part paid", balanceMinor: 1_000_000, paidMinor: 1_360_000, tdsMinor: 0, bank: true },
+    { name: "paid", balanceMinor: 0, paidMinor: 2_360_000, tdsMinor: 0, bank: true },
+    {
+      name: "settled by TDS and money",
+      balanceMinor: 0,
+      paidMinor: 2_124_000,
+      tdsMinor: 236_000,
+      bank: false,
+    },
+    { name: "settled by credit notes alone", balanceMinor: 0, paidMinor: 0, tdsMinor: 0, bank: true },
+  ] as const;
+  for (const [type, template] of [
+    ["tax_invoice", "invoice.sent"],
+    ["proforma", "proforma.sent"],
+    ["debit_note", "debit_note.sent"],
+  ] as const) {
+    for (const st of states) {
+      it(`${template}, ${st.name}`, async () => {
+        const { renderEmail } = await import("../../../../packages/email/src/index.ts");
+        const f = previewFacts({
+          ...base,
+          type,
+          parentNumber: type === "debit_note" ? "TH/INV/2627/0001" : null,
+          reason: null,
+          balanceMinor: st.balanceMinor,
+          paidMinor: st.paidMinor,
+          tdsMinor: st.tdsMinor,
+          issuer: st.bank ? { bank: { inr: { account: "made-up" } } } : { bank: { inr: null } },
+        });
+        const body = previewBody(f, "Asha", false);
+        const r = renderEmail(
+          template,
+          {
+            first_name: "Asha",
+            number: f.number,
+            issue_date: f.issueDate,
+            due_date: f.dueDate,
+            total: f.total,
+            balance: f.balance,
+            url: "https://portal.example.test/i#t=SAMPLE",
+            attached: "",
+            parent_number: f.parentNumber === "…" ? "" : f.parentNumber,
+            sender_name: "Sample",
+            reason: "",
+            parent_balance: "",
+            paid: f.paid ? "1" : "",
+            settled: f.settled ? "1" : "",
+            bank: f.bank ? "1" : "",
+          },
+          { assetBase: "https://assets.example.test/brand/" },
+        );
+        expect(previewSubject(f)).toBe(r.subject);
+        for (const p of body.paragraphs) expect(r.text).toContain(p);
+        if (f.settled) expect(body.paragraphs.join(" ")).not.toMatch(/Please pay|ways to pay|bank transfer/);
+        if (!f.bank && !f.settled) expect(body.paragraphs.join(" ")).not.toContain("bank transfer");
+      });
+    }
+  }
+
+  it("reads bank details by currency, as the jobs Worker does: the INR block on INR, the SWIFT block on USD", () => {
+    const usd = (issuer: { [k: string]: unknown }) =>
+      previewFacts({ ...base, currency: "USD", type: "tax_invoice", issuer }).bank;
+    expect(usd({ bank: { inr: { account: "x" } } })).toBe(false);
+    expect(usd({ bank: { swift: { bic: "x" } } })).toBe(true);
+    expect(previewFacts({ ...base, type: "tax_invoice" }).bank).toBe(false);
+  });
 });
 
 describe("the care plan's billing section [ADM-CARE-02, ADM-INV-12]", () => {

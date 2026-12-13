@@ -18,6 +18,7 @@ import type { StatementKind } from "@techaust/core/statement";
 import type { TermsBlockId } from "@techaust/core/terms";
 import type { UsageMetric } from "@techaust/core/usage";
 import type { HashRequest, HashResponse } from "./hash.worker.ts";
+import { changesApprovals } from "./lib/approvals-signal.ts";
 import type { DeedPage } from "./lib/deeds.ts";
 import type { CarePlanBilling } from "./lib/invoice-send.ts";
 
@@ -873,7 +874,7 @@ export type DashboardTiles = {
   /** The offers out and still acceptable, before tax, by currency (M4.3, ADM-DASH-01). */
   pipelineValue?: { asOf: string; byCurrency: { currency: Currency; count: number; taxableMinor: number }[] };
   /** M5.5b (LD80): the finance tiles (Owner, Accountant). Before M5.5b the API sent `{available: false}`. */
-  finance?: FinanceTile | { available: false; arrivesWith?: unknown };
+  finance?: FinanceTile;
   /** FX-3 (A3 10): Planned projects count too. */
   projects?: { planned: number; active: number; onHold: number };
   milestones?: {
@@ -1009,23 +1010,19 @@ export type FinanceTile = {
       }
     | { available: false; reason: string };
   /** M6.1 (07-ZH line 16 "Collected this month"): confirmed payments this IST month and this FY, by currency. */
-  collected:
-    | {
-        available: true;
-        month: { currency: Currency; collectedMinor: number; count: number }[];
-        fy: { currency: Currency; collectedMinor: number; count: number }[];
-        /** M7.3 (C5 (b)) */
-        previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
-        change?: { currency: Currency; collectedMinor: number }[];
-      }
-    | { available: false; arrivesWith: string };
+  collected: {
+    available: true;
+    month: { currency: Currency; collectedMinor: number; count: number }[];
+    fy: { currency: Currency; collectedMinor: number; count: number }[];
+    /** M7.3 (C5 (b)) */
+    previousMonth?: { currency: Currency; collectedMinor: number; count: number }[];
+    change?: { currency: Currency; collectedMinor: number }[];
+  };
   /** M6.1 (07-ZH line 16 "Payments to check"): the Owner's count; another role gets `owner_only`. */
   paymentsToVerify:
     | { available: true; count: number }
     | { available: false; arrivesWith?: string; reason?: string };
 };
-export const isFinanceTile = (t: DashboardTiles["finance"]): t is FinanceTile =>
-  t !== undefined && "invoiced" in t;
 
 /** One line of a statement (M5.5b): core `StatementEntry`. */
 export type StatementEntryView = {
@@ -1157,6 +1154,30 @@ export function noteStepUp(until: number | null) {
   stepUpUntil = until;
 }
 
+/**
+ * A signed-in read or write answered 401 `unauthenticated`: the session has ended, so its step-up goes with it (admin-10 C9) and the session provider
+ * shows the sign-in screen. Every path that reads an answer calls this (`send`, the XHR uploads; C22 the fetch-based PDF reads).
+ */
+export function noteUnauthenticated(status: number, code: string) {
+  if (status !== 401 || code !== "unauthenticated") return;
+  stepUpUntil = null;
+  unauthenticatedHandler?.();
+}
+
+/**
+ * admin-10 C3 (early check item 1): whether a sign-out request ended the session in this browser. Yes when the server answered ok or 401 (no session left).
+ * Anything else keeps the session and its cookie: the request never arrived (network), the server failed (5xx) or refused it (403), or Cloudflare's zone rule
+ * answered 429 at the edge (`/auth/logout` is a public row with no limiter of ours, so a 429 never came from the Worker and revoked nothing). The screen must
+ * not say it ended.
+ */
+export const signOutEnded = (e: unknown) => e instanceof RequestError && e.status === 401;
+
+/** A new session never carries a step-up (the server sets none at sign-in): an earlier session's expiry is dropped (admin-10 C9). */
+const freshSession = <T>(r: T): T => {
+  stepUpUntil = null;
+  return r;
+};
+
 /** Ask for the code now unless a step-up is already active. Resolves false if the person cancels. */
 export async function ensureStepUp(): Promise<boolean> {
   if (stepUpActive()) return true;
@@ -1167,6 +1188,12 @@ export async function ensureStepUp(): Promise<boolean> {
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /** `raw`: a binary body sent as it is (`application/octet-stream`; the signature image), instead of JSON. */
 type Options = { method?: Method; body?: unknown; raw?: Blob; signedIn?: boolean };
+
+/**
+ * admin-10 C10: only a request that got no answer at all is "offline". A loader's own exception (a TypeError from an answer of an unexpected shape) or any
+ * server answer is "This didn't load", never "Check your connection".
+ */
+export const isOffline = (e: unknown): boolean => e instanceof RequestError && e.code === "network";
 
 /** No answer at all (the fetch itself failed): the only case that reads as offline. */
 export const NETWORK = "Couldn't reach the server. Check your connection and try again.";
@@ -1247,6 +1274,17 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
     break;
   }
   if (res.ok) return data;
+  const error = requestErrorOf(res.status, data);
+  if (signedIn) noteUnauthenticated(res.status, error.code);
+  throw error;
+}
+
+/**
+ * The error an answer that isn't 2xx carries, with every detail the screens read (admin-10 C23: one parser for `send` and the XHR uploads, so an upload's
+ * refusal keeps `fields` and `extra.details`: `retryAfterS`, `reason`, …). The server answered, so it is never "offline".
+ */
+export function requestErrorOf(status: number, raw: unknown): RequestError {
+  const data = (typeof raw === "object" && raw !== null ? raw : {}) as ApiErrorBody;
   // The server answered, so this is never "offline" (final sweep A15): `answerError`.
   const e = answerError(data);
   // The worker's `error.details` (`err(..., details)`): `advance_lut_missing` sends `{ fy }`, `debit_tax_only_invalid` `{ reason }`. The last day of
@@ -1262,7 +1300,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ? { stated, dueDays: details.dueDays }
       : undefined;
   const error = new RequestError(
-    res.status,
+    status,
     e.code,
     e.message,
     data.request_id ?? null,
@@ -1296,8 +1334,7 @@ async function send<T>(path: string, { method, body, raw, signedIn = true }: Opt
       ...(Array.isArray(data.reasons) ? { reasons: strings(data.reasons) } : {}),
     },
   );
-  if (signedIn && res.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
-  throw error;
+  return error;
 }
 
 /** M6.1: the payment routes' `error.details` keys the screens read (string or number values only; nothing else is copied). */
@@ -1397,10 +1434,15 @@ export const api = {
       body: turnstile ? { email, clientHash, turnstile } : { email, clientHash },
     }),
   totp: (challenge: string, code: string) =>
-    request<{ user: User }>("/auth/totp", { ...pub, body: { challenge, code } }),
+    request<{ user: User }>("/auth/totp", { ...pub, body: { challenge, code } }).then(freshSession),
   recovery: (challenge: string, code: string) =>
-    request<{ user: User }>("/auth/recovery", { ...pub, body: { challenge, code } }),
-  logout: () => request<{ ok: true }>("/auth/logout", { ...pub, body: {} }),
+    request<{ user: User }>("/auth/recovery", { ...pub, body: { challenge, code } }).then(freshSession),
+  /** Signed out → the step-up goes too; a sign-out that didn't end the session (`signOutEnded` false) keeps it (admin-10 C3, C9). */
+  logout: () =>
+    request<{ ok: true }>("/auth/logout", { ...pub, body: {} }).then(freshSession, (e: unknown) => {
+      if (signOutEnded(e)) stepUpUntil = null;
+      throw e;
+    }),
 
   // Invite acceptance (public)
   inviteStart: (token: string) =>
@@ -1417,9 +1459,18 @@ export const api = {
     request<{ user: User; recoveryCodes: string[] }>("/auth/invite/totp", {
       ...pub,
       body: { challenge, code },
-    }),
+    }).then(freshSession),
 
   // The signed-in member's own account
+  /** S-M2: the member's own stored salt and Argon2id parameters (the current password is hashed with them). 409 `password_not_set` during a reset. */
+  passwordParams: () =>
+    request<{ salt: string; params: ArgonParams; newParams: ArgonParams }>("/auth/password"),
+  /**
+   * S-M2: change one's own password (client hashes only; `lib/password-change.ts` makes the body). Needs a step-up (the shared dialog asks for the code).
+   * Codes: `current_password_wrong` (400, never 401), `same_password` (400), `locked` (429, `details.retryAfterS`), `password_not_set` (409),
+   * `stale_version` (409).
+   */
+  changePassword: (body: PasswordChangeBody) => request<{ ok: true }>("/auth/password", { body }),
   me: () =>
     request<Me>("/auth/me").then((r) => {
       noteStepUp(r.stepUpUntil);
@@ -1727,10 +1778,10 @@ export function uploadFile(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4)
-      const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      // the server answered: its error, or the Worker's own unhandled one, never "offline" (final sweep review 4); admin-10 C23: with its details
+      const e = requestErrorOf(xhr.status, data);
+      noteUnauthenticated(xhr.status, e.code);
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -1855,23 +1906,56 @@ export const catalogueApi = {
   publish: () => request<PublishResult>("/catalogue/publish", { body: {} }),
 };
 
-/** A message to show for any failure: the server's own words, or a plain network message. */
-export const errorText = (e: unknown) => (e instanceof RequestError ? e.message : NETWORK);
+/** S-M2: the body of POST /auth/password (every value a client hash or a salt; never a password). */
+export type PasswordChangeBody = {
+  currentHash: string;
+  newHashCurrentSalt: string;
+  newSalt: string;
+  newHash: string;
+};
 
-/** Hash a password in a Web Worker. Resolves with the client hash and how long Argon2id took. */
+/**
+ * 07-ZW S45 (approved 2026-12-13 03:45 IST): the browser couldn't run the password hashing (Argon2id in a Web Worker; a phone short of memory can fail it).
+ * Shown on the sign-in screen, the invite screen and Your account › Password instead of the network line, which blamed the connection.
+ */
+export const HASH_FAILED =
+  "Your browser couldn't prepare your password just now. Close other tabs or apps, then try again.";
+
+/** `hashPassword`'s one failure: the Web Worker couldn't start, run or answer (never a request, so never the network line). */
+export class HashFailure extends Error {
+  constructor() {
+    super("Hashing failed");
+    this.name = "HashFailure";
+  }
+}
+
+/** A message to show for any failure: the server's own words, the hashing failure's line (S45), or a plain network message. */
+export const errorText = (e: unknown) =>
+  e instanceof RequestError ? e.message : e instanceof HashFailure ? HASH_FAILED : NETWORK;
+
+/** Hash a password in a Web Worker. Resolves with the client hash and how long Argon2id took; any failure rejects with `HashFailure` (S45). */
 export function hashPassword(req: HashRequest): Promise<{ hash: string; ms: number }> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./hash.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<HashResponse>) => {
-      worker.terminate();
-      if (e.data.ok) resolve({ hash: e.data.hash, ms: e.data.ms });
-      else reject(new Error("Hashing failed"));
+    let worker: Worker | null = null;
+    const fail = () => {
+      worker?.terminate();
+      reject(new HashFailure());
     };
-    worker.onerror = () => {
-      worker.terminate();
-      reject(new Error("Hashing failed"));
-    };
-    worker.postMessage(req);
+    try {
+      worker = new Worker(new URL("./hash.worker.ts", import.meta.url), { type: "module" });
+      const w = worker;
+      w.onmessage = (e: MessageEvent<HashResponse>) => {
+        w.terminate();
+        if (e.data.ok) resolve({ hash: e.data.hash, ms: e.data.ms });
+        else reject(new HashFailure());
+      };
+      w.onerror = fail;
+      w.onmessageerror = fail;
+      w.postMessage(req);
+    } catch {
+      // the Worker couldn't be made or sent the request (out of memory, or Workers blocked)
+      fail();
+    }
   });
 }
 
@@ -2377,15 +2461,18 @@ export const paymentsApi = {
       expectedRecordedAt: number;
     },
   ) =>
-    request<{
-      ok: true;
-      id: string;
-      status: "confirmed" | "rejected";
-      allocations: AllocationAsk[];
-      unallocatedMinor: number | null;
-      ra41?: Ra41Answer | null;
-      warnings: ReceiptWarning[];
-    }>(`/payments/${pid(id)}/verify`, { body }),
+    // admin-10 T7: a checked payment leaves the Owner's queue: the navigation's Approvals count reads again
+    changesApprovals(
+      request<{
+        ok: true;
+        id: string;
+        status: "confirmed" | "rejected";
+        allocations: AllocationAsk[];
+        unallocatedMinor: number | null;
+        ra41?: Ra41Answer | null;
+        warnings: ReceiptWarning[];
+      }>(`/payments/${pid(id)}/verify`, { body }),
+    ),
   /** Withdraw a confirmed entry made in error (Owner, fresh code). Codes: `payment_not_confirmed`, `payment_advance_backed`. */
   withdraw: (id: string, reason: string) =>
     request<{ ok: true; id: string; status: "withdrawn" }>(`/payments/${pid(id)}/withdraw`, {
@@ -2542,9 +2629,9 @@ export function uploadPaymentDoc(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
+      noteUnauthenticated(xhr.status, e.code);
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));
@@ -2622,9 +2709,9 @@ export function uploadSignedDeed(
         data = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && data) return resolve(data);
-      const e = answerError(data);
-      if (xhr.status === 401 && e.code === "unauthenticated") unauthenticatedHandler?.();
-      reject(new RequestError(xhr.status, e.code, e.message, data?.request_id ?? null));
+      const e = requestErrorOf(xhr.status, data); // admin-10 C23: with its details
+      noteUnauthenticated(xhr.status, e.code);
+      reject(e);
     };
     xhr.onerror = () => reject(new RequestError(0, "network", NETWORK));
     xhr.onabort = () => reject(new RequestError(0, "aborted", "Cancelled"));

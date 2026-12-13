@@ -9,12 +9,11 @@
 //   F5): 10 offers at a time, with progress and Stop, then the contact itself. Its line replaces 07-ZG line 3 ("ask your developer"), which predates the
 //   parts route.
 import { istDate, toIsoDate } from "@techaust/core/dates";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   api,
   type ContactView,
   type EraseMode,
-  type ExportPage,
   type ExportPart,
   type ExportSummary,
   errorText,
@@ -22,8 +21,8 @@ import {
   stepUpActive,
 } from "../../api.ts";
 import { Modal } from "../../components/dialog.tsx";
+import { ExportRunner } from "../../components/export-runner.tsx";
 import { VerifyNote } from "../../components/form.tsx";
-import { Download } from "../../components/icons.tsx";
 import { useToast } from "../../components/toast.tsx";
 import { CodeField, FieldError, Notice, useFieldError } from "../../components/ui.tsx";
 import {
@@ -35,10 +34,11 @@ import {
 } from "../../lib/clients.ts";
 import { ZN_UI } from "../../lib/copy-zn.ts";
 import { ZR_PARTS } from "../../lib/copy-zr.ts";
+import { heldDataTools } from "../../lib/copy-zw.ts";
 import { sentence } from "../../lib/format.ts";
 import { m74Api } from "../../lib/m74-api.ts";
 import { lastContactLine } from "../../lib/projects.ts";
-import { isWrongCode, withCode } from "../../lib/step-up.ts";
+import { CODE_MISSING, isWrongCode, withCode } from "../../lib/step-up.ts";
 
 /** 07-J (approved), word for word. */
 export const EXPORT_EXPLAINER =
@@ -51,180 +51,28 @@ export const anonymiseConfirmation = (name: string) =>
 /** Owner-approved 2026-10-25: shown in both dialogs. */
 export const DATA_TOOLS_VERIFY = "Check your obligations before you export or erase someone's data.";
 
-const CODE_MISSING = "Enter the 6-digit code from your authenticator app.";
-
-type Progress = { part: ExportPart | "summary"; index: number; total: number; rows: number };
-type ExportState =
-  | { step: "ready" }
-  | { step: "running"; progress: Progress }
-  | { step: "done"; url: string; name: string; rows: number }
-  | { step: "cancelled" }
-  | { step: "failed"; error: string };
-
+/** admin-10 D18: the shared export runner (components/export-runner.tsx) with the contact's summary, parts, part names and file. */
 export function ExportDialog(props: { contact: ContactView | null; onClose: () => void }) {
   const c = props.contact;
-  const [state, setState] = useState<ExportState>({ step: "ready" });
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError, codeErrorKey] = useFieldError();
-  const [shown, setShown] = useState<string | null>(null);
-  const cancelled = useRef(false);
-  if ((c?.id ?? null) !== shown) {
-    setShown(c?.id ?? null);
-    setState({ step: "ready" });
-    setCode("");
-    setCodeError(null);
-  }
-  // A finished file's address is released when the dialog closes or a new export starts.
-  const url = state.step === "done" ? state.url : null;
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
-  const needsCode = !stepUpActive();
-  const running = state.step === "running";
-
-  async function run() {
-    if (!c) return;
-    if (needsCode && code.length !== 6) {
-      setCodeError(CODE_MISSING);
-      document.getElementById("export-code")?.focus();
-      return;
-    }
-    setCodeError(null);
-    cancelled.current = false;
-    try {
-      const summary = await withCode<ExportSummary>(needsCode ? code : undefined, () =>
-        api.exportSummary(c.id),
-      );
-      const total = summary.manifest.length;
-      const parts: Partial<Record<ExportPart, Record<string, unknown>[]>> = {};
-      let rows = 1;
-      for (const [i, part] of summary.manifest.entries()) {
-        let after: string | undefined;
-        const items: Record<string, unknown>[] = [];
-        do {
-          if (cancelled.current) {
-            setState({ step: "cancelled" });
-            return;
-          }
-          setState({ step: "running", progress: { part, index: i + 1, total, rows } });
-          const page: ExportPage = await api.exportPart(c.id, part, after);
-          items.push(...page.items);
-          rows += page.items.length;
-          after = page.next ?? undefined;
-        } while (after);
-        parts[part] = items;
-      }
-      const now = Date.now();
-      const file = JSON.stringify(exportFile(summary, parts, now), null, 2);
-      const blobUrl = URL.createObjectURL(new Blob([file], { type: "application/json" }));
-      const name = exportFileName(c.id, toIsoDate(istDate(now)));
-      setState({ step: "done", url: blobUrl, name, rows });
-      download(blobUrl, name);
-    } catch (e) {
-      if (isWrongCode(e)) {
-        setCode("");
-        setCodeError(e.message);
-        setState({ step: "ready" });
-        document.getElementById("export-code")?.focus();
-      } else setState({ step: "failed", error: errorText(e) });
-    }
-  }
-
-  const p = state.step === "running" ? state.progress : null;
+  // a new contact starts a new export (the runner's state resets with its key)
   return (
-    <Modal
+    <ExportRunner<ExportPart, ExportSummary>
+      key={c?.id ?? "none"}
       open={!!c}
       title={c ? `Export ${c.name}'s data` : ""}
-      onClose={() => {
-        if (running) cancelled.current = true;
-        props.onClose();
-      }}
-      busy={running}
-    >
-      <div className="dialog__body data-tool">
-        <p>{EXPORT_EXPLAINER}</p>
-        <VerifyNote>{DATA_TOOLS_VERIFY}</VerifyNote>
-        {state.step === "ready" && needsCode && (
-          <CodeField
-            id="export-code"
-            label="Authenticator code"
-            hint="A fresh code from your authenticator app confirms it's you."
-            value={code}
-            onChange={setCode}
-            error={codeError}
-            errorKey={codeErrorKey}
-          />
-        )}
-        {p && (
-          <div className="export-progress">
-            <progress
-              className="export-progress__bar"
-              max={p.total}
-              value={p.index - 1}
-              aria-labelledby="export-progress-text"
-            />
-            <p className="export-progress__text" id="export-progress-text" role="status">
-              {`Part ${p.index} of ${p.total}: ${EXPORT_PART_LABELS[p.part as ExportPart] ?? p.part}. ${p.rows === 1 ? "1 record" : `${p.rows} records`} so far.`}
-            </p>
-          </div>
-        )}
-        {state.step === "cancelled" && <Notice tone="info">Export cancelled. Nothing was downloaded.</Notice>}
-        {state.step === "failed" && (
-          <Notice tone="error">{`The export stopped. ${sentence(state.error)}`}</Notice>
-        )}
-        {state.step === "done" && (
-          <Notice tone="success">
-            <p>
-              {`Downloaded ${state.name}, with ${state.rows === 1 ? "1 record" : `${state.rows} records`}.`}
-            </p>
-            <a className="btn btn--text" href={state.url} download={state.name}>
-              <Download size={16} />
-              Download again
-            </a>
-          </Notice>
-        )}
-      </div>
-      <div className="dialog__actions">
-        {running ? (
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => {
-              cancelled.current = true;
-            }}
-          >
-            Cancel export
-          </button>
-        ) : (
-          <>
-            <button type="button" className="btn btn--secondary" onClick={props.onClose}>
-              {state.step === "done" ? "Close" : "Cancel"}
-            </button>
-            {state.step !== "done" && (
-              <button type="button" className="btn btn--primary" onClick={run}>
-                <Download />
-                {state.step === "ready" ? "Export data" : "Try again"}
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
+      explainer={EXPORT_EXPLAINER}
+      verify={DATA_TOOLS_VERIFY}
+      summary={() => api.exportSummary(c?.id ?? "")}
+      part={(part, after) => api.exportPart(c?.id ?? "", part, after)}
+      partLabel={(part) => EXPORT_PART_LABELS[part] ?? part}
+      summaryIsPart={false}
+      file={(summary, parts, now) => ({
+        body: exportFile(summary, parts, now),
+        name: exportFileName(c?.id ?? "", toIsoDate(istDate(now))),
+      })}
+      onClose={props.onClose}
+    />
   );
-}
-
-/** Starts the download of a ready file (the browser's own save, nothing is sent anywhere). */
-function download(url: string, name: string) {
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.hidden = true;
-  document.body.append(a);
-  a.click();
-  a.remove();
 }
 
 export function EraseDialog(props: {
@@ -256,7 +104,9 @@ export function EraseDialog(props: {
     setFailure(null);
   }
   const needsCode = !stepUpActive();
-  const held = blocked?.code === "legal_hold";
+  // admin-10 M13 (07-ZW S40): a hold known before anything is pressed turns the action off and says why at the top
+  const heldNow = c?.legalHold === true;
+  const held = heldNow || blocked?.code === "legal_hold";
   // M7.4 (G.5, F5): more than 10 offers name the person: anonymised in parts, 10 offers at a time, then the contact. `n` offers done so far.
   const [parts, setParts] = useState<
     | { step: "offer" }
@@ -376,6 +226,7 @@ export function EraseDialog(props: {
       tone="danger"
     >
       <div className="dialog__body data-tool">
+        {heldNow && <Notice tone="info">{heldDataTools("contact")}</Notice>}
         <fieldset className="radios">
           <legend>What to do</legend>
           <div className="segmented">

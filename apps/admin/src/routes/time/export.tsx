@@ -10,6 +10,7 @@ import { Download } from "../../components/icons.tsx";
 import { FieldError, Notice } from "../../components/ui.tsx";
 import { careErrorText } from "../../lib/care.ts";
 import { dateError } from "../../lib/date-field.ts";
+import { csvBlob, saveFile } from "../../lib/reports-api.ts";
 import { exportRangeOk, TIME_PENDING, timeCsv } from "../../lib/time.ts";
 
 const NO_DATE_ERRORS = { from: null, to: null };
@@ -68,15 +69,8 @@ export function ExportButton(props: {
         setLoaded(all.length);
         after = page.next ?? undefined;
       } while (after);
-      const blob = new Blob([timeCsv(all)], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `techaust-time-${from}-to-${to}.csv`;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      // admin-10 C21: the shared save (it lets go of the address a second later, so no engine drops the download)
+      saveFile(csvBlob(timeCsv(all)), `techaust-time-${from}-to-${to}.csv`);
       setOpen(false);
     } catch (e) {
       setFailure(careErrorText(e));

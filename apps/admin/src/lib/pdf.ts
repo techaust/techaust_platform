@@ -1,6 +1,5 @@
 // The PDF of a sent proposal or estimate and the signature image, as staff see them (M4.4): the wording, word for word from 07-P §3
 // and §4 (approved with 07-Q), and the pure rules the screens follow. No I/O here.
-import { SIGNATURE_MAX_BYTES, SIGNATURE_MIMES } from "@techaust/core/settings";
 import { Y } from "./copy-y.ts";
 
 export const PDF_COPY = {
@@ -69,25 +68,6 @@ export const pdfReadChanged = (
   prev: { state: string; fingerprint: string | null },
   next: { state: string; fingerprint: string | null },
 ): boolean => prev.state !== next.state || prev.fingerprint !== next.fingerprint;
-
-/** The `accept` of the file input: the types the API takes (the server decides by the bytes, never by the name). */
-export const SIGNATURE_ACCEPT = SIGNATURE_MIMES.join(",");
-export const SIGNATURE_MAX = SIGNATURE_MAX_BYTES;
-const SIGNATURE_TYPES = new Set<string>(SIGNATURE_MIMES);
-
-/**
- * The largest file the browser reads before it scales (fix round, lead 2026-10-29): a phone photo of a signature (1 to 4 MB) fits; the
- * 256 KB limit applies to the PNG that comes out (`SIGNATURE_MAX`), which is what the API stores.
- */
-export const SIGNATURE_INPUT_MAX = 10 * 1024 * 1024;
-
-/** The early check before scaling: a PNG or a JPEG of 1 byte to 10 MB. The PNG drawn from it must then fit 256 KB; the server checks the bytes again. */
-export const signatureFileOk = (file: { type: string; size: number }): boolean =>
-  SIGNATURE_TYPES.has(file.type) && file.size > 0 && file.size <= SIGNATURE_INPUT_MAX;
-
-/** The upload's refusals that 07-Q Q6 words as one line (type, bytes or pixels); any other answer keeps the server's own sentence. */
-const WRONG_FILE_CODES = new Set(["file_too_large", "type_not_allowed", "image_too_big"]);
-export const signatureErrorIsWrongFile = (code: string): boolean => WRONG_FILE_CODES.has(code);
 
 /** The answer to a "Try again" refused with a known code, in 07-P's words; null keeps the server's own sentence. */
 export function pdfRetryText(code: string): string | null {

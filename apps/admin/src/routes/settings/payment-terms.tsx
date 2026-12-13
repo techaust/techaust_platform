@@ -11,6 +11,7 @@ import { NumberUnit, SettingRow } from "../../components/form.tsx";
 import { AlertTriangle, Plus, X } from "../../components/icons.tsx";
 import { TERMS_DUE_DAYS_COPY } from "../../lib/copy-z.ts";
 import { CARD_ZM } from "../../lib/copy-zm.ts";
+import { CARD_LIMIT_ZM } from "../../lib/copy-zm-limits.ts";
 import { INVT_COPY } from "../../lib/invoice-types.ts";
 import {
   bpToPercent,
@@ -128,10 +129,11 @@ const spec: GroupSpec<"payment_terms", Form> = {
     else if (usdMax.minor < 1)
       e["f-overseasOnlineMaxUsdMinor"] = `${CARD_ZM.maximumLabel}: ${INVT_COPY.amountZero}`;
     // re-check finding 2: under the gateway minimum no card payment can be taken at all
-    else if (usdMax.minor < GATEWAY_MIN_MINOR) e["f-overseasOnlineMaxUsdMinor"] = CARD_ZM.maximumBelowMinimum;
+    else if (usdMax.minor < GATEWAY_MIN_MINOR)
+      e["f-overseasOnlineMaxUsdMinor"] = CARD_LIMIT_ZM.maximumBelowMinimum;
     // review finding 2: a floor above the maximum would leave Pay by card on with no amount the server takes; said on the floor field
     else if (usdMin.ok && cardFloorAboveMaximum(usdMin.minor, usdMax.minor))
-      e["f-onlineMinPartialUsdMinor"] = CARD_ZM.floorAboveMaximum;
+      e["f-onlineMinPartialUsdMinor"] = CARD_LIMIT_ZM.floorAboveMaximum;
     const cap = moneyFrom(f.cap, "INR");
     if (!cap.ok) e["f-websiteLiabilityCapInrMinor"] = `Website liability cap: ${cap.error}`;
     const offsets: number[] = [];
