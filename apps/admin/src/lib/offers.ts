@@ -174,6 +174,8 @@ export const EMAIL_PREVIEW = {
   questions: OFFER_EMAIL_CLOSING,
   /** 07-ZW S36: the number in the preview, or "(numbered when sent)" before the document has one (it had shown "…"). */
   number: (number: string | null): string => number ?? NUMBERED_WHEN_SENT,
+  /** The subject takes S36 without its own brackets, as "(numbered when sent, v1)" (lead, under the owner's delegation for staff-only lines, 2026-12-13). */
+  subjectNumber: (number: string | null): string => number ?? `${NUMBERED_WHEN_SENT.slice(1, -1)},`,
 } as const;
 
 // ---- the staff reply to an acceptance by email (07-ZE line 5; owner's Q2 answer, 2026-10-31) -------------------------------------

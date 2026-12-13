@@ -41,12 +41,12 @@ describe("07-ZW S36: a document's number in the send preview before it is sent",
   });
 
   it("the subject and the Number fact both take it (07-ZW: the ellipsis becomes the line)", () => {
-    expect(EMAIL_PREVIEW.subject("estimate", "Site audit", EMAIL_PREVIEW.number(null), 1)).toBe(
-      "Estimate: Site audit ((numbered when sent) v1)",
+    expect(EMAIL_PREVIEW.subject("estimate", "Site audit", EMAIL_PREVIEW.subjectNumber(null), 1)).toBe(
+      "Estimate: Site audit (numbered when sent, v1)",
     );
     expect(sendDialogSource).toContain("const shownNumber = EMAIL_PREVIEW.number(props.number);");
     expect(sendDialogSource).toContain(
-      "EMAIL_PREVIEW.subject(props.type, props.title, shownNumber, props.version)",
+      "EMAIL_PREVIEW.subject(props.type, props.title, EMAIL_PREVIEW.subjectNumber(props.number), props.version)",
     );
     expect(sendDialogSource).toContain("{shownNumber} v{props.version}");
     expect(sendDialogSource).not.toMatch(/props\.number \?\? "…"/);
