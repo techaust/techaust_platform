@@ -1510,3 +1510,4 @@ Builder claude-opus-5-5/high, 2026-12-13, branch `fix/admin-10-b5` from `origin/
 **Open questions:**
 1. The nav count costs three list reads per section change and per 2-minute poll for the Owner (the same reads the Approvals page makes). A count route on the API (one read) would be cheaper; that's builder work if the lead wants it.
 2. One of my commits cites `ADM-RPT-01`, which isn't a PRD ID (the reports are `ADM-REP-*`); it is pushed, so it stays (no force-push).
+- Final `bash tools/heavy.sh --log d2-lint pnpm lint`: exit 0 (2,074 files; 14 warnings and 1 info, all in files this step didn't touch: `apps/portal` CSS, `apps/web/src/lib/catalogue.ts`, `packages/pdf/test`). Dev servers and browsers stopped.
