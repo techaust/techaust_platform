@@ -804,6 +804,63 @@ describe("the receipt's issue batch (gap-free TH/RCT numbers; L3 to L5, L39)", (
     );
   });
 
+  it("core-10 review finding 2: other payments on a document this payment holds nothing on (released in full, or never touched) do not refuse the issue", async () => {
+    const { owner, clientId } = await setup();
+    const fy = "8612";
+    const inv = await mkIssued(clientId);
+    const released = await mkIssued(clientId);
+    const unrelated = await mkIssued(clientId);
+    const p = await pay(clientId, owner);
+    await alloc(p, inv, 50_000);
+    await recompute(inv);
+    // `released` is paid by p (1,000) and q (117,000); a credit note of 1,000 makes an excess of 1,000, which p takes back in full: p holds 0 there
+    const q = await pay(clientId, owner);
+    await alloc(p, released, 1_000);
+    await alloc(q, released, 117_000);
+    await recompute(released);
+    await run(
+      "UPDATE documents SET credited_minor = 1000, balance_minor = 0, updated_at = updated_at + 1 WHERE id = ?",
+      released,
+    );
+    await alloc(p, released, 1_000, "release");
+    await recompute(released);
+    expect(
+      receiptLedgerReadOf(
+        await all<{ document_id: string; balance_minor: number; held: number }>(RECEIPT_ALLOCATIONS_SQL, p),
+      ).map((r) => r[0]),
+    ).toEqual([inv]);
+    // between the read and the batch: q is withdrawn (the released document's balance moves from 0 to 117,000), and a third payment lands on an
+    // unrelated document
+    const third = await pay(clientId, owner);
+    await issue(p, fy, {
+      between: async () => {
+        await run(
+          "UPDATE payments SET status = 'withdrawn', withdrawn_by = ?2, withdrawn_at = 9, withdraw_reason = 'Error' WHERE id = ?1",
+          q,
+          owner,
+        );
+        await recompute(released);
+        expect(await first("SELECT balance_minor FROM documents WHERE id = ?", released)).toEqual({
+          balance_minor: 117_000,
+        });
+        await alloc(third, unrelated, 20_000);
+        await recompute(unrelated);
+      },
+    });
+    expect(await first("SELECT number_display FROM documents WHERE id = ?", `rct_${p}`)).toEqual({
+      number_display: `TH/RCT/${fy}/0001`,
+    });
+    expect((await counter(fy))?.next_no).toBe(2);
+    // the sealed "applied to" line is the one document the payment holds money on
+    const sealed = await first<{ applied: string }>(
+      "SELECT json_extract(header_extras, '$.receiptOf.appliedTo') AS applied FROM documents WHERE id = ?",
+      `rct_${p}`,
+    );
+    expect(JSON.parse(sealed?.applied ?? "[]").map((l: { documentId: string }) => l.documentId)).toEqual([
+      inv,
+    ]);
+  });
+
   it("20 receipts in a row take 20 consecutive numbers; a new FY starts at 1", async () => {
     const { owner, clientId } = await setup();
     const fy = "8602";

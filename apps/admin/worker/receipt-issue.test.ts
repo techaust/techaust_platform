@@ -126,6 +126,34 @@ describe("X43: the balance remaining on a receipt (receipt-2) [ADM-PAY-09]", () 
     ]);
   });
 
+  it("review finding 2: a second payment on a document this payment holds nothing on, between the read and the issue, does not refuse it", async () => {
+    const o = await owner();
+    const clientId = await mkReportClient("INR");
+    const inv = await addDoc({ clientId, issueDate: "2026-10-05" });
+    const unrelated = await addDoc({ clientId, issueDate: "2026-10-06" });
+    const first = await recorded(
+      o,
+      recordBody(clientId, 18_000, [{ documentId: inv.id, amountMinor: 18_000 }]),
+    );
+    let fired = 0;
+    const racing = beforeBatchHolding("INSERT INTO doc_counters", async () => {
+      if (fired++ > 0) return;
+      await recorded(o, recordBody(clientId, 20_000, [{ documentId: unrelated.id, amountMinor: 20_000 }]));
+    });
+    expect((await issueReceipt(racing, first.id as string)).result).toBe("issued");
+    expect(fired).toBe(1);
+    expect(
+      await one<{ balance_minor: number }>("SELECT balance_minor FROM documents WHERE id = ?", unrelated.id),
+    ).toEqual({ balance_minor: TOTAL - 20_000 });
+    expect(
+      await one("SELECT receipt_failures, receipt_document_id FROM payments WHERE id = ?", first.id),
+    ).toEqual({ receipt_failures: 0, receipt_document_id: `rct_${first.id}` });
+    const { receiptOf } = await sealedOf(first.id as string);
+    expect(receiptOf.v === 2 && receiptOf.remaining).toEqual([
+      { documentId: inv.id, number: inv.number, amountMinor: TOTAL - 18_000 },
+    ]);
+  });
+
   it("money kept as credit only: no applied line, no balance line", async () => {
     const o = await owner();
     const clientId = await mkReportClient("INR");
