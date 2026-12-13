@@ -70,6 +70,8 @@ export const REFUND_REVERSED_KEYS = [
   "amount",
   "document_number",
   "url",
+  /** core-10 review finding 3 (07-ZX X34): the button's label as `refund.sent` picks it ("View invoices" for the invoices list). */
+  "button",
   /** The client's display name (07-ZX X36: the "why you got this" line). */
   "client_name",
 ] as const;
@@ -80,7 +82,11 @@ export function refundReversedEmail(d: RefundReversedData, opts: LayoutOptions):
   const C = REFUND_REVERSED_COPY;
   return securityEmail(headerValue(C.subject(d.amount, d.document_number)), opts, {
     before: [withBold(C.body(d.first_name, d.amount, d.document_number), d.amount), para(C.next)],
-    action: { label: C.button, url: d.url },
+    // core-10 review finding 3 (07-ZX X34): only the two approved labels are ever printed; an older queued message (no `button`) keeps "View invoice"
+    action: {
+      label: d.button === REFUND_EMAIL_COPY.buttonList ? REFUND_EMAIL_COPY.buttonList : C.button,
+      url: d.url,
+    },
   });
 }
 

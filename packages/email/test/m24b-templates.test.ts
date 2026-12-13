@@ -239,4 +239,49 @@ describe("M2.4b emails: the layout rules", () => {
     expect(r.html).not.toContain("<b>x</b>");
     expect(r.html).not.toContain("<script>");
   });
+
+  it('core-10 review finding 4: an empty first name greets "Hi," (the shared greeting), never "Hi ,", in the new-device, 2FA-change and lockout emails', () => {
+    const noName = { ...who, first_name: "" };
+    const cases: [string, Record<string, string>, string][] = [
+      [
+        "staff.new_device",
+        { ...noName, time: TIME, device: "Chrome on Windows", location: "Kolkata, India", role: "staff" },
+        "Hi, your TecHaust admin account was just signed in to",
+      ],
+      [
+        "staff.2fa_change",
+        { ...noName, time: TIME, change: "recovery_code_used" },
+        "Hi, a recovery code was used",
+      ],
+      [
+        "staff.2fa_change",
+        { ...noName, time: TIME, change: "recovery_codes_regenerated" },
+        "Hi, a new set of recovery codes",
+      ],
+      [
+        "staff.2fa_change",
+        { ...noName, time: TIME, change: "reset_by_owner" },
+        "Hi, the owner reset the password",
+      ],
+      [
+        "staff.2fa_change",
+        { ...noName, time: TIME, change: "password_changed", role: "staff" },
+        "Hi, the password for your TecHaust admin account",
+      ],
+      [
+        "staff.lockout",
+        { ...noName, time: TIME, role: "staff" },
+        "Hi, your TecHaust admin account was locked",
+      ],
+    ];
+    for (const [template, data, start] of cases) {
+      const r = renderEmail(template, data, OPTS);
+      expect(r.text.startsWith(start), `${template} ${data.change ?? ""}`).toBe(true);
+      expect(`${r.text}${r.html}`).not.toContain("Hi ,");
+    }
+    // a name is unchanged: the snapshots above hold "Hi Sample, …"
+    expect(render("staff-lockout").text.startsWith("Hi Sample, your TecHaust admin account was locked")).toBe(
+      true,
+    );
+  });
 });

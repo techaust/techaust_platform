@@ -13,7 +13,7 @@
 // 07-ZQ's client lines were approved by the owner on 2026-11-05; the gate stays so that an unapproved line can never leave "local" (`refundCopyGate`, the M6.5 receipt gate's pattern): the message is acknowledged.
 import type { EmailMessage } from "@techaust/core";
 import { APPROVED_07ZQ, REFUND_EMAIL_COPY } from "@techaust/core/copy-zq";
-import { APPROVED_07ZT } from "@techaust/core/copy-zt";
+import { APPROVED_07ZT, REFUND_REVERSED_COPY } from "@techaust/core/copy-zt";
 import { formatDate, parseIsoDate } from "@techaust/core/dates";
 import { reminderWindowFromStored, windowDelaySeconds } from "@techaust/core/invoices";
 import { formatMoney, money } from "@techaust/core/money";
@@ -267,6 +267,8 @@ export async function processRefundReversed(
       amount,
       document_number: row.document_number as string,
       url,
+      // core-10 review finding 3 (07-ZX X34, as `refund.sent`): "View invoices" when the button opens the invoices list, "View invoice" when it opens one invoice
+      button: row.invoice_id ? REFUND_REVERSED_COPY.button : REFUND_EMAIL_COPY.buttonList,
       client_name: clientNameText(row.client_name, false),
     },
     entity: { type: "refund_reversal", id: row.id },

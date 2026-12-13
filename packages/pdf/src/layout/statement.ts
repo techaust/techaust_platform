@@ -274,8 +274,10 @@ export const STATEMENT_CSS = `
   border-bottom: 0.9mm double var(--color-text);
 }
 
-/* "(in credit)" (07-ZX X38) under its amount, smaller, so the figure keeps its column */
+/* the invoice or bank reference under a receipt line's receipt number (D-V13), smaller and muted */
 .doc--statement .stm-doc-ref { display: block; font-size: var(--print-small); color: var(--color-text-muted); }
+
+/* "(in credit)" (07-ZX X38) under its amount, smaller, so the figure keeps its column */
 .doc--statement .stm-in-credit { display: block; font-size: var(--print-small); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; }
 .doc--statement .stm-fig .stm-in-credit { margin-top: 0.4mm; }
 
