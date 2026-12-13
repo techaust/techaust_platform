@@ -12,6 +12,7 @@ const data = {
   offer_number: "TH/PRP/2627/0007",
   offer_version: "2",
   url: "https://portal.example.test/proposals/abc",
+  client_name: "Sample Client Pvt Ltd",
 };
 const mark = (s: string) => (APPROVED_07ZJ_EMAIL ? s : `[Placeholder] ${s}`);
 

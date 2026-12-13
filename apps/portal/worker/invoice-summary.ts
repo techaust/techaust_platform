@@ -7,6 +7,7 @@ import {
   issueDateOf,
   NOTES_MAX,
   noteOfFromStored,
+  proformaNoticeOfHeaderExtras,
 } from "@techaust/core/invoices";
 import { formatMoney, money } from "@techaust/core/money";
 import {
@@ -447,6 +448,11 @@ export function summaryOf(r: SummaryRow, lines: readonly LineRow[], creditNotes:
      * as it was. False on every other type (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma's GST is shown as an estimate).
      */
     gstEstimate: r.type === "proforma" && gstEstimateOfHeaderExtras(r.header_extras),
+    /**
+     * core-10 (R-D6, 07-ZX X31): a proforma's notice as SEALED (07-ZA item 15: the words its PDF prints), never the current constant: a proforma issued before
+     * core-10 keeps version 1's words. Null on every other type, or when the sealed block's words are not the ones its marker allows (no line is shown then).
+     */
+    proformaNotice: r.type === "proforma" ? proformaNoticeOfHeaderExtras(r.header_extras) : null,
     totals: {
       subtotalMinor: r.subtotal_minor,
       discountMinor: r.discount_minor,

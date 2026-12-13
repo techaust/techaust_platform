@@ -40,8 +40,17 @@ export const ENDORSEMENT = {
   igst_paid:
     "SUPPLY MEANT FOR EXPORT/SUPPLY TO SEZ UNIT OR SEZ DEVELOPER FOR AUTHORISED OPERATIONS ON PAYMENT OF INTEGRATED TAX",
 } as const;
+/** The notice every proforma sealed before core-10 carries (version 1, no marker). */
 export const PROFORMA_NOTICE_LITERAL =
   "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+/** core-10 (R-D6, 07-ZX X31): the notice a proforma issued now seals (version 2), and its whole sealed block with the marker `noticeV: 2`. */
+export const PROFORMA_NOTICE_V2_LITERAL =
+  "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
+export const PROFORMA_SEAL_V2 = {
+  notice: PROFORMA_NOTICE_V2_LITERAL,
+  gstEstimate: true,
+  noticeV: 2,
+} as const;
 
 /** Replaces the `tax` settings row with the defaults plus `over` (a new version each time, so a read before it is stale). */
 export async function putTax(over: Record<string, unknown> = {}) {

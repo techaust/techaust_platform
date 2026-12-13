@@ -20,6 +20,15 @@ export const one = <T = Record<string, unknown>>(sql: string, ...p: unknown[]) =
     .prepare(sql)
     .bind(...p)
     .first<T>();
+/** core-10 (07-ZX X36): a client's display name as stored, the value every client email's `client_name` must carry (never empty in a fixture). */
+export const clientNameOf = async (clientId: string): Promise<string> => {
+  const r = await db
+    .prepare("SELECT display_name FROM clients WHERE id = ?1")
+    .bind(clientId)
+    .first<{ display_name: string }>();
+  if (!r?.display_name) throw new Error("no client name");
+  return r.display_name;
+};
 export const all = async <T = Record<string, unknown>>(sql: string, ...p: unknown[]) =>
   (
     await db

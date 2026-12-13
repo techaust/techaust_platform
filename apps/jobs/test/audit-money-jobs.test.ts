@@ -16,7 +16,18 @@ import {
   refundReversedCopyGate,
   refundRowSql,
 } from "../src/refund-notify.ts";
-import { all, fakes, makeEnv, mkClient, mkContact, mkDoc, run, staff, useFakes } from "./billing-fixtures.ts";
+import {
+  all,
+  clientNameOf,
+  fakes,
+  makeEnv,
+  mkClient,
+  mkContact,
+  mkDoc,
+  run,
+  staff,
+  useFakes,
+} from "./billing-fixtures.ts";
 
 useFakes();
 
@@ -234,6 +245,49 @@ describe("AU1: the email about a refund that came back (`refund.reversed`, 07-ZT
       amount: "₹500.00",
       document_number: r.doc.numberDisplay,
       url: `https://portal.example/invoices/${r.doc.id}`,
+      // core-10 review finding 3 (07-ZX X34): one invoice, "View invoice"
+      button: "View invoice",
+      // core-10 (07-ZX X36)
+      client_name: await clientNameOf(r.clientId),
+    });
+  });
+
+  it('core-10 review finding 3 (07-ZX X34): when the row names no invoice the button opens the invoices list and says "View invoices", as the refund email does', async () => {
+    const r = await refundOf({ reversed: true });
+    await mkContact(r.clientId, { email: `revl${uuidv7().slice(-8)}@example.test` });
+    // A gateway refund always reaches a document through its checkout (the triggers require one), so the row SQL's last fallback (a number only, no
+    // invoice id) is stood in for: the real database answers, and the refund row read in the first batch is given no invoice id.
+    const real = env().DB;
+    let patched = false;
+    const DB = new Proxy(real, {
+      get(target, prop) {
+        if (prop === "batch")
+          return async (stmts: D1PreparedStatement[]) => {
+            const res = await target.batch(stmts);
+            const row = res[0]?.results[0] as { invoice_id?: string | null } | undefined;
+            if (!patched && row && "invoice_id" in row) {
+              row.invoice_id = null;
+              patched = true;
+            }
+            return res;
+          };
+        const v = Reflect.get(target, prop, target);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    expect(
+      await processRefundReversed(
+        makeEnv({ ENVIRONMENT: "local", DB }),
+        { kind: "refund.reversed", refundId: r.refundId },
+        IN_WINDOW,
+      ),
+    ).toBe("queued");
+    expect(patched).toBe(true);
+    const mail = emailsOf("refund.reversed").find((m) => m.entity?.id === r.refundId);
+    expect(mail?.data).toMatchObject({
+      document_number: r.doc.numberDisplay,
+      url: "https://portal.example/invoices",
+      button: "View invoices",
     });
   });
 

@@ -7,9 +7,25 @@ import { canonicalJson, sha256Hex } from "@techaust/core/hash";
 import { RECEIPT_PDF_PENDING_SQL } from "@techaust/db/receipts";
 import { describe, expect, it, vi } from "vitest";
 import { handleQueue } from "../src/queue.ts";
-import { processReceipt, processReceiptDeadLetter, receiptCopyGate } from "../src/receipts.ts";
+import {
+  processReceipt,
+  processReceiptDeadLetter,
+  receiptCopyGate,
+  receiptPlan,
+  receiptRow,
+} from "../src/receipts.ts";
 import { processRefundDeadLetter, processRefundFamily } from "../src/refunds.ts";
-import { fakes, logs, makeEnv, mkClient, mkContact, mkDoc, staff, useFakes } from "./billing-fixtures.ts";
+import {
+  clientNameOf,
+  fakes,
+  logs,
+  makeEnv,
+  mkClient,
+  mkContact,
+  mkDoc,
+  staff,
+  useFakes,
+} from "./billing-fixtures.ts";
 
 useFakes();
 
@@ -56,12 +72,44 @@ describe("early check 2, finding 4: a void receipt is never rendered or emailed 
 // ---- review part 1, findings 4, 5 and 7 ----------------------------------------------------------------------------------------------------------------------
 
 let rseq = 0;
+/**
+ * core-10 (early check L2): a receipt sealed as `receipt-1` before core-10, held as a LITERAL with its seal computed by main's `canonicalJson` + SHA-256
+ * (2026-12-13): a change to what a `receipt-1` seal covers fails the pin below.
+ */
+const RECEIPT_1_SAMPLE = {
+  v: 1,
+  layout: "receipt-1",
+  paymentId: "pay-core10-l2",
+  issuedOn: "2026-11-03",
+  receivedOn: "2026-11-01",
+  currency: "INR",
+  amountMinor: 42000,
+  amountWords: "Rupees Four Hundred Twenty Only",
+  provider: "manual",
+  mode: "neft",
+  reference: "UTRSAMPLE0001",
+  receivedFrom: { name: "Sample Client Pvt Ltd", gstin: null },
+  issuer: {
+    tradeName: "Sample Trade",
+    legalName: null,
+    address: null,
+    gstin: null,
+    email: "billing@example.test",
+  },
+  appliedTo: [
+    { documentId: "doc-sample-1", number: "TH/INV/2627/0001", type: "tax_invoice", amountMinor: 30000 },
+  ],
+  appliedMore: 0,
+  heldAsCreditMinor: 12000,
+} as const;
+const RECEIPT_1_SEAL = "ddccc2cd4b327747537555f664224b178714324e4f36a68e841d15f72b84b7c8";
+
 /** A confirmed manual payment and its issued receipt with a sealed `receiptOf` (frozen `ageMs` ago), as the invoices Worker leaves them. */
 async function sealedReceipt(
   clientId: string,
   ownerId: string,
   ageMs: number,
-  o: { tampered?: boolean } = {},
+  o: { tampered?: boolean; receiptOf?: unknown } = {},
 ) {
   const now = Date.now();
   const paymentId = uuidv7();
@@ -71,7 +119,7 @@ async function sealedReceipt(
   )
     .bind(paymentId, clientId, `UTRR1${now}${++rseq}`, ownerId, now - ageMs - 60_000)
     .run();
-  const receiptOf = { amountMinor: 42_000, currency: "INR", receivedOn: "2026-11-01" };
+  const receiptOf = o.receiptOf ?? RECEIPT_1_SAMPLE;
   const id = `rct_${paymentId}`;
   const n = 8_000 + rseq;
   await realEnv.DB.prepare(
@@ -162,6 +210,67 @@ describe("review part 1, finding 4: the receipt sweep is bounded like M4.4's [L3
   });
 });
 
+describe("core-10 (early check L1, L2): only a receipt version ever written is printed [X43, JOB-PDF-01]", () => {
+  it("L2: a receipt sealed as receipt-1 before core-10 keeps its pinned seal, renders, and prints no balance line", async () => {
+    expect(await sha256Hex(canonicalJson(RECEIPT_1_SAMPLE))).toBe(RECEIPT_1_SEAL);
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const id = await sealedReceipt(clientId, owner.id, 30 * 60_000);
+    expect(
+      (await realEnv.DB.prepare("SELECT snapshot_sha256 FROM documents WHERE id = ?1").bind(id).first())
+        ?.snapshot_sha256,
+    ).toBe(RECEIPT_1_SEAL);
+    const row = await receiptRow(makeEnv(), id);
+    if (!row) throw new Error("no row");
+    const plan = await receiptPlan(makeEnv(), row);
+    if (!plan.ok) throw new Error(plan.code);
+    const html = plan.page().html;
+    expect(html).toContain("TH/INV/2627/0001");
+    expect(html).not.toContain("receipt-remaining");
+    expect(html).not.toContain("Balance remaining");
+  });
+
+  it("L1: a matching hash over an unknown version, a v1 object named receipt-2, or a receipt-2 without its list is refused as receipt_seal", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient();
+    const cases: [string, unknown][] = [
+      ["no version", { amountMinor: 42_000, currency: "INR", receivedOn: "2026-11-01" }],
+      ["v1 named receipt-2", { ...RECEIPT_1_SAMPLE, layout: "receipt-2" }],
+      ["v2 named receipt-1", { ...RECEIPT_1_SAMPLE, v: 2, remaining: [] }],
+      ["receipt-2 without remaining", { ...RECEIPT_1_SAMPLE, v: 2, layout: "receipt-2" }],
+      [
+        "receipt-2 with a remaining object",
+        { ...RECEIPT_1_SAMPLE, v: 2, layout: "receipt-2", remaining: {} },
+      ],
+      ["v3", { ...RECEIPT_1_SAMPLE, v: 3, layout: "receipt-3", remaining: [] }],
+    ];
+    for (const [label, receiptOf] of cases) {
+      const id = await sealedReceipt(clientId, owner.id, 30 * 60_000, { receiptOf });
+      const row = await receiptRow(makeEnv(), id);
+      if (!row) throw new Error("no row");
+      expect(await receiptPlan(makeEnv(), row), label).toEqual({
+        ok: false,
+        code: "receipt_seal",
+        skip: false,
+      });
+    }
+    // a receipt-2 with its list is printed
+    const ok = await sealedReceipt(clientId, owner.id, 30 * 60_000, {
+      receiptOf: {
+        ...RECEIPT_1_SAMPLE,
+        v: 2,
+        layout: "receipt-2",
+        remaining: [{ documentId: "doc-sample-1", number: "TH/INV/2627/0001", amountMinor: 88_000 }],
+      },
+    });
+    const row = await receiptRow(makeEnv(), ok);
+    if (!row) throw new Error("no row");
+    const plan = await receiptPlan(makeEnv(), row);
+    if (!plan.ok) throw new Error(plan.code);
+    expect(plan.page().html).toContain("receipt-remaining");
+  });
+});
+
 describe("review part 1, findings 5 and 7: no unapproved words stored outside local; the email before the PDF is marked made", () => {
   it("staging while 07-ZO is unapproved: skipped, nothing stored, sent or counted; once approved: a failed email send leaves the PDF unmarked, the retry mails and marks it", async () => {
     const owner = await staff("owner");
@@ -209,6 +318,10 @@ describe("review part 1, findings 5 and 7: no unapproved words stored outside lo
       expect((fakes.email[0]?.body as { data?: { url?: string } } | undefined)?.data?.url).toMatch(
         /\/receipts$/,
       );
+      // core-10 (07-ZX X36): the client's display name, from the receipt's own row
+      expect(
+        (fakes.email[0]?.body as { data?: { client_name?: string } } | undefined)?.data?.client_name,
+      ).toBe(await clientNameOf(clientId));
       expect((await pdfOf(id))?.pdf_sha256).toMatch(/^[0-9a-f]{64}$/);
     } finally {
       gate.mockRestore();

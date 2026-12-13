@@ -10,7 +10,14 @@ import { REQUEST_RECEIVED_COPY } from "@techaust/core/copy-zr";
 import { headerValue } from "./headers.ts";
 import { type LayoutOptions, para, type Rendered, securityEmail } from "./templates.ts";
 
-export const REQUEST_RECEIVED_KEYS = ["kind_label", "date", "due_date", "rule9"] as const;
+export const REQUEST_RECEIVED_KEYS = [
+  "kind_label",
+  "date",
+  "due_date",
+  "rule9",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
+] as const;
 export type RequestReceivedData = Record<(typeof REQUEST_RECEIVED_KEYS)[number], string>;
 
 /**

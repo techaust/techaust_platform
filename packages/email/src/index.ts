@@ -10,7 +10,7 @@ import {
   lutReminder,
   reminderSent,
 } from "./billing.ts";
-import { deedSigned } from "./deeds.ts";
+import { DEED_SIGNED_KEYS, deedSigned } from "./deeds.ts";
 import { staffApprovalIssueDecided, staffApprovalIssueRequested } from "./invoices.ts";
 import {
   DIGEST_KEYS,
@@ -32,7 +32,7 @@ import {
   offerDeclinedStaff,
   offerSent,
 } from "./offers.ts";
-import { receiptSent } from "./receipts.ts";
+import { RECEIPT_SENT_KEYS, receiptSent } from "./receipts.ts";
 import { edfReminder, realisationAlert } from "./reports.ts";
 import { REQUEST_RECEIVED_KEYS, requestReceived } from "./requests.ts";
 import {
@@ -379,16 +379,7 @@ function renderTemplate(
       // M6.5 (Q-P3-5): from billing@, replies to billing@; 07-ZO lines 11 and 12 (the builder's plain template; the designer finishes it).
       return {
         ...billing,
-        ...receiptSent(
-          {
-            number: get("number"),
-            amount: get("amount"),
-            date: get("date"),
-            attached: get("attached"),
-            url: get("url"),
-          },
-          opts,
-        ),
+        ...receiptSent(pick(get, RECEIPT_SENT_KEYS), opts),
       };
     // M7.2: the digest and the staff emails from no-reply@ (Reply-To contact@; docs/05 §11.1), the refund email from billing@ (Q-P3-5, as the receipt).
     case "digest.weekly":
@@ -410,17 +401,7 @@ function renderTemplate(
       // or estimate came from hello@).
       return {
         ...hello,
-        ...deedSigned(
-          {
-            first_name: get("first_name"),
-            number: get("number"),
-            offer_type: get("offer_type"),
-            offer_number: get("offer_number"),
-            offer_version: get("offer_version"),
-            url: get("url"),
-          },
-          opts,
-        ),
+        ...deedSigned(pick(get, DEED_SIGNED_KEYS), opts),
       };
     case "offer.sent":
       return {

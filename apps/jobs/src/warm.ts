@@ -84,6 +84,8 @@ export function warmStatement(count = 3): number {
               : `TH/INV/2627/${String(i + 1).padStart(4, "0")}`,
         amountMinor: 118_000 + i,
         againstNumber: kind === "credit_note" || kind === "debit_note" ? "TH/INV/2627/0001" : null,
+        // core-10 (D-V13): a receipt line's receipt number, printed above the reference
+        receiptNumber: kind === "receipt" ? `TH/RCT/2627/${String(i + 1).padStart(4, "0")}` : null,
       };
     });
     const done = statementEntries(rows, 500_000);
@@ -233,6 +235,7 @@ export function warmConsumers(): number {
       sender_name: "Warm",
       reason: "",
       parent_balance: "",
+      client_name: "Warm Client",
     };
     renderEmail("invoice.sent", doc, opts);
     rendered++;
@@ -329,6 +332,7 @@ export function warmConsumers(): number {
         offer_number: "TH/PRP/2627/0001",
         offer_version: "1",
         url: "https://warm-up.invalid/proposals/x",
+        client_name: "Warm Client",
       },
       opts,
     );
@@ -342,6 +346,7 @@ export function warmConsumers(): number {
         date: "3 Nov 2026",
         attached: "0",
         url: "https://warm-up.invalid/invoices",
+        client_name: "Warm Client",
       },
       opts,
     );
@@ -383,7 +388,13 @@ export function warmConsumers(): number {
   try {
     renderEmail(
       "request.received",
-      { kind_label: "Warm", date: "1 Nov 2026", due_date: "1 Dec 2026", rule9: "Warm" },
+      {
+        kind_label: "Warm",
+        date: "1 Nov 2026",
+        due_date: "1 Dec 2026",
+        rule9: "Warm",
+        client_name: "Warm Client",
+      },
       { assetBase: "https://warm-up.invalid/" },
     );
   } catch {
@@ -498,6 +509,7 @@ export const M72_WARM_SAMPLES: readonly [string, Record<string, string>][] = [
       date: "4 Nov 2026",
       credit_note_number: "TH/CN/2627/0001",
       url: "https://warm-up.invalid/invoices",
+      client_name: "Warm Client",
     },
   ],
   ["staff.signin_unfinished", { first_name: "Warm", time: "5 Nov 2026, 10:00 IST", role: "staff" }],

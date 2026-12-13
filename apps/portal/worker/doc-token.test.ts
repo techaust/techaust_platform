@@ -141,6 +141,8 @@ describe("a valid link opens exactly one document [POR-06]", () => {
         "parentId",
         "parentNumber",
         "pdfReady",
+        // core-10 (R-D6, 07-ZX X31): a proforma's notice as sealed (null here)
+        "proformaNotice",
         "status",
         // M6.1 (07-ZH line 18): the TDS the client deducted, and its summary row (null when none)
         "tdsMinor",

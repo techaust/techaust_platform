@@ -6,6 +6,7 @@ import { formatDate, formatMoney, money, parseIsoDate } from "@techaust/core";
 import { noteReasonWords } from "@techaust/core/invoice-email";
 import type { InvoiceFlowType } from "@techaust/core/invoices";
 import { firstNameOf } from "@techaust/core/offers";
+import { clientNameText } from "./client-name.ts";
 
 /** The template of the first email about a document, by its type (tax and export invoices share one). */
 export const SEND_TEMPLATE = {
@@ -34,6 +35,9 @@ export type DocFacts = {
   reason_code?: string | null;
   reason_text?: string | null;
   parent_balance_minor?: number | null;
+  /** core-10 (07-ZX X36): the client's display name and whether it is anonymised, from the client row the sender's read already joins. */
+  client_name?: string | null;
+  client_gone?: number | null;
 };
 
 /**
@@ -118,6 +122,7 @@ export function documentData(
       credit && typeof doc.parent_balance_minor === "number"
         ? moneyText(doc.parent_balance_minor, doc.currency)
         : "",
+    client_name: clientNameText(doc.client_name, doc.client_gone),
   };
 }
 

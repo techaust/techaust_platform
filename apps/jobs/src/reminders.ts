@@ -75,8 +75,9 @@ export async function processReminderScan(
 
 /** ONE read batch by the reminder's id: the window's settings row, the reminder with its document, and up to 5 live recipients. `?1` reminder id. */
 const REMINDER_READ = `SELECT r.id, r.document_id, r.offset_days, r.sent_at, r.skipped_reason, d.client_id, d.type, d.number_display, d.issue_date, d.due_date, d.total_minor, d.balance_minor, d.currency, d.issuer,
-    (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) AS parent_number, ${NOTE_FACTS_SQL}
-  FROM reminders r JOIN documents d ON d.id = r.document_id WHERE r.id = ?1`;
+    (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) AS parent_number, ${NOTE_FACTS_SQL},
+    cl.display_name AS client_name, (cl.anonymised_at IS NOT NULL) AS client_gone
+  FROM reminders r JOIN documents d ON d.id = r.document_id LEFT JOIN clients cl ON cl.id = d.client_id WHERE r.id = ?1`;
 const RECIPIENTS_READ = `SELECT c.id, c.name, lower(c.email) AS email
   FROM reminders r JOIN documents d ON d.id = r.document_id
     JOIN contacts c ON c.client_id = d.client_id AND c.portal_access = 1 AND c.can_see_finance = 1 AND c.anonymised_at IS NULL

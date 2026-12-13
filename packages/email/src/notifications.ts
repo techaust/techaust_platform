@@ -13,7 +13,8 @@
 // Data (every value a string, filled by the jobs Worker; the keys are pinned below and by the fixtures):
 //   digest.weekly          week_label, pipeline, invoiced, collected, overdue, new_leads, reminders_due, dashboard_url, settings_url, unsubscribe_url
 //   staff.notification     first_name, title, url, group, settings_url
-//   refund.sent            first_name, amount, document_number, date, credit_note_number ("" when none), url
+//   refund.sent            first_name, amount, document_number, date, credit_note_number ("" when none), url, button (core-10 X34: "View invoices" when
+//                          `url` opens the invoices list; anything else, or none, is "View invoice")
 //   staff.signin_unfinished first_name, time
 // `unsubscribe_url` is read only by the consumer (the RFC 8058 headers); the footer's switch-off link goes to the admin's Notifications page (`settings_url`, L8).
 import {
@@ -57,11 +58,23 @@ export const REFUND_SENT_KEYS = [
   "date",
   "credit_note_number",
   "url",
+  "button",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
 ] as const;
 export type RefundSentData = Record<(typeof REFUND_SENT_KEYS)[number], string>;
 
 /** M6–M7 audit AU1 (07-ZT C1 to C3; the builder's plain template, behind `APPROVED_07ZT`). */
-export const REFUND_REVERSED_KEYS = ["first_name", "amount", "document_number", "url"] as const;
+export const REFUND_REVERSED_KEYS = [
+  "first_name",
+  "amount",
+  "document_number",
+  "url",
+  /** core-10 review finding 3 (07-ZX X34): the button's label as `refund.sent` picks it ("View invoices" for the invoices list). */
+  "button",
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  "client_name",
+] as const;
 export type RefundReversedData = Record<(typeof REFUND_REVERSED_KEYS)[number], string>;
 
 /** `refund.reversed` (07-ZT C1 to C3): the refund came back to us, the amount is the client's credit again, the portal button. */
@@ -69,7 +82,11 @@ export function refundReversedEmail(d: RefundReversedData, opts: LayoutOptions):
   const C = REFUND_REVERSED_COPY;
   return securityEmail(headerValue(C.subject(d.amount, d.document_number)), opts, {
     before: [withBold(C.body(d.first_name, d.amount, d.document_number), d.amount), para(C.next)],
-    action: { label: C.button, url: d.url },
+    // core-10 review finding 3 (07-ZX X34): only the two approved labels are ever printed; an older queued message (no `button`) keeps "View invoice"
+    action: {
+      label: d.button === REFUND_EMAIL_COPY.buttonList ? REFUND_EMAIL_COPY.buttonList : C.button,
+      url: d.url,
+    },
   });
 }
 
@@ -123,7 +140,8 @@ export function refundSent(d: RefundSentData, opts: LayoutOptions): Rendered {
       withBold(C.body(d.first_name, d.amount, d.document_number, d.date), d.amount),
       ...(d.credit_note_number ? [para(C.creditNote(d.credit_note_number))] : []),
     ],
-    action: { label: C.button, url: d.url },
+    // 07-ZX X34: only the two approved labels are ever printed; an older queued message (no `button`) keeps "View invoice"
+    action: { label: d.button === C.buttonList ? C.buttonList : C.button, url: d.url },
   });
 }
 

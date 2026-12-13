@@ -271,27 +271,36 @@ const LINE_DEBIT_KINDS = "('tax_invoice', 'export_invoice', 'debit_note', 'refun
  * `ord` orders one day: 1 a debit document, 2 a credit note, 3 a receipt, 4 a TDS line, 5 a refund, 6 a refund that came back; `sk` is `date|ord`, the keyset key
  * with `id` (a returned refund's two lines share the refund's `id`; their `sk` differs, so `(sk, id)` stays unique). Proformas are not here
  * (LD78: not a tax document; their payment shows through the tax invoice). `cond` is a SQL fragment over a date expression, e.g. `x BETWEEN ?3 AND ?4`. With
- * `withParent`, a credit or debit note carries the number of the invoice it is against (`parent`; FX-4, full audit A5 7: debit notes too); every other line NULL.
+ * `withParent`, a credit or debit note carries the number of the invoice it is against (`parent`; FX-4, full audit A5 7: debit notes too); every other line NULL;
+ * and (core-10, D-V13) a receipt line carries its payment receipt's number (`receipt`, TH/RCT/…, so a client can match the line to the receipt PDF) while the
+ * receipt is issued and not void, beside `number` (the invoice or bank reference, unchanged); every other line, a TDS line and a payment with no receipt yet NULL.
+ * The receipt is one seek of the primary key from `payments.receipt_document_id`, only in the page and entries forms (never in the balance, totals or count
+ * forms), so the keyset (`sk`, `id`) and every other form read the same rows as before.
  */
 const statementSource = (cond: (dateExpr: string) => string, withParent = false): string =>
   `(SELECT d.id AS id, d.type AS kind, d.issue_date AS date, CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS ord, d.number_display AS number, d.total_minor AS amount,
-           d.issue_date || '|' || CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS sk${withParent ? ", CASE WHEN d.type IN ('credit_note', 'debit_note') THEN (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) END AS parent" : ""}
+           d.issue_date || '|' || CASE d.type WHEN 'credit_note' THEN 2 ELSE 1 END AS sk${withParent ? ", CASE WHEN d.type IN ('credit_note', 'debit_note') THEN (SELECT p.number_display FROM documents p WHERE p.id = d.parent_id) END AS parent, NULL AS receipt" : ""}
       FROM documents d INDEXED BY documents_client_issued
       WHERE d.frozen_at IS NOT NULL AND d.type IN ${GST_TYPES} AND d.client_id = ?1 AND d.currency = ?2 AND d.voided_at IS NULL AND d.status <> 'void' AND ${cond("d.issue_date")}
     UNION ALL
     SELECT r.id, CASE r.kind WHEN 'tds' THEN 'tds' ELSE 'receipt' END, r.received_on, CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END,
            CASE r.kind WHEN 'tds' THEN coalesce((SELECT td.number_display FROM payment_allocations ta JOIN documents td ON td.id = ta.document_id WHERE ta.payment_id = r.id AND ta.kind = 'allocate' LIMIT 1), '')
              ELSE coalesce((SELECT inv.number_display FROM advance_receipts ar JOIN documents inv ON inv.id = ar.invoice_id WHERE ar.id = r.advance_receipt_id), r.reference_norm, '') END,
-           r.amount_minor, r.received_on || '|' || CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END${withParent ? ", NULL" : ""}
+           r.amount_minor, r.received_on || '|' || CASE r.kind WHEN 'tds' THEN 4 ELSE 3 END${
+             withParent
+               ? `, NULL, CASE WHEN r.kind = 'payment' AND r.receipt_document_id IS NOT NULL THEN (SELECT rd.number_display FROM documents rd WHERE rd.id = r.receipt_document_id
+                    AND rd.type = 'receipt' AND rd.frozen_at IS NOT NULL AND rd.voided_at IS NULL) END`
+               : ""
+           }
       FROM payments r INDEXED BY payments_client
       WHERE r.client_id = ?1 AND r.currency = ?2 AND r.status = 'confirmed' AND ${cond("r.received_on")}
     UNION ALL
-    SELECT f.id, 'refund', f.settled_on, 5, coalesce(f.reference_norm, f.provider_refund_id, ''), f.amount_minor, f.settled_on || '|5'${withParent ? ", NULL" : ""}
+    SELECT f.id, 'refund', f.settled_on, 5, coalesce(f.reference_norm, f.provider_refund_id, ''), f.amount_minor, f.settled_on || '|5'${withParent ? ", NULL, NULL" : ""}
       FROM payment_refunds f INDEXED BY payment_refunds_client JOIN payments fp ON fp.id = f.payment_id
       WHERE f.client_id = ?1 AND f.currency = ?2 AND ${refundWentOutSql("f")} AND fp.status = 'confirmed' AND ${cond("f.settled_on")}
     UNION ALL
     SELECT g.id, 'refund_returned', ${istDayOfMsSql("g.reversed_at")}, 6, coalesce(g.reference_norm, g.provider_refund_id, ''), g.amount_minor,
-           ${istDayOfMsSql("g.reversed_at")} || '|6'${withParent ? ", NULL" : ""}
+           ${istDayOfMsSql("g.reversed_at")} || '|6'${withParent ? ", NULL, NULL" : ""}
       FROM payment_refunds g INDEXED BY payment_refunds_client JOIN payments gp ON gp.id = g.payment_id
       WHERE g.client_id = ?1 AND g.currency = ?2 AND ${refundReturnedSql("g")} AND gp.status = 'confirmed' AND ${cond(istDayOfMsSql("g.reversed_at"))}) u`;
 
@@ -300,7 +309,7 @@ const statementSource = (cond: (dateExpr: string) => string, withParent = false)
  * At most 51 rows, oldest first.
  */
 export const STATEMENT_PAGE_SQL = (after: boolean): string =>
-  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
+  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent, u.receipt FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
    ${after ? "WHERE (u.sk > ?5 OR (u.sk = ?5 AND u.id > ?6))" : ""}
    ORDER BY u.sk, u.id LIMIT ${REPORT_PAGE_SIZE + 1}`;
 
@@ -321,7 +330,7 @@ export const STATEMENT_BALANCE_BEFORE_SQL = (after: boolean): string =>
  * maximum plus one, so a longer statement is told apart from one that exactly fits). The same lines, order and parent numbers as the pages.
  */
 export const STATEMENT_ENTRIES_SQL = (limit: number): string =>
-  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
+  `SELECT u.id, u.kind, u.date, u.number, u.amount, u.sk, u.parent, u.receipt FROM ${statementSource((x) => `${x} >= ?3 AND ${x} <= ?4`, true)}
    ORDER BY u.sk, u.id LIMIT ${Math.trunc(limit)}`;
 
 /** The range's debits, credits and number of lines (`?1` client, `?2` currency, `?3` and `?4` the range). */

@@ -3,9 +3,14 @@
 // example.test) to file snapshots of the HTML and the plain text, so a reviewer can open any of them. Then the rules every email keeps in real mail clients
 // (`emailClientProblems`), and the non-transactional footer: the digest alone carries S2 and S3; no transactional email does.
 import { EMAIL_TEMPLATES, type EmailTemplate } from "@techaust/core/email-templates";
+import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
 import { describe, expect, it } from "vitest";
+import { DEED_SIGNED_KEYS } from "../src/deeds.ts";
 import { sampleData } from "../src/fixtures.ts";
 import { renderEmail, vmlButtonWidth, WHY, whyLineFor } from "../src/index.ts";
+import { REFUND_REVERSED_KEYS, REFUND_SENT_KEYS } from "../src/notifications.ts";
+import { RECEIPT_SENT_KEYS } from "../src/receipts.ts";
+import { REQUEST_RECEIVED_KEYS } from "../src/requests.ts";
 import { innerOf } from "../src/templates.ts";
 import { emailClientProblems } from "./client-problems.ts";
 import { cutFirst, decodeEntities, stripMarkup } from "./html-text.ts";
@@ -164,6 +169,23 @@ describe("every email template (ADM-MAIL-01)", () => {
     );
     expect(WHY.website).toBe("You're receiving this because you sent us a message on techaust.com.");
     expect(WHY.staff).toBe("You're receiving this because you're a member of TecHaust admin.");
+  });
+
+  it("core-10 (07-ZX X36, R-D2): every client email's data list carries client_name, the key the why line reads", () => {
+    const lists: [string, readonly string[]][] = [
+      ...(
+        ["invoice.sent", "proforma.sent", "credit_note.sent", "debit_note.sent", "reminder.sent"] as const
+      ).map((t): [string, readonly string[]] => [t, INVOICE_EMAIL_DATA[t]]),
+      ["receipt.sent", RECEIPT_SENT_KEYS],
+      ["refund.sent", REFUND_SENT_KEYS],
+      ["refund.reversed", REFUND_REVERSED_KEYS],
+      ["deed.signed", DEED_SIGNED_KEYS],
+      ["request.received", REQUEST_RECEIVED_KEYS],
+    ];
+    for (const [t, keys] of lists) {
+      expect(keys, t).toContain("client_name");
+      expect(CLIENT, t).toContain(t);
+    }
   });
 
   it("portal-10 D-V18: the Outlook button is as wide as its label, never under 200 px", () => {

@@ -30,9 +30,72 @@ export const EXPORT_ENDORSEMENT = {
 } as const;
 export type ExportRoute = keyof typeof EXPORT_ENDORSEMENT;
 
-/** What a proforma must say about itself (07-S §2; Researched 2026-10-28, ss.13 and 31 CGST Act, Rules 50 and 51 (08-C RA-17)): it is not a tax invoice. Frozen in the header and checked before rendering. */
-export const PROFORMA_NOTICE =
+/**
+ * What a proforma must say about itself (07-S §2; Researched 2026-10-28, ss.13 and 31 CGST Act, Rules 50 and 51 (08-C RA-17)): it is not a tax invoice. Frozen in
+ * the header and checked before rendering. Version 1, sealed by every proforma issued before core-10 (it carries no `noticeV` marker); it keeps its sealed text.
+ */
+export const PROFORMA_NOTICE_V1 =
   "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+
+/**
+ * core-10 (07-ZX X31, approved by the owner 2026-12-12): version 2 of the notice. A tax invoice for a service is due within 30 days of the supply whether or not it
+ * is paid, so "when payment is received" alone was incomplete (Researched 2026-10-28, s.31 CGST Act, Rules 46 and 47 (08-C RA-28)). Sealed with the marker
+ * `noticeV: 2` (`proformaSealBlock`).
+ */
+export const PROFORMA_NOTICE_V2 =
+  "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
+
+/** The marker a proforma sealed with `PROFORMA_NOTICE_V2` carries in `header_extras.proforma` (absent: version 1). */
+export const PROFORMA_NOTICE_VERSION = 2;
+
+/**
+ * The sealed `header_extras.proforma` block of a proforma issued now (core-10: notice version 2): the words, the FX-4 estimate marker and the notice marker. The
+ * issue path (`invoice-model.ts`) seals exactly this.
+ */
+export const proformaSealBlock = (): {
+  readonly notice: typeof PROFORMA_NOTICE_V2;
+  readonly gstEstimate: true;
+  readonly noticeV: typeof PROFORMA_NOTICE_VERSION;
+} => ({ notice: PROFORMA_NOTICE_V2, gstEstimate: true, noticeV: PROFORMA_NOTICE_VERSION });
+
+/** The notice a proforma issued now seals and a draft shows: the words of `proformaSealBlock()` (core-10, version 2). */
+export const PROFORMA_NOTICE: string = proformaSealBlock().notice;
+
+/**
+ * The one notice a sealed proforma block may print (LD33, the check before rendering; core-10 R-D6): version 1's words on a block without a `noticeV` marker
+ * (sealed before core-10), version 2's on a block with `noticeV: 2`; null for anything else (a third text, a wrong marker, damaged data), which is refused.
+ * The switch is the sealed marker, never the issue date.
+ */
+export function sealedProformaNotice(
+  proforma: { readonly notice?: unknown; readonly noticeV?: unknown } | null | undefined,
+): string | null {
+  if (typeof proforma !== "object" || proforma === null) return null;
+  if (proforma.noticeV === undefined)
+    return proforma.notice === PROFORMA_NOTICE_V1 ? PROFORMA_NOTICE_V1 : null;
+  if (proforma.noticeV === PROFORMA_NOTICE_VERSION)
+    return proforma.notice === PROFORMA_NOTICE_V2 ? PROFORMA_NOTICE_V2 : null;
+  return null;
+}
+
+/**
+ * The notice a proforma prints, read from its stored `documents.header_extras` text (the portal reads the frozen row, not the R2 envelope; core-10 R-D6):
+ * `sealedProformaNotice` of its `proforma` block, so an older proforma shows the words it was issued with and never the current constant. Null for null,
+ * unreadable text, or a block whose words its marker does not allow.
+ */
+export function proformaNoticeOfHeaderExtras(text: string | null | undefined): string | null {
+  if (typeof text !== "string") return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const p = (v as { proforma?: unknown }).proforma;
+  return typeof p === "object" && p !== null
+    ? sealedProformaNotice(p as { notice?: unknown; noticeV?: unknown })
+    : null;
+}
 
 /**
  * FX-4 (audit A5 5): a proforma's GST is an estimate, not a firm figure (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma is not

@@ -18,6 +18,8 @@ export type DeedSignedData = {
   offer_number: string;
   offer_version: string;
   url: string;
+  /** The client's display name (07-ZX X36: the "why you got this" line). */
+  client_name: string;
 };
 
 /** The keys a `deed.signed` message carries (the jobs Worker fills each; the warm-up and the Settings test send use the same). */
@@ -28,6 +30,7 @@ export const DEED_SIGNED_KEYS = [
   "offer_number",
   "offer_version",
   "url",
+  "client_name",
 ] as const satisfies readonly (keyof DeedSignedData)[];
 
 /** 07-ZJ lines 8 to 11: APPROVED by the lead under the owner's delegation, 2026-11-01. */

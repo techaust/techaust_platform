@@ -3,6 +3,7 @@
 // (approved, unmarked), 07-S §5 (the LUT email). The data is exactly core's `INVOICE_EMAIL_DATA`.
 import { EMAIL_TEMPLATES } from "@techaust/core/email-templates";
 import { INVOICE_EMAIL_DATA } from "@techaust/core/invoice-email";
+import { PROFORMA_NOTICE_V2 } from "@techaust/core/invoices";
 import { describe, expect, it } from "vitest";
 import { NO_REPLY_REPLY_TO, reminderStage, renderEmail, SENDERS } from "../src/index.ts";
 import { htmlWords } from "./html-text.ts";
@@ -473,6 +474,15 @@ describe("paid, settled and bank (07-ZX X29, X30, X45; the core contract of 2026
       "issued on 5 Nov 2026. Our credit notes cover it in full, so nothing is due on it.",
     );
     expect(r.text).not.toMatch(/\(paid\)|payment we received|bank transfer|ways to pay/);
+  });
+
+  it("core-10 (early check L3): the payment request's last sentence is the sealed notice's second sentence (07-ZX X31)", () => {
+    const second = PROFORMA_NOTICE_V2.slice(PROFORMA_NOTICE_V2.indexOf(". ") + 2);
+    expect(second).toBe("A tax invoice will follow once payment is received or the work is delivered.");
+    for (const extra of [{}, { settled: "1", paid: "1" }]) {
+      const text = renderEmail("proforma.sent", { ...doc, ...extra }, opts).text;
+      expect(text).toContain(second);
+    }
   });
 
   it("a settled payment request or debit note asks for no money", () => {

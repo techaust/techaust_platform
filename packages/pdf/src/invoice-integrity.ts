@@ -6,7 +6,7 @@
 // does not name its invoice is not a document to send.
 // T10 (rt2): a tax invoice sealed with a Udyam number must print 07-ZC line 6 as ONE text node (the owner's choice, Researched 2026-10-30, MSMED ss.15–16 (08-C RB-39(a))).
 // T4 (rt2): a credit note, a debit note and an invoice for a payment received are rendered only from an envelope that froze the signature (`signatureMissing`).
-import { signatureRequired } from "@techaust/core/invoices";
+import { sealedProformaNotice, signatureRequired } from "@techaust/core/invoices";
 import { esc } from "./escape.ts";
 import type { InvoiceEnvelope } from "./invoice-types.ts";
 import { UDYAM_COPY } from "./layout/copy.ts";
@@ -27,8 +27,12 @@ function missingTypeLine(envelope: InvoiceEnvelope, html: string): MissingStatut
   if (envelope.type === "export_invoice") {
     return h.export && hasTextNode(html, h.export.endorsement) ? null : "endorsement";
   }
+  // core-10 (R-D6, 07-ZX X31): the sealed notice must also be one of the two the issue path has sealed, by its marker: version 1's words without `noticeV`
+  // (a proforma issued before core-10), version 2's with `noticeV: 2`; a third text is refused even when the page prints it (Researched 2026-10-28, s.31 CGST
+  // Act, Rules 46 and 47 (08-C RA-28)).
   if (envelope.type === "proforma") {
-    return h.proforma && hasTextNode(html, h.proforma.notice) ? null : "notice";
+    const notice = sealedProformaNotice(h.proforma);
+    return notice !== null && hasTextNode(html, notice) ? null : "notice";
   }
   // a credit or debit note: the number of its invoice, as sealed. Keyed on the envelope's type, so a note whose sealed header lost its `noteOf` is refused, not waved through.
   if (envelope.type === "credit_note" || envelope.type === "debit_note")

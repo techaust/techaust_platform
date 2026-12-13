@@ -28,7 +28,7 @@ import {
   RECEIPT_SWEEP_AFTER_MS,
   type ReceiptRenderMessage,
 } from "@techaust/core/pdf-jobs";
-import { type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
+import { isReceiptOfVersion, type ReceiptOf, receiptEmailDue } from "@techaust/core/receipts";
 import { RECEIPT_PDF_PENDING_SQL, RECEIPTS_DUE_SQL } from "@techaust/db/receipts";
 import {
   pdfOptionsFor,
@@ -40,6 +40,7 @@ import {
 import { billingJobs } from "./billing-rpc.ts";
 import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
+import { clientNameText } from "./client-name.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
@@ -78,7 +79,7 @@ const rendersAllowed = (env: Env): boolean => {
 };
 
 const ROW_SQL = `SELECT d.id, d.client_id, d.currency, d.fy, d.number, d.number_display, d.header_extras, d.snapshot_sha256, d.pdf_sha256, d.frozen_at, d.status,
-     k.anonymised_at, k.attach_pdf, p.verified_at
+     k.anonymised_at, k.attach_pdf, k.display_name AS client_name, p.verified_at
    FROM documents d JOIN clients k ON k.id = d.client_id LEFT JOIN payments p ON p.id = substr(d.id, 5)
    WHERE d.id = ?1 AND d.type = 'receipt'`;
 const CONTACTS_SQL = `SELECT lower(c.email) AS email FROM contacts c
@@ -103,6 +104,8 @@ type Row = {
   status: string;
   anonymised_at: number | null;
   attach_pdf: number | null;
+  /** core-10 (07-ZX X36): the client's display name, for the email's "why" line. */
+  client_name: string | null;
   verified_at: number | null;
 };
 
@@ -190,8 +193,10 @@ export async function receiptPlan(
   if (!rendersAllowed(env)) return { ok: false, code: "copy_unapproved", skip: true };
   const receiptOf = receiptOfRow(row.header_extras);
   const label = row.fy ? fyLabelOfToken(row.fy) : null;
+  // Early check L1 (core-10): only a version ever written (`receipt-1`, or `receipt-2` with its `remaining` list) is printed, whatever its hash
   const sealed =
     receiptOf !== null &&
+    isReceiptOfVersion(receiptOf) &&
     row.snapshot_sha256 !== null &&
     (await sha256Hex(canonicalJson(receiptOf))) === row.snapshot_sha256 &&
     row.number_display !== null &&
@@ -337,6 +342,7 @@ async function mailReceipt(env: Env, row: Row, r: ReceiptOf, key: string, now: n
     date: received ? formatDate(received) : r.receivedOn,
     attached: attach ? "1" : "0",
     url: `${portalBase(env)}/receipts`, // full audit AU13 (B3 L1): the receipts page, where the receipt is listed
+    client_name: clientNameText(row.client_name, row.anonymised_at !== null),
   };
   const messages: EmailMessage[] = contacts.map((c) => ({
     template: "receipt.sent",

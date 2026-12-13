@@ -13,6 +13,7 @@ import { processRender, processSnapshot } from "../src/pdf.ts";
 import {
   LITERAL_ENDORSEMENT,
   LITERAL_PROFORMA_NOTICE,
+  LITERAL_PROFORMA_NOTICE_V2,
   SAMPLE_ARN,
   type SeededInvoice,
   seedIssuedInvoice,
@@ -273,6 +274,44 @@ describe("the render step: the statutory line before Browser Run [LD33]", () => 
       const b = fakeBrowser();
       expect(await renderWith(makeEnv(b.binding).env, s.id), html).toBe("refused");
       expect(b.calls).toHaveLength(0);
+    }
+  });
+
+  it("core-10 (R-D6, 07-ZX X31; 08-C RA-28): a proforma sealed with notice version 2 and its marker renders; version 1 without a marker still renders", async () => {
+    const v2 = await ready({
+      type: "proforma",
+      gstEstimate: true,
+      proformaNotice: { notice: LITERAL_PROFORMA_NOTICE_V2, noticeV: 2 },
+    });
+    const e = (await envelopeOf(v2)) as NonNullable<Awaited<ReturnType<typeof envelopeOf>>>;
+    expect(e.snapshot.header.proforma).toEqual({
+      notice: LITERAL_PROFORMA_NOTICE_V2,
+      gstEstimate: true,
+      noticeV: 2,
+    });
+    expect(await verifyInvoiceEnvelope(e)).toEqual({ ok: true });
+    const b = fakeBrowser();
+    expect(await renderWith(makeEnv(b.binding).env, v2.id)).toBe("rendered");
+    expect(b.calls[0]?.html).toContain(LITERAL_PROFORMA_NOTICE_V2);
+    expect(b.calls[0]?.html).not.toContain(LITERAL_PROFORMA_NOTICE);
+    const v1 = await ready({ type: "proforma", gstEstimate: true });
+    const b1 = fakeBrowser();
+    expect(await renderWith(makeEnv(b1.binding).env, v1.id)).toBe("rendered");
+    expect(b1.calls[0]?.html).toContain(LITERAL_PROFORMA_NOTICE);
+  });
+
+  it("core-10 (R-D6): a sealed notice that is not the one its marker allows is refused before Browser Run, even when the page prints it", async () => {
+    page.html = withLine;
+    for (const [label, block] of [
+      ["version 2's words without the marker", { notice: LITERAL_PROFORMA_NOTICE_V2 }],
+      ["version 1's words with the marker", { notice: LITERAL_PROFORMA_NOTICE, noticeV: 2 as const }],
+      ["a third text", { notice: "This is not a tax invoice." }],
+    ] as const) {
+      const s = await ready({ type: "proforma", proformaNotice: block });
+      const b = fakeBrowser();
+      expect(await renderWith(makeEnv(b.binding).env, s.id), label).toBe("refused");
+      expect(b.calls, label).toHaveLength(0);
+      expect(await realEnv.DOCS.head(keysOf(s).pdf), label).toBeNull();
     }
   });
 

@@ -50,6 +50,9 @@ const PAGES: Record<string, number> = {
   "proforma-inr-long": 4,
   "proforma-usd-short": 1,
   "proforma-usd-long-igst-route": 4,
+  // core-10 (early check M4): notice version 2
+  "proforma-inr-notice-v2": 1,
+  "proforma-usd-notice-v2": 1,
   "invoice-for-a-payment-received-inr": 1,
   "invoice-for-a-payment-received-export-lut": 1,
   "invoice-for-a-payment-received-export-igst-owner-s-case": 1,

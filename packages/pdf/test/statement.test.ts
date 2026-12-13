@@ -176,16 +176,53 @@ describe("statementViewSha256", () => {
   });
 
   it("the layout id is part of the hash: the same view under another layout id would be another object", async () => {
-    expect(STATEMENT_LAYOUT_ID).toBe("statement-6");
+    // core-10 (D-V13): receipt numbers on receipt lines
+    expect(STATEMENT_LAYOUT_ID).toBe("statement-7");
     const v = statementView(input());
     const content = v;
     const { canonicalJson, sha256Hex } = await import("../src/hash.ts");
     expect(await statementViewSha256(v)).toBe(
+      await sha256Hex(canonicalJson({ layout: "statement-7", ...content })),
+    );
+    expect(await statementViewSha256(v)).not.toBe(
       await sha256Hex(canonicalJson({ layout: "statement-6", ...content })),
     );
     expect(await statementViewSha256(v)).not.toBe(
       await sha256Hex(canonicalJson({ layout: "statement-1", ...content })),
     );
+  });
+});
+
+describe("core-10 (D-V13): the view carries a receipt line's receipt number", () => {
+  it("a receipt line keeps its receipt number; any other kind never carries one; none given reads null", () => {
+    const receipt = {
+      kind: "receipt" as const,
+      date: "2026-10-20",
+      number: "UTRSAMPLE0001",
+      amountMinor: 1_000_00,
+      debitMinor: 0,
+      creditMinor: 1_000_00,
+      balanceMinor: 14_620_00,
+    };
+    const v = statementView(
+      input({
+        entries: [
+          { ...receipt, receiptNumber: "TH/RCT/2627/0001" },
+          { ...receipt, receiptNumber: null },
+          { ...receipt },
+          { ...receipt, kind: "tds", number: "TH/INV/2627/0001", receiptNumber: "TH/RCT/2627/0009" },
+        ],
+      }),
+    );
+    expect(v.entries.map((e) => [e.number, e.receiptNumber])).toEqual([
+      ["UTRSAMPLE0001", "TH/RCT/2627/0001"],
+      ["UTRSAMPLE0001", null],
+      ["UTRSAMPLE0001", null],
+      ["TH/INV/2627/0001", null],
+    ]);
+    const html = renderStatementHtml(v);
+    expect(html).toContain("TH/RCT/2627/0001");
+    expect(html).not.toContain("TH/RCT/2627/0009");
   });
 });
 
@@ -304,6 +341,7 @@ describe("AU45: a refund that came back", () => {
       number: "rfnd_SAMPLE0001",
       kind: "refund_returned",
       againstNumber: null,
+      receiptNumber: null,
       debit: null,
       credit: "₹200.00",
       balance: "₹500.00 (in credit)",

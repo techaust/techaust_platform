@@ -293,9 +293,10 @@ export function InvoicePage(props: {
       {d.exportFacts && <ExportBand facts={d.exportFacts} />}
       {props.notices}
       {props.payStatus}
-      {/* 07-ZA item 15's "A tax invoice will be issued when payment is received." would contradict 07-ZF 19 on a withdrawn request: not shown there. */}
-      {d.type === "proforma" && !withdrawn && (
-        <p className="sheet-notice inv-doc__notice">{INV.proformaNotice}</p>
+      {/* 07-ZA item 15's notice ("A tax invoice will …") would contradict 07-ZF 19 on a withdrawn request: not shown there. core-10 (R-D6): the words
+          as sealed on this proforma (`proformaNotice`), never the current constant, so an older one reads as its PDF does. */}
+      {d.type === "proforma" && !withdrawn && d.proformaNotice && (
+        <p className="sheet-notice inv-doc__notice">{d.proformaNotice}</p>
       )}
 
       <section className="inv-slip" aria-label={number}>

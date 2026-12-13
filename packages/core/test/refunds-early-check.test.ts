@@ -252,7 +252,13 @@ describe("recon, PA-CB and the receipt after early check 1", () => {
         refundedMinor: 2_000,
       },
       allocations: [
-        { documentId: "d1", number: "TH/INV/2627/0001", type: "tax_invoice", amountMinor: 5_000 },
+        {
+          documentId: "d1",
+          number: "TH/INV/2627/0001",
+          type: "tax_invoice",
+          amountMinor: 5_000,
+          balanceMinor: 0,
+        },
       ],
       client: { name: "Client A", gstin: null },
       issuer: {

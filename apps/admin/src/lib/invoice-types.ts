@@ -33,7 +33,6 @@ export const INVT_COPY = {
   purposeCode: "Purpose code",
   // §2
   validUntil: "Valid until",
-  proformaNotice: "This is not a tax invoice. A tax invoice will be issued when payment is received.",
   // §3
   checklistTitle: "What every invoice must show",
   // Researched 2026-10-28, Rule 46 CGST (08-C RA-05, RA-06).
@@ -126,7 +125,7 @@ export const proformaLockedLine = (date: string, name: string) =>
   `Issued ${date} by ${name}. This proforma is locked. ${PROFORMA_LOCKED_END}`;
 
 /**
- * 07-ZA 15's statutory line on an issued proforma ("This is not a tax invoice. A tax invoice will be issued when payment is received."). A void
+ * The statutory line on an issued proforma: the notice as sealed (version 1 or 2, by `noticeV`; the view sends only what `sealedProformaNotice` allows). A void
  * proforma, withdrawn ones included, promises no tax invoice, so the panel leaves the line out, as the portal does (ADM-INV-10, review L5).
  */
 export const proformaNoticeOf = (v: {

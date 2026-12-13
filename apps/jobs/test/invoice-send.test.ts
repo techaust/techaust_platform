@@ -12,6 +12,7 @@ import { processInvoiceSend } from "../src/invoice-send.ts";
 import { handleQueue } from "../src/queue.ts";
 import {
   all,
+  clientNameOf,
   DAY,
   type DocOver,
   db,
@@ -134,7 +135,10 @@ describe("a send by a person: the personal link and the email [ADM-INV-15, POR-0
       bank: "1",
       parent_number: "",
       sender_name: "TecHaust",
+      // core-10 (07-ZX X36): the client's display name for the "why" line
+      client_name: await clientNameOf(w.clientId),
     });
+    expect(m?.data.client_name).toBe("Sample Traders");
     expect(m?.data.total).toMatch(/1,180/);
     expect(m?.data.balance).toMatch(/1,180/);
   });

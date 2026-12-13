@@ -44,15 +44,13 @@ export const PORTAL_REQUEST_COPY = {
   replyBy: (date: string) => zr(`We'll reply by email by ${date}.`),
 } as const;
 
-/** The acknowledgement email `request.received` (C2 to C4, L32: the Rule 9 block in every reply). */
+/** The acknowledgement email `request.received` (C2 and C3, L32: the Rule 9 block in every reply; C4's sign-off was dropped by 07-ZX X35, core-10). */
 export const REQUEST_RECEIVED_COPY = {
   /** C2 */
   subject: zr("We've received your request"),
   /** C3 */
   body: (kindLabel: string, date: string, dueDate: string) =>
     zr(`We received your "${kindLabel}" request on ${date}. We'll reply by ${dueDate}.`),
-  /** C4: the house sign-off (07 §8, the lead acknowledgement's ending). */
-  closing: zr("— TecHaust Technologies"),
 } as const;
 
 /** C7 (L31; approved by the owner, 2026-11-07): the privacy page's line on the keyed form kept after an erasure (privacy notice v0.3, "How long we keep it"). */

@@ -16,6 +16,7 @@
 // Variables are strings; every one is escaped before it reaches HTML.
 import { emailTokens as T } from "@techaust/ui/email";
 import { escapeHtml, headerValue } from "./headers.ts";
+import { hi as greeting } from "./pieces.ts";
 
 export type Rendered = { subject: string; html: string; text: string };
 
@@ -679,7 +680,7 @@ export function staffNewDevice(d: NewDeviceData, opts: LayoutOptions): Rendered 
   return securityEmail(headerValue(SUBJECTS.newDevice), opts, {
     before: [
       para(
-        `Hi ${d.first_name}, your TecHaust admin account was just signed in to from a device or browser we haven't seen before.`,
+        `${greeting(d.first_name)}your TecHaust admin account was just signed in to from a device or browser we haven't seen before.`,
       ),
     ],
     facts: {
@@ -702,7 +703,8 @@ export function staffNewDevice(d: NewDeviceData, opts: LayoutOptions): Rendered 
  */
 export function staffTwoFaChange(d: TwoFaChangeData, opts: LayoutOptions): Rendered {
   const subject = headerValue(SUBJECTS.twoFaChange);
-  const hi = `Hi ${d.first_name}, `;
+  // core-10 review finding 4: the shared greeting ("Hi," with no name, never "Hi ,")
+  const hi = greeting(d.first_name);
   switch (d.change as TwoFaChange) {
     case "recovery_code_used":
       return securityEmail(subject, opts, {
@@ -764,7 +766,7 @@ export function staffLockout(d: LockoutData, opts: LayoutOptions): Rendered {
   return securityEmail(headerValue(SUBJECTS.lockout), opts, {
     before: [
       withTime(
-        `Hi ${d.first_name}, your TecHaust admin account was locked for 15 minutes on `,
+        `${greeting(d.first_name)}your TecHaust admin account was locked for 15 minutes on `,
         d.time,
         " after 10 wrong sign-in attempts within an hour.",
       ),

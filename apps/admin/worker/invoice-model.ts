@@ -9,7 +9,7 @@ import {
   type IssueFacts,
   issueBlockers,
   lutFor,
-  PROFORMA_NOTICE,
+  proformaSealBlock,
   signatureRequired,
   udyamPrintedOn,
   type WithdrawBlockerCode,
@@ -944,7 +944,7 @@ export function headerExtrasOf(a: {
     };
   // FX-4 (A5 5): every proforma issued from now on seals the estimate marker with its notice, so its tax heads print "(estimate)"; one sealed before
   // has none and prints as it was (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma's GST is shown as an estimate).
-  if (state.type === "proforma") out.proforma = { notice: PROFORMA_NOTICE, gstEstimate: true };
+  if (state.type === "proforma") out.proforma = proformaSealBlock();
   if (a.advance) out.advance = a.advance;
   return out;
 }
