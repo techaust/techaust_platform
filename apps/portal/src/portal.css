@@ -2443,21 +2443,27 @@ textarea[aria-invalid="true"] {
   line-height: var(--text-h4--line-height);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .inv-slip .inv-slip__balance dd {
   font-family: var(--font-display);
   font-stretch: var(--font-display--stretch);
   font-size: var(--text-display-2);
+  /* final-sweep-10 W-1: a money figure never breaks inside the number. It stays on one line and steps down with the slip's width instead, so a
+     balance in crores (15 characters) fits the 237 px column of a 320 px screen; the display size is its ceiling. */
+  font-size: min(var(--text-display-2), 10cqi);
   line-height: var(--text-display-2--line-height);
   font-weight: var(--text-display-2--font-weight);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .inv-slip__money {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* Q4 A (07-ZX X13): money on the way; the balance in body size, after the figures, beside the Processing pill's icon. */

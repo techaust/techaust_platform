@@ -105,6 +105,7 @@ const SCREENS: [string, string][] = [
     "portal-10 Export invoice in USD, IGST route, its value in INR with the IGST row",
   ],
   ["/invoices/inv-long?sample=on", "M5.4 Invoice with 12 lines"],
+  ["/invoices/inv-crore?sample=on", "final-sweep-10 Invoice with a balance in crores (the large figure at 320 px)"],
   ["/invoices/another-client?sample=on", "M5.4 Another client's invoice (404)"],
   [`/i?sample=on#t=${SAMPLE_INVOICE_TOKENS.invoice}`, "M5.4 Email link: an invoice without signing in"],
   [`/i?sample=on#t=${SAMPLE_INVOICE_TOKENS.proforma}`, "M5.4 Email link: a payment request, PDF not ready"],
