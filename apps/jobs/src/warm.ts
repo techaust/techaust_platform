@@ -388,7 +388,13 @@ export function warmConsumers(): number {
   try {
     renderEmail(
       "request.received",
-      { kind_label: "Warm", date: "1 Nov 2026", due_date: "1 Dec 2026", rule9: "Warm", client_name: "Warm Client" },
+      {
+        kind_label: "Warm",
+        date: "1 Nov 2026",
+        due_date: "1 Dec 2026",
+        rule9: "Warm",
+        client_name: "Warm Client",
+      },
       { assetBase: "https://warm-up.invalid/" },
     );
   } catch {
