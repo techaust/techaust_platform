@@ -159,10 +159,10 @@ describe("R7: a security alert row says what changed, never the raw code", () =>
     }
   });
 
-  it("a recovery code used keeps the alert's label, its change in words", () => {
+  it("a recovery code used reads as 07-ZW S48, with no raw change code", () => {
     const e = alert("recovery_code_used");
-    expect(entryActionText(e)).toBe("changed two-step sign-in");
-    expect(readSummary(e.summary).facts).toContainEqual({ field: "Change", value: "Recovery code" });
+    expect(entryActionText(e)).toBe("signed in with a recovery code");
+    expect(readSummary(e.summary).facts.some((f) => f.field === "Change")).toBe(false);
     expect(auditCsv([e])).not.toContain("recovery_code_used");
   });
 

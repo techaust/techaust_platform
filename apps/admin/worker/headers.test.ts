@@ -2,12 +2,12 @@
 // HIBP check work without 'unsafe-eval' or 'unsafe-inline', and the cache rules (hashed /assets/* immutable for a year,
 // the page itself always re-checked). The file is public/_headers, which Cloudflare's static assets read at deploy time.
 import { describe, expect, it } from "vitest";
-// @ts-expect-error plain .mjs without types
 import {
   checkEntryScripts,
   checkSpaHeaders,
   HASHED_ENTRY_APPS,
   REQUIRED_BY_APP,
+  // @ts-expect-error plain .mjs without types
 } from "../../../scripts/check-spa-headers.mjs";
 import indexHtml from "../index.html?raw";
 import headersFile from "../public/_headers?raw";

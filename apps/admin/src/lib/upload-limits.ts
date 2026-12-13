@@ -28,4 +28,4 @@ export function uploadProblem(
 }
 
 /** 07-ZW S49: an empty file, refused when picked (the server's `empty_file`). */
-export const EMPTY_FILE_LINE = "The file is empty. Choose the file again.";
+export const EMPTY_FILE_LINE = "The file is empty. Choose another file.";

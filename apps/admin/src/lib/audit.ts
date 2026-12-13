@@ -342,16 +342,17 @@ export function entryDocType(e: Pick<AuditEntry, "summary">): string | null {
 /**
  * Review 1 R7: a security alert row (`alert.2fa_change`, worker/alerts.ts) by what changed (its summary's `change`), in words the log already uses for the
  * same event: the member's own password change is 07-ZW S42 ("{name} changed their password", the alert's actor is the member); new recovery codes and an
- * owner's reset read as their own action rows do (`auth.recovery_regenerate`, `user.reset_2fa`; the reset's actor is the owner). A recovery code used to
- * sign in has no approved words of its own, so it keeps the alert's label ("changed two-step sign-in").
+ * owner's reset read as their own action rows do (`auth.recovery_regenerate`, `user.reset_2fa`; the reset's actor is the owner); a recovery code used to
+ * sign in is 07-ZW S48 ("{name} signed in with a recovery code", approved 2026-12-13).
  */
 const ALERT_CHANGE_LABELS: Record<string, string> = {
   password_changed: ACTION_LABELS["auth.password_change"] as string,
+  recovery_code_used: "signed in with a recovery code",
   recovery_codes_regenerated: ACTION_LABELS["auth.recovery_regenerate"] as string,
   reset_by_owner: ACTION_LABELS["user.reset_2fa"] as string,
 };
-/** The `change` fact in words when the row's label doesn't already say it (a recovery code used: the sign-in method's own word, "Recovery code"). */
-const CHANGE_FACT_WORDS: Record<string, string> = { recovery_code_used: "Recovery code" };
+/** The `change` fact in words when the row's label doesn't already say it (none today: every change has its own label, R7 and S48). */
+const CHANGE_FACT_WORDS: Record<string, string> = {};
 
 /** An audit entry's action in words, a note's issue named as a note (07-ZL 1, 2), a security alert by what changed (R7). */
 export const entryActionText = (e: Pick<AuditEntry, "action" | "summary">): string => {

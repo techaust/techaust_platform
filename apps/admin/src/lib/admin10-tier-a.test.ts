@@ -104,7 +104,7 @@ describe("D7: finance files are checked before upload", () => {
     // review 2 T3: an empty file is refused when picked (the server answers 400 empty_file), before its size or type
     expect(uploadProblem(f("scan.pdf", 0))).toBe("empty_file");
     expect(uploadProblem(f("deed.pdf", 0), DEED_UPLOAD)).toBe("empty_file");
-    expect(EMPTY_FILE_LINE).toBe("The file is empty. Choose the file again.");
+    expect(EMPTY_FILE_LINE).toBe("The file is empty. Choose another file.");
     expect(PROOF_UPLOAD.extensions).toEqual(["pdf", "jpg", "jpeg", "png"]);
     expect(PAY_ERRORS.file_too_large).toBe("The file is larger than 5 MB.");
     expect(PAY_ERRORS.file_type_not_allowed).toBe("Attach a PDF, JPEG or PNG file.");
