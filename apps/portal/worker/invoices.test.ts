@@ -195,6 +195,41 @@ describe("one invoice and its PDF [POR-06]", () => {
     expect(await estimateOf(await mk(f.a.id, { headerExtras: marked }))).toBe(false);
   });
 
+  it("core-10 (R-D6, 07-ZX X31): a proforma's notice is the one SEALED on it, by its marker; never the current constant; null elsewhere", async () => {
+    const f = await fixtures();
+    const s = await sessionFor(f.a.finance);
+    const V1 = "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+    const V2 =
+      "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
+    const noticeOf = async (id: string) => {
+      const res = await call(`/invoices/${id}`, { cookie: s.cookie });
+      expect(res.status).toBe(200);
+      return ((await bodyOf(res)).document as { proformaNotice: string | null }).proformaNotice;
+    };
+    const sealed = (proforma: unknown) => JSON.stringify({ proforma });
+    expect(
+      await noticeOf(
+        await mk(f.a.id, {
+          type: "proforma",
+          headerExtras: sealed({ notice: V2, gstEstimate: true, noticeV: 2 }),
+        }),
+      ),
+    ).toBe(V2);
+    // issued before core-10: keeps version 1's words
+    expect(
+      await noticeOf(
+        await mk(f.a.id, { type: "proforma", headerExtras: sealed({ notice: V1, gstEstimate: true }) }),
+      ),
+    ).toBe(V1);
+    // words the marker does not allow, or no sealed block: no line at all
+    expect(
+      await noticeOf(await mk(f.a.id, { type: "proforma", headerExtras: sealed({ notice: V2 }) })),
+    ).toBeNull();
+    expect(await noticeOf(f.a.docs.proforma)).toBeNull();
+    // another type never carries one
+    expect(await noticeOf(await mk(f.a.id, { headerExtras: sealed({ notice: V1 }) }))).toBeNull();
+  });
+
   it("the PDF: 409 pdf_pending until it exists, then the attachment; another organisation's is the same 404", async () => {
     const f = await fixtures();
     const s = await sessionFor(f.a.finance);

@@ -79,6 +79,26 @@ export function sealedProformaNotice(
 }
 
 /**
+ * The notice a proforma prints, read from its stored `documents.header_extras` text (the portal reads the frozen row, not the R2 envelope; core-10 R-D6):
+ * `sealedProformaNotice` of its `proforma` block, so an older proforma shows the words it was issued with and never the current constant. Null for null,
+ * unreadable text, or a block whose words its marker does not allow.
+ */
+export function proformaNoticeOfHeaderExtras(text: string | null | undefined): string | null {
+  if (typeof text !== "string") return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const p = (v as { proforma?: unknown }).proforma;
+  return typeof p === "object" && p !== null
+    ? sealedProformaNotice(p as { notice?: unknown; noticeV?: unknown })
+    : null;
+}
+
+/**
  * FX-4 (audit A5 5): a proforma's GST is an estimate, not a firm figure (Researched 2026-10-28, s.31 CGST Act, Rule 46 (08-C RA-28): a proforma is not
  * a tax document; its GST is shown as an estimate). Every proforma issued from FX-4 on carries `proforma.gstEstimate: true` in its sealed header
  * (`header_extras`), so the PDF, the admin view and the portal label its tax heads "(estimate)"; a proforma sealed before it has no marker and prints

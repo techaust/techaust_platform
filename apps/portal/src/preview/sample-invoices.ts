@@ -2,7 +2,7 @@
 // in every state without a database. SAMPLE DATA ONLY (the repo is public): made-up numbers, "(sample)" names, made-up bank details. The figures are
 // written out by hand as fixtures, each set consistent with itself (taxable + GST = total); nothing here is a real invoice.
 
-import { EXPORT_ENDORSEMENT } from "@techaust/core/invoices";
+import { EXPORT_ENDORSEMENT, PROFORMA_NOTICE_V1, PROFORMA_NOTICE_V2 } from "@techaust/core/invoices";
 import type { InvoiceItem, InvoiceLine, InvoiceSummary } from "../api.ts";
 import { PAY_ZI } from "../copy-zi.ts";
 import { moneyText } from "../lib/money.ts";
@@ -170,6 +170,8 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     parentNumber: null,
     // FX-4 (A5 5): issued with the estimate marker, so its tax heads read "CGST (estimate)"
     gstEstimate: true,
+    // core-10 (R-D6): issued with notice version 2, as sealed
+    proformaNotice: PROFORMA_NOTICE_V2,
     totals: totals({ taxableMinor: 1_000_000, cgstMinor: 90_000, sgstMinor: 90_000, totalMinor: 1_180_000 }),
     paidMinor: 0,
     creditedMinor: 0,
@@ -365,6 +367,8 @@ export const SAMPLE_INVOICES: InvoiceSummary[] = [
     currency: "INR",
     parentNumber: null,
     gstEstimate: false,
+    // core-10 (R-D6): sealed before notice version 2, so it keeps version 1's words (as its PDF)
+    proformaNotice: PROFORMA_NOTICE_V1,
     totals: totals({ taxableMinor: 500_000, igstMinor: 90_000, totalMinor: 590_000 }),
     paidMinor: 0,
     creditedMinor: 0,

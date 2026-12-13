@@ -41,6 +41,7 @@ import {
   PROFORMA_NOTICE_VERSION,
   PURPOSE_CODE,
   parseFxRate,
+  proformaNoticeOfHeaderExtras,
   proformaSealBlock,
   proformaWarnAt,
   proformaWarnDate,
@@ -194,6 +195,25 @@ describe("the export endorsement and the proforma notice [Rule 46; 07-S §1, §2
     expect(sealedProformaNotice({ notice: V2, noticeV: "2" })).toBeNull();
     expect(sealedProformaNotice({})).toBeNull();
     expect(sealedProformaNotice(null)).toBeNull();
+  });
+
+  it("core-10: proformaNoticeOfHeaderExtras reads the sealed notice from the stored row's text (the portal's reader)", () => {
+    const V1 = "This is not a tax invoice. A tax invoice will be issued when payment is received.";
+    const V2 =
+      "This is not a tax invoice. A tax invoice will follow once payment is received or the work is delivered.";
+    expect(
+      proformaNoticeOfHeaderExtras(JSON.stringify({ proforma: { notice: V1, gstEstimate: true } })),
+    ).toBe(V1);
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify({ proforma: proformaSealBlock() }))).toBe(V2);
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify({ proforma: { notice: V2 } }))).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify({ proforma: { notice: "Other" } }))).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify({ proforma: "x" }))).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify({ export: {} }))).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(JSON.stringify([1]))).toBeNull();
+    expect(proformaNoticeOfHeaderExtras("null")).toBeNull();
+    expect(proformaNoticeOfHeaderExtras("{")).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(null)).toBeNull();
+    expect(proformaNoticeOfHeaderExtras(undefined)).toBeNull();
   });
 });
 

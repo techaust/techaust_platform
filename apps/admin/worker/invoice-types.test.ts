@@ -15,6 +15,8 @@ import {
   mkExportDraft,
   mkProforma,
   PROFORMA_NOTICE_LITERAL,
+  PROFORMA_NOTICE_V2_LITERAL,
+  PROFORMA_SEAL_V2,
   patchFields,
   putOldTax,
   putSwiftBank,
@@ -840,17 +842,15 @@ describe("a proforma [ADM-INV-01, ADM-INV-10, LD28, G-6]", () => {
       balance_minor: row?.total_minor,
     });
     expect(await invoiceCounter()).toBe(counter); // the INV counter did not move
-    // FX-4 (A5 5): the notice and the GST estimate marker are sealed together
-    expect(
-      await sealCheck(made.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true } }),
-    ).toEqual({
+    // FX-4 (A5 5): the notice and the GST estimate marker are sealed together; core-10 (R-D6, X31): with notice version 2 and its marker
+    expect(await sealCheck(made.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({
       content: true,
       snapshot: true,
     });
     expect(
       (
         await sealCheckWith(made.id, {
-          proforma: { notice: `${PROFORMA_NOTICE_LITERAL}.`, gstEstimate: true },
+          proforma: { ...PROFORMA_SEAL_V2, notice: `${PROFORMA_NOTICE_V2_LITERAL}.` },
         })
       )?.snapshot,
     ).toBe(false);
@@ -912,7 +912,7 @@ describe("a proforma [ADM-INV-01, ADM-INV-10, LD28, G-6]", () => {
     expect((await issueInvoice(o, made.id)).status).toBe(200);
     const view = await getInvoice(o, made.id);
     expect(view.proforma).toMatchObject({
-      notice: PROFORMA_NOTICE_LITERAL,
+      notice: PROFORMA_NOTICE_V2_LITERAL,
       paidMinor: 0,
       balanceMinor: view.totals.totalMinor,
       canAdvance: true,
@@ -1285,13 +1285,11 @@ describe("the frozen header extras [LD37]: what was sealed is what is shown, wha
     expect(await sealCheck(tax.id)).toEqual({ content: true, snapshot: true });
     const pf = await mkProforma(o);
     expect((await issueInvoice(o, pf.id)).status).toBe(200);
-    expect(
-      await sealCheck(pf.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true } }),
-    ).toEqual({
+    expect(await sealCheck(pf.id, { proforma: PROFORMA_SEAL_V2 })).toEqual({
       content: true,
       snapshot: true,
     });
-    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_LITERAL);
+    expect((await getInvoice(o, pf.id)).proforma.notice).toBe(PROFORMA_NOTICE_V2_LITERAL);
   });
 });
 
@@ -1306,18 +1304,22 @@ describe("FX-4 (A5 5): a proforma's GST is sealed as an estimate [Researched 202
       "SELECT header_extras FROM documents WHERE id = ?",
       pf.id,
     );
-    expect(JSON.parse(extras?.header_extras ?? "null")).toEqual({
-      proforma: { notice: PROFORMA_NOTICE_LITERAL, gstEstimate: true },
-    });
+    // core-10 (R-D6, X31): with notice version 2 and its marker
+    expect(JSON.parse(extras?.header_extras ?? "null")).toEqual({ proforma: PROFORMA_SEAL_V2 });
     expect((await getInvoice(o, pf.id)).proforma.gstEstimate).toBe(true);
-    // the seal covers it: the same header without the marker is another seal
-    expect((await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_LITERAL } }))?.snapshot).toBe(
-      false,
-    );
-    // and the frozen row cannot lose it afterwards
+    // the seal covers both markers: the same header without either is another seal
+    expect(
+      (await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, noticeV: 2 } }))
+        ?.snapshot,
+    ).toBe(false);
+    expect(
+      (await sealCheckWith(pf.id, { proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, gstEstimate: true } }))
+        ?.snapshot,
+    ).toBe(false);
+    // and the frozen row cannot lose them afterwards
     await expect(
       env.DB.prepare("UPDATE documents SET header_extras = ?1 WHERE id = ?2")
-        .bind(JSON.stringify({ proforma: { notice: PROFORMA_NOTICE_LITERAL } }), pf.id)
+        .bind(JSON.stringify({ proforma: { notice: PROFORMA_NOTICE_V2_LITERAL, gstEstimate: true } }), pf.id)
         .run(),
     ).rejects.toThrow();
   });

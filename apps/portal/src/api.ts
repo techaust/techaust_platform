@@ -344,6 +344,11 @@ export type InvoiceSummary = {
    */
   gstEstimate?: boolean;
   /**
+   * core-10 (R-D6, 07-ZX X31): a proforma's notice as sealed (07-ZA item 15: what its PDF says under the title); null on every other type or a damaged
+   * block. Absent from an older API: no notice line.
+   */
+  proformaNotice?: string | null;
+  /**
    * Q3 (owner 2026-12-12): an export invoice's sealed facts, word for word as on the PDF: the route (`lut` or `igst_paid`), the Rule 46 endorsement, the
    * LUT's ARN and year ("2026-27"; null on the IGST route) and the country. Null on every other type or a damaged block; absent from an older API.
    */
