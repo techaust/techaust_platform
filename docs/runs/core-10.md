@@ -235,6 +235,19 @@ No dev server was started.
   - **Checks:** text is 16 px; there is no sideways scroll; axe (WCAG 2.0–2.2 A/AA) finds nothing; there are no console errors.
   - **Themes:** the band keeps the docs/06 notice style in both (light ink on the sunk surface, dark ink on the dark surface).
   - **Keyboard** (1280, reduced motion on): Tab runs "All sample screens", skip link, Client portal, account menu, the six tabs, "Bank transfer", "Download PDF", "I've paid", the contact link, then cycles back. Focus is visible everywhere (2 px solid), and there is no trap. Targets are 44 px or more except the inline contact link, which WCAG 2.5.8 exempts and this change didn't touch.
+- **Admin invoice view** (the admin e2e global setup on a fresh local D1 with `E2E_SAMPLE=1`; a proforma drafted and issued through the real API with step-up), at 360, 768 and 1280 px, light and dark (`data-theme` checked):
+  - **V2, live:** the draft's API answer already carries V2, and the issued proforma seals and returns V2. The "Proforma invoice" panel shows it in its statutory band.
+  - **V1:** an issued V1 proforma can no longer be made, so the same page was loaded with the API's answer rewritten to V1's words. The band shows them unchanged. The real V1 path (`invoice-view.ts` over a sealed V1 block) is covered by the admin worker tests.
+  - **Checks:** axe finds nothing; there are no console errors and no sideways scroll; the band wraps cleanly at 360 px in both themes.
+  - **Band size:** the band's text is 14 px bold. That size comes from the existing `StatutoryBand` (staff screen, docs/06), which this task didn't change.
+- **Not seen:** the emails as rendered (X34's button, X36's "why" line, the "Hi," greeting). They are pinned by the email and jobs tests, not looked at in a mail client. A receipt PDF made by the jobs Worker in workerd and Browser Run: Chrome printed the same HTML instead.
+- **Clean-up:** every scratch spec was deleted, and no dev server, node or workerd process of this worktree is left. The local D1 and the `.dev.vars` files in the reviewer's worktree are git-ignored and go with the worktree.
+
+**Screenshots** (`.logs/shots/core-10-review/`):
+- PDFs: `proforma-v1`, `proforma-v2-inr`, `proforma-v2-usd`, `receipt-v2-remaining` and `statement-7-receipts` (each as .png and .pdf);
+- portal: `portal-pro-{due,old,withdrawn}-{light,dark}-{360,768,1280}.png`;
+- admin: `admin-proforma-{v2,v1}-{light,dark}-{360,768,1280}.png`;
+- reports: `portal-report.json`, `portal-keyboard.json` and `admin-report.json`.
 
 
 ## Integration notes
