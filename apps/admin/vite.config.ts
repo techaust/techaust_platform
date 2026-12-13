@@ -43,6 +43,15 @@ export default defineConfig(async ({ command }) => ({
   // through ADMIN_INVOICES (and by the finance Worker's ADMIN_ADVANCE).
   plugins: [
     react(),
+    // admin-10 b4 (NFR-3): the client build alone may leave `lib/documents.ts` out where none of its own names is used (`SIDE_EFFECT_FREE`). Set through
+    // this hook, for the client environment only, so `environments.client.build` stays `{ assetsInlineLimit: 0 }` (apps/web/test/spa-headers.test.ts).
+    {
+      name: "admin-client-side-effects",
+      configEnvironment(name: string) {
+        if (name === "client")
+          return { build: { rolldownOptions: { treeshake: { moduleSideEffects: noSideEffects } } } };
+      },
+    },
     cloudflare({
       persistState: { path: "../../.wrangler/state" },
       auxiliaryWorkers: [
@@ -69,12 +78,7 @@ export default defineConfig(async ({ command }) => ({
     // out of a screen that only takes re-exported names from it (lib/invoice-send.ts takes lib/doc-shared.ts's `dayText`, `formatIstDay` and `moneyText`
     // through it). Without this the invoice screens loaded the proposal editor's code (about 7 KB gzipped). `undefined`: every other module as before.
     // lib/doc-split.test.ts holds the rule and the module's shape.
-    client: {
-      build: {
-        assetsInlineLimit: 0,
-        rolldownOptions: { treeshake: { moduleSideEffects: noSideEffects } },
-      },
-    },
+    client: { build: { assetsInlineLimit: 0 } },
     techaust_platform_admin: { build: { minify: true } },
     techaust_platform_admin_api: { build: { minify: true } },
     techaust_platform_admin_finance: { build: { minify: true } },
