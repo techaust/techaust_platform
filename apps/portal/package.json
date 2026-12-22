@@ -17,17 +17,17 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@hono/standard-validator": "0.4.0",
+    "@hono/standard-validator": "0.4.1",
     "@techaust/auth": "workspace:*",
     "@techaust/core": "workspace:*",
     "@techaust/db": "workspace:*",
     "@techaust/pdf": "workspace:*",
     "@techaust/ui": "workspace:*",
-    "hono": "4.13.16",
+    "hono": "4.13.27",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "8.5.4",
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
