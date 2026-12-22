@@ -7,7 +7,8 @@ _Replaced (never appended) at the end of every session._
 
 ## Done
 - **Opus 5.6 (#242):** the settings, the seven agent files, the model guard, the model audit, the cloud-session check, their tests, CLAUDE.md, docs 06, 09, 10 and 14, the runbooks, the skills and the memory copies.
-- **Vite 8.3.7 (#241):** a critical advisory of 2026-12-16 had blocked CI for every PR. Our own fix, because Renovate's #240 broke `astro check`. Build and development tool only: nothing to deploy for it.
+- **Vite 8.3.7 (#241):** a critical advisory of 2026-12-16 had blocked CI for every PR. Our own fix, because Renovate's #240 broke `astro check`. Build and development tool only.
+- **The ten open Renovate updates (#243, owner: "update everything"):** in one PR instead of ten, with hono's security fixes and Astro 7.5.1. On staging after the merge; **not on production yet**.
 - **Nightly backups:** every run listed from 2026-12-19 to 2026-12-22 succeeded.
 
 ## In progress
@@ -15,10 +16,11 @@ Nothing.
 
 ## Next
 1. Confirm Opus 5.6 on the first agent run of the next session (`node tools/model-audit.mjs` shows `claude-opus-5-6 / high`).
-2. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
-3. Take the staging cold CPU reading for project-10 (`docs/runbooks/cpu-baseline.md`).
-4. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
-5. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
+2. Deploy `main` to production with the package updates (the owner approves the run in GitHub); check the live site after it.
+3. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
+4. Take the staging cold CPU reading for project-10 and the package updates (`docs/runbooks/cpu-baseline.md`).
+5. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
+6. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
 - **Model menu:** pick **Opus 5.6**, high, for every conversation (cloud sessions too).
@@ -27,12 +29,12 @@ Nothing.
   - the weekly limit: the usage reading now shows "Weekly · all models" (62 % on 2026-12-22, resets 2026-12-24 12:30 IST), while docs/14 §5 counts only the 5-hour window. Should it count, and from what percentage?
   - an uptime monitor and Workers Logs alerts;
   - S3 Object Lock for the backups;
-  - the workflow changes proposed in the project-10 run files;
-  - the open Renovate PRs (#213, #217–#220, #222, #223, #226–#228).
+  - the production deploy of the package updates;
+  - the workflow changes proposed in the project-10 run files.
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 
 ## Open follow-ups
-- **2026-12-22, new:** remove the `packageExtensions` entry in `pnpm-workspace.yaml` once `@astrojs/astro2tsx` declares `@emnapi/runtime` itself (check it with every Astro update, #213 included).
+- **2026-12-22, new:** db's care-plan grid test (`billing-sql.test.ts`, "agrees with core careDue") can pass its 5-second limit on this PC under load; give it a longer timeout.
 - **2026-12-22, new:** on this PC a local admin or portal build stops at its own guard, because Cloudflare's Vite plugin copies the local `.dev.vars` into `dist`. Until it's fixed: build in a clean worktree, or delete the copies before web's `spa-headers` test.
 - **2026-12-13, new (project-10):**
   - **Full lists:** each run file's follow-up section. [runs/admin-10](runs/admin-10.md) "Follow-ups (for 12)", [runs/portal-10](runs/portal-10.md) "Follow-ups (for 12)", [runs/core-10](runs/core-10.md) "Integration", and [runs/final-sweep-10](runs/final-sweep-10.md).

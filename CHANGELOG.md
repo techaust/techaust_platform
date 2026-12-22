@@ -3,6 +3,7 @@
 One line per merged pull request, newest first; dates in IST.
 
 - 2026-12-22 [#242](https://github.com/techaust/techaust_platform/pull/242) chore(tools): every task on Opus 5.6 at high (settings, agents, guards, docs); record for 2026-12-22
+- 2026-12-22 [#243](https://github.com/techaust/techaust_platform/pull/243) chore(deps): the ten open Renovate updates in one PR (astro 7.5.1, hono 4.13.27 security fixes, zod, drizzle-orm, tailwindcss, sharp, harfbuzzjs, @types/node, standard-validator, pnpm/action-setup)
 - 2026-12-22 [#241](https://github.com/techaust/techaust_platform/pull/241) chore(deps): vite 8.3.7 (critical dev-server advisory), astro check's runtime pinned
 - 2026-12-13 [#239](https://github.com/techaust/techaust_platform/pull/239) docs(record): project-10 done and live on production
 - 2026-12-13 [#238](https://github.com/techaust/techaust_platform/pull/238) fix(platform): project-10 final sweep: every finding of reviewers S and W fixed (money figures never split, payments ledger under text spacing, dark chart tones, the resend's client name, receipt races vs lasting refusals, S35/S36/S39, receipt numbers on the statement, password-change docs)
