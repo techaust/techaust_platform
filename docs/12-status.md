@@ -3,57 +3,36 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-13, end of the day (IST): project-10 is done and live. Every PR (#231–#238) merged, and `main` at 4d2a180d was deployed to production at 20:10 IST ([run 49122439421](https://github.com/techaust/techaust_platform/actions/runs/49122439421), owner's approval).** Run files: [runs/project-10](runs/project-10.md) (the plan and "What 10/10 means"), [runs/final-sweep-10](runs/final-sweep-10.md), [runs/cloud-parallel-2026-12-12](runs/cloud-parallel-2026-12-12.md).
+**2026-12-22, end of the day (IST): every task runs on Opus 5.6 at high from the next session.** Run file: [runs/opus-5-6](runs/opus-5-6.md). Production is unchanged since 2026-12-13 (`main` 4d2a180d, project-10; [runs/final-sweep-10](runs/final-sweep-10.md)).
 
 ## Done
-- **project-10 (#231–#237, 2026-12-12/13):**
-  - every website page, admin screen, portal screen, PDF and email brought to the gates in project-10 "What 10/10 means" (WCAG 2.2 AA, Lighthouse, ASVS L2);
-  - the security and code-quality pass;
-  - perf-10 (indexes, fonts, a minified website Worker);
-  - core-10 (receipts `receipt-2`, statements `statement-7`, proforma notice V2);
-  - staff change their own password;
-  - two cloud sessions (admin-10, portal-10), finished and archived by the owner.
-- **Final sweep:**
-  - Reviewer S (code) and W (browser) both APPROVE.
-  - **Every** medium and low finding is fixed in #238 (builder + designer). The re-check sent it back once (one high, a broken source test; one medium on receipt refusals); a second re-check approved.
-  - **Checks:** all suites pass, `pnpm check` and lint are clean, and every Worker is under its byte ceiling and the 200 ms start-up.
-- **Cloudflare audit** (owner's request, read-only) and **three changes on the owner's yes:**
-  - DMARC `p=quarantine`;
-  - Cloudflare DMARC reports on;
-  - the redundant HTTP→HTTPS redirect rule removed (Always Use HTTPS covers it).
-
-  Stay on the Workers Free plan: production p99 CPU is 6.0 ms for jobs, 5.6 ms for web.
-- **Record:** CLAUDE.md (the project-10 bullet with #238's rules: money figures, the core helpers, receipt refusals, emails without main; the byte figures; the password change, `LinkScope` and NFR-3; `code-review` at high); docs/14 §9; the 2026-12-13 rows in 13; CHANGELOG #221–#238.
+- **Opus 5.6 (#242):** the settings, the seven agent files, the model guard, the model audit, the cloud-session check, their tests, CLAUDE.md, docs 06, 09, 10 and 14, the runbooks, the skills and the memory copies.
+- **Vite 8.3.7 (#241):** a critical advisory of 2026-12-16 had blocked CI for every PR. Our own fix, because Renovate's #240 broke `astro check`. Build and development tool only: nothing to deploy for it.
+- **Nightly backups:** every run listed from 2026-12-19 to 2026-12-22 succeeded.
 
 ## In progress
 Nothing.
 
-## Checked live after the deploy (20:10–20:35 IST)
-- **Deploy run:** migrations, seed, all seven Workers and every health check succeeded.
-- **Health endpoints:** all four answer 200.
-- **Website:** all 34 sitemap pages answer 200; a missing page answers 404 and a trailing slash 301. HSTS, CSP and nosniff are present, and there is no `noindex`. The footer email's `<wbr>` is live.
-- **Admin and portal:** `noindex, nofollow`.
-- **Cloudflare analytics since the deploy:** 0 Worker errors. Server time is 2 ms for the website and 1 ms for admin and portal.
-- **Not a site problem:** requests from this PC to the Paris data centre stalled at times (7–60 s, the same page later in 1.3 s), while the Workers answered in milliseconds.
-- **core-10 M1:** production holds no payments or receipts, so there is nothing to re-render.
-
 ## Next
-1. After the deploy: re-measure real-user page speed in Cloudflare Web Analytics a week later (about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
-2. Take the staging cold CPU reading for project-10 (`docs/runbooks/cpu-baseline.md`).
-3. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
-4. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
+1. Confirm Opus 5.6 on the first agent run of the next session (`node tools/model-audit.mjs` shows `claude-opus-5-6 / high`).
+2. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
+3. Take the staging cold CPU reading for project-10 (`docs/runbooks/cpu-baseline.md`).
+4. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
+5. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
+- **Model menu:** pick **Opus 5.6**, high, for every conversation (cloud sessions too).
 - **Zoho Mail:** a 2048-bit DKIM key (the lead writes the steps on request).
 - **Owner decisions still open:**
+  - the weekly limit: the usage reading now shows "Weekly · all models" (62 % on 2026-12-22, resets 2026-12-24 12:30 IST), while docs/14 §5 counts only the 5-hour window. Should it count, and from what percentage?
   - an uptime monitor and Workers Logs alerts;
   - S3 Object Lock for the backups;
   - the workflow changes proposed in the project-10 run files;
   - the open Renovate PRs (#213, #217–#220, #222, #223, #226–#228).
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
-- **Model menu:** Opus 5.5, high, for every conversation.
 
 ## Open follow-ups
+- **2026-12-22, new:** remove the `packageExtensions` entry in `pnpm-workspace.yaml` once `@astrojs/astro2tsx` declares `@emnapi/runtime` itself (check it with every Astro update, #213 included).
 - **2026-12-13, new (project-10):**
   - **Full lists:** each run file's follow-up section. [runs/admin-10](runs/admin-10.md) "Follow-ups (for 12)", [runs/portal-10](runs/portal-10.md) "Follow-ups (for 12)", [runs/core-10](runs/core-10.md) "Integration", and [runs/final-sweep-10](runs/final-sweep-10.md).
   - **Kept from the final sweep:**

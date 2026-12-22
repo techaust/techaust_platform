@@ -1,6 +1,6 @@
 - [TecHaust rebuild project](techaust-rebuild-project.md) — folders, approval workflow, ground rules, public repo, status: see docs/12-status.md; M1.5–M2.4b approved; M2.5 built (awaits NVDA + approval); ask owner's new plan before M3.1; social kit #17; tooling lessons (long paths, CRLF, Cloudflare UI)
 - [TecHaust business profile](techaust-business-profile.md) — proprietorship + GSTIN, 2–5 senior team, markets, capacity, Phase 2–5 decisions, since 2019 + 10+ yrs team confirmed, owner's pending inputs
-- [Models and usage](model-effort-rule.md) — owner 2026-10-29, permanent: Opus 5.5 at high for every task (lead + all agents); budget gate 95 %; enforced by settings, model-guard hook, model-audit (PR #109)
+- [Models and usage](model-effort-rule.md) — owner, permanent: Opus 5.6 at high for every task (lead + all agents; 5.5 until 2026-12-22); budget gate 95 %; enforced by settings, model-guard hook, model-audit (PR #109)
 - [Record and daily sessions](record-and-daily-sessions.md) — 'start the day'/'end the day', 'continue' per task step; CLAUDE.md rules only; docs/12-status.md replaced, DECISIONS, CHANGELOG, docs/runs
 - [Working with the owner](working-with-owner.md) — click-by-click, MC decisions, honest reports, no installs, PRs auto-merge on green + Auto-fix on every PR, secrets via hidden-input scripts
 - [Owner's visual taste](owner-visual-taste.md) — brand-geometry flat ink/verdigris wins; generic soft/3D/stock-tech looks rejected; sketch sheet early; bar 10/10

@@ -1,6 +1,7 @@
 // Lists every Claude Code run in this project since a date, with the model and effort its own log
-// recorded, and flags anything outside docs/14-models-and-usage.md: a model other than Opus 5.5, or an effort other
-// than high, for the lead or any agent (owner, 2026-10-29; runs before that day followed the old plan and may be flagged). It also lists the skills each run
+// recorded, and flags anything outside docs/14-models-and-usage.md: a model other than Opus 5.6, or an effort other
+// than high, for the lead or any agent (owner, 2026-12-22). Work before 2026-12-23 IST may also be
+// on Opus 5.5, the rule from 2026-10-29; runs before that followed older plans and may be flagged. It also lists the skills each run
 // loaded and flags a builder, designer, analyst or reviewer run that loaded none (skills are mandatory: docs/14 §9).
 // Usage: node tools/model-audit.mjs [YYYY-MM-DD]   (default: today). Exit code 1 if anything is flagged.
 // Reads only the local logs in ~/.claude/projects/<this repo>/; prints no message content.
@@ -9,7 +10,10 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MODELS = new Set(["claude-opus-5-5"]);
+// Opus 5.5 was the rule until the switch (00:00 IST on 2026-12-23, as UTC like the logs' timestamps).
+const SWITCHED_AT = "2026-12-22T18:30:00";
+const allowed = (model, at) =>
+  model === "claude-opus-5-6" || (model === "claude-opus-5-5" && at < SWITCHED_AT);
 const EFFORTS = new Set(["high"]);
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -46,6 +50,7 @@ for (const file of files) {
     }
   }
   const models = new Set();
+  const refused = new Set();
   const efforts = new Set();
   const skills = new Set();
   let first = "";
@@ -61,6 +66,7 @@ for (const file of files) {
     const model = entry.message?.model;
     if (!model || model === "<synthetic>") continue;
     models.add(model);
+    if (!allowed(model, entry.timestamp)) refused.add(model);
     if (entry.effort) efforts.add(entry.effort);
     for (const part of Array.isArray(entry.message?.content) ? entry.message.content : [])
       if (part?.type === "tool_use" && part.name === "Skill" && part.input?.skill)
@@ -69,7 +75,7 @@ for (const file of files) {
   }
   if (!models.size) continue;
   const problems = [];
-  for (const m of models) if (!MODELS.has(m)) problems.push(`model ${m} not allowed`);
+  for (const m of refused) problems.push(`model ${m} not allowed`);
   for (const e of efforts) if (!EFFORTS.has(e)) problems.push(`effort ${e} not allowed`);
   if (!isAgent && [...efforts].some((e) => e !== "high")) problems.push("lead not on high");
   if (["builder", "designer", "analyst", "reviewer"].includes(agent) && !skills.size)

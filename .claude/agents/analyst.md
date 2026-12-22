@@ -1,7 +1,7 @@
 ---
 name: analyst
 description: Does the TecHaust lead's hardest thinking at high effort and returns a draft: Tier A briefs, the early check of a Tier A build, plans for risky database merges, diagnosis of failures nobody can explain, phase plans. Read-only; changes no files.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 tools: Read, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---

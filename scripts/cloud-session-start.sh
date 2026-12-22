@@ -3,8 +3,8 @@
 # Claude Code sets CLAUDE_CODE_REMOTE=true there and never on this PC, so here it exits at once and changes nothing.
 #
 # In a cloud session (after scripts/cloud-setup.sh provisioned the VM) it prepares the project, then prints one summary line:
-#   - the model check: the hook's input (stdin JSON) may carry the session's `model`; if it does and it isn't Opus 5.5
-#     (claude-opus-5-5…), the summary line starts with "MODEL IS <x>, NOT Opus 5.5: stop and tell the owner" (SessionStart stdout
+#   - the model check: the hook's input (stdin JSON) may carry the session's `model`; if it does and it isn't Opus 5.6
+#     (claude-opus-5-6…), the summary line starts with "MODEL IS <x>, NOT Opus 5.6: stop and tell the owner" (SessionStart stdout
 #     reaches Claude as context). No `model` field, empty input or a terminal: no check, never a wait.
 #   - Node 24 (/opt/techaust-node) first on PATH, PLAYWRIGHT_BROWSERS_PATH and WRANGLER_SEND_METRICS=false (no wrangler telemetry), for
 #     this script and for every later Bash command (written to CLAUDE_ENV_FILE)
@@ -45,12 +45,12 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   } >>"$CLAUDE_ENV_FILE"
 fi
 
-# The session's model, if the hook was told it (Opus 5.5 only, docs/14). Node reads the JSON; anything unreadable means no check.
+# The session's model, if the hook was told it (Opus 5.6 only, docs/14). Node reads the JSON; anything unreadable means no check.
 MODEL="$(printf '%s' "$HOOK_INPUT" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{try{const m=JSON.parse(s).model;if(typeof m==="string")process.stdout.write(m)}catch{}})' 2>/dev/null || true)"
 MODEL_WARNING=""
 case "$MODEL" in
-  "" | claude-opus-5-5*) ;;
-  *) MODEL_WARNING="MODEL IS $MODEL, NOT Opus 5.5: stop and tell the owner; " ;;
+  "" | claude-opus-5-6*) ;;
+  *) MODEL_WARNING="MODEL IS $MODEL, NOT Opus 5.6: stop and tell the owner; " ;;
 esac
 
 DONE=()

@@ -15,7 +15,7 @@
   5. CI green → it merges itself and deploys to staging (held PRs excepted)
   6. show you the result on staging: screenshots/preview, a test summary, open questions
   7. **wait for your "approved" before the next milestone** (CLAUDE.md rule 2)
-- **Who builds:** every task runs on Opus 5.5 at high (owner, 2026-10-29). The `designer` designs and builds every screen; the `builder` builds data, logic and API routes; the `reviewer` reviews the code and the screens ([14 §3](14-models-and-usage.md)).
+- **Who builds:** every task runs on Opus 5.6 at high (owner, 2026-10-29 and 2026-12-22). The `designer` designs and builds every screen; the `builder` builds data, logic and API routes; the `reviewer` reviews the code and the screens ([14 §3](14-models-and-usage.md)).
 - **Tier:** each Phase 6 milestone has a tier (A, B or C) that sets the builder's effort and whether the `analyst` drafts the brief and checks the build early ([14 §2](14-models-and-usage.md)).
 - **Size:** S ≈ 1–2 working sessions · M ≈ 3–5 · L ≈ 6+. These are relative effort, not calendar promises.
 - **Gates (🚦)** are points where I stop and ask if the result doesn't fit the plan, e.g. the free-plan CPU measurement.

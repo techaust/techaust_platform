@@ -175,7 +175,7 @@ describe("the SessionStart hook", () => {
   // M1: the model check. The cloud path runs here in an empty folder with a stand-in `pnpm` that fails at once, so every project
   // step fails quickly (named in the summary) and only the model line, the env file and the exit code are read.
   it.skipIf(!hasBash)(
-    "in a cloud session, a model other than Opus 5.5 leads the summary; Opus 5.5, no model or no input does not",
+    "in a cloud session, a model other than Opus 5.6 leads the summary; Opus 5.6, no model or no input does not",
     { timeout: 120_000 },
     () => {
       const run = (input: string | null) => {
@@ -208,16 +208,17 @@ describe("the SessionStart hook", () => {
       };
       const start = (model?: string) =>
         JSON.stringify({ hook_event_name: "SessionStart", source: "startup", ...(model ? { model } : {}) });
-      const other = run(start("claude-sonnet-5-5"));
+      // the model before the switch of 2026-12-22 is refused like any other
+      const other = run(start("claude-opus-5-5"));
       expect(other.status).toBe(0);
       expect(other.stdout).toMatch(
-        /^MODEL IS claude-sonnet-5-5, NOT Opus 5\.5: stop and tell the owner; cloud session start/,
+        /^MODEL IS claude-opus-5-5, NOT Opus 5\.6: stop and tell the owner; cloud session start/,
       );
       // L4: no wrangler telemetry from the cloud (also exported for every later command)
       expect(other.env).toContain("export WRANGLER_SEND_METRICS=false");
       for (const input of [
-        start("claude-opus-5-5"),
-        start("claude-opus-5-5[1m]"),
+        start("claude-opus-5-6"),
+        start("claude-opus-5-6[1m]"),
         start(),
         "",
         "not json",

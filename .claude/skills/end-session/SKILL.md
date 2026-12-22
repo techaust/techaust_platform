@@ -30,7 +30,7 @@ description: Close the day on the TecHaust rebuild and leave the record current.
    - what was done
    - what was verified, and how
    - what waits on them
-   - the next step (the lead and every agent are always Opus 5.5 at high, [docs/14](../../../docs/14-models-and-usage.md) §3), and anything the model audit flagged
+   - the next step (the lead and every agent are always Opus 5.6 at high, [docs/14](../../../docs/14-models-and-usage.md) §3), and anything the model audit flagged
    - the usage now (5-hour %)
    - the PR link, and that this session can be archived (not deleted) once that PR has merged
    - in a cloud session: that its PRs merge only after "start the day" on the PC, so that's the first thing to do there

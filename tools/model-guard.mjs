@@ -1,6 +1,6 @@
 // Claude Code hook (PreToolUse, matcher "Agent|Bash|Monitor"), wired in .claude/settings.json.
 // Enforces docs/14-models-and-usage.md §6:
-// - Agent: refuses a model other than Opus 5.5, an effort other than high (owner, 2026-10-29: Opus 5.5 at high for every task),
+// - Agent: refuses a model other than Opus 5.6, an effort other than high (owner, 2026-12-22: Opus 5.6 at high for every task),
 //   and the built-in
 //   Explore, Plan, general-purpose and catch-all agents (they run on the lead's Opus), named in any case, and a call with
 //   no subagent_type at all (that starts general-purpose). Tested by apps/web/test/model-guard.test.ts.
@@ -20,10 +20,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const MODELS = ["opus", "claude-opus-5-5"];
+const MODELS = ["opus", "claude-opus-5-6"];
 const EFFORTS = ["high"];
 const BANNED = ["Explore", "Plan", "general-purpose", "claude"];
-const RULE = "Allowed: Opus 5.5 at high effort, for every task (docs/14-models-and-usage.md).";
+const RULE = "Allowed: Opus 5.6 at high effort, for every task (docs/14-models-and-usage.md).";
 
 const out = (o) => console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } }));
 const deny = (why) => out({ permissionDecision: "deny", permissionDecisionReason: `${why}. ${RULE}` });

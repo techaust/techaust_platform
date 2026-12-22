@@ -1,14 +1,14 @@
 # 14: Models and usage
 
-Which Claude model and effort level each task runs on, how the project is held to that, the budget gate the lead checks before starting any agent, and how usage is measured. First approved on 2026-10-08; replaced on 2026-10-12 (Opus, Sonnet and Haiku 5.5); **replaced again on 2026-10-29 by the owner: Opus 5.5 at high effort for every task, permanently, and the budget gate at 95 %** ([13-decisions.md](13-decisions.md)).
+Which Claude model and effort level each task runs on, how the project is held to that, the budget gate the lead checks before starting any agent, and how usage is measured. First approved on 2026-10-08; replaced on 2026-10-12 (Opus, Sonnet and Haiku 5.5); replaced again on 2026-10-29 by the owner: one model at high effort for every task, permanently (then Opus 5.5), and the budget gate at 95 %. **Since 2026-12-22 that model is Opus 5.6 (owner)** ([13-decisions.md](13-decisions.md)).
 
 The plan is **Claude Team** (from 2026-10-26, owner): a 5-hour window, and a weekly limit only for Fable, which the project never uses. There is no weekly allowance for Opus.
 
 ## 1. Principles
-- **One model, one effort: Opus 5.5 (`claude-opus-5-5`) at high**, for the lead and every agent, every tier and every step: briefs, builds, screens, reviews, fixes, re-checks, searches, test runs and doc edits (owner, 2026-10-29). The project settings and a hook enforce it (§6).
+- **One model, one effort: Opus 5.6 (`claude-opus-5-6`) at high**, for the lead and every agent, every tier and every step: briefs, builds, screens, reviews, fixes, re-checks, searches, test runs and doc edits (owner, 2026-10-29; Opus 5.6 since 2026-12-22). The project settings and a hook enforce it (§6).
 - **Quality is never cut to save usage.** The model and effort never change with usage; when usage runs high, the work slows down instead (§5).
 - **Never used:**
-  - Sonnet and Haiku (their aliases point at Opus 5.5);
+  - Sonnet and Haiku (their aliases point at Opus 5.6);
   - Fable (any version, or the `fable` and `best` aliases);
   - effort `low`, `medium`, `xhigh` or `max`;
   - the built-in Explore, Plan, general-purpose and catch-all (`claude`) agents.
@@ -28,11 +28,11 @@ A designer step comes in whenever there are screens.
 | None (the lead, directly) | Documents, one-file fixes, merges, gate checks, Phase 7 launch steps (each approved by the owner) | — |
 
 ## 3. Who runs what
-Every role below runs **Opus 5.5 at high**. The agent files name the model and effort. The lead may also pass `model: "opus"` and `effort: "high"` when it starts an agent, and nothing else.
+Every role below runs **Opus 5.6 at high**. The agent files name the model and effort. The lead may also pass `model: "opus"` and `effort: "high"` when it starts an agent, and nothing else.
 
 | Role | Job |
 |---|---|
-| **Lead** (the main conversation) | Starting and ending the day, briefs, integration, merges, PRs, checking staging, talking to the owner. The owner picks **Opus 5.5, high** once in the app's picker; the project's `effortLevel` is `high`. A hook tells the lead its effort level on its first command (§6). If it isn't high, or the model isn't Opus 5.5, the lead says so in one line and does no other work until it is fixed. |
+| **Lead** (the main conversation) | Starting and ending the day, briefs, integration, merges, PRs, checking staging, talking to the owner. The owner picks **Opus 5.6, high** once in the app's picker; the project's `effortLevel` is `high`. A hook tells the lead its effort level on its first command (§6). If it isn't high, or the model isn't Opus 5.6, the lead says so in one line and does no other work until it is fixed. |
 | `analyst` (read-only) | Tier A briefs, the early check of a Tier A or B build, merges whose migrations change a table, trigger, constraint or foreign key, failures nobody can explain, phase plans, legal and tax research drafts |
 | `builder` | Data, schema, logic, API routes, jobs, and their fixes |
 | `designer` | Designs and builds every screen, page, component, PDF layout, email template and social image, checks its own screenshots, and fixes screen findings |
@@ -46,7 +46,7 @@ Every role below runs **Opus 5.5 at high**. The agent files name the model and e
 **Built-in agents:**
 - `claude-code-guide`: only for questions about Claude Code itself.
 - `statusline-setup`: only if the owner asks for a status line.
-- Both run on Opus 5.5 through the aliases.
+- Both run on Opus 5.6 through the aliases.
 - Explore, Plan, general-purpose and `claude`: never. The hook refuses them.
 
 A subagent can't start another subagent, so only the lead starts agents.
@@ -105,21 +105,21 @@ The gate and the limits change **how much runs at once, never the model or the e
 2. the review and its fixes
 3. integration, checking staging, and ending the day
 
-## 6. Keeping to Opus 5.5 at high
-Each lock covers the others' gaps. The locks were first tested on 2026-10-12 on Claude Code 2.1.295 (three models), and narrowed to Opus at high on 2026-10-29.
+## 6. Keeping to Opus 5.6 at high
+Each lock covers the others' gaps. The locks were first tested on 2026-10-12 on Claude Code 2.1.295 (three models), narrowed to Opus at high on 2026-10-29, and moved to Opus 5.6 on 2026-12-22.
 
 | Lock | What it does | Tested |
 |---|---|---|
-| `.claude/settings.json` → `env` | Points every alias at Opus 5.5 (`opus`, `sonnet` and `haiku` → `claude-opus-5-5`), including Claude Code's background tasks and built-in agents. A new Anthropic model changes nothing here. | (2026-10-12) an agent started with no model ran on the aliased model |
-| `.claude/settings.json` → `availableModels`, `effortLevel` | Allows only `claude-opus-5-5` for the main conversation, agents and skills; the project's effort is `high` | (2026-10-12) a run asked for Fable ran on Opus 5.5 instead |
-| Agent files | Each names `model: claude-opus-5-5` and `effort: high` | All seven agents |
-| `tools/model-guard.mjs` (a `PreToolUse` hook on Agent, Bash and Monitor: matcher `Agent\|Bash\|Monitor`) | Refuses an agent on any model but Opus 5.5, at any effort but high, of a built-in Explore, Plan, general-purpose or `claude` type, or with no `subagent_type`. Tells the lead its effort level on its first Bash command and whenever it changes. In a cloud session only, refuses merging, deploying and hosted changes in Bash and Monitor commands (`tools/cloud-guard.mjs`, CLOUD-1) | `apps/web/test/model-guard.test.ts` |
+| `.claude/settings.json` → `env` | Points every alias at Opus 5.6 (`opus`, `sonnet` and `haiku` → `claude-opus-5-6`), including Claude Code's background tasks and built-in agents. The version is pinned, so a new Anthropic model changes nothing until these lines change. | (2026-10-12) an agent started with no model ran on the aliased model |
+| `.claude/settings.json` → `availableModels`, `effortLevel` | Allows only `claude-opus-5-6` for the main conversation, agents and skills; the project's effort is `high` | (2026-10-12) a run asked for Fable ran on Opus 5.5 instead. (2026-12-22) the open conversation moved to Opus 5.6 by itself once this changed |
+| Agent files | Each names `model: claude-opus-5-6` and `effort: high` | All seven agents |
+| `tools/model-guard.mjs` (a `PreToolUse` hook on Agent, Bash and Monitor: matcher `Agent\|Bash\|Monitor`) | Refuses an agent on any model but Opus 5.6, at any effort but high, of a built-in Explore, Plan, general-purpose or `claude` type, or with no `subagent_type`. Tells the lead its effort level on its first Bash command and whenever it changes. In a cloud session only, refuses merging, deploying and hosted changes in Bash and Monitor commands (`tools/cloud-guard.mjs`, CLOUD-1) | `apps/web/test/model-guard.test.ts` |
 | The lead's own check | The lead knows its model from the moment a conversation opens and its effort from the hook; if either is off it stops and tells the owner | — |
-| `node tools/model-audit.mjs [date]` | Lists every run since the date with the model and effort from its own log, and flags anything but Opus 5.5 at high (runs before 2026-10-29 followed the older plan). The end-of-day routine runs it | Flagged the 2026-10-08 Haiku 4.5 test runs |
+| `node tools/model-audit.mjs [date]` | Lists every run since the date with the model and effort from its own log, and flags anything but Opus 5.6 at high (Opus 5.5 passes for work before 2026-12-23 IST; runs before 2026-10-29 followed the older plan). The end-of-day routine runs it | Flagged the 2026-10-08 Haiku 4.5 test runs |
 
 - **Claude Code 2.1.293 or later** is required. The app runs 2.1.295 or later.
 - **`CLAUDE_CODE_EFFORT_LEVEL` stays unset on this PC:** the agent files and `effortLevel` already give high everywhere. **Cloud exception:** the claude.ai environment sets `CLAUDE_CODE_EFFORT_LEVEL=high` ([runbooks/cloud-sessions.md](runbooks/cloud-sessions.md) Part 2), the same level, as a second hold there besides the project's `effortLevel`.
-- **A new model from Anthropic** is a question for the owner; nothing changes until the owner approves it and a [13-decisions.md](13-decisions.md) row records it.
+- **A new model from Anthropic** is a question for the owner; nothing changes until the owner approves it and a [13-decisions.md](13-decisions.md) row records it. The places to change are listed in [runs/opus-5-6](runs/opus-5-6.md).
 
 ## 7. Habits that save usage without touching quality
 - **Each agent's tools are a fixed list:**
@@ -155,4 +155,4 @@ Every run, the lead's and every agent's, loads **every skill that fits its task*
 
 Analyst and reviewer agents have the Skill tool for this. If a new skill appears that fits a task better, the lead adds it here (a Lead row in 13).
 
-**Skill-spawned helpers (owner decision 2026-10-22: allowed):** when an agent loads `code-review` or `security-review`, the skill may start its own helper run of the built-in `general-purpose` type. These helpers are allowed as an exception to §3's "built-in agents are never used", on two conditions: they only read (no edits, commits, pushes, PR comments or hosted actions; the agent that loaded the skill discards anything else), and they run on Opus 5.5 (the aliases point every model there) at high: an agent invokes `code-review` at `high`, never `low` or `medium`, because the skill's level sets its helper's effort (a `low` run on 2026-12-13 gave a low-effort helper, flagged by the model audit). `tools/model-audit.mjs` lists them as `general-purpose` rows; the lead checks their models like any other run. The lead and agents still never start a built-in agent themselves.
+**Skill-spawned helpers (owner decision 2026-10-22: allowed):** when an agent loads `code-review` or `security-review`, the skill may start its own helper run of the built-in `general-purpose` type. These helpers are allowed as an exception to §3's "built-in agents are never used", on two conditions: they only read (no edits, commits, pushes, PR comments or hosted actions; the agent that loaded the skill discards anything else), and they run on Opus 5.6 (the aliases point every model there) at high: an agent invokes `code-review` at `high`, never `low` or `medium`, because the skill's level sets its helper's effort (a `low` run on 2026-12-13 gave a low-effort helper, flagged by the model audit). `tools/model-audit.mjs` lists them as `general-purpose` rows; the lead checks their models like any other run. The lead and agents still never start a built-in agent themselves.

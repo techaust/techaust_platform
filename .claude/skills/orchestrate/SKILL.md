@@ -30,7 +30,7 @@ One AskUserQuestion batch (up to 4 questions, the recommendation first, "(Recomm
 ## 4. Start the sessions and arm the watcher
 1. **A session starts only from a message the owner typed in the desktop app's Code tab** with this conversation on screen; a message sent over Remote Control can't create one. If the owner is away or on Remote Control, say so in one line and wait.
 2. Start each with `start_session` (target cloud, environment `techaust_platform`, prompt = shared rules + task). Record the session ids, the time and `main`'s short sha in the run file.
-3. Within about 10 minutes, check each pushed its branch and run file (`git ls-remote origin refs/heads/<branch>`) and runs on Opus 5.5 (its run file's first lines; a session that stopped in setup shows `[setup] FAILED: …`: archive it and fix the setup first).
+3. Within about 10 minutes, check each pushed its branch and run file (`git ls-remote origin refs/heads/<branch>`) and runs on Opus 5.6 (its run file's first lines; a session that stopped in setup shows `[setup] FAILED: …`: archive it and fix the setup first).
 4. **Arm the watcher** with the Monitor tool: `node tools/watch-cloud.mjs --run .logs/orchestrate/run.json` (add `--action-only` when usage is over 60 %, a lead choice: only lines that need you). It prints one line per event and exits when every task is PR READY or merged. It keeps what it has seen in `.logs/orchestrate/watch.state.json`, so a re-armed copy reports only what changed since. Only the newest copy runs: starting a new one makes the old one exit within seconds, so re-arming is always safe (the Windows lesson of 2026-10-31: expired Monitors left 11 orphaned watchers and PR READY arrived 30 minutes late).
 5. **Heartbeat:** a session-only schedule every 30 minutes that (a) reads the usage and sends it (step 6), (b) re-arms the watcher (step 4.4), (c) runs `node tools/watch-cloud.mjs status --run .logs/orchestrate/run.json` and compares each row's class with the orchestrator log: any PR READY, WAITING, BLOCKED, FAIL or SENT BACK row not logged yet is handled now (an expired Monitor's copy may have printed it to nowhere and saved it as seen, so the re-armed copy stays silent about it).
 
@@ -62,7 +62,7 @@ Collect every open question from every session (and the PC's agents) into **one*
 ## 8. Review each PR before auto-merge
 Read the PR (`gh pr view <N> --json …`, `gh pr diff <N>`) and the run file on its branch. Every item must hold; log the row in the run file's "PR reviews" table:
 1. **Verdicts:** the run file has the reviewer's APPROVE (and a re-check APPROVE after any critical or high finding); each finding fixed or kept with a reason; the early check for Tiers A and B.
-2. **Models:** the run file's `Usage:` line shows every agent on Opus 5.5 at high (from `node tools/model-audit.mjs`), skills loaded.
+2. **Models:** the run file's `Usage:` line shows every agent on Opus 5.6 at high (from `node tools/model-audit.mjs`), skills loaded.
 3. **CI** green on the PR's head; the branch contains current `main` (else ask the session to take `main` in).
 4. **Migrations:** numbered after `main`'s newest and in the planned order; none rebuilds a referenced table (`scripts/check-migrations.mjs`); a change to a table, trigger, constraint or foreign key had the analyst's check.
 5. **Workflows:** no `.github/workflows/*` change except one the owner approved (name the 13 row).

@@ -2,7 +2,7 @@
 
 Status: open
 Tier: mixed (<tiers by task>)
-Usage: <5-hour readings with IST times: start, each heartbeat, the peak, the reset>; main session claude-opus-5-5/high (`node tools/model-audit.mjs`); the cloud sessions' agents are recorded in their own run files.
+Usage: <5-hour readings with IST times: start, each heartbeat, the peak, the reset>; main session claude-opus-5-6/high (`node tools/model-audit.mjs`); the cloud sessions' agents are recorded in their own run files.
 
 <Who asked, when, in one paragraph: the owner's words, which tasks qualified (SKILL.md step 1), which stayed on the PC and why. Sessions start only from a message typed in the desktop app's Code tab, not over Remote Control.>
 

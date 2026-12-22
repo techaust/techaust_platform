@@ -2,6 +2,9 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-22 [#242](https://github.com/techaust/techaust_platform/pull/242) chore(tools): every task on Opus 5.6 at high (settings, agents, guards, docs); record for 2026-12-22
+- 2026-12-22 [#241](https://github.com/techaust/techaust_platform/pull/241) chore(deps): vite 8.3.7 (critical dev-server advisory), astro check's runtime pinned
+- 2026-12-13 [#239](https://github.com/techaust/techaust_platform/pull/239) docs(record): project-10 done and live on production
 - 2026-12-13 [#238](https://github.com/techaust/techaust_platform/pull/238) fix(platform): project-10 final sweep: every finding of reviewers S and W fixed (money figures never split, payments ledger under text spacing, dark chart tones, the resend's client name, receipt races vs lasting refusals, S35/S36/S39, receipt numbers on the statement, password-change docs)
 - 2026-12-13 [#237](https://github.com/techaust/techaust_platform/pull/237) feat(core,db,pdf,email,jobs): project-10 core-10: receipts seal the balance still due per document (`receipt-2`, guarded in the issue's freeze `WHERE`), statements print receipt numbers (`statement-7`), the client name in the emails' "why" line, "View invoices" on list links, "Hi," with no name, and new proformas seal notice V2 (`noticeV` 2; 08-C RA-28)
 - 2026-12-13 [#236](https://github.com/techaust/techaust_platform/pull/236) feat(admin): project-10 stream A, every admin screen at 10/10 (accessibility, states, widths, both themes, shared parts, one copy gate); staff change their own password (07-ZW)

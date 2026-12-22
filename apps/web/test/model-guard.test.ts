@@ -85,8 +85,8 @@ describe("model-guard: Agent calls [docs/14 section 6]", { timeout: 30_000 }, ()
     expect((await hook({ subagent_type: "builder", model: "best" })).decision).toBe("deny");
     expect((await hook({ subagent_type: "builder", effort: "xhigh" })).decision).toBe("deny");
     expect((await hook({ subagent_type: "builder", effort: "max" })).decision).toBe("deny");
-    // owner, 2026-10-29: Opus 5.5 at high for every task
-    for (const model of ["sonnet", "haiku", "claude-sonnet-5-5", "claude-haiku-5-5"])
+    // owner, 2026-12-22: Opus 5.6 at high for every task (Opus 5.5 until then)
+    for (const model of ["sonnet", "haiku", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-5"])
       expect((await hook({ subagent_type: "builder", model })).decision, model).toBe("deny");
     for (const effort of ["low", "medium"])
       expect((await hook({ subagent_type: "builder", effort })).decision, effort).toBe("deny");
@@ -105,7 +105,7 @@ describe("model-guard: Agent calls [docs/14 section 6]", { timeout: 30_000 }, ()
       expect((await hook({ subagent_type: type })).decision, type).toBeNull();
     expect((await hook({ subagent_type: "builder", model: "opus", effort: "high" })).decision).toBeNull();
     expect(
-      (await hook({ subagent_type: "reviewer", model: "claude-opus-5-5", effort: "high" })).decision,
+      (await hook({ subagent_type: "reviewer", model: "claude-opus-5-6", effort: "high" })).decision,
     ).toBeNull();
   });
 
