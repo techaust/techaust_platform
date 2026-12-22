@@ -33,6 +33,7 @@ Nothing.
 
 ## Open follow-ups
 - **2026-12-22, new:** remove the `packageExtensions` entry in `pnpm-workspace.yaml` once `@astrojs/astro2tsx` declares `@emnapi/runtime` itself (check it with every Astro update, #213 included).
+- **2026-12-22, new:** on this PC a local admin or portal build stops at its own guard, because Cloudflare's Vite plugin copies the local `.dev.vars` into `dist`. Until it's fixed: build in a clean worktree, or delete the copies before web's `spa-headers` test.
 - **2026-12-13, new (project-10):**
   - **Full lists:** each run file's follow-up section. [runs/admin-10](runs/admin-10.md) "Follow-ups (for 12)", [runs/portal-10](runs/portal-10.md) "Follow-ups (for 12)", [runs/core-10](runs/core-10.md) "Integration", and [runs/final-sweep-10](runs/final-sweep-10.md).
   - **Kept from the final sweep:**

@@ -23,7 +23,12 @@ The places to change for the next model:
 - **The usage reading now shows "Weekly · all models"** (62 % on 2026-12-22, resets 2026-12-24 12:30 IST), while 14 says the Team plan has no weekly limit for our models. The gate is unchanged until the owner decides (12 "Waits on the owner").
 
 ## Integration notes
-RESULTS
+- Done by the lead on `chore/opus-5-6`, on top of #241.
+- **`pnpm check`:** passed on this branch and on #241.
+- **Web tests (1,279):** 1,276 passed and 1 skipped in the full run. The other two (`spa-headers`) read the admin and portal build output, where a local build had copied this PC's `.dev.vars`; they passed once those copies were deleted. The first run also failed three tests on a stale `apps/web/dist`; a rebuild fixed them.
+- **#241:** admin and portal builds passed with every Worker inside its budget; `astro check` 0 errors.
+- **Model audit:** both models of today's run pass; nothing flagged.
+- **Not run:** the other packages' tests (none of their code changed; CI runs them).
 
 ## Handover
 Done once the PR merges. Next session: pick **Opus 5.6** in the model menu, then confirm with the first agent run that `node tools/model-audit.mjs` shows `claude-opus-5-6 / high` (agent files load only in a new conversation, so this wasn't run today; the command-line copy isn't signed in on this PC). A cloud session on Opus 5.6 hasn't been tried either.
