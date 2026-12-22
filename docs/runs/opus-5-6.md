@@ -27,7 +27,7 @@ Owner, later the same day: "update everything". The ten open Renovate updates in
 - **Review:** release notes read for each. Hono 4.13.17 to 4.13.27 are mostly security fixes. Astro 7.5 adds options we don't use (server islands, collection metadata). The others are patches. `pnpm/action-setup` v6.1.1's commit was checked against its release tag.
 - **Renovate's failures** (#213, #217, #227) came only from the Vite advisory.
 - **Known leftover:** build tools still pull a second `@types/node` (24.19.1) and `sharp` (0.35.5) through other packages; Renovate's weekly lockfile maintenance settles those.
-- **Local checks:** `pnpm check`, every build and the suites of core, ui, auth, email, pdf, web, jobs and portal passed. In db, 1,153 of 1,154 passed: the care-plan grid test in `billing-sql.test.ts` went over its 5-second limit while this PC was loaded. The admin suite was still running when this was written.
+- **Local checks:** `pnpm check`, every build and the suites of core, ui, auth, email, pdf, web, jobs and portal passed. In db, 1,153 of 1,154 passed: the care-plan grid test in `billing-sql.test.ts` went over its 5-second limit while this PC was loaded. In admin, 5,807 of 5,808 passed, with one timeout of the same kind (`signature-udyam.test.ts`). Both pass on a rerun: the whole db suite (1,154) and that admin file (12). Free memory had fallen to about 440 MB.
 - **CI on #243:** every suite passed, db and admin included, with the browser tests and Lighthouse (19 min 30 s).
 
 ## Integration notes

@@ -30,6 +30,7 @@ Nothing.
   - an uptime monitor and Workers Logs alerts;
   - S3 Object Lock for the backups;
   - the production deploy of the package updates;
+  - two Renovate PRs opened on 2026-12-22 after #243: #244 (ws 8.23.2, security fixes; a development tool here) and #245 (the four Fontsource fonts 5.3.x: rebuild and compare fonts, brand files and PDFs first);
   - the workflow changes proposed in the project-10 run files.
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 
