@@ -1,6 +1,6 @@
 ---
 name: model-effort-rule
-description: "Owner 2026-10-29, permanent: every task (lead + all agents, every tier/step) on Opus 5.5 at high; Sonnet/Haiku aliases point at Opus; budget gate 95 % of the 5-hour window; enforced by settings + model-guard hook + model-audit (PR #109)"
+description: "Owner 2026-10-29, permanent: every task (lead + all agents, every tier/step) on one Opus at high, Opus 5.6 since 2026-12-22; Sonnet/Haiku aliases point at Opus; budget gate 95 % of the 5-hour window; enforced by settings + model-guard hook + model-audit (PR #109)"
 metadata:
   node_type: memory
   type: feedback
@@ -8,10 +8,10 @@ metadata:
   modified: 2026-10-29T16:10:08.445Z
 ---
 
-The full plan is `docs/14-models-and-usage.md`; CLAUDE.md "How work is split" holds the rules. On 2026-10-29 the owner made it permanent (PR #109): **Opus 5.5 (`claude-opus-5-5`) at high effort for every task**. This replaces the 2026-10-12 three-model plan (Sonnet builders, Haiku helpers, lead at medium). The owner insists on "10/10 on every aspect": prove claims with tests before presenting them, and be honest about anything unproven.
+The full plan is `docs/14-models-and-usage.md`; CLAUDE.md "How work is split" holds the rules. On 2026-10-29 the owner made it permanent (PR #109): one Opus at high effort for every task, then Opus 5.5. **On 2026-12-22 the owner moved it to Opus 5.6 (`claude-opus-5-6`).** This replaces the 2026-10-12 three-model plan (Sonnet builders, Haiku helpers, lead at medium). The owner insists on "10/10 on every aspect": prove claims with tests before presenting them, and be honest about anything unproven.
 
-**Who runs what:** everyone runs Opus 5.5 at high.
-- **The lead:** if the model or effort is off, say so in one line ("Please pick Opus 5.5, high in the model menu") and do no other work.
+**Who runs what:** everyone runs Opus 5.6 at high.
+- **The lead:** if the model or effort is off, say so in one line ("Please pick Opus 5.6, high in the model menu") and do no other work.
 - **analyst** (read-only): briefs, Tier A early checks, risky merges, research drafts.
 - **builder:** data, logic and API.
 - **designer:** every screen.
@@ -25,9 +25,9 @@ Tiers decide the steps (an analyst check for Tier A, a designer step when there 
 **Order inside a task:** builder → analyst early check (Tier A) → designer → reviewer → fixes → re-check. Remove the builder's worktree before the designer starts. Never run two browser-using agents at once, and at most two agents in total (8 GB RAM).
 
 **Enforcement:**
-- `.claude/settings.json`: all aliases point at `claude-opus-5-5`, `availableModels` lists only it, and `effortLevel` is high.
+- `.claude/settings.json`: all aliases point at `claude-opus-5-6`, `availableModels` lists only it, and `effortLevel` is high.
 - `tools/model-guard.mjs` (a hook on Agent and Bash): refuses any other model or effort, banned built-ins, and calls with no `subagent_type`; reports "Lead effort level: X".
-- `node tools/model-audit.mjs [date]`: flags anything but Opus at high. Runs before 2026-10-29 followed the old plan.
+- `node tools/model-audit.mjs [date]`: flags anything but Opus 5.6 at high (Opus 5.5 passes before 2026-12-23 IST). Runs before 2026-10-29 followed the old plan.
 
 **Budget gate** (owner, 2026-10-29, PR #111): only the 5-hour window counts.
 - **At or under 95 %:** new agents start.

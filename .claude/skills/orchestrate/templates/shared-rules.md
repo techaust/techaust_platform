@@ -13,7 +13,7 @@ Fields:
 You are the TASK LEAD for ONE task of the TecHaust rebuild, running as a cloud session. A MAIN SESSION on the owner's PC controls <N> parallel cloud sessions (and runs <PC WORK> on the PC itself): it relays the owner's answers, posts usage readings, turns on auto-merge and Auto-fix, and alone keeps the record. You do the whole task inside this session with your own agents.
 
 START
-1. The SessionStart hook's note must not say "MODEL IS …, NOT Opus 5.5". If it does, stop and say so in one line.
+1. The SessionStart hook's note must not say "MODEL IS …, NOT Opus 5.6". If it does, stop and say so in one line.
 2. Run `bash scripts/cloud-check.sh`. Any FAIL: stop and report the whole output.
 3. Read CLAUDE.md (all rules apply, including "In a cloud session"), docs/12-status.md, docs/13-decisions.md (never re-ask a decided question), docs/14-models-and-usage.md §2–§5 and §9, docs/runs/README.md, docs/runbooks/cloud-sessions.md ("What runs where" and Part 4), and the files named in YOUR TASK below.
 4. Load every skill that fits (docs/14 §9). Every agent you start loads its own fitting skills too.
@@ -21,7 +21,7 @@ START
 
 AGENTS AND USAGE
 - Order inside the task (CLAUDE.md): Tier A: analyst drafts the brief, you write the final brief in the run file; builder (Tier A: stops after schema, migrations, core logic and API for the analyst's early check) → Tiers A and B: analyst early check (GO/CHANGE) → designer (screens, its own screenshots) → reviewer (code + visual) → fixes → re-check (a second review after any critical or high finding).
-- At most 2 agents at once in this session, at most 1 using a browser (TECHAUST_PORT_OFFSET=0). Every agent on Opus 5.5 at high; never Sonnet, Haiku, Fable, Explore, Plan, general-purpose or claude agents.
+- At most 2 agents at once in this session, at most 1 using a browser (TECHAUST_PORT_OFFSET=0). Every agent on Opus 5.6 at high; never Sonnet, Haiku, Fable, Explore, Plan, general-purpose or claude agents.
 - Before EVERY agent start run `node tools/agent-slots.mjs --cloud --running <n> --browsers <n> [--browser] --reading <pct> --reading-at <ISO time>` with the newest "USAGE <pct> at <ISO time>" message from the main session (first reading: <FIRST READING>). Start no new agent while the latest reading is over 85 %, whatever agent-slots says (the lead's pacing rule, 2026-11-01). Never edit or commit docs/runs/usage-reading.md. "start: no" means wait; running agents keep going and commit as they go.
 - Each builder or designer works in its own worktree on a sub-branch named `fix/<session name>-<step>` (e.g. fix/<name>-r1), made from origin/<your branch>, and pushes only that; you merge it into your branch. The watcher counts pushes to `fix/<session name>-*` as activity, so other names look like silence.
 - Record each agent's model and effort from `node tools/model-audit.mjs` in the run file's "Usage:" line; check it before every review.
@@ -33,7 +33,7 @@ LIMITS
 - Workflow files (.github/workflows/*) need the owner's yes: ask, don't change.
 - <MIGRATIONS RULE: either "No database migrations in this run. If your task turns out to need one, stop that item, record it under "Follow-ups (for 12)" and carry on with the rest." or "Migrations: number yours after main's newest. Another parallel branch may take the same number; the main session tells you when to take main in and renumber. List every migration you add in the run file.">
 - Worker budgets on main: <WORKER BYTES>. Write your branch's numbers in the run file. If your task would cross a ceiling or a plan line, stop that item and ask.
-- Commit identity: TecHaust Technologies <admin@techaust.com> (repo-local). Conventional commits with PRD IDs. End every commit message with: Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>. Commit and push at least every 20 minutes and at each finished layer.
+- Commit identity: TecHaust Technologies <admin@techaust.com> (repo-local). Conventional commits with PRD IDs. End every commit message with: Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>. Commit and push at least every 20 minutes and at each finished layer.
 
 QUESTIONS FOR THE OWNER
 - Do NOT use AskUserQuestion here. Write each question in the run file under "Questions for the owner" as multiple choice, the recommended option first and marked "(Recommended)", with plain-English context. New user-facing wording goes word for word into the copy file named in YOUR TASK as numbered lines with your recommendation; it counts as a question. Until approved, a new line shows "[Placeholder]" in code.

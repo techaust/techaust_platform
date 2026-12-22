@@ -25,7 +25,7 @@ How to carry on with the project after the PC is formatted (owner, 2026-11-03: "
 
 ## After formatting
 
-1. **Install the Claude desktop app** (owner), sign in with admin@techaust.com, open the Code tab and pick **Opus 5.5** in the model menu.
+1. **Install the Claude desktop app** (owner), sign in with admin@techaust.com, open the Code tab and pick **Opus 5.6** in the model menu.
 2. **The project folder:** since 2026-11-04 the project lives at `D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform`. Either clone it there (step 5) or, if the files are already there without git history (a downloaded copy), the lead links the folder to GitHub (step 5) and checks that it matches `main` before anything is replaced. Choose that folder in the Code tab.
 3. **Say to Claude:** "set up this PC from docs/runbooks/new-pc.md" (or "start the day": the lead notices the missing tools). The lead does steps 4 to 10 and asks you only to click **Yes** on Windows' install prompts and to sign in where a browser opens.
 4. **Programs** (the lead, with winget, on the owner's word; Windows asks "allow changes?" once per installer):

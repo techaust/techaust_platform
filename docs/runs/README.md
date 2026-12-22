@@ -3,7 +3,7 @@
 Each task given to a builder or designer gets one file, `docs/runs/<task>.md` (for example `m1.5-admin-shell.md`), that starts with three header lines:
 - `Status: open | merged (PR #N) | abandoned`
 - `Tier: A | B | C` ([14 §2](../14-models-and-usage.md))
-- `Usage:` one entry per agent run: the agent, model and effort (copied from `node tools/model-audit.mjs`, not from what was intended), then the weekly and 5-hour percentages at its start and end, e.g. `builder claude-sonnet-5-5/high: weekly 42 → 49 %, 5-h 3 → 38 %`
+- `Usage:` one entry per agent run: the agent, model and effort (copied from `node tools/model-audit.mjs`, not from what was intended), then the weekly and 5-hour percentages at its start and end, e.g. `builder claude-opus-5-6/high: weekly 42 → 49 %, 5-h 3 → 38 %`
 
 Then these sections:
 

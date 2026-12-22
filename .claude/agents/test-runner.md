@@ -1,7 +1,7 @@
 ---
 name: test-runner
 description: Runs one test suite or check of the TecHaust repo through the heavy-command queue and reports only the failures. Changes no files.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 omitClaudeMd: true
 tools: Bash, Read, Grep
