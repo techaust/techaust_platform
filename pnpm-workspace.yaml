@@ -23,11 +23,3 @@ overrides:
   "ws@8": "8.23.1"
   # @lhci/cli > express 4.22.3 asks for body-parser ~1.20.5; 1.20.8 has GHSA-27r3-jxmh-p828 (fixed in 1.20.9).
   "body-parser@>=1.20.0 <1.20.9": "1.20.9"
-
-# @astrojs/astro2tsx (under @astrojs/check) uses @emnapi/runtime without declaring it, so pnpm gives it the newest one in the tree.
-# From Vite 8.3.7 that is a 2.0 beta (only for rolldown's wasm32 build, unused here), which doesn't match its @emnapi/core 1.11.3:
-# `astro check` then fails to load on CI. Remove once astro2tsx declares the runtime itself.
-packageExtensions:
-  "@astrojs/astro2tsx@0.1.2":
-    dependencies:
-      "@emnapi/runtime": "1.11.3"
