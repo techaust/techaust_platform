@@ -6,12 +6,8 @@
     "added": "2026-12-25",
     "addedBy": "Lead (Claude), docs/08 3.5",
     "expires": "2027-01-31",
-    "versions": [
-      "3.2.2"
-    ],
-    "via": [
-      "apps__web>astro>svgo>css-select>domutils"
-    ]
+    "versions": ["3.2.2"],
+    "via": ["apps__web>astro>svgo>css-select>domutils"]
   },
   {
     "advisory": "GHSA-67qx-9g9r-35qr",
@@ -20,11 +16,7 @@
     "added": "2026-12-25",
     "addedBy": "Lead (Claude), docs/08 3.5",
     "expires": "2027-01-31",
-    "versions": [
-      "3.2.2"
-    ],
-    "via": [
-      "apps__web>astro>svgo>css-select>domutils"
-    ]
+    "versions": ["3.2.2"],
+    "via": ["apps__web>astro>svgo>css-select>domutils"]
   }
 ]
