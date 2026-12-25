@@ -53,7 +53,7 @@ The first session in this environment takes a few minutes longer: the setup scri
 3. Type: **check cloud setup** and send it.
 4. Claude runs `bash scripts/cloud-check.sh` and answers with a short list. A good result ends with **"cloud check: all passed"**, and shows:
    - `ok - cloud session (CLAUDE_CODE_REMOTE=true)`
-   - `ok - node v24.…` and `ok - pnpm 12.9.1`
+   - `ok - node v24.…` and `ok - pnpm 12.10.1`
    - `ok - pnpm --filter @techaust/core test passed`
    - `ok - claude mcp list: playwright: …` (the browser server)
    - `ok - @playwright/test Chromium launches headless` and `ok - the MCP server's Chromium is installed`
@@ -82,7 +82,7 @@ The pending tasks can run side by side, one cloud session each, while one sessio
 ## What runs where (for the lead)
 | Piece | Where | What it does |
 |---|---|---|
-| `scripts/cloud-setup.sh` | the environment's setup script, before Claude starts (cloud only, cached) | Node 24.22.2 (checksum pinned) linked as `/opt/techaust-node` (never `/opt/node24`, where the image keeps its own Node; 2026-10-31) and first on PATH, pnpm 12.9.1, Chromium for `@playwright/test` 1.64.1 and for `@playwright/mcp` 0.0.83 in `/opt/ms-playwright`; logs in `/var/log/techaust-setup/` |
+| `scripts/cloud-setup.sh` | the environment's setup script, before Claude starts (cloud only, cached) | Node 24.22.2 (checksum pinned) linked as `/opt/techaust-node` (never `/opt/node24`, where the image keeps its own Node; 2026-10-31) and first on PATH, pnpm 12.10.1, Chromium for `@playwright/test` 1.64.1 and for `@playwright/mcp` 0.0.83 in `/opt/ms-playwright`; logs in `/var/log/techaust-setup/` |
 | `scripts/cloud-session-start.sh` | SessionStart hook in `.claude/settings.json` (on startup and resume) | exits at once unless `CLAUDE_CODE_REMOTE=true`; then flags a model other than Opus 5.6 (first in its summary line), Node 24 and `PLAYWRIGHT_BROWSERS_PATH` for every Bash command, `pnpm install --frozen-lockfile` (skipped while the lockfile, package files and the script are unchanged), dev secrets, local migrations and seed; log `.logs/cloud-session-start.log` |
 | `.mcp.json` | loaded by every session in this folder | the `playwright` browser server (headless Chromium, in-memory profile) |
 | `tools/mcp-local-off.mjs` | this PC, once per checkout (the main checkout's was set before the merge) | keeps that server off here (`disabledMcpjsonServers` in the git-ignored `.claude/settings.local.json`; `--user` writes `~/.claude/settings.json` instead, which covers every worktree); `--check` reports |

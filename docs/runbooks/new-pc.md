@@ -32,7 +32,7 @@ How to carry on with the project after the PC is formatted (owner, 2026-11-03: "
    - `winget install --id Git.Git --exact`
    - `winget install --id OpenJS.NodeJS.LTS --exact --version 24.<newest>`: **Node 24**, matching `.nvmrc` (the plain LTS is Node 26 since October 2026, which the project hasn't moved to)
    - `winget install --id GitHub.cli --exact`
-   - then `npm install -g pnpm@12.9.1` and `npm install -g @anthropic-ai/claude-code` (the command-line tool that installs plugins)
+   - then `npm install -g pnpm@12.10.1` and `npm install -g @anthropic-ai/claude-code` (the command-line tool that installs plugins)
    - The app that was open during the installs doesn't see the new programs: restart the Claude app afterwards, and **sign out of Windows and back in once** so every new PowerShell window finds `pnpm` and `claude` (until then use `& "$env:APPDATA\npm\pnpm.cmd"` and `& "$env:APPDATA\npm\claude.cmd"`).
    - Python is **not** needed (only `packages/ui/scripts/measure-cmyk.py` uses it, with Pillow, after a palette change).
 5. **Git** (the lead):

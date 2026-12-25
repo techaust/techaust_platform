@@ -133,11 +133,11 @@ The full plan is `docs/14-models-and-usage.md` (owner, 2026-10-29, replacing 202
   - Only the main session edits 12, 13, CHANGELOG, CLAUDE.md and memory, sets the merge order (tell each branch when to take `main` in and renumber its migrations), and turns on auto-merge and Auto-fix.
 
 ## Stack (pinned exactly; see `docs/05-architecture.md` §2)
-pnpm 12.9.1 workspace · Node 24 (→ 26 LTS) · TypeScript 6.0.3 · Biome 2.5 · Astro 7.4 static site (`apps/web`, no adapter, hand-written `/api/*` Worker) · React 19.3 + React Router 8.5 (data mode) + Vite 8 SPAs with Hono APIs via `@cloudflare/vite-plugin` (`apps/admin`, `apps/portal`) · Hono jobs Worker (`apps/jobs`) · D1 + Drizzle 0.45 · Queues · R2 · Browser Run (PDF) · SES ap-south-1 via aws4fetch · in-house auth (`packages/auth`) · **Vitest 4.1 + `@cloudflare/vitest-plugin`** (tests run in workerd) · Playwright + axe · Worker types come from **`wrangler types`** (generated, git-ignored) · design system in `packages/ui`: Tailwind v4 theme, Archivo + IBM Plex Mono (self-hosted).
+pnpm 12.10.1 workspace · Node 24 (→ 26 LTS) · TypeScript 6.0.3 · Biome 2.5 · Astro 7.4 static site (`apps/web`, no adapter, hand-written `/api/*` Worker) · React 19.3 + React Router 8.5 (data mode) + Vite 8 SPAs with Hono APIs via `@cloudflare/vite-plugin` (`apps/admin`, `apps/portal`) · Hono jobs Worker (`apps/jobs`) · D1 + Drizzle 0.45 · Queues · R2 · Browser Run (PDF) · SES ap-south-1 via aws4fetch · in-house auth (`packages/auth`) · **Vitest 4.1 + `@cloudflare/vitest-plugin`** (tests run in workerd) · Playwright + axe · Worker types come from **`wrangler types`** (generated, git-ignored) · design system in `packages/ui`: Tailwind v4 theme, Archivo + IBM Plex Mono (self-hosted).
 
 ## Commands
 ```bash
-pnpm install            # plain `pnpm` auto-switches to the pinned 12.9.1
+pnpm install            # plain `pnpm` auto-switches to the pinned 12.10.1
 pnpm dev                # all apps locally (web :4321, admin :5173, portal :5174, jobs :8787); TECHAUST_PORT_OFFSET=100 moves every port by 100; on Windows, stopping it leaves node/workerd running (end them by PID)
 pnpm --filter @techaust/jobs exec wrangler login   # Cloudflare sign-in: wrangler lives in the apps, not at the repo root
 pnpm lint               # biome check

@@ -8,7 +8,7 @@
 # dev secrets, the local database) is the SessionStart hook, scripts/cloud-session-start.sh.
 #   - Node 24 (the repo's .nvmrc and `engines`), checksum-verified, linked as /opt/techaust-node (a name of our own: the image may
 #     bring its own Node in /opt/node24) and first on PATH through /usr/local/bin
-#   - pnpm 12.9.1 (`packageManager`) through corepack
+#   - pnpm 12.10.1 (`packageManager`) through corepack
 #   - Chromium for @playwright/test 1.64.1 (with its system libraries) and for the Playwright MCP server in .mcp.json, both in
 #     /opt/ms-playwright (PLAYWRIGHT_BROWSERS_PATH; the SessionStart hook exports it for the session)
 # Critical steps (Node, pnpm) stop the script with an error; the browsers are not critical (a session without them still builds and
@@ -21,7 +21,7 @@ set -u
 NODE_VERSION=24.22.2
 NODE_SHA256_X64=48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75
 NODE_SHA256_ARM64=eb187837a2230d4047161ac0be008584e16b46f726e9c9490ee35dc6b17d9ba8
-PNPM_VERSION=12.9.1
+PNPM_VERSION=12.10.1
 PLAYWRIGHT_VERSION=1.64.1
 PLAYWRIGHT_MCP_VERSION=0.0.83
 export PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
