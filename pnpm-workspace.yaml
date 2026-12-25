@@ -20,6 +20,6 @@ overrides:
   "undici@>=8.0.0 <8.12.2": "8.14.1"
   # miniflare pins ws 8.21.0 and @cloudflare/vite-plugin 8.22.0 (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0); the Cloudflare releases that carry
   # the fix are under 7 days old. One version for every ws 8 in the tree.
-  "ws@8": "8.23.3"
+  "ws@8": "8.23.4"
   # @lhci/cli > express 4.22.3 asks for body-parser ~1.20.5; 1.20.8 has GHSA-27r3-jxmh-p828 (fixed in 1.20.9).
   "body-parser@>=1.20.0 <1.20.9": "1.20.9"
