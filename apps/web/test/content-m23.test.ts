@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs without types
 import * as c from "../../../scripts/web-dist-checks.mjs";
-import { flags, site } from "../src/config/site";
+import { addressLines, flags, site } from "../src/config/site";
 import { about } from "../src/content/company";
 import { legal } from "../src/content/legal";
 import { legalPages } from "../src/content/legal-pages";
@@ -439,9 +439,23 @@ describe("privacy 0.3 and terms 0.3 (the owner's copy, 2026-11-07: audit B3 M4, 
   });
 });
 
+describe("the offices (owner, 2026-12-25: headquarters first, one format)", () => {
+  it("every address prints on the same three lines", () => {
+    expect(site.offices.map((o) => [o.label, ...addressLines(o.address)])).toEqual([
+      ["Headquarters", "Pirozpur, Balurghat", "Dakshin Dinajpur, West Bengal 733133", "India"],
+      ["Branch office", "108 Navjeevan Complex, Station Road", "Jaipur, Rajasthan 302006", "India"],
+    ]);
+  });
+});
+
 describe("the founder's title (owner, 2026-12-12: Founder and CEO; privacy 0.4, terms 0.4) [WEB-LEGAL, WEB-ABOUT]", () => {
   it("About names the founder as Founder and CEO", () => {
     expect(about.founder).toEqual({ name: "Rupak Sarkar", role: "Founder and CEO" });
+  });
+
+  it("the team lists people by name, role and photo only, never as owners of the proprietorship", () => {
+    for (const m of about.members) expect(Object.keys(m)).toEqual(["name", "role", "photo"]);
+    expect(JSON.stringify(about)).not.toMatch(/co-?founder|partner,|director/i);
   });
 
   it("privacy and terms name the Grievance Officer with that title, and no longer as Founder alone", () => {

@@ -149,7 +149,12 @@ export const about = {
     role: "Founder and CEO",
   },
   /** No names or photos until each person agrees (07 §5.7). */
-  team: "Alongside the founder, a small team of senior engineers and designers, each with 10+ years’ experience across web, mobile, AI and automation. We bring in trusted specialists, such as security testers and legal partners, when a project needs them.",
+  team: "A small team works alongside the founder. Our senior engineers and designers each have 10+ years’ experience across web, mobile, AI and automation. We bring in trusted specialists, such as security testers and legal partners, when a project needs them.",
+  /**
+   * The people shown under the team text: photo (a file in src/assets/team/, 4:5), name and role only (owner, 2026-12-25).
+   * Never "co-founder", "partner" or "director" (sole proprietorship). Add a person as one more row.
+   */
+  members: [{ name: "Anuj Soni", role: "COO and Head of Jaipur", photo: "anuj-soni.jpg" }],
   values: [
     "Say what we’ll do, then do it",
     "Fixed prices, written scope",
@@ -157,6 +162,5 @@ export const about = {
     "Honest numbers",
     "Look after what we build",
   ],
-  where:
-    "Balurghat, West Bengal, India. We work remotely with clients everywhere, and visit in India when it helps.",
+  where: "We work remotely with clients everywhere, and visit in India when it helps.",
 } as const;

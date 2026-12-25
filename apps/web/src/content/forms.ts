@@ -51,8 +51,6 @@ export const contactPage = {
     whatsapp: "Chat on WhatsApp",
     call: "Prefer a call?",
     callLink: "Book a time",
-    address: "Address",
-    postal: "{{postal_address}}, India",
     /** The lines under the email and the address (owner, 2026-12-12; 07 §5.8), in the hours' style. */
     notes: {
       email: "We reply within one business day",
