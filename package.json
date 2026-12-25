@@ -26,7 +26,7 @@
     "drill:verify": "node scripts/drill-verify.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
+    "@biomejs/biome": "2.6.11",
     "typescript": "6.0.3"
   }
 }
