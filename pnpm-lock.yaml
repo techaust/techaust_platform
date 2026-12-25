@@ -181,8 +181,8 @@ importers:
   apps/admin:
     dependencies:
       '@hono/standard-validator':
-        specifier: 0.4.1
-        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.27)
+        specifier: 0.4.2
+        version: 0.4.2(@standard-schema/spec@1.1.0)(hono@4.13.27)
       '@techaust/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -303,8 +303,8 @@ importers:
   apps/portal:
     dependencies:
       '@hono/standard-validator':
-        specifier: 0.4.1
-        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.27)
+        specifier: 0.4.2
+        version: 0.4.2(@standard-schema/spec@1.1.0)(hono@4.13.27)
       '@techaust/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1546,8 +1546,8 @@ packages:
   '@formatjs/intl-localematcher@0.6.2':
     resolution: {integrity: sha512-XOMO2Hupl0wdd172Y06h6kLpBz6Dv+J4okPLl4LPtzbr8f66WbIoy4ev98EBuZ6ZK4h5ydTN6XneT4QVpD7cdA==}
 
-  '@hono/standard-validator@0.4.1':
-    resolution: {integrity: sha512-Q0+1dgMKAXEvsmJ5FNoamwnfrf/I5JNnKn7WzfynH8nJlNe1lNOW1+vlKpEQZbrBLEgmxIeys6HjRotDvZzq+A==}
+  '@hono/standard-validator@0.4.2':
+    resolution: {integrity: sha512-DRYrtOk+IJTvToEplMA0CE0kJ3LiRBuF1sOdlVqObn9HBTQvkWNExnnJf67n8h6o4NDnbGG32oyMOEThbc4uSw==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       hono: '>=4.11.2'
@@ -5683,7 +5683,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@hono/standard-validator@0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.27)':
+  '@hono/standard-validator@0.4.2(@standard-schema/spec@1.1.0)(hono@4.13.27)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       hono: 4.13.27
