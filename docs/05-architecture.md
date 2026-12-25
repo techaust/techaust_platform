@@ -96,10 +96,10 @@ All versions are pinned exactly (no `^`); this table is read from the `package.j
 
 | Layer | Choice | Pin |
 |---|---|---|
-| Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.10.1 · 6.0.3 · 4.156.2 · 1.67.0 |
-| Public site | Astro (static output, **no adapter**), build-time images (Sharp) | astro 7.5.1 |
-| APIs | Hono on every Worker (web's `/api`, the four admin Workers, portal, jobs); `@hono/standard-validator` in admin and portal | 4.13.27 (+ 0.4.1) |
-| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) + `@vitejs/plugin-react` · zxcvbn-ts (password strength, admin) · uqr (the TOTP QR code, admin). Data loading, forms and dialogs are our own (route loaders, native `<dialog>`); no TanStack Query, form library or Radix | 19.3.0 · 8.5.4 · 8.3.7 + 6.1.1 · 4.2.0 · 0.1.3 |
+| Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.10.1 · 6.0.3 · 4.176.0 · 1.72.3 |
+| Public site | Astro (static output, **no adapter**), build-time images (Sharp) | astro 7.5.2 |
+| APIs | Hono on every Worker (web's `/api`, the four admin Workers, portal, jobs); `@hono/standard-validator` in admin and portal | 4.13.27 (+ 0.4.2) |
+| SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) + `@vitejs/plugin-react` · zxcvbn-ts (password strength, admin) · uqr (the TOTP QR code, admin). Data loading, forms and dialogs are our own (route loaders, native `<dialog>`); no TanStack Query, form library or Radix | 19.3.1 · 8.5.5 · 8.3.7 + 6.1.1 · 4.2.0 · 0.1.3 |
 | Validation | Zod (shared schemas in `packages/core`); the admin and portal Workers import `zod/mini` only (the budget guard refuses classic zod there); jobs uses classic zod | 4.6.7 |
 | Database | Cloudflare D1 + Drizzle ORM / drizzle-kit (**not** 1.0 RC); no drizzle-zod (the schemas are hand-written zod in core) | 0.45.4 / 0.31.11 |
 | Auth | In-house `packages/auth`: `@oslojs/otp`, `@oslojs/crypto`, `@oslojs/encoding`, Web Crypto; browser Argon2id via **hash-wasm** | 1.1.0 / 1.0.1 / 1.1.0; hash-wasm 4.12.0 |
@@ -109,9 +109,9 @@ All versions are pinned exactly (no `^`); this table is read from the `package.j
 | Payments | Razorpay, Stripe and PayPal Orders v2, all through `fetch` (no gateway SDK) | Stripe API version pinned in code: `2026-09-30.endive` (`STRIPE_API_VERSION`) |
 | Errors | **Planned, not installed:** Sentry (`@sentry/cloudflare`, `@sentry/react`, errors only, PII scrubbed). For now (owner, 2026-12-12, security-10 M4): a free uptime monitor and Workers Logs alerts on errors | — |
 | Tests | Vitest + **`@cloudflare/vitest-plugin`** (`cloudflareTest()`; tests run inside workerd; **Vitest 5 not supported yet**) · fast-check (property tests) + `@vitest/coverage-v8` (core ≥ 90 % gate) · Playwright + `@axe-core/playwright` · Lighthouse CI (`@lhci/cli`) | 4.1.11 + 1.5.0 · 4.10.2 + 4.1.11 · 1.64.1 + 4.14.1 · 0.16.1 |
-| Worker types | Generated per app by **`wrangler types`** → `worker-configuration.d.ts` (git-ignored; runs inside `pnpm typecheck`) | wrangler 4.156.2 |
+| Worker types | Generated per app by **`wrangler types`** → `worker-configuration.d.ts` (git-ignored; runs inside `pnpm typecheck`) | wrangler 4.176.0 |
 | Lint / format | Biome (+ `astro check` for `.astro`) | 2.5.15 |
-| CI | GitHub Actions; actions pinned by commit SHA (`configure-aws-credentials@v6.3.2` …); deploys run `scripts/deploy-worker.mjs` with the `tools/deploy` wrangler, not `wrangler-action` | — |
+| CI | GitHub Actions; actions pinned by commit SHA (`configure-aws-credentials@v6.3.3` …); deploys run `scripts/deploy-worker.mjs` with the `tools/deploy` wrangler, not `wrangler-action` | — |
 | Backups | OpenSSL on the CI runner (`scripts/backup-encrypt.sh`: AES-256-CBC under a fresh key, the key wrapped with the owner's RSA public key, RSA-OAEP SHA-256); no `age` | runner's OpenSSL |
 | Design system build (dev-only, `packages/ui`) | Tailwind v4 (theme compile test) · fonts from Fontsource (Archivo, IBM Plex Mono; Noto Sans Bengali and Devanagari for names in PDFs) · subsetting/outlines: subset-font + harfbuzzjs + fontverter, metrics: fontkitten · rasters: sharp · print PDFs: `@cantoo/pdf-lib` · print CMYK: LittleCMS via Pillow (one-off Windows script) | 4.3.5 · 5.3.0 / 5.3.0 / 5.3.0 / 5.3.0 · 2.9.0 + 1.6.4 + 2.0.0, 1.0.3 · 0.35.6 · 2.11.1 |
 

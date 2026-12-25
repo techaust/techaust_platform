@@ -3,34 +3,35 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-22, end of the day (IST): every task runs on Opus 5.6 at high from the next session.** Run file: [runs/opus-5-6](runs/opus-5-6.md). Production is unchanged since 2026-12-13 (`main` 4d2a180d, project-10; [runs/final-sweep-10](runs/final-sweep-10.md)).
+**2026-12-25, end of the day (IST): the Jaipur office, the team list and the new headshots are live, and so are the waiting package updates.** Run file: [runs/jaipur-office](runs/jaipur-office.md). Production runs `main` e641a125 (run 51803031822, about 00:45 IST on 2026-12-26).
 
 ## Done
-- **Opus 5.6 (#242):** the settings, the seven agent files, the model guard, the model audit, the cloud-session check, their tests, CLAUDE.md, docs 06, 09, 10 and 14, the runbooks, the skills and the memory copies.
-- **Vite 8.3.7 (#241):** a critical advisory of 2026-12-16 had blocked CI for every PR. Our own fix, because Renovate's #240 broke `astro check`. Build and development tool only.
-- **The ten open Renovate updates (#243, owner: "update everything"):** in one PR instead of ten, with hono's security fixes and Astro 7.5.1. On staging after the merge; **not on production yet**.
-- **Nightly backups:** every run listed from 2026-12-19 to 2026-12-22 succeeded.
+- **Jaipur office, team and headshots (#251):** Balurghat is "Headquarters" and Jaipur "Branch office" on About, Contact and the footer; Anuj Soni, COO and Head of Jaipur, in the team list; the founder's new headshot; reworded team and bio lines; a business card for Anuj. Live since 2026-12-25 with the package updates of 2026-12-22 (#241, #243); checked on techaust.com.
+- **The waiting Renovate updates (#252, owner: "update everything"):** wrangler 4.176.0, the Cloudflare Vite plugin 1.72.3, React 19.3.1, React Router 8.5.5, Astro 7.5.2, the fonts, ws and three GitHub Actions. Passed on staging, then live in a second deploy; checked after it: every health address, the main pages, both photos and the fonts, and the admin and portal sign-in pages.
+- **Opus 5.6 confirmed:** every run of 2026-12-25 was `claude-opus-5-6 / high` (`node tools/model-audit.mjs`).
+- **Nightly backups:** the eight latest runs, 2026-12-23 to 2026-12-25, succeeded.
 
 ## In progress
 Nothing.
 
 ## Next
-1. Confirm Opus 5.6 on the first agent run of the next session (`node tools/model-audit.mjs` shows `claude-opus-5-6 / high`).
-2. Deploy `main` to production with the package updates (the owner approves the run in GitHub); check the live site after it.
-3. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
-4. Take the staging cold CPU reading for project-10 and the package updates (`docs/runbooks/cpu-baseline.md`).
-5. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
-6. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
+1. The first case study: eight questions went to the owner on 2026-12-25; write it once they are answered.
+2. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
+3. Take the staging cold CPU reading for project-10 and the package updates (`docs/runbooks/cpu-baseline.md`).
+4. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
+5. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
+- **Website:** the case-study answers; a call-booking link, if wanted; the Pricing page's payment-methods line while payments are on test keys; fewer price switches on Home.
+- **Cloud sessions:** paste `scripts/cloud-setup.sh` into the cloud environment again before the next one (pnpm is now 12.10.1; [runbooks/cloud-sessions.md](runbooks/cloud-sessions.md) Part 2, step 6).
+- **Business card:** order one printed sample before a full run.
 - **Model menu:** pick **Opus 5.6**, high, for every conversation (cloud sessions too).
 - **Zoho Mail:** a 2048-bit DKIM key (the lead writes the steps on request).
 - **Owner decisions still open:**
   - the weekly limit: the usage reading now shows "Weekly · all models" (62 % on 2026-12-22, resets 2026-12-24 12:30 IST), while docs/14 §5 counts only the 5-hour window. Should it count, and from what percentage?
   - an uptime monitor and Workers Logs alerts;
   - S3 Object Lock for the backups;
-  - the production deploy of the package updates;
-  - two Renovate PRs opened on 2026-12-22 after #243: #244 (ws 8.23.2, security fixes; a development tool here) and #245 (the four Fontsource fonts 5.3.x: rebuild and compare fonts, brand files and PDFs first);
+  - two Renovate PRs opened on 2026-12-25 after #252, both development tools: #253 (Biome 2.6.11) and #254 (Lighthouse CI 0.18.0);
   - the workflow changes proposed in the project-10 run files.
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 
