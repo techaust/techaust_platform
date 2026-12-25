@@ -1,6 +1,6 @@
 # The Jaipur office, the team list and the founder's headshot
 
-Status: open
+Status: merged (#251)
 Tier: C
 Usage: reviewer claude-opus-5-6/high: 5-h window 18 % at its start (just before a reset), weekly 10 %
 
@@ -21,3 +21,11 @@ Not verified there: 1920 px, axe and a Tab pass (axe was run by the lead at four
 
 ## Open
 - The Pricing page's payment-methods line against L9 (live payments): for the owner.
+
+## Integration
+- Merged 2026-12-25 as a0111f7b (#251); staging deployed with every health check green; live the same day (production run 51789330033, approved by the owner in GitHub).
+- Checked on techaust.com after the deploy: About (the team list, both photos), Contact (both addresses) and the footer show the new content; no console errors; the four health addresses answer.
+- Not checked: 1920 px, and a real phone.
+
+## Handover
+Done. The next website work is the first case study, which waits for the owner's answers.
