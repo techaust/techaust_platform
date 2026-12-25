@@ -778,6 +778,26 @@ describe("the config each deploy uses: no build step, nothing outside dist (L51,
     expect(d.FLATTENED_KEYS).not.toContain("build");
   });
 
+  it("passes the plugin's new binding lists only while they are empty (2026-12-25)", () => {
+    for (const key of d.EMPTY_ONLY_KEYS) {
+      expect(
+        d.redirectProblems(
+          "portal",
+          portalTree((c) => Object.assign(c, { [key]: [] })),
+        ),
+      ).toEqual([]);
+      for (const value of [[{ binding: "X" }], { binding: "X" }])
+        expect(
+          d
+            .redirectProblems(
+              "portal",
+              portalTree((c) => Object.assign(c, { [key]: value })),
+            )
+            .join(),
+        ).toMatch(new RegExp(`outside the allow list: ${key}`));
+    }
+  });
+
   it.each([
     [
       "a build key",

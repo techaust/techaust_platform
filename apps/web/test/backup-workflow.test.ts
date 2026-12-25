@@ -138,9 +138,9 @@ describe("backup.yml: action pins", () => {
     );
   });
 
-  it("AWS credentials come from configure-aws-credentials v6.3.2 (released 2026-11-30) by OIDC: no AWS key anywhere", () => {
+  it("AWS credentials come from configure-aws-credentials v6.3.3 (released 2026-12-15) by OIDC: no AWS key anywhere", () => {
     expect(uses.map((u) => u.ref)).toContain(
-      "aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e",
+      "aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739",
     );
     const aws = steps[at("aws-actions/configure-aws-credentials@")] ?? "";
     expect(aws).toContain(`role-to-assume: ${expr("vars.AWS_BACKUP_ROLE_ARN")}`);
