@@ -148,6 +148,12 @@ export const FLATTENED_KEYS = Object.freeze([
   "workflows",
 ]);
 
+/**
+ * Keys @cloudflare/vite-plugin 1.72.3 (wrangler 4.176.0) writes as empty lists into every flattened config (2026-12-25): bindings we don't use.
+ * `oidc_tokens` and `federated_credentials` would give a Worker an identity at other providers, so each passes only while it is an empty list.
+ */
+export const EMPTY_ONLY_KEYS = Object.freeze(["federated_credentials", "oidc_tokens", "realtimekit"]);
+
 /** The redirect file the Vite plugin writes; `wrangler deploy` with no `--config` follows it. */
 export const REDIRECT = ".wrangler/deploy/config.json";
 
@@ -183,7 +189,8 @@ export function flattenedConfigProblems(configFile, distDir, scope = "staging") 
   if (Object.hasOwn(config, "build"))
     problems.push(`${where} has a "build" key (wrangler would run it with the token): refused`);
   const allowed = new Set(FLATTENED_KEYS);
-  const extra = Object.keys(config).filter((k) => k !== "build" && !allowed.has(k));
+  const emptyOnly = (k) => EMPTY_ONLY_KEYS.includes(k) && Array.isArray(config[k]) && config[k].length === 0;
+  const extra = Object.keys(config).filter((k) => k !== "build" && !allowed.has(k) && !emptyOnly(k));
   if (extra.length > 0) problems.push(`${where} has keys outside the allow list: ${extra.sort().join(", ")}`);
   if (config.no_bundle !== true) problems.push(`${where} is not no_bundle: wrangler would bundle it`);
   const base = dirname(configFile);

@@ -2,6 +2,7 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2026-12-25 [#PRNUM](https://github.com/techaust/techaust_platform/pull/PRNUM) chore(deps): the waiting Renovate updates in one PR (wrangler 4.176.0, @cloudflare/vite-plugin 1.72.3, react 19.3.1, react-router 8.5.5, astro 7.5.2, the four Fontsource fonts, ws 8.23.3, three GitHub Actions); the deploy guard accepts the plugin's new binding lists only while empty
 - 2026-12-25 [#251](https://github.com/techaust/techaust_platform/pull/251) feat(web,ui): the Jaipur branch office beside the headquarters, the team list with Anuj Soni, the founder's new headshot, a card for the Head of Jaipur; pnpm 12.10.1 and two dated domutils exceptions (advisories of 2026-12-22) [WEB-ABOUT, WEB-G-18]
 - 2026-12-22 [#242](https://github.com/techaust/techaust_platform/pull/242) chore(tools): every task on Opus 5.6 at high (settings, agents, guards, docs); record for 2026-12-22
 - 2026-12-22 [#243](https://github.com/techaust/techaust_platform/pull/243) chore(deps): the ten open Renovate updates in one PR (astro 7.5.1, hono 4.13.27 security fixes, zod, drizzle-orm, tailwindcss, sharp, harfbuzzjs, @types/node, standard-validator, pnpm/action-setup)
