@@ -11,7 +11,7 @@
 | Tool | Found | Needed | Action |
 |---|---|---|---|
 | Node.js | 24.22.1 (winget `OpenJS.NodeJS.LTS --version 24.22.1`) | 24.x (`.nvmrc`; engines ≥ 24.19.0 < 27) | OK. Node 26 is the LTS since October 2026; the project hasn't moved |
-| pnpm | 12.9.1 (npm global) | 12.9.1 (pinned via `packageManager`) | OK |
+| pnpm | 12.10.1 (npm global) | 12.10.1 (pinned via `packageManager`) | OK |
 | git | 2.56.0 (Git for Windows) | — | OK. Repo-local name and email; global `core.longpaths true`, `init.defaultBranch main`; no SSH or GPG key (HTTPS through the GitHub CLI's sign-in) |
 | GitHub CLI | 2.103.3, signed in as `techaust` | — | OK |
 | Claude Code command-line copy | 2.1.317 (npm global) | Installs the plugins (`claude plugin install`) and signs in their connections (`/mcp`) | OK |

@@ -258,6 +258,7 @@ describe("print files", () => {
     "logo-primary-cmyk.pdf",
     "logo-primary-cmyk-on-dark.pdf",
     "business-card.pdf",
+    "business-card-anuj-soni.pdf",
     "letterhead-a4.pdf",
   ];
   it.each(files)("%s is a PDF", (f) => {

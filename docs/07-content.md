@@ -58,7 +58,7 @@
 | "Experience with Tally integration and GST e-invoice / GSP APIs" | Owner, 03 §0 | Confirmed (03 §0) |
 | "React Native/Expo and Flutter" | Owner, 03 §0 | Confirmed |
 | "Based in Balurghat, West Bengal, India" | Owner | Confirmed |
-| Founder bio: BCA from MAKAUT (2018); TecHaust started on 29 June 2019; working professionally since 2019; leads every client project; clients in India and abroad | Owner, 2026-11-07 | Confirmed (bio approved word for word) |
+| Founder bio: BCA from MAKAUT (2018); TecHaust started on 29 June 2019; working professionally since 2019; reviews every client project (owner, 2026-12-25; was "leads"); clients in India and abroad | Owner, 2026-11-07 | Confirmed (bio approved word for word) |
 | "We reply within one business day (Mon–Sat, 10:00–19:00 IST)" | Owner, Phase 4 | Confirmed |
 | Care-plan response times (business hours) | Owner, Phase 4 | Confirmed |
 | Case-study metrics | Case-study briefs (§6) | 🟧 OWNER per study |
@@ -91,8 +91,8 @@
   - **Industries** (3)
   - **Company:** About · How we work · How we build AI · Work · Blog · Pricing (Blog appears once the first post is published; until then `/blog` is noindex and out of the sitemap; owner, 2026-12-12, audit W-15)
   - **Help:** Contact · Get a quote · Security · Cookie settings
-- **Contact block:** contact@techaust.com · the phone **+91 98830 23931** (a `tel:` link; "Phone" for screen readers, owner 2026-11-01) with the hours under it · WhatsApp (the chat link, number 919883023931) with the hours under it · Balurghat, West Bengal, India. The hours show in the visitor's own clock (§1 "Times").
-- **Lines under the contact items** (owner, 2026-12-12; the same style as the hours): email "We reply within one business day" · LinkedIn "Company news and updates" · the address "We work remotely, and visit clients in India when it helps".
+- **Contact block:** contact@techaust.com · the phone **+91 98830 23931** (a `tel:` link; "Phone" for screen readers, owner 2026-11-01) with the hours under it · WhatsApp (the chat link, number 919883023931) with the hours under it · Balurghat, West Bengal, with "Headquarters" under it · Jaipur, Rajasthan, with "Branch office" under it (approved by the owner 2026-12-25). The hours show in the visitor's own clock (§1 "Times").
+- **Lines under the contact items** (owner, 2026-12-12; the same style as the hours): email "We reply within one business day" · LinkedIn "Company news and updates" · after the offices "We work remotely, and visit clients in India when it helps".
 - **Phone, written form** (owner, 2026-11-01): always **"+91 98830 23931"** wherever it is shown or printed (footer, contact page, business card, letterhead); dialled as `+919883023931` (`tel:` links and the organisation's structured data).
 - **Social:** LinkedIn (company) ✅ `https://www.linkedin.com/company/techaust-technologies` (2026-11-04). The footer shows company links only (owner, 2026-10-23); the founder's LinkedIn is on About only
 - **Legal row:** © {{year}} TecHaust Technologies · Privacy · Terms · Refunds and cancellations · Delivery policy · Cookies · Accessibility
@@ -470,13 +470,14 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
 - **H1:** "A small senior team, by design"
 - **Story (draft, 🟧 OWNER reviews):** "TecHaust Technologies is a software and AI automation studio in Balurghat, West Bengal. We've delivered 20+ projects (business web apps, SaaS products, automations and mobile apps) for clients in India and abroad. We stay deliberately small: a few senior people who build carefully, explain clearly, and look after what they ship."
 - **Founder:** headshot ✅ (2026-11-04) · "**Rupak Sarkar**, Founder and CEO" · bio ✅ (approved 2026-11-07; `site.founderBio`) · LinkedIn link ✅ (2026-10-23)
-  - **Bio (approved word for word by the owner, 2026-11-07; first person, two paragraphs):**
-    > I started TecHaust Technologies in Balurghat, West Bengal, on 29 June 2019, a year after finishing my BCA at MAKAUT. I’ve built software for a living ever since, and I still lead every client project myself, from the first scoping call to the day it goes live, with our senior team alongside.
+  - **Bio (approved word for word by the owner, 2026-11-07, its second sentence 2026-12-25; first person, two paragraphs):**
+    > I started TecHaust Technologies in Balurghat, West Bengal, on 29 June 2019, a year after finishing my BCA at MAKAUT. I’ve built software for a living ever since, and I still review every client project myself, with our senior team alongside.
     >
     > The work covers custom web applications and SaaS products, Android and iOS apps, AI features and automation, and the integrations that make a business’s systems work together, for clients in India and abroad. Every project starts with a written proposal you can hold us to, and once it’s paid for, the code is yours.
-- **The team:** "Alongside the founder, a small team of senior engineers and designers, each with 10+ years' experience across web, mobile, AI and automation. We bring in trusted specialists, such as security testers and legal partners, when a project needs them." (No names or photos until each person agrees.)
+- **The team:** "A small team works alongside the founder. Our senior engineers and designers each have 10+ years' experience across web, mobile, AI and automation. We bring in trusted specialists, such as security testers and legal partners, when a project needs them." (No names or photos until each person agrees.)
+- **Team members (approved by the owner 2026-12-25; under the team text):** a small photo, name and role only, no bio or LinkedIn (owner, 2026-12-25) · "**Anuj Soni**, COO and Head of Jaipur". Never "co-founder", "partner" or "director". More people are added as rows.
 - **What we value:** "Say what we'll do, then do it" · "Fixed prices, written scope" · "Senior people on every project" · "Honest numbers" · "Look after what we build"
-- **Where we are:** "Balurghat, West Bengal, India. We work remotely with clients everywhere, and visit in India when it helps."
+- **Where we are (owner, 2026-12-25):** "Headquarters" Balurghat, West Bengal, India · "Branch office" Jaipur, Rajasthan, India · "We work remotely with clients everywhere, and visit in India when it helps."
 - **CTA:** Talk to us
 
 ### 5.8 Contact (`/contact`)
@@ -490,8 +491,8 @@ _Card labels, each page's problems, tools and FAQs, and the hub's closing line: 
   - **Phone** (label: owner, 2026-11-01) +91 98830 23931 (a `tel:` link), the hours under it
   - WhatsApp {{whatsapp}} ("Chat on WhatsApp"), the hours under it
   - "Prefer a call? Book a time" → Cal.com 🟧 OWNER URL
-  - Address: **{{postal_address}}** 🟧 OWNER provides the exact postal address for this page and the legal pages
-    - under it (owner, 2026-12-12): "We work remotely, and visit clients in India when it helps"
+  - Addresses (owner, 2026-12-25), each on the same three lines: "Headquarters" Pirozpur, Balurghat / Dakshin Dinajpur, West Bengal 733133 / India · "Branch office" 108 Navjeevan Complex, Station Road / Jaipur, Rajasthan 302006 / India
+    - under both (owner, 2026-12-12): "We work remotely, and visit clients in India when it helps"
 - **Consent notice** (beside submit): "We use these details only to reply to your enquiry and, if you go ahead, to prepare a proposal. See our [privacy notice](/privacy). You can ask us to delete them at any time." Optional checkbox (unticked): "Also send me occasional updates (about one email a month). You can unsubscribe at any time."
 
 ### 5.9 Get a quote (`/get-a-quote`)

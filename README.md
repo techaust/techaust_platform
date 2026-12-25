@@ -138,7 +138,7 @@ docs/         requirements, architecture, design, security, runbooks, ADRs
 ### Prerequisites
 
 - **Node.js 24** (24.19 or later; [`.nvmrc`](.nvmrc) and `engines`)
-- **pnpm 12** (any 12.x switches itself to the pinned 12.9.1)
+- **pnpm 12** (any 12.x switches itself to the pinned 12.10.1)
 - **Git**
 
 Development happens on Windows; every script also runs on Linux in CI.

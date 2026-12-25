@@ -68,6 +68,16 @@ export const CARD = {
   lines: ["contact@techaust.com", "+91 98830 23931", "techaust.com", "Balurghat, West Bengal, India"],
 } as const;
 
+/** Every card by its file. The Head of Jaipur's carries his own phone and the company email (owner, 2026-12-25). */
+export const CARDS: Record<string, { name: string; role: string; lines: readonly string[] }> = {
+  "business-card.pdf": CARD,
+  "business-card-anuj-soni.pdf": {
+    name: "Anuj Soni",
+    role: "COO and Head of Jaipur",
+    lines: ["contact@techaust.com", "+91 91169 78489", "techaust.com", "Jaipur, Rajasthan, India"],
+  },
+};
+
 /** Letterhead footer (no GSTIN: that appears on tax documents only, owner decision 04 §0). */
 export const LETTERHEAD_FOOTER = [
   "TecHaust Technologies",
@@ -149,23 +159,23 @@ export async function buildPrintFiles(
     out[name] = await d.save({ useObjectStreams: false });
   }
 
-  // Business card, 3.5 × 2 in (88.9 × 50.8 mm) + 3 mm bleed. Front: lockup, name, contact. Back: ink with the mark.
-  {
+  // Business cards, 3.5 × 2 in (88.9 × 50.8 mm) + 3 mm bleed. Front: lockup, name, contact. Back: ink with the mark.
+  for (const [file, card] of Object.entries(CARDS)) {
     const d = await doc();
     const W = 3.5 * 72;
     const Hh = 2 * 72;
     const m = 6 * MM; // inner margin from trim
     const front = sized(d, W, Hh);
     lockup(front, BLEED + m, BLEED + m, 30 * MM, false);
-    const name = await text(CARD.name, 600);
-    const role = await text(CARD.role, 400);
+    const name = await text(card.name, 600);
+    const role = await text(card.role, 400);
     put(front, name, BLEED + m, BLEED + Hh - m - 32, 7.6, "ink-900");
     put(front, role, BLEED + m, BLEED + Hh - m - 21.5, 5.4, "ink-400");
     // The contact block, right-aligned, stacked upwards from the role's line, so its last two lines share the name's and
     // the role's lines and the block's foot sits on the role's (four lines since the phone, owner 2026-11-01).
     const lead = 10.5;
-    let y = BLEED + Hh - m - 21.5 - (CARD.lines.length - 1) * lead;
-    for (const l of CARD.lines) {
+    let y = BLEED + Hh - m - 21.5 - (card.lines.length - 1) * lead;
+    for (const l of card.lines) {
       const t = await text(l, 400);
       put(front, t, BLEED + W - m - (t.width * 5.4) / 100, y, 5.4, "ink-900");
       y += lead;
@@ -195,7 +205,7 @@ export async function buildPrintFiles(
       color: ink("verdigris-300"),
       borderWidth: 0,
     });
-    out["business-card.pdf"] = await d.save({ useObjectStreams: false });
+    out[file] = await d.save({ useObjectStreams: false });
   }
 
   // A4 letterhead (no bleed needed: nothing touches the edge). Header lockup 42 mm; verdigris rule; footer.

@@ -51,15 +51,27 @@ export const site = {
    */
   postalAddress: POSTAL_ADDRESS,
   /**
+   * The offices, headquarters first (owner, 2026-12-25). Every address has the same four parts, "premises, street or town, city or
+   * district, state PIN", without the country, so each prints on the same three lines (`addressLines`).
+   */
+  offices: [
+    { label: "Headquarters", place: "Balurghat, West Bengal", address: POSTAL_ADDRESS },
+    {
+      label: "Branch office",
+      place: "Jaipur, Rajasthan",
+      address: "108 Navjeevan Complex, Station Road, Jaipur, Rajasthan 302006",
+    },
+  ],
+  /**
    * OWNER: founder's headshot: the file name of an image put in apps/web/src/assets/founder/ (e.g. "founder.jpg", at least
    * 1200 px tall, 4:5). The build makes AVIF and WebP copies through astro:assets (WEB-G-13); a name with no file fails the
    * build. Empty = the About page shows a placeholder.
    */
   founderPhoto: "founder.jpg" as string,
   /** OWNER: founder's short bio (About, 07 §5.7). Empty = placeholder. */
-  // Approved word for word by the owner, 2026-11-07 (two paragraphs, split on the blank line by about.astro).
+  // Approved word for word by the owner, 2026-11-07, its second sentence 2026-12-25 (two paragraphs, split on the blank line by about.astro).
   founderBio:
-    "I started TecHaust Technologies in Balurghat, West Bengal, on 29 June 2019, a year after finishing my BCA at MAKAUT. I’ve built software for a living ever since, and I still lead every client project myself, from the first scoping call to the day it goes live, with our senior team alongside.\n\nThe work covers custom web applications and SaaS products, Android and iOS apps, AI features and automation, and the integrations that make a business’s systems work together, for clients in India and abroad. Every project starts with a written proposal you can hold us to, and once it’s paid for, the code is yours." as string,
+    "I started TecHaust Technologies in Balurghat, West Bengal, on 29 June 2019, a year after finishing my BCA at MAKAUT. I’ve built software for a living ever since, and I still review every client project myself, with our senior team alongside.\n\nThe work covers custom web applications and SaaS products, Android and iOS apps, AI features and automation, and the integrations that make a business’s systems work together, for clients in India and abroad. Every project starts with a written proposal you can hold us to, and once it’s paid for, the code is yours." as string,
   /**
    * Owner confirms the Zoho aliases security@ and privacy@ deliver (U-5). `false` blocks the production deploy
    * (scripts/check-prod-readiness.mjs). Set to `true` only on the owner's word: confirmed by the owner, 2026-11-07 (security@, privacy@, hello@ and no-reply@ added and tested; billing@ and contact@ already delivered).
@@ -87,6 +99,12 @@ export const flags = {
   /** DPDP Readiness for Apps (S3): off until a legal partner exists (Q-B12). */
   S3_DPDP_PAGE: false,
 } as const;
+
+/** An office address on three lines: premises and street; city or district, state and PIN; country. */
+export const addressLines = (address: string): string[] => {
+  const parts = address.split(", ");
+  return [parts.slice(0, 2).join(", "), parts.slice(2).join(", "), "India"];
+};
 
 /** The target of every "Book a Discovery Sprint" in the shell (header, mobile menu). */
 export const discoveryHref: string = site.calUrl || site.discoveryFallback;

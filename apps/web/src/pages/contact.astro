@@ -5,11 +5,10 @@
 // is a plain form POST, which the Worker answers with the no-JavaScript notice (owner, 2026-10-23), so the page says
 // so up front and above the button. The side panel: email; the phone (a `tel:` link, same tab), WhatsApp and the
 // Cal.com link hide while their value is empty (WEB-G-18); the hours under the phone and WhatsApp show in the visitor's
-// own clock (Hours.astro), and the email and the address carry the owner's lines (2026-12-12) in the same style; the
-// postal address shows as a marked gap until the owner gives it (07 §9).
+// own clock (Hours.astro), the email carries the owner's line (2026-12-12) in the same style. The offices come from
+// `site.offices`, each on the same three lines, with the owner's line about both under the list (2026-12-25).
 import "../styles/page.css";
 import "../styles/forms.css";
-import CopyText from "../components/CopyText.astro";
 import ExternalLink from "../components/ExternalLink.astro";
 import ErrorSummary from "../components/form/ErrorSummary.astro";
 import Field from "../components/form/Field.astro";
@@ -18,7 +17,7 @@ import SpamGuard from "../components/form/SpamGuard.astro";
 import Hours from "../components/Hours.astro";
 import Icon from "../components/Icon.astro";
 import PageHero from "../components/PageHero.astro";
-import { site } from "../config/site";
+import { addressLines, site } from "../config/site";
 import { contactPage as c, formUi, noJsNote } from "../content/forms";
 import { draft, shell } from "../content/shell";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -126,14 +125,23 @@ import { plainText } from "../lib/copy";
               </div>
             )
           }
-          <div class="details__row">
-            <dt><Icon name="map-pin" size={20} />{c.panel.address}</dt>
-            <dd>
-              <CopyText text={c.panel.postal} as="span" />
-              <span class="details__note">{c.panel.notes.address}</span>
-            </dd>
-          </div>
+          {
+            site.offices.map((o) => (
+              <div class="details__row">
+                <dt>
+                  <Icon name="map-pin" size={20} />
+                  {o.label}
+                </dt>
+                <dd>
+                  {addressLines(o.address).map((line) => (
+                    <span class="details__line">{line}</span>
+                  ))}
+                </dd>
+              </div>
+            ))
+          }
         </dl>
+        <p class="details__after"><span class="details__note">{c.panel.notes.address}</span></p>
       </aside>
     </div>
   </section>
@@ -208,6 +216,16 @@ import { plainText } from "../lib/copy";
   /* The number never breaks inside a group (it fits a 375 px screen on one line). */
   .details__tel {
     white-space: nowrap;
+  }
+
+  /* An address, the same three lines for every office. */
+  .details__line {
+    display: block;
+  }
+
+  /* The line about both offices, under the list. */
+  .details__after {
+    padding-block-start: var(--space-4);
   }
 
   /* The quiet line under an item (the hours, the owner's lines); balanced, so a last word never stands alone. */

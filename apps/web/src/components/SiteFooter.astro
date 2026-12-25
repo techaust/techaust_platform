@@ -100,11 +100,18 @@ const columns = [
               )
             )
           }
+          {
+            site.offices.map((o) => (
+              <li>
+                <span class="site-footer__place">
+                  <Icon name="map-pin" />
+                  <span>{o.place}</span>
+                </span>
+                <span class="site-footer__note">{o.label}</span>
+              </li>
+            ))
+          }
           <li class="site-footer__where">
-            <span class="site-footer__place">
-              <Icon name="map-pin" />
-              <span>{site.locality}</span>
-            </span>
             <span class="site-footer__note">{f.notes.place}</span>
           </li>
         </ul>
@@ -397,7 +404,7 @@ const columns = [
     color: var(--color-link-hover);
   }
 
-  /* The contact items in two columns, the address (the longest line) across both. */
+  /* The contact items in two columns, the line about both offices across both. */
   @media (min-width: 30rem) {
     .site-footer__contact {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -68,7 +68,7 @@ Mixed case is deliberate: it keeps "Haust" readable.
 - **Social media kit** (`social/<platform>/`): profile pictures, covers and banners at each platform's recommended size (plus `@2x` where accepted), Instagram highlight covers and post templates, a transparent lockup for directory sites, and a plain-English `README.md`, made by `pnpm --filter @techaust/ui build:social` (sizes and safe zones in `src/brand/social.ts`).
 - **Print** (`print/`): vector PDFs in CMYK with all text outlined (§1.6):
   - `logo-primary-cmyk.pdf` and `-on-dark.pdf`
-  - `business-card.pdf`: 3.5 × 2 in, 3 mm bleed, with trim and bleed boxes; the contact block (email, phone +91 98830 23931, website, place) right-aligned, its last two lines on the name's and the role's lines
+  - `business-card.pdf` (and one per person with a card, `business-card-<name>.pdf`, from `CARDS`): 3.5 × 2 in, 3 mm bleed, with trim and bleed boxes; the contact block (email, phone +91 98830 23931, website, place) right-aligned, its last two lines on the name's and the role's lines
   - `letterhead-a4.pdf`: footer items (name, place, email, phone, website) spread across the 178 mm measure with equal gaps
 
 ### 1.6 Print colour
@@ -233,7 +233,7 @@ The base is 16 px; display sizes are fluid between 360 px and 1280 px viewports.
 | `shadow-2` | `0 8px 24px rgb(20 35 31 / 0.08), 0 2px 6px rgb(20 35 31 / 0.05)` (dialogs, menus) |
 | Dark theme | Shadows replaced by a 1 px `ink-600` outline (`0 0 0 1px #26352F`) + `surface-raised`. `--shadow-n` is an alias of `--elevation-n`. |
 
-**Signature detail:** the **diagonal cut**, the 45° edge from the mark. It is used sparingly: as the corner of the active-nav indicator, on the top-right corner of the hero image frame, and as the tone-on-tone mark on banners. It is the one decorative device of the system; there are no curves, swooshes or gradients.
+**Signature detail:** the **diagonal cut**, the 45° edge from the mark. It is used sparingly: as the corner of the active-nav indicator, on the top-right corner of the hero image frame and of people's photos on About (2rem on the founder's, 0.75rem on the team's; owner, 2026-12-25), and as the tone-on-tone mark on banners. It is the one decorative device of the system; there are no curves, swooshes or gradients.
 
 ### 4.4 Motion
 

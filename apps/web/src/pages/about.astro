@@ -1,6 +1,6 @@
 ---
 // About (/about, WEB-ABOUT, docs/07 §5.7): the h1 with the story as its lede; the founder (headshot, name and role,
-// bio, LinkedIn); the team (no names or photos until each person agrees); what we value; where we are; "Talk to us".
+// bio, LinkedIn); the team (each person who agreed: photo, name and role); what we value; where we are; "Talk to us".
 // Pending owner inputs (07 §9: headshot, bio, founder LinkedIn) come from site config; while one is empty the page
 // shows the Placeholder component in its place (never an invented value), and scripts/check-prod-readiness.mjs keeps
 // production blocked until each is supplied. The headshot frame has its top-right corner cut at 45° (docs/06 §4.3,
@@ -27,6 +27,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 const f = about.founder;
 const talk = cta.talk();
+
+// The team's photos (src/assets/team/); a name with no file there fails the build.
+const teamPhotos = import.meta.glob<{ default: ImageMetadata }>("../assets/team/*.{jpg,jpeg,png,webp,avif}", {
+  eager: true,
+});
+const members = about.members.map((m) => {
+  const photo = teamPhotos[`../assets/team/${m.photo}`]?.default;
+  if (!photo) throw new Error(`About: "${m.photo}" is not an image in apps/web/src/assets/team/`);
+  return { ...m, photo };
+});
 
 // The owner's headshot (a file name in src/assets/founder/); a name with no file there fails the build, never a blank frame.
 const headshots = import.meta.glob<{ default: ImageMetadata }>(
@@ -97,7 +107,30 @@ if (site.founderPhoto && !headshot)
   <section class="section" aria-labelledby="team-title">
     <div class="container split">
       <h2 class="t-h2" id="team-title">{P.team}</h2>
-      <CopyText text={about.team} class="statement" />
+      <div>
+        <CopyText text={about.team} class="statement" />
+        <ul class="team" role="list">
+          {
+            members.map((m) => (
+              <li class="member">
+                <Picture
+                  src={m.photo}
+                  alt=""
+                  formats={["avif", "webp"]}
+                  widths={[96, 192, 288]}
+                  sizes="6rem"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <p class="member__text">
+                  <strong>{m.name}</strong>
+                  <span>{m.role}</span>
+                </p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -115,7 +148,17 @@ if (site.founderPhoto && !headshot)
       <h2 class="t-h2" id="where-title">{P.where}</h2>
       <div class="where">
         <Icon name="map-pin" size={24} class="where__icon" />
-        <CopyText text={about.where} class="t-body-lg" />
+        <div class="offices">
+          {
+            site.offices.map((o) => (
+              <p class="office">
+                <strong>{o.label}</strong>
+                <span>{o.place}, India</span>
+              </p>
+            ))
+          }
+          <CopyText text={about.where} class="offices__note" />
+        </div>
       </div>
     </div>
   </section>
@@ -195,6 +238,68 @@ if (site.founderPhoto && !headshot)
     font-weight: 600;
   }
 
+  /* The team: a small portrait beside each name, quieter than the founder's by its size. Fills columns as people join. */
+  .team {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-8);
+    margin-block-start: var(--space-10);
+  }
+
+  .member {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+  }
+
+  .member :global(img) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    /* The founder's corner cut, sized for a small photo. */
+    --cut: var(--space-3);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  }
+
+  .member__text {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    text-wrap: balance;
+  }
+
+  .member__text strong,
+  .office strong {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .offices {
+    display: grid;
+    gap: var(--space-5) var(--space-8);
+  }
+
+  .office {
+    display: grid;
+    gap: var(--space-1);
+    font-size: var(--text-body-lg);
+    line-height: var(--text-body-lg--line-height);
+  }
+
+  .offices :global(.offices__note) {
+    grid-column: 1 / -1;
+    color: var(--color-text-muted);
+  }
+
+  @media (min-width: 40rem) {
+    .offices {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   /* What we value: five lines in display type on hairlines, under an ink rule. */
   .values {
     display: grid;
@@ -225,7 +330,8 @@ if (site.founderPhoto && !headshot)
   }
 
   @media (forced-colors: active) {
-    .founder__photo {
+    .founder__photo,
+    .member :global(img) {
       clip-path: none;
       border: 1px solid CanvasText;
     }

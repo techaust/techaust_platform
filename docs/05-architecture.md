@@ -96,7 +96,7 @@ All versions are pinned exactly (no `^`); this table is read from the `package.j
 
 | Layer | Choice | Pin |
 |---|---|---|
-| Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.9.1 · 6.0.3 · 4.156.2 · 1.67.0 |
+| Runtime / tooling | Node.js (→ 26 LTS after 2026-10-28) · pnpm · TypeScript · wrangler · `@cloudflare/vite-plugin` | 24.x (`.nvmrc` `24`; engines ≥ 24.19.0) · 12.10.1 · 6.0.3 · 4.156.2 · 1.67.0 |
 | Public site | Astro (static output, **no adapter**), build-time images (Sharp) | astro 7.5.1 |
 | APIs | Hono on every Worker (web's `/api`, the four admin Workers, portal, jobs); `@hono/standard-validator` in admin and portal | 4.13.27 (+ 0.4.1) |
 | SPAs | React · React Router (data mode, `createBrowserRouter`) · Vite (Rolldown) + `@vitejs/plugin-react` · zxcvbn-ts (password strength, admin) · uqr (the TOTP QR code, admin). Data loading, forms and dialogs are our own (route loaders, native `<dialog>`); no TanStack Query, form library or Radix | 19.3.0 · 8.5.4 · 8.3.7 + 6.1.1 · 4.2.0 · 0.1.3 |
@@ -190,7 +190,7 @@ techaust_platform/
 
 **Cron triggers:** 5 per account in total. Each environment uses **two**: a `*/15 * * * *` dispatcher (reminders in the 09:00–19:00 IST window, care-plan billing at 06:00 IST, digests) and a daily `0 22 * * *` UTC (03:30 IST) maintenance run (overdue marking, expiry, retention, stats). That's 4 of 5 in total.
 
-**Package manager:** pnpm 12.9.1 (pinned via `packageManager`; plain `pnpm` auto-switches). `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440` (a package must be ≥ 1 day old; if a pin is too new, choose the previous release rather than bypassing the rule) and `allowBuilds` (only `esbuild` and `workerd` may run install scripts).
+**Package manager:** pnpm 12.10.1 (pinned via `packageManager`; plain `pnpm` auto-switches). `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440` (a package must be ≥ 1 day old; if a pin is too new, choose the previous release rather than bypassing the rule) and `allowBuilds` (only `esbuild` and `workerd` may run install scripts).
 
 **Local development:** `pnpm dev` runs every app (web, admin with its four Workers, portal, jobs) (`@cloudflare/vite-plugin` for the SPAs; `wrangler dev` for web/jobs) with local D1/R2/Queues (Miniflare), Turnstile **test keys**, gateway **test keys** in `.dev.vars` (git-ignored; `.dev.vars.example` committed per app from M1.4) and a **mocked Browser Run** (the Quick Action is remote-only). A `pnpm dev:pdf-remote` script (planned, M4.4) will use real Browser Run against staging when needed.
 
