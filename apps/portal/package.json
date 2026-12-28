@@ -17,7 +17,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@hono/standard-validator": "0.4.2",
+    "@hono/standard-validator": "0.4.3",
     "@techaust/auth": "workspace:*",
     "@techaust/core": "workspace:*",
     "@techaust/db": "workspace:*",
