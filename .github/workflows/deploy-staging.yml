@@ -7,6 +7,14 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  # Redesign P0-B (owner, 2027-01-01): the second way back, rehearsed on staging. Started by hand, from main only ("Use workflow from: main"), by the
+  # owner only, for a release tag whose commit is on main (so CI passed it in its pull request). To return to the newest main, run the latest
+  # automatic run of this workflow again (docs/runbooks/environments.md).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag to put on staging, e.g. v2026.12.25-1"
+        required: true
 
 permissions:
   contents: read
@@ -28,14 +36,58 @@ concurrency:
 #   3. deploy (token, wrangler only): the seed, then the Workers one per step in the fixed order (from M6.5, owner's Q3 A 2026-11-02: admin API, admin
 #      invoices, admin finance, admin front, portal, jobs, website), each through scripts/deploy-worker.mjs (which first checks it is a staging build), with
 #      a health check through Cloudflare Access after each app (the admin's once its four Workers are new; scripts/staging-health.mjs).
-# Only pushes to THIS repository's main branch; never fork pull requests (the repo is public).
+# Only pushes to THIS repository's main branch, or the owner's start by hand; never fork pull requests (the repo is public).
+# Before them, `start` (no secret) decides whether to run and which commit every job checks out: the one CI passed, or the release tag's.
 jobs:
-  prepare:
+  start:
     if: >-
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'techaust' &&
+      github.triggering_actor == 'techaust')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      # By hand only: main's history and the tags, to look the release tag up. Nothing from the repository is run in this job.
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the commit to deploy
+        id: pick
+        env:
+          CI_SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            echo "sha=$CI_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]]; then
+            echo "::error::Give a release tag such as v2026.12.25-1; nothing was deployed."
+            exit 1
+          fi
+          if ! sha="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}")"; then
+            echo "::error::There is no release tag $TAG; nothing was deployed."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main; then
+            echo "::error::$TAG is not on main; nothing was deployed."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Staging gets $TAG ($sha)." >> "$GITHUB_STEP_SUMMARY"
+
+  prepare:
+    needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -69,7 +121,7 @@ jobs:
       - if: steps.creds.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.start.outputs.sha }}
       - if: steps.creds.outputs.ready == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: steps.creds.outputs.ready == 'true'
@@ -112,7 +164,7 @@ jobs:
           retention-days: 1
 
   build:
-    needs: prepare
+    needs: [start, prepare]
     if: needs.prepare.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -121,7 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.start.outputs.sha }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -168,14 +220,14 @@ jobs:
             apps/jobs/dist-staging
 
   deploy:
-    needs: [prepare, build]
+    needs: [start, prepare, build]
     if: needs.prepare.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.start.outputs.sha }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

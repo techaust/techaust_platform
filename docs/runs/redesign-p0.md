@@ -11,7 +11,7 @@ Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign p
 | # | Step | Who | State |
 |---|---|---|---|
 | 1 | Tag the live version (`v2026.12.25-1` on e641a125) | Lead | done 2027-01-01 |
-| 2 | **P0-A** (brief below): CPU caps, Workers Paid alerts, the PDF wait, the llms.txt line | builder → analyst → reviewer | reviewed; on staging with its PR |
+| 2 | **P0-A** (brief below): CPU caps, Workers Paid alerts, the PDF wait, the llms.txt line | builder → analyst → reviewer | done: #268, on staging 2027-01-01 20:55 IST (run 53158243317); the caps read back from Cloudflare |
 | 3 | **P0-B**: a manual start with a tag for `deploy-staging.yml`; rehearse both ways back on staging | builder → analyst → reviewer; lead rehearses | |
 | 4 | Staging speed reading, then one production deploy | Owner's yes for each | |
 | 5 | Queue retention 14 days; spending alerts at $2, $10 and $25 | Owner's yes for each | |
@@ -175,3 +175,11 @@ When two copies of one message store two files, the batch that settles the reque
   - **P0-B:** an old tag must deploy with its own checked-out scripts (`deploy-worker.mjs` now refuses a build without `limits`), and a manual start must run `check-worker-config.mjs` first.
   - "Free plan" in comments of files this task didn't touch; `docs/runbooks/budget-audit.md` as a whole.
 - **To watch on staging:** the first real PDFs at three at a time.
+
+## Brief: P0-B, a start by tag for staging, and the rehearsals
+
+Built by the lead (one workflow, its tests, runbook lines). `deploy-staging.yml` gets a `workflow_dispatch` with a release tag, and a first job `start` with no secret that picks the one commit every other job checks out: the commit CI passed, or the tag's. By hand: only `techaust` (starter and re-runner), only from `main`, only `vYYYY.MM.DD-N`, only a commit on `main`. The automatic path keeps its conditions. Back to the newest `main`: re-run the latest automatic run.
+
+**Rehearsals, on staging only, after the merge:**
+1. **Cloudflare rollback** of one Worker (the website, which nothing binds) to its previous version **uploaded after the upgrade**, health check, and back.
+2. **Deploy by tag** of `v2026.12.25-1`, health checks, version and caps read back; then the latest automatic run again, and the same checks.

@@ -165,14 +165,16 @@ const expectPlacedSafely = (
 
 describe("deploy-staging.yml: three jobs, the token only where nothing but wrangler is installed (M7.5, owner's Q3 A) [A1-5]", () => {
   const text = workflow("deploy-staging.yml");
+  const start = jobOf(text, "start");
   const prepare = jobOf(text, "prepare");
   const build = jobOf(text, "build");
   const deploy = jobOf(text, "deploy");
 
-  it("has the three jobs, in order, the later ones needing the earlier", () => {
-    for (const j of [prepare, build, deploy]) expect(j.length).toBeGreaterThan(100);
-    expect(build).toContain("needs: prepare");
-    expect(deploy).toContain("needs: [prepare, build]");
+  it("has the three jobs after `start`, in order, the later ones needing the earlier", () => {
+    for (const j of [start, prepare, build, deploy]) expect(j.length).toBeGreaterThan(100);
+    expect(prepare).toContain("needs: start\n");
+    expect(build).toContain("needs: [start, prepare]");
+    expect(deploy).toContain("needs: [start, prepare, build]");
     expect(text.indexOf("\n  prepare:\n")).toBeLessThan(text.indexOf("\n  build:\n"));
     expect(text.indexOf("\n  build:\n")).toBeLessThan(text.indexOf("\n  deploy:\n"));
   });
@@ -306,11 +308,96 @@ describe("deploy-staging.yml: three jobs, the token only where nothing but wrang
     );
   });
 
-  it("runs only for pushes to this repository's main (never a fork's pull request)", () => {
-    expect(prepare).toContain("github.event.workflow_run.event == 'push'");
-    expect(prepare).toContain("github.event.workflow_run.head_repository.full_name == github.repository");
+  it("runs only for pushes to this repository's main (never a fork's pull request), or the owner's start by hand from main", () => {
+    const condition = start.slice(start.indexOf("if: >-"), start.indexOf("runs-on:")).replace(/\s+/g, " ");
+    expect(condition.trim()).toBe(
+      "if: >- (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && " +
+        "github.event.workflow_run.head_repository.full_name == github.repository) || " +
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && " +
+        "github.actor == 'techaust' && github.triggering_actor == 'techaust')",
+    );
+    expect(text).not.toMatch(/pull_request|^ {2}push:/m);
     expect(build).toContain("if: needs.prepare.outputs.ready == 'true'");
     expect(deploy).toContain("if: needs.prepare.outputs.ready == 'true'");
+  });
+
+  // Redesign P0-B: one commit for every job, picked once, by a job with no secret that runs nothing from the repository.
+  it("every job checks out the commit `start` picked, and `start` has no secret and puts the typed tag only in an env var", () => {
+    for (const job of [prepare, build, deploy])
+      expect(job.match(/^ {10}ref: .*$/gm)?.join()).toMatch(
+        /^ {10}ref: \$\{\{ needs\.start\.outputs\.sha \}\}$/,
+      );
+    expect(start).not.toMatch(/secrets\.|node |pnpm /);
+    expect(text.match(/\$\{\{ inputs\.tag \}\}/g)).toHaveLength(1);
+    expect(start).toMatch(/^ {10}TAG: \$\{\{ inputs\.tag \}\}$/m);
+  });
+
+  describe("the script that picks the commit, run in a made-up repository", () => {
+    const script = start
+      .slice(start.indexOf("        run: |\n") + "        run: |\n".length)
+      .split("\n")
+      .map((l) => l.slice(10))
+      .join("\n");
+    const dir = scratch();
+    const git = (...args: string[]) => {
+      const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout.trim();
+    };
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "one");
+    git("tag", "-a", "v2026.01.02-1", "-m", "released");
+    const released = git("rev-parse", "HEAD");
+    git("commit", "-q", "--allow-empty", "-m", "two");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("switch", "-q", "-c", "side");
+    git("commit", "-q", "--allow-empty", "-m", "never merged");
+    git("tag", "v2026.01.03-1");
+    git("branch", "v2026.01.04-1");
+
+    // on Windows, Git's own bash: a bare `bash` can be WSL's
+    const bash = process.platform === "win32" ? "C:\\Program Files\\Git\\bin\\bash.exe" : "bash";
+    const pick = (event: string, tag: string, ciSha = "") => {
+      const out = join(dir, "out.txt");
+      writeFileSync(out, "");
+      const r = spawnSync(bash, ["-eo", "pipefail", "-c", script], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: event,
+          GITHUB_OUTPUT: out.replaceAll("\\", "/"),
+          GITHUB_STEP_SUMMARY: join(dir, "summary.txt").replaceAll("\\", "/"),
+          TAG: tag,
+          CI_SHA: ciSha,
+        },
+      });
+      return { status: r.status, out: readFileSync(out, "utf8").trim(), said: r.stdout };
+    };
+
+    it("an automatic run deploys the commit CI passed; a start by hand deploys the tag's commit", () => {
+      expect(pick("workflow_run", "", "abc123")).toMatchObject({ status: 0, out: "sha=abc123" });
+      expect(pick("workflow_dispatch", "v2026.01.02-1")).toMatchObject({ status: 0, out: `sha=${released}` });
+    });
+
+    it.each([
+      ["a branch name", "main", /Give a release tag/],
+      ["a commit", "HEAD", /Give a release tag/],
+      ["shell characters", "v2026.01.02-1;id", /Give a release tag/],
+      ["two lines", "v2026.01.02-1\nsha=evil", /Give a release tag/],
+      ["nothing", "", /Give a release tag/],
+      ["a tag that doesn't exist", "v2026.01.09-1", /no release tag/],
+      ["a branch with a tag's name", "v2026.01.04-1", /no release tag/],
+      ["a tag whose commit isn't on main", "v2026.01.03-1", /not on main/],
+    ])("refuses %s and deploys nothing", (_name, tag, why) => {
+      const r = pick("workflow_dispatch", tag);
+      expect(r).toMatchObject({ status: 1, out: "" });
+      expect(r.said).toMatch(why);
+    });
   });
 });
 
