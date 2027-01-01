@@ -1,0 +1,246 @@
+# Run: P0-C, realistic sample data for the local database
+
+Status: open
+Tier: A (money, tax, ledgers, client scoping)
+Usage: analyst claude-opus-5-6/high (brief draft; cloudflare:workers-best-practices, cloudflare:wrangler): 5-h 29 % at its start
+
+Step 10 of [redesign-p0](redesign-p0.md), approved by the owner with Phases 0 and 1 on 2027-01-01. Drafted by the analyst, checked and finished by the lead.
+
+## Brief
+
+**Goal.** One command, `pnpm sample:data`, fills the local database and file stores with about 18 months of believable business that follows our own rules: 12 invented clients, 60 leads, 25 projects, 80 documents, their payments and everything around them. Designers, reviewers and the owner judge the redesigned admin, portal and PDFs against it. PRD areas exercised, none changed: ADM-DASH-01, ADM-INV-01/03/08, ADM-PROP-06, JOB-PDF-01.
+
+**Owner questions:** none. The visible "Staging" mark comes in Phase 4, when this data first reaches staging.
+
+### 1. How it works
+
+```
+vitest in workerd (fake Date, empty D1 and R2)
+  → real routes, queue consumers and RPC functions, step by step through 18 months
+  → export.sql + R2 objects in .wrangler/sample-build
+  → scripts/drill-verify.mjs loads them into a fresh local D1 (schema, rows, triggers) and checks them
+  → R2 objects written beside it
+  → folders swapped
+```
+
+| Option for moving the clock | Verdict |
+|---|---|
+| **Worker code in the Vitest pool with `Date` faked** | **Chosen.** Already the house way: `TA_TEST_CLOCK` (`apps/admin/worker/test-setup.ts:12`) and `pinClock` (`apps/admin/worker/test-helpers.ts`). Real routes, so seals, numbers, ledgers and audit rows are the product's own, and no production file gains a clock |
+| `packages/db` statement builders with an explicit `now` | Rejected: skips the routes that compute totals, seals and refusals |
+| Dev servers over HTTP, as `apps/admin/e2e/sample-data.ts` | Rejected: needs a production hook for the clock |
+| Plain SQL | Rejected: not what the product could have produced |
+
+**The trap: two clocks.** Faking `Date` doesn't move SQLite's clock. Column defaults use `unixepoch('subsec')` (`packages/db/src/schema/common.ts:10`), and many real inserts rely on them: `audit_log.at`, `clients`, `contacts`, web leads, draft `documents`, nearly every `notifications` row, `care_invoices`, `acceptance_certificates`. Untreated, all history would be dated today.
+
+**The fix is at export, in one place:**
+- Before each clock move, read the database clock (`SELECT CAST(unixepoch('subsec')*1000 AS INTEGER)`) and keep `{real, delta}`.
+- The simulated timeline ends at **18:00 IST on the day before the run**, so any time at or after the run's real start is a database-clock value. At export it becomes `value + delta`, using the last entry at or before it.
+- Nothing is updated in the live database, so no append-only trigger is fought.
+- The run **fails** if any exported integer, any JSON number in a text column or any R2 JSON file still holds a time at or after the real start. That also catches a database-clock value inside a seal.
+- The clock only moves forward; a step back throws.
+- **During the run** a rule that compares such a column with the Worker's "now" sees a row from the future: an age-based sweep won't pick it up, and a "newest first" list mixes the two clocks. Don't build a step that depends on one. If a step needs a sweep, say so in the report.
+
+**Dates are relative to the run day.** Dashboard tiles, ageing, "this month", care periods and export deadlines are all computed from today, so fixed dates would be stale within weeks. Two helpers: `at(monthsBack, day, "11:00")` for history, so month and FY rules hold, and `ago(days, "11:00")` for the last 30 days. The content is a fixed list with no random choice: two runs on one day give the same clients, numbers and amounts, and only ids differ. Known limit: in a month's first days the "this month" tiles are thin; run it again later.
+
+### 2. Files
+
+| File | What |
+|---|---|
+| `apps/admin/vitest.sample.config.ts` (new) | `cloudflareTest` on `./wrangler.jsonc`, `include: ["sample/generate.ts"]`. Made-up keys and high rate limits as in `vitest.config.ts`. A second D1 binding `CHECK_DB`. Two Node-side service bindings: `SINK` (writes files into the build folder only) and `RENDER` (HTML to PDF). Long timeouts. No `budgetHooks` |
+| `apps/admin/sample/plan.ts` (new) | The data: clients, people, leads, projects, the document schedule, expected counts. Pure |
+| `apps/admin/sample/clock.ts` (new) | `goTo`, the journal, and the mapping as a pure function |
+| `apps/admin/sample/generate.ts` (new) | Runs the plan, checks it, exports it. Split by area if it passes about 800 lines |
+| `scripts/sample-data.mjs` (new) | The command: guard, generate, load, swap, `--back` |
+| `apps/web/test/sample-data.test.ts` (new) | Guard and swap tests, beside `staff-cli.test.ts` |
+| `apps/admin/worker/sample-plan.test.ts` (new) | Identity, count and clock-mapping tests, in the normal suite |
+| `package.json`, `apps/admin/tsconfig.worker.json`, `apps/admin/worker/test-env.d.ts` | The script entry; `sample` in the type check; the new test bindings |
+| `docs/runbooks/environments.md` | A short "Sample data" section with click-by-click steps |
+
+**Reuse, don't copy:**
+- from `apps/admin/worker/`: `call`, `sendTo`, `withEnv`, `inProcessAdvance` (`test-helpers.ts`), `farSession` (`test-invoices.ts:221`), and the gateway stubs in `test-gateway.ts`, `test-stripe.ts`, `test-paypal.ts`;
+- `drawSampleSignature` (`e2e/sample-signature.ts`), `seedStatements` (`@techaust/db`), and `splitStatements`, `loadOrder` and the checks in `scripts/drill-verify.mjs`.
+
+**Leave alone:** `apps/admin/e2e/sample-data.ts` and `scripts/portal-sample.mjs`. Specs depend on their exact rows (`X0001`, `PRJ-X0001`), and `sampleData()` returns early when any invoice exists. Those specs run on the developer's own state (`--back`), not on this set.
+
+### 3. The harness
+
+- **One env for all Workers:** `withEnv(env, {…})` over the admin pool's `DB`, `DOCS` and `FILES`, plus the jobs and portal vars at their **local** values, read from their `wrangler.jsonc`. `ENVIRONMENT` "local", `EMAIL_TRANSPORT` "log", `GATEWAY_TRANSPORT` "stub", `PAYMENTS_LIVE_ALLOWED` "false".
+- **Portal and jobs code:** import `apps/portal/worker/index.ts` and `apps/jobs/src/queue.ts` with the `await import("…" as string)` form of `packages/testing/src/budget.ts:19`, typed by hand at the call, so their `Env` stays out of the admin type check. Don't import the portal's `test-helpers.ts`: it also mocks `fetch`. Insert a `client_sessions` row as its `sessionFor` does.
+- **Queues:** each producer is an in-memory list. After every step, drain it through `handleQueue(batch, env)` until empty. **A `retry()` fails the run.**
+- **RPC in process**, like `inProcessAdvance`: `ADMIN_JOBS` → `draftCarePlan`, `issueCareDraft`, `issueReceipt`; `ADMIN_ADVANCE`, `ADMIN_GATEWAY` and `ADMIN_PAY` likewise.
+- **Crons:** call the jobs Worker's `scheduled` handler at the simulated 03:30, 06:30 and 09:30 IST ticks. Start with every day. If the whole run passes 15 minutes, keep only the days that matter: care billing days, the day after an offer lapses, reminder days and the last 45 days.
+- **PDFs are real.** Locally the product gives only a page saying "Local stub: not a rendered document" (`apps/jobs/src/browser.ts:14`), which nobody can judge. Leave `PDF_RENDERER` unset and pass `BROWSER: { quickAction }`. It sends the HTML and options to `RENDER`, where `chromium` from the installed `@playwright/test` prints it (pattern: `packages/pdf/scripts/proof.ts`). One browser, one page at a time, closed at the end, also after a failure. Abort every network request the page makes.
+
+### 4. What comes through real code, and what by SQL
+
+| Through real code | By SQL |
+|---|---|
+| Settings, bank accounts, signature, LUTs, clients, contacts, projects, milestones, notes, files, care plans, time | Staff rows and sessions (`farSession`) |
+| Web leads (`processLead` messages), manual leads, stages, conversion | Portal sessions |
+| Every proposal, estimate, invoice, note, approval, send, view, accept, decline, void, withdraw, conversion | `stats_daily` `cf.*` usage figures, 30 days |
+| Payments, TDS, credit, allocations, receipts, refunds, notices, requests, deeds, advices, extensions, reductions | `read_at` on old bells, if not through the route |
+| Gateway payments: a checkout, the stored webhook event, then the finance Worker's own processing of the stub's answer | The webhook event row itself (`eventRow`, as the tests do) |
+| Settlements: `fetchSettlements`, the stub's settlement answer replaced through `stub(over)` | |
+| Emails: the real consumer with the log transport | One bounced and one failed email, if the SES event code can't be driven simply |
+
+Direct SQL into `documents`, `document_lines`, `payments`, `payment_allocations`, `payment_refunds`, `doc_counters`, `deeds` or `audit_log` is **forbidden**.
+
+**R2.** Envelopes, PDFs, certificates, the signature, proofs and vault files are written by the product code into the pool's R2. The export lists both buckets, writes each object as `r2/<n>.bin`, and records bucket, key and content type in `manifest.json`. The script puts them into the new state with wrangler's `getPlatformProxy` (`remoteBindings: false`, `persist.path` = `<state>/v3`) and a temporary config holding only the two local bucket names.
+
+**Emptied in the export:** `staff_sessions`, `staff_invites`, `staff_recovery_codes`, `staff_known_devices`, `staff_signin_pending`, `client_sessions`, `magic_link_tokens`, `auth_attempts`.
+
+### 5. The data
+
+**Issuer:** the trading name and `POSTAL_ADDRESS` (both already public), a made-up GSTIN, "SAMPLE BANK" accounts, a LUT for every FY in the window. Every invoice PDF therefore says SAMPLE BANK.
+**Staff:** Owner, Staff, Accountant and Sales, one each, invented names.
+
+**Clients** (the route gives the codes C0001 to C0012)
+
+| # | Name | Who | What it exists to show |
+|---|---|---|---|
+| 1 | Kolmira Handlooms Private Limited | West Bengal, registered | The full happy path: proposal, project, milestones, invoices (CGST and SGST), receipts, signed deed, Growth care plan |
+| 2 | Vastrelle Home Furnishings LLP | Rajasthan, registered | IGST; TDS with and without certificate; a credit note accepted in IMS; credit held; a paused care plan |
+| 3 | Shri Jagdambika Ornavella Precision Engineering and Allied Fabrication Works Private Limited | Maharashtra, registered | A long name; a ₹1,24,70,678.50 invoice, part paid, with a long bank reference; the oldest overdue |
+| 4 | Dr Ishanvi Tarkapore | Individual, West Bengal, unregistered | Small Razorpay payments, a refund, "I've paid" |
+| 5 | Nodirpaar Sweets and Catering, shown as নদীরপাড় মিষ্টান্ন | West Bengal, unregistered | Bengali display and contact names; estimates; a certificate signed in Bengali |
+| 6 | Quenlora Logistics Private Limited | Karnataka, registered | Automatic care invoices; hours near and over the limit; reminders |
+| 7 | Tervanta Clinics Private Limited | Delhi, registered | Offers only: expired, declined, revised twice; a project on hold and one cancelled |
+| 8 | Bramholt and Fenwicke Ltd | United Kingdom, USD | Export under LUT, paid by Stripe; a remittance advice |
+| 9 | Larkspindle Robotics Inc. | United States, USD | Large dollars ($148,750.00), SWIFT, part paid, realisation overdue with an extension; a dollar care draft waiting for its rate |
+| 10 | Osterwyn Maritime Pty Ltd | Australia, USD | Proforma to tax invoice; a withdrawn proforma; a PayPal "Needs review" item |
+| 11 | Zahrivane Trading FZE | United Arab Emirates, USD | The IGST export route; an export credit note, its refund and the bank reduction |
+| 12 | Pellucine Studio | Goa, unregistered | New this month from a lead: one draft proposal, otherwise empty screens |
+
+No "(sample)" in client names: it would spoil the lengths being judged. The marks are `example.test` emails, SAMPLE BANK, and `localhost` in the address bar.
+
+**60 leads:** new 12, qualified 14, proposal_sent 8, won 11, lost 15 (every `LOST_REASONS` value at least twice). 45 web, 15 manual. Spread over 18 months, 14 in the last 30 days, a few duplicates, both currencies, some unassigned.
+
+**25 projects:** planned 4, active 10, on_hold 3, completed 6, cancelled 2. Milestones in all four states, some due within 14 days, some late. About 120 time entries over six months, shared and internal notes, 10 vault files.
+
+**80 documents** (receipts come on top, one per confirmed payment)
+
+| Type | Draft | Live states | Ended states | Total |
+|---|---|---|---|---|
+| Proposal | 2 (1 waiting for discount approval) | sent 2, viewed 3 | accepted 7, rejected 1, expired 1, revised 2 | 18 |
+| Estimate | 1 | sent 1, viewed 1 | accepted 2, rejected 1, expired 1, revised 1 | 8 |
+| Proforma | 1 | issued 2 (1 with a payment waiting) | converted 4, void 1 (withdrawn) | 8 |
+| Tax invoice | 2 (1 waiting for issue approval) | issued 7 (3 not due, 4 overdue, one per ageing bucket), partially_paid 3 | paid 10, partially_credited 1, credited 1, void 1 | 25 |
+| Export invoice | 1 | issued 4, partially_paid 1 | paid 5, partially_credited 1 | 12 |
+| Credit note | 1 | issued 4 | – | 5 |
+| Debit note | 1 | issued 1, partially_paid 1 | paid 1 | 4 |
+
+- 12 of the 25 tax invoices are care invoices (client 1: 7 months, client 6: 3, client 2: 2), so keep care plans short. A fourth rupee plan is cancelled before its first bill.
+- **Not made, because the product can't make them:** a stored `pending_approval` status (it is an approvals row, `packages/core/src/documents.ts:208`), a part-paid proforma, and the types `receipt_voucher` and `refund_voucher`.
+
+**Money and the rest**
+
+| Kind | Spread |
+|---|---|
+| Payments, about 45 | confirmed about 35 (NEFT, RTGS, IMPS, UPI, SWIFT, Razorpay, Stripe, PayPal), pending 3, rejected 1, withdrawn 1, TDS 3; one overpayment held as credit and one used |
+| Refunds 3 | succeeded by bank transfer, succeeded through Razorpay, failed |
+| Checkouts | paid, expired and cancelled only. **None open, and no refund in flight** |
+| Needs review | 3 open of different kinds, 1 resolved |
+| Approvals | discount 1, issue 1 and payment 3 pending; several approved; 1 rejected |
+| Payment notices 3, client requests 5 | both open and closed |
+| Deeds 4 | draft, final, signed, cancelled (one open per project) |
+| Reconciliation | 2 settlements, 2 unmatched lines, 2 bank ticks |
+| Emails, bells | as the product writes them; older bells read, about 8 unread |
+
+### 6. Identities (the repository is public)
+
+| Item | Rule |
+|---|---|
+| PAN inside the GSTIN | `TESX` + a letter + `0000` + a letter. The department's FAQ says the digits run from 0001, so `0000` is never issued |
+| GSTIN | State code + that PAN + `1Z` + `gstinCheckChar(…)`, so it passes our validator: `19TESXK0000A1Z5`, `08TESXV0000B1ZV`, `27TESXJ0000C1Z5` |
+| Emails, websites | `@example.test`, `https://….example` |
+| Phones | India `+91 00000 000NN`; USA `+1 … 555-01NN` (reserved for fiction); UK `+44 1632 960NNN` (reserved for drama); other countries blank |
+| Bank | Account `SAMPLE…`, IFSC `SAMP0000001`, SWIFT `SAMPINBBXXX`, "SAMPLE BANK" |
+| Bank references | Start with `SAMPLE` |
+| LUT reference | `AD190000…`: month and year 0000 |
+| Gateway ids | Only what the local stub makes |
+| Exchange rates | Dated the supply day, source "Other", note "made-up sample rate". Never "FBIL" or "RBI" |
+| IP addresses | `203.0.113.x` (documentation range) |
+
+Web searches on 2027-01-01 found no business with any of these names; no company register was checked. **The builder uses these names and adds none.** People are a first name plus a coined surname, listed in the report for the lead. Streets are "… Sample Road" with a real city and PIN area. Proposal text is written for the invented client and claims nothing about TecHaust beyond docs/07.
+
+### 7. The command and its guard
+
+1. **Arguments:** none, or `--back`. `refuseProductionArgs` runs first, then `--staging` is refused with its reason; anything else exits 1 before doing anything. The file contains no remote mode at all.
+2. **Dev servers must be stopped:** if 5173, 5174 or 8787 is taken (`isPortFree`), stop with one plain line.
+3. Delete `.wrangler/sample-build`, then generate into it.
+4. Load with `node scripts/drill-verify.mjs --import … --persist-to .wrangler/sample-build/state`. A failure stops here and **the current state is untouched**.
+5. Put the R2 objects, then write a marker file `SAMPLE.json` (run day, counts) in the new state.
+6. **Swap by rename:**
+   - No marker in the current state: it is the developer's own. Rename it to `.wrangler/state-own`. If `state-own` already exists, **refuse**; never delete either.
+   - Marker present: it is an earlier sample. Replace it.
+   - No current state at all (a fresh worktree): just move the sample in.
+   - A failed rename (Windows keeps open files) puts the old folder back and says so.
+7. `--back`: needs the marker and `state-own`. Moves the sample to `.wrangler/state-sample` (replacing an older one) and the own state back.
+8. Ends by printing how to sign in: `pnpm invite --email … --role owner`, and `pnpm portal:link --email <contact> --client C0001` for three useful contacts.
+
+A second run rebuilds from nothing, so there is never a half-made state. Each worktree has its own `.wrangler`, so agents don't disturb the owner's copy.
+
+### 8. Legal and tax rules
+
+No new rule. The routes enforce them (08-C RA-02, RA-03, RA-08 to RA-10, RA-17 to RA-22, RA-30, RA-36 to RA-41, RB-01, RB-43), and the schedule must fit them:
+- the void happens in the invoice's own month, before any send or view;
+- "Discount after sale" only when `reasonInForce` allows that day, otherwise `price_correction`;
+- a LUT exists for each FY before its first export, and a dollar document has its own day's rate;
+- **if a route refuses a step, change the schedule, never the rule.** Report anything that looks like a product bug; don't fix it here.
+
+### 9. Order of work
+
+**Layer 1, then stop for the early check.** One thin thread through everything: client 1's proposal sent, viewed and accepted in the portal in FY 2025-26, its project, an invoice issued, emailed, paid and receipted, all with real PDFs; one gateway payment; then export, load, swap, `--back`, and both test files for the guard and the clock. **Prove first that the portal and jobs code run in the admin pool; no test does this today. If they don't, stop and report.**
+**Layer 2.** The whole plan and every check in section 10, with a commit after each client.
+**Layer 3.** The runbook section, the final run, the report.
+
+### 10. Tests and checks
+
+**In the normal suites (CI):**
+- Guard: `--staging`, `--production`, `--env staging`, `--remote` and an unknown word each exit 1 with nothing written. The source has no `"--remote"` or `"--env"`.
+- Swap, on temporary folders: own state kept; a second run keeps it; own state plus an existing `state-own` refuses; a failing load or rename leaves the current state byte for byte; `--back` with no marker refuses; a fresh worktree works.
+- Clock mapping: a value before the run is unchanged; one in each step maps to that step; one exactly on a boundary; a backward move throws.
+- Plan: counts are 12, 60, 25 and 80; every GSTIN passes `validateGstin` and has the impossible PAN; every email, phone and website follows section 6; no "&" in client-facing text.
+
+**Inside every generation (any failure writes no usable build):**
+- Document counts per type and status equal the plan.
+- The export is loaded into `CHECK_DB` in load order, and everything below is checked **there**, on the time-corrected copy:
+  - every frozen document's envelope is rebuilt (`envelopeOfBundle`, `invoiceEnvelopeOfBundle`) and matches `snapshot_sha256` and the stored file; receipts and deeds through their own seal checks;
+  - every `pdf_sha256` matches its R2 object, and every R2 key a row names exists;
+  - no time at or after the real start; no `created_at` later than the same row's `updated_at`; no email address outside `example.test` except the company's own.
+- **Every screen has something to show:** the real list and detail routes, on `CHECK_DB` at the end time: each dashboard tile, each report, approvals, payments, notices, review, reconciliation, requests and emails; for clients 1, 3, 8 and 12 each portal page (12 is expected to be mostly empty). Client 1's session can't read client 2's invoice (404).
+
+**By `drill-verify` on the loaded database:** gap-free numbers, ledger equals recompute, triggers, migrations, audit dates.
+
+**Once, by the builder:** generate with the end day set to 2 April 2026, through an environment variable the script never passes on, to prove the schedule survives a year change.
+
+### 11. Commands
+
+```bash
+bash tools/heavy.sh --log p0c-sample pnpm sample:data
+bash tools/heavy.sh --log p0c-admin pnpm --filter @techaust/admin test
+bash tools/heavy.sh --log p0c-web pnpm --filter @techaust/web test
+bash tools/heavy.sh --log p0c-check pnpm check
+```
+
+Report the run time, peak memory, size on disk and the largest SQL statement.
+
+### 12. Done when
+
+- `pnpm sample:data` succeeds twice in a row in the builder's worktree, and `--back` restores the earlier state.
+- `git diff` touches no shipped source of any app or package, no migration and no lockfile.
+- The admin and portal open on it, and the builder has read one proposal, one tax invoice, one export invoice, one credit note and one receipt PDF.
+- Every command in section 11 passes. Never deploy; touch no hosted service.
+- The reviewer opens Today, the invoice editor, a list, a proposal and the portal pay screen on the data.
+
+**Not in this task:** staging; the "Staging" mark; an anonymised client or erased contact (their hash needs the real environment's key); open checkouts; a generator option for other sizes; generation in CI (so a rule change can break it, and the next run fails loudly); moving the older e2e specs to this data.
+
+**Skills:** `cloudflare:workers-best-practices`, `cloudflare:wrangler`.
+
+## For Phase 4 (staging), so it isn't lost
+
+- `export.sql` plus `manifest.json` is the transfer form, and `scripts/drill-split.mjs` makes the remote load order. It needs an **empty** database: the file carries its own structure and price list, and rows can't go in after the triggers, so the reset plan's step 3 changes.
+- PDFs embed the portal's address from `PORTAL_URL`, `localhost` here: generate again with staging's value.
+- Staging's `EMAIL_ALLOWED_RECIPIENTS` must stay set, or reminders to `example.test` would be tried.
+- The sample Owner counts as an active owner in the "last owner" rules.
+- The visible "Staging" mark: nothing in the admin or portal names the environment today, only `/api/v1/health`.
