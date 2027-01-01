@@ -25,12 +25,7 @@ import { uuidv7 } from "@techaust/core/ids";
 export type GuardSql = { sql: (at: number) => string; params: readonly unknown[] };
 
 export type Guard =
-  | string
-  | { sessionId: string }
-  | { clientSessionId: string }
-  | { auditId: string }
-  | GuardSql
-  | "changes";
+  string | { sessionId: string } | { clientSessionId: string } | { auditId: string } | GuardSql | "changes";
 
 /**
  * Longest header value that may reach a log row (audit 2026-10-22, M2): a client controls its User-Agent, and an

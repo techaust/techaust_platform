@@ -159,10 +159,7 @@ export type GstErrorCode =
   | "internal_error";
 
 export type GstWarningCode =
-  | "b2cs_negative_net"
-  | "hsn_description_missing"
-  | "before_fema_2026"
-  | "tax_only_note_manual";
+  "b2cs_negative_net" | "hsn_description_missing" | "before_fema_2026" | "tax_only_note_manual";
 
 /**
  * What a person must enter by hand for one tax-only note (FX-4, full audit A5 1): the note, the recipient's GSTIN (null for an unregistered one), the section its row

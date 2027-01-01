@@ -26,9 +26,7 @@ import {
 } from "../../lib/offers.ts";
 
 type Loaded =
-  | { state: "loading" }
-  | { state: "failed"; error: unknown }
-  | { state: "ready"; contacts: ContactView[] };
+  { state: "loading" } | { state: "failed"; error: unknown } | { state: "ready"; contacts: ContactView[] };
 
 export function SendDialog(props: {
   open: boolean;

@@ -50,13 +50,7 @@ import { REFUND_ID_SHAPES } from "./refund-ids.ts";
 export const PAYPAL_TIMEOUT_MS = 8_000;
 
 export type PayPalFailure =
-  | "live_not_allowed"
-  | "unconfigured"
-  | "network"
-  | "not_found"
-  | "forbidden"
-  | "refused"
-  | "bad_answer";
+  "live_not_allowed" | "unconfigured" | "network" | "not_found" | "forbidden" | "refused" | "bad_answer";
 export type PayPalResult<T> = { ok: true; value: T } | { ok: false; code: PayPalFailure; status?: number };
 
 /** What a capture call answers: the order as captured (`return=representation`), or core's reading of PayPal's error, or a gate failure (no call made). */

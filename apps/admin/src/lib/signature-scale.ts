@@ -187,8 +187,7 @@ export async function scaleSignature<I extends DecodedImage>(
 
 /** What the control does with a chosen file: upload this PNG, or show one of `SIGNATURE_COPY`'s two lines. */
 export type SignatureUpload =
-  | { ok: true; file: Blob; scaled: boolean }
-  | { ok: false; line: "wrongFile" | "tooDetailed" };
+  { ok: true; file: Blob; scaled: boolean } | { ok: false; line: "wrongFile" | "tooDetailed" };
 
 /**
  * The checks around the scaling, in order (fix round, lead 2026-10-29): the original only for its type and 10 MB (`signatureFileOk`), so a

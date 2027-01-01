@@ -41,12 +41,7 @@ import { REFUND_ID_SHAPES } from "./refund-ids.ts";
 export const RAZORPAY_TIMEOUT_MS = 8_000;
 
 export type RzpFailure =
-  | "live_not_allowed"
-  | "unconfigured"
-  | "network"
-  | "not_found"
-  | "refused"
-  | "bad_answer";
+  "live_not_allowed" | "unconfigured" | "network" | "not_found" | "refused" | "bad_answer";
 export type RzpResult<T> = { ok: true; value: T } | { ok: false; code: RzpFailure; status?: number };
 
 export type RazorpayConfig = {

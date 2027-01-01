@@ -147,10 +147,7 @@ export type OfferDecidedMessage = z.infer<typeof offerDecidedMessage>;
 export type OfferAcceptedMessage = z.infer<typeof offerAcceptedMessage>;
 export type ApprovalNotifyMessage = z.infer<typeof approvalNotifyMessage>;
 export type OfferExpansionMessage =
-  | OfferSendMessage
-  | OfferDecidedMessage
-  | OfferAcceptedMessage
-  | ApprovalNotifyMessage;
+  OfferSendMessage | OfferDecidedMessage | OfferAcceptedMessage | ApprovalNotifyMessage;
 
 export const OFFER_EXPANSION_KINDS = [
   "offer.send",
@@ -200,11 +197,7 @@ export const isDeedExpansionKind = (body: unknown): body is { kind: DeedSignedMe
 
 /** What the `email` queue carries: an email to send, or a message to expand into emails. */
 export type EmailQueueMessage =
-  | EmailMessage
-  | StaffAlertMessage
-  | OfferExpansionMessage
-  | InvoiceExpansionMessage
-  | DeedSignedMessage;
+  EmailMessage | StaffAlertMessage | OfferExpansionMessage | InvoiceExpansionMessage | DeedSignedMessage;
 
 // ---- M5.4 billing messages on the `leads` queue (the jobs Worker's general work queue; the cron only enqueues) -----------------------------------------------------------
 // One unit of work per message (Free plan). Ids and cursors only: no clock, no period, no amount (`draftCarePlan` and `issueCareDraft` use their own).
@@ -235,11 +228,7 @@ export type CareIssueMessage = z.infer<typeof careIssueMessage>;
 export type AlertsDailyMessage = z.infer<typeof alertsDailyMessage>;
 export type ReminderScanMessage = z.infer<typeof reminderScanMessage>;
 export type BillingMessage =
-  | CareScanMessage
-  | CareBillMessage
-  | CareIssueMessage
-  | AlertsDailyMessage
-  | ReminderScanMessage;
+  CareScanMessage | CareBillMessage | CareIssueMessage | AlertsDailyMessage | ReminderScanMessage;
 export const BILLING_KINDS = [
   "care.scan",
   "care.bill",
@@ -302,10 +291,7 @@ export type GatewayAdvanceMessage = z.infer<typeof gatewayAdvanceMessage>;
 export type GatewaySweepMessage = z.infer<typeof gatewaySweepMessage>;
 export type GatewayRefreshMessage = z.infer<typeof gatewayRefreshMessage>;
 export type GatewayMessage =
-  | GatewayEventMessage
-  | GatewayAdvanceMessage
-  | GatewaySweepMessage
-  | GatewayRefreshMessage;
+  GatewayEventMessage | GatewayAdvanceMessage | GatewaySweepMessage | GatewayRefreshMessage;
 export const GATEWAY_KINDS = [
   "gateway.event",
   "gateway.advance",

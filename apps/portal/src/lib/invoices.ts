@@ -28,14 +28,7 @@ export function qtyText(qtyMilli: number): string {
  * none of its own.
  */
 export type ClientInvoiceStatus =
-  | "due"
-  | "overdue"
-  | "paid"
-  | "credited"
-  | "void"
-  | "withdrawn"
-  | "processing"
-  | null;
+  "due" | "overdue" | "paid" | "credited" | "void" | "withdrawn" | "processing" | null;
 
 /** Today in IST as `YYYY-MM-DD` (the due dates are IST days). */
 export const todayIst = (now = Date.now()): string => toIsoDate(istDate(now));

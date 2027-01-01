@@ -24,14 +24,7 @@ import type {
 /** The invoice family of M5.1 (only `tax_invoice` can be issued now; the others arrive with M5.2 and M5.3). */
 export type InvoiceType = "proforma" | "tax_invoice" | "export_invoice" | "credit_note" | "debit_note";
 export type InvoiceStatus =
-  | "draft"
-  | "issued"
-  | "partially_paid"
-  | "paid"
-  | "partially_credited"
-  | "credited"
-  | "void"
-  | "converted";
+  "draft" | "issued" | "partially_paid" | "paid" | "partially_credited" | "credited" | "void" | "converted";
 /** The list's status filter: a stored status, or `overdue` (worked out by the server: a balance past its due date). */
 export type InvoiceListStatus = InvoiceStatus | "overdue";
 
@@ -451,8 +444,7 @@ export const canDownloadSupplierCopy = (role: Role, type: string) =>
  * is ready, so only the anonymised case is said on screen (`supplierCopyLine`, review L2). `failed`: anything else.
  */
 export type SupplierCopyResult =
-  | { state: "ready"; blob: Blob; filename: string | null }
-  | { state: "pending" | "no_original" | "failed" };
+  { state: "ready"; blob: Blob; filename: string | null } | { state: "pending" | "no_original" | "failed" };
 
 /** One request at a time per document: a second ask while the first is out gets the same answer (a click twice, or two tabs' worth of impatience, is one request). */
 const supplierAsks = new Map<string, Promise<SupplierCopyResult>>();

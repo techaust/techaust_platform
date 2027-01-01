@@ -151,8 +151,7 @@ export async function enqueueStatementPurge(env: Env, scheduledTime: number): Pr
 }
 
 export type StatementPurgeResult =
-  | { kind: "invalid_message" }
-  | { kind: "done"; rows: number; objects: number; continued: boolean };
+  { kind: "invalid_message" } | { kind: "done"; rows: number; objects: number; continued: boolean };
 
 /** One `statement.purge` message. Throws for anything a retry can fix (D1, R2, the queue): the same rows are found again. */
 export async function processStatementPurge(env: Env, body: unknown): Promise<StatementPurgeResult> {

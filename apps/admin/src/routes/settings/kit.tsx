@@ -24,8 +24,7 @@ import { adoptVersion } from "../../lib/pdf.ts";
 import { type FieldErrors, fieldId, nearestField } from "../../lib/settings-form.ts";
 
 export type Built<K extends JsonGroup> =
-  | { value: Settings[K]; extra?: Record<string, unknown> }
-  | { errors: FieldErrors };
+  { value: Settings[K]; extra?: Record<string, unknown> } | { errors: FieldErrors };
 
 export type GroupSpec<K extends JsonGroup, F> = {
   group: K;

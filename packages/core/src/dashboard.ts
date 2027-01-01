@@ -6,14 +6,7 @@ import { FINANCE_AUDIT_ACTIONS } from "./audit.ts";
 import { type Action, can, type Role } from "./permissions.ts";
 
 export type TileKey =
-  | "leads"
-  | "pipelineValue"
-  | "finance"
-  | "projects"
-  | "milestones"
-  | "careBurn"
-  | "myTime"
-  | "activity";
+  "leads" | "pipelineValue" | "finance" | "projects" | "milestones" | "careBurn" | "myTime" | "activity";
 
 export type TileDef = {
   key: TileKey;

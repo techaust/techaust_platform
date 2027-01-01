@@ -615,8 +615,7 @@ export type ClientFigures = {
   creditMinor: number;
 };
 export type ClientFinance =
-  | { available: true; asOf: string; currencies: ClientFigures[] }
-  | { available: false; reason: "anonymised" };
+  { available: true; asOf: string; currencies: ClientFigures[] } | { available: false; reason: "anonymised" };
 export type ProjectPage = {
   project: ProjectView;
   milestones: MilestoneView[];
@@ -1884,8 +1883,7 @@ export type SnapshotRow = {
   latest: boolean;
 };
 export type PublishResult =
-  | { sha256: string; unchanged: false; id: string; items: number }
-  | { sha256: string; unchanged: true };
+  { sha256: string; unchanged: false; id: string; items: number } | { sha256: string; unchanged: true };
 
 export const catalogueApi = {
   list: (q: CatalogueQuery = {}) => request<Page<"items", CatalogueListItem>>(`/catalogue${qs(q)}`),
@@ -2221,14 +2219,7 @@ export type GatewayPaymentRow = {
 };
 /** M6.4: `capture_pending` is a PayPal checkout whose capture PayPal holds ("Awaiting PayPal", S2). */
 export type PaymentLinkStatus =
-  | "creating"
-  | "live"
-  | "paid"
-  | "expired"
-  | "cancelled"
-  | "stale"
-  | "failed"
-  | "capture_pending";
+  "creating" | "live" | "paid" | "expired" | "cancelled" | "stale" | "failed" | "capture_pending";
 /** M6.2: one payment link of a document (`shortUrl` only while live). */
 export type PaymentLinkRow = {
   checkoutId: string;
