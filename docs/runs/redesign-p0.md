@@ -119,3 +119,45 @@ Every path on the PDF queue was read for two copies of one message, and for diff
 - Comments saying "Free-plan usage" remain in files this task didn't need to touch.
 
 **Open questions:** none.
+
+## Fixes after the early check and review 1: P0-A
+
+Builder, 2027-01-01, branch `fix/p0a-builder`. `main` was merged in first (#265); its copy of this file equals this branch's starting point, so nothing was lost. Skills: the two of the first report, still loaded.
+
+### What changed per finding
+| # | Fix | Where | Test |
+|---|---|---|---|
+| 1 | A dead letter for a PDF that exists now is logged as `done`: no bell, no failed night. Document by `pdf_sha256`, certificate by its `acceptance_certificates` row, receipt by `pdf_sha256`. Supplier copy checked: its dead letter never rang a bell or wrote `pdf_failures`, so nothing changed there | `pdf.ts`, `receipts.ts` | `pdf`, `offers-wiring`, `receipts-refunds` |
+| 2 | A statement file that no row names gets its own failed row, so the purge deletes it (below). The comment at the top of `pdf.ts` is corrected | `statement-pdf.ts` | `statement-b` (three new) |
+| 3 | A redacted offer's retry deletes its envelope and PDF, by keys built from its own type, year, number and version; never an invoice's. **Also in the snapshot step**, which had the same gap: a failed delete there was never tried again. Its redaction check now comes before the anonymised-client check, which would have hidden it | `pdf.ts` | `pdf-redacted` (two new: the delete fails once; a neighbour's files and version 2 stay) |
+| 4 | "the Cloudflare usage lines" | `alerts.ts` | none (a comment) |
+| 5 | PDF queue 3, leads queue 1 and no wait, in all three scopes, with the reason for the leads queue | `apps/web/test/worker-config.test.ts` | itself |
+| 6 | "Day's share used", "{share} of the day's share", the warning tone instead of danger, the comment re-wrapped. The care plans' "Limit reached" is untouched | admin `lib/usage.ts`, `dashboard-usage.tsx`, 07-ZS | `usage.test.ts`, `m75-usage.spec.ts` |
+| 7, 8 | The named lines only, and the rollback sentence in its three places | 04, 05, `budget-audit`, `environments`, `restore`, `incident` | none |
+
+The nine jobs tests that cover findings 1 to 3 fail on the code before the fixes (run once to check) and pass after.
+
+### Finding 2: why a row, not a delete
+When two copies of one message store two files, the batch that settles the request also inserts a row for the file this copy stored, only if no row names it. That row is marked failed (`superseded`). Its id is given to nobody, so it is never served.
+
+- **The race:** another message with the same data can take that file for its own row at any moment. A check followed by a delete can always lose to it. The `r2_deletions` outbox doesn't help: its drain deletes what is queued without looking again.
+- **Here nothing is deleted at that point.** The purge's existing rule does it: a file goes only when no row outside the page names it.
+- **The purge can't lose that race either.** The file's key includes the IST day, so 30 days later no new message can arrive at it. For an anonymised client the next daily purge takes the row and the file, and that client's statements are never served.
+- It also covers two older gaps: a request that failed, or whose row was deleted, while its page was being made.
+- **Cost:** one more statement in that batch (11 in all, 5 in the largest batch), and a spare file is kept up to 30 days like any cached statement. No migration.
+
+### Commands and results (each through `tools/heavy.sh`, one at a time)
+| Command | Result |
+|---|---|
+| `pnpm --filter @techaust/jobs test` | 55 files, 870 tests pass |
+| `pnpm --filter @techaust/core test` | 140 files, 2,779 tests pass |
+| `pnpm --filter @techaust/web test` | 54 files, 1,303 pass, 1 skipped |
+| `pnpm --filter @techaust/admin test` | 231 files, 5,809 tests pass, first run |
+| `playwright test e2e/m75-usage.spec.ts` | 8 pass |
+| `pnpm check` | exit 0 (2,142 files, no lint fixes) |
+
+### Not verified
+- Nothing ran on Cloudflare; the races are proved with local fakes that hold two renders open.
+- One narrow gap is older than this task and stays: a statement file is stored, D1 then fails, and the retry finds a changed ledger or a request another copy has settled. That first file is named by no row. Closing it would mean naming the key before the file is stored.
+- The "Day's share used" pill was not seen in a browser: the spec's sample figures stop at 82 %. Its words and tone are unit-tested.
+- `docs/05-architecture.md` line 636 still says "free limits" for the usage tile; it wasn't in the list.
