@@ -101,7 +101,7 @@ export function sitePages(
         ["/how-we-work", "How we work", howWeWork.meta.description],
         ["/how-we-build-ai", "How we build AI", howWeBuildAi.meta.description],
         ["/about", "About", about.meta.description],
-        ["/work", "Work", workPage.meta.description],
+        ["/work", "Work", (cases.length > 0 ? workPage.meta : workPage.metaEmpty).description],
         ["/contact", "Contact", contactPage.meta.description],
         ["/get-a-quote", "Get a quote", quotePage.meta.description],
       ] as const
