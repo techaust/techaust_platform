@@ -172,7 +172,7 @@ When two copies of one message store two files, the batch that settles the reque
 
 - Follow-ups:
   - **A stored statement file with no row** (older than this task): the file is stored, D1 then fails, and the retry finds other data. It would outlive an anonymise. Close it by deleting the `statements/<clientId>/` prefix when a client is anonymised (Tier A, its own task).
-  - **P0-B:** an old tag must deploy with its own checked-out scripts (`deploy-worker.mjs` now refuses a build without `limits`), and a manual start must run `check-worker-config.mjs` first.
+  - **P0-B:** an old tag deploys with its own checked-out scripts (`deploy-worker.mjs` now refuses a build without `limits`). A manual start does **not** run `check-worker-config.mjs`: main's copy would refuse the only tag there is, and the tag's commit passed its own CI.
   - "Free plan" in comments of files this task didn't touch; `docs/runbooks/budget-audit.md` as a whole.
 - **To watch on staging:** the first real PDFs at three at a time.
 
@@ -182,4 +182,12 @@ Built by the lead (one workflow, its tests, runbook lines). `deploy-staging.yml`
 
 **Rehearsals, on staging only, after the merge:**
 1. **Cloudflare rollback** of one Worker (the website, which nothing binds) to its previous version **uploaded after the upgrade**, health check, and back.
-2. **Deploy by tag** of `v2026.12.25-1`, health checks, version and caps read back; then the latest automatic run again, and the same checks.
+2. **Deploy by tag** of `v2026.12.25-1`, health checks, seven new versions, **no cap** (the tag has none), PDF queue at 1, the old Work line in `/llms.txt`; then the latest automatic run again: caps back, PDF queue at 3, the new line.
+
+Only between 12:00 and 03:00 IST (the old version would ring false Free plan bells in the morning alerts), with nothing merging and no catalogue published. Always name the staging Worker and the version: `apps/web/wrangler.jsonc`'s own name is production's.
+
+## Early check and review: P0-B
+
+- **Analyst (dfde6bbb): GO.** Five medium (runbook wording, the dropped config check, the catalogue publisher, the time of day, the rollback command), two low. All taken into the workflow, runbook or rehearsal.
+- **Reviewer (dfde6bbb): APPROVE.** Two medium (no caps on an old tag; the catalogue publisher), four low (tests that didn't pin the wiring, a waiting run replaced, the way back after 30 days, a part-way stop). All fixed.
+- **Follow-ups:** the catalogue publisher skips while a tag is on staging; `CF_API_TOKEN_STAGING` moves into a GitHub environment limited to `main` (part of the deploy lock, if the owner agrees to it).

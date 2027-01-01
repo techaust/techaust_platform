@@ -318,8 +318,11 @@ describe("deploy-staging.yml: three jobs, the token only where nothing but wrang
         "github.actor == 'techaust' && github.triggering_actor == 'techaust')",
     );
     expect(text).not.toMatch(/pull_request|^ {2}push:/m);
-    expect(build).toContain("if: needs.prepare.outputs.ready == 'true'");
-    expect(deploy).toContain("if: needs.prepare.outputs.ready == 'true'");
+    // no condition that runs a job after a refused or failed `start`
+    const conditions = (job: string) => job.match(/^ {4}if:.*$/gm);
+    expect(conditions(prepare)).toBeNull();
+    for (const job of [build, deploy])
+      expect(conditions(job)).toEqual(["    if: needs.prepare.outputs.ready == 'true'"]);
   });
 
   // Redesign P0-B: one commit for every job, picked once, by a job with no secret that runs nothing from the repository.
@@ -329,6 +332,9 @@ describe("deploy-staging.yml: three jobs, the token only where nothing but wrang
         /^ {10}ref: \$\{\{ needs\.start\.outputs\.sha \}\}$/,
       );
     expect(start).not.toMatch(/secrets\.|node |pnpm /);
+    // without these an empty or another commit would reach the checkouts, which then fall back to main's newest
+    expect(start).toMatch(/^ {6}sha: \$\{\{ steps\.pick\.outputs\.sha \}\}$/m);
+    expect(start).toMatch(/^ {10}CI_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \}\}$/m);
     expect(text.match(/\$\{\{ inputs\.tag \}\}/g)).toHaveLength(1);
     expect(start).toMatch(/^ {10}TAG: \$\{\{ inputs\.tag \}\}$/m);
   });
@@ -381,6 +387,7 @@ describe("deploy-staging.yml: three jobs, the token only where nothing but wrang
 
     it("an automatic run deploys the commit CI passed; a start by hand deploys the tag's commit", () => {
       expect(pick("workflow_run", "", "abc123")).toMatchObject({ status: 0, out: "sha=abc123" });
+      expect(pick("workflow_run", "", "")).toMatchObject({ status: 1, out: "" });
       expect(pick("workflow_dispatch", "v2026.01.02-1")).toMatchObject({ status: 0, out: `sha=${released}` });
     });
 

@@ -2,6 +2,8 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2027-01-01 [#268](https://github.com/techaust/techaust_platform/pull/268) feat(platform): Workers Paid safety: a CPU cap per Worker, PDFs without the 10-second wait (three at a time), usage alerts against the monthly allowance, no case-study claim in llms.txt
+- 2027-01-01 [#265](https://github.com/techaust/techaust_platform/pull/265) docs(record): redesign Phases 0 and 1 approved; Phase 0 run file
 - 2027-01-01 [#259](https://github.com/techaust/techaust_platform/pull/259) docs(record): Workers Paid is active and a full redesign is next; record for 2027-01-01
 - 2027-01-01 [#260](https://github.com/techaust/techaust_platform/pull/260) chore(deps): the ten waiting Renovate updates in one PR (ws 8.23.4 security fixes, wrangler 4.177.0, hono 4.13.28 and seven more)
 - 2026-12-26 [#255](https://github.com/techaust/techaust_platform/pull/255) docs(record): the Jaipur office and the package updates are live; record for 2026-12-25
