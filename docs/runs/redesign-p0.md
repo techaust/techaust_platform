@@ -43,3 +43,79 @@ Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign p
 **Done:** `pnpm check`, the web, jobs, core and admin suites, and the staging and production builds pass through `tools/heavy.sh`, one package at a time; a report below with the commands, results and anything not verified. Never deploy. Staff wording is approved by the lead under the owner's delegation.
 
 **Skills:** `cloudflare:workers-best-practices`, `cloudflare:wrangler`.
+
+## Builder report: P0-A
+
+Builder, 2027-01-01, branch `fix/p0a-builder` (from `feat/p0a-workers-paid`). All seven items are done. Nothing was deployed and no hosted service was touched.
+
+**Skills:** `cloudflare:workers-best-practices` (the checks on shared state at concurrency 3; streaming and storage left as they are) and `cloudflare:wrangler` (inheritance checked against the docs and the installed version, then proved in the built output). Not loaded: `cloudflare:workers-profiling` (no CPU measurement in this task) and the design skills (no layout change).
+
+### What changed
+| Item | Files |
+|---|---|
+| 1. CPU cap | The seven `wrangler*.jsonc`: top-level `limits.cpu_ms`, 250 for web, admin front and portal, 1000 for admin API, invoices, finance and jobs |
+| 2. Guards | `scripts/deploy-worker.mjs` (`limits` in `FLATTENED_KEYS`, `MAX_CPU_MS`), `scripts/check-worker-config.mjs` (`CPU_LIMITS`, `cpuLimitProblems`), the fixture, `apps/web/test/{deploy-workflow,worker-config}.test.ts` |
+| 3. PDF wait | `apps/jobs/wrangler.jsonc` (`PDF_MIN_SPACING_MS` "0" and the PDF queue at 3, in all three scopes; the leads queue stays at 1), comments in `pacer.ts` and `pdf.ts`, one guard in `statement-pdf.ts` (below), a shared test helper `apps/jobs/test/at-once.ts` and overlap tests in seven test files |
+| 4. False PDF alerts | `pdf.ts`, `deed-pdf.ts`, `pdf-rebuild.ts`, `receipts.ts`, `statement-pdf.ts`: the half-allowance bell is gone, `pdf.browser_ms` is still counted, the refusal line is the brief's |
+| 5. Usage alerts | `packages/core/src/usage.ts` (`FREE_DAILY_LIMITS` is now `DAILY_ALLOWANCE_SHARE`), `apps/admin/src/lib/usage.ts`, `apps/admin/worker/dashboard-usage.ts`, a comment in `apps/jobs/src/alerts.ts`, their tests, `apps/admin/e2e/m75-usage.spec.ts` |
+| 6. llms.txt | `apps/web/src/lib/site-pages.ts`, `apps/web/test/search-files.test.ts` (both cases) |
+| 7. Comments and copy records | Old limits corrected in the touched files; 07-P and 07-ZS now hold the new lines |
+
+### The built `limits` values
+For the five Vite Workers: read from `dist/<worker>/wrangler.json` in both builds, and from the upload body wrangler prepares (`wrangler deploy --dry-run --outfile`) for the production build. For jobs and web: read from the upload body, both scopes.
+
+| Worker | Staging | Production |
+|---|---|---|
+| web | `{"cpu_ms":250}` | `{"cpu_ms":250}` |
+| admin front | `{"cpu_ms":250}` | `{"cpu_ms":250}` |
+| portal | `{"cpu_ms":250}` | `{"cpu_ms":250}` |
+| admin API | `{"cpu_ms":1000}` | `{"cpu_ms":1000}` |
+| admin invoices | `{"cpu_ms":1000}` | `{"cpu_ms":1000}` |
+| admin finance | `{"cpu_ms":1000}` | `{"cpu_ms":1000}` |
+| jobs | `{"cpu_ms":1000}` | `{"cpu_ms":1000}` |
+
+### Concurrency: safe at 3, after one small fix
+Every path on the PDF queue was read for two copies of one message, and for different messages, running together.
+
+- **Document, supplier copy, certificate, receipt, statement, deed, rebuild:** each stores through `putPdfOnce` (the second put is refused and that run takes the stored file and its hash), and each row write is set-once. Tests hold both renders open with different bytes, then check one stored file, one hash on the row, and that a redelivery changes nothing.
+- **Order snapshot, render, certificate:** each message is sent only after the step before it has committed, so the order never came from the queue. The certificate reads the acceptance's own row.
+- **Counters:** `stats_daily` and `pdf_failures` are single atomic upserts. Two overlapping renders count as two, which is right: the browser was used twice.
+- **Receipt numbers:** taken inside one D1 batch in the invoices Worker. The same payment twice stops at the primary key and answers `already_issued`.
+- **Emails after a PDF:** a copy can queue the same email again; the `email_log` claim sends it once. The email queue already ran two at a time.
+- **429:** each message sends its own delayed copy and its own `hop`, tested with two at once.
+- **Sweeps:** they only enqueue and note the attempt, so a repeat is harmless.
+- **Fixed:** the "statement couldn't be made" bell did not check the row. A copy that refused just after another copy stored the PDF would have rung it wrongly. It now rings only for a row that did fail (test added, and it fails without the guard).
+- **Shared memory:** the PDF path keeps no changing module-level state apart from the log counters.
+
+### Commands and results (each through `tools/heavy.sh`)
+| Command | Result |
+|---|---|
+| `build:staging` and `build:production` steps for admin, portal and web, under bash with `CLOUDFLARE_ENV` exported; jobs and web `wrangler deploy --dry-run --env staging` and `--env production` | pass; `configProblems` and the build guards answer no problem for all seven production targets and for staging's admin (four), portal and web |
+| `pnpm --filter @techaust/core test` | 140 files, 2,779 tests pass |
+| `pnpm --filter @techaust/jobs test` | 55 files, 862 tests pass |
+| `pnpm --filter @techaust/web test` | 54 files, 1,300 pass, 1 skipped |
+| `pnpm --filter @techaust/admin test` | 231 files, 5,809 tests pass (third run) |
+| `pnpm --filter @techaust/portal test` | 61 files, 1,082 tests pass |
+| `playwright test e2e/m75-usage.spec.ts` (local database, made-up figures) | 8 pass: 390 and 1280 px, both themes, axe, no sideways scroll |
+| `pnpm check` | exit 0: lint (2,142 files, no fixes), type checks and every guard |
+
+**Runs that failed first, and why:**
+- **core:** one scan test read my own `apps/jobs/dist-staging` and `dist-production` dry-run folders. Passed once I deleted them.
+- **web:** the robots.txt test found the production build in `dist`. Passed after a plain `pnpm --filter @techaust/web build`.
+- **admin:** two runs each had one different test over its 5-second limit (`offer-erasure.test.ts`, then `payments.test.ts`, 6.0 and 8.5 s) while this PC was busy. Both files pass alone, and the full suite passes with nothing else running. Neither file is touched here.
+
+### Choices to check
+- `deploy-worker.mjs` also refuses a flattened config with **no** `limits`, because it would deploy with the plan's 30-second default.
+- The tile's second line had "each daily limit"; by the brief's rule it now reads "Use on {date} (UTC) against a day's share of the month's allowance, with the last 30 days."
+- "Limit reached" and "% of the limit" stay on the tile, since the brief doesn't name them. Under Workers Paid, use above a day's share is normal or billed, not refused.
+
+### Not verified
+- Nothing ran on Cloudflare: that the cap is active on a deployed version, real renders at 3 at once, and R2's answer to two writes of one key in the same second. An R2 error there is thrown, and the queue's retry adopts the stored file.
+- The included monthly amounts are the brief's. I read the Browser Run rate (30 a second), the `limits` key and the logs and traces allowance in Cloudflare's docs myself.
+
+### Follow-ups, outside this brief
+- `docs/runbooks/budget-audit.md` and the Browser Run row of `docs/runbooks/environments.md` still describe the Free plan and the removed bell.
+- A time-limit refusal still waits for the next UTC midnight, as the brief keeps that path. Workers Paid has no daily browser limit, so it should never fire.
+- Comments saying "Free-plan usage" remain in files this task didn't need to touch.
+
+**Open questions:** none.
