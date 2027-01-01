@@ -420,6 +420,24 @@ describe("every Worker's CPU cap (redesign P0-A, Workers Paid)", () => {
   );
 });
 
+describe("the jobs Worker's queue settings (redesign P0-A)", () => {
+  const jobs = guard.parseJsonc(readFileSync(new URL("../../jobs/wrangler.jsonc", import.meta.url), "utf8"));
+
+  // The leads queue runs one message at a time because the nightly clean-up relies on it: each page adds the rows it wrote to its family's total before it
+  // queues the next page, and the next page stops at the night's budget by reading that total (packages/db/src/retention.ts, RECORD_WRITTEN_SQL).
+  it.each([
+    ["local", jobs],
+    ["staging", jobs.env.staging],
+    ["prod", jobs.env.production],
+  ])("%s: the PDF queue takes 3 messages at once with no wait, the leads queue 1", (name, scope) => {
+    const at = (queue: string) =>
+      scope.queues.consumers.find((c: { queue: string }) => c.queue === `techaust-${name}-${queue}`)
+        ?.max_concurrency;
+    expect([at("pdf"), at("leads")]).toEqual([3, 1]);
+    expect(scope.vars.PDF_MIN_SPACING_MS).toBe("0");
+  });
+});
+
 describe("website Worker minify and source maps (perf-10 finding 7)", () => {
   const web = guard.parseJsonc(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
 
