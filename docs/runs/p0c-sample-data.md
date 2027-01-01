@@ -68,7 +68,7 @@ vitest in workerd (fake Date, empty D1 and R2)
 - **Portal and jobs code:** import `apps/portal/worker/index.ts` and `apps/jobs/src/queue.ts` with the `await import("…" as string)` form of `packages/testing/src/budget.ts:19`, typed by hand at the call, so their `Env` stays out of the admin type check. Don't import the portal's `test-helpers.ts`: it also mocks `fetch`. Insert a `client_sessions` row as its `sessionFor` does.
 - **Queues:** each producer is an in-memory list. After every step, drain it through `handleQueue(batch, env)` until empty. **A `retry()` fails the run.**
 - **RPC in process**, like `inProcessAdvance`: `ADMIN_JOBS` → `draftCarePlan`, `issueCareDraft`, `issueReceipt`; `ADMIN_ADVANCE`, `ADMIN_GATEWAY` and `ADMIN_PAY` likewise.
-- **Crons:** call the jobs Worker's `scheduled` handler at the simulated 03:30, 06:30 and 09:30 IST ticks. Start with every day. If the whole run passes 15 minutes, keep only the days that matter: care billing days, the day after an offer lapses, reminder days and the last 45 days.
+- **Crons:** call the jobs Worker's `scheduled` handler at the simulated 03:30, 06:00 and 09:00 IST ticks. Start with every day. If the whole run passes 15 minutes, keep only the days that matter: care billing days, the day after an offer lapses, reminder days and the last 45 days.
 - **PDFs are real.** Locally the product gives only a page saying "Local stub: not a rendered document" (`apps/jobs/src/browser.ts:14`), which nobody can judge. Leave `PDF_RENDERER` unset and pass `BROWSER: { quickAction }`. It sends the HTML and options to `RENDER`, where `chromium` from the installed `@playwright/test` prints it (pattern: `packages/pdf/scripts/proof.ts`). One browser, one page at a time, closed at the end, also after a failure. Abort every network request the page makes.
 
 ### 4. What comes through real code, and what by SQL
@@ -91,7 +91,7 @@ Direct SQL into `documents`, `document_lines`, `payments`, `payment_allocations`
 
 ### 5. The data
 
-**Issuer:** the trading name and `POSTAL_ADDRESS` (both already public), a made-up GSTIN, "SAMPLE BANK" accounts, a LUT for every FY in the window. Every invoice PDF therefore says SAMPLE BANK.
+**Issuer:** the trading name and `POSTAL_ADDRESS` (both already public), the made-up GSTIN `19TESXT0000T1ZT`, "SAMPLE BANK" accounts, a LUT for every FY in the window. Every invoice PDF therefore says SAMPLE BANK.
 **Staff:** Owner, Staff, Accountant and Sales, one each, invented names.
 
 **Clients** (the route gives the codes C0001 to C0012)
@@ -307,3 +307,29 @@ New: `apps/admin/vitest.sample.config.ts`, `apps/admin/sample/{clock,plan,genera
 
 ### People invented, for the lead
 Nayan Ostrevar (Owner), Meera Talviken (Staff), Anindita Barovelle and Subhankar Tironde (client 1).
+
+## Early check: Layer 1 (analyst, 8c7432ea): CHANGE
+
+The approach works, the developer's own data is never deleted or overwritten, and the documents are ones the product could have produced. Findings, all accepted by the lead; 1 to 4 come before any new client, 5 to 9 in the same commit or during Layer 2:
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | High | One function per client moves the single forward-only clock through its whole history, so a second client can't overlap the first, and crons can't run between steps | Each story is an `async function*` that yields its next time; a small runner always resumes the earliest. The crons are one more story. Every story yields first; ties keep list order; a time not later than now doesn't move the clock. Assert codes C0001 to C0012 |
+| 2 | High | A row written in the same millisecond `goTo` reads the clock is dated to the next step. It happened: a certificate download of 9 January 2026 was stored as 10 January | In `goTo`, wait for the database clock to pass the last value read. At export, compare each UUIDv7 id's own time with `at` or `created_at` and fail beyond about a minute |
+| 3 | High | The queue stand-in throws on a delayed message, which automatic care invoices and refund emails use | Keep the message with its due time; the runner delivers it then |
+| 4 | Medium | `CLOUDFLARE_ENV=staging` in the shell gives staging's settings: SES would be called with a made-up key, and PDFs would carry staging links. Staging's database can't be reached | Remove the variable from what the script passes on and from its own process; set the four safety values after the spreads; block all outbound network in the pool |
+| 5 | Medium | After a crash between the two renames, `--back` refuses although the data is in `state-own`; a failed undo says "Your data is as it was" | `--back` works with `state` missing and `state-own` present, and leaves `state-sample` alone then; a failed undo says where the data is; an unclear pair of folders is named, with which one to move |
+| 6 | Medium | `expires_at` and `due_at` aren't checked at all; ISO date-times aren't checked; `application/json; charset` is skipped | Fail on a value between the run's start and the export; check ISO date-times in text and JSON, except `d1_migrations.applied_at`; `startsWith` |
+| 7 | Medium | Failures the queue accepts and logs pass unseen | At the end: no `pdf_failures`, every `webhook_events` row processed, email statuses and review items equal to the plan |
+| 8 | Low | Two runs at once can mix files | Hold a local TCP port while running |
+| 9 | Low | R2 checksums are lost, so the PDF repair check can't see damage | Pass `sha256` in `put` |
+
+Also: check every allowed port offset for a running dev server; the clean-up of the old sample is best effort; name the future-dated columns (`leads.delete_after`, `leads.next_action_at`, `client_requests.ack_due_at`, `documents.realisation_due_at` if it applies); give the Razorpay stub believable fees; copy the made-up Stripe and PayPal keys from `vitest.config.ts`; drop `newClock`'s unused parameter.
+
+**Decisions (Lead, both confirmed by the analyst from the code):**
+- **Times from the database clock in tables the app edits later:** before each clock move the generator corrects `created_at` and `updated_at` in its own throwaway database, for exactly four tables: `leads`, `clients`, `contacts`, `catalogue_items`. This replaces "Nothing is updated in the live database" in section 1 for those four; every other table is still corrected only at export.
+- **The nightly "clean-up trial report" bell:** each member reads their bells through `POST /notifications/read-all`, weekly and about two days before the end, so about 8 stay unread.
+
+**Proof before Layer 2 goes on:** a run with two overlapping clients and daily crons in which the id check finds nothing; a run with `CLOUDFLARE_ENV=staging` set that gives the same result as without it.
+
+**Product follow-up, not this task:** from the code, the nightly bell rings every active Owner each night while the clean-up is on trial, even with an earlier one unread (`RUN_BELL_SQL`, `apps/jobs/src/retention.ts`). Skip it while one is unread.
