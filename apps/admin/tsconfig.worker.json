@@ -4,5 +4,5 @@
     "types": ["@cloudflare/vitest-plugin/types"],
     "allowImportingTsExtensions": true
   },
-  "include": ["worker", "worker-configuration.d.ts"]
+  "include": ["worker", "sample", "worker-configuration.d.ts"]
 }

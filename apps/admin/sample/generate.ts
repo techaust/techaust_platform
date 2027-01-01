@@ -13,8 +13,17 @@ import { GatewayEvents, PortalPayments } from "../worker/finance.ts";
 import { stubIdsOf } from "../worker/gateway/config.ts";
 import { BillingJobs, GatewayAdvance } from "../worker/invoicing.ts";
 import { eventRow } from "../worker/test-gateway.ts";
-import { type CallInit, call, one, rows, sendTo, type TestSession, withEnv } from "../worker/test-helpers.ts";
-import { farSession, issueBodyOf, type J } from "../worker/test-invoices.ts";
+import {
+  type CallInit,
+  call,
+  one,
+  rows,
+  sendTo,
+  sessionFor,
+  type TestSession,
+  withEnv,
+} from "../worker/test-helpers.ts";
+import { issueBodyOf, type J } from "../worker/test-invoices.ts";
 import { dbNow, endOf, goTo, monthsBefore, newClock, simulated, sync } from "./clock.ts";
 import { BANK_INR, COMPANY, KOLMIRA, PORTAL_SIGN_INS, STAFF } from "./plan.ts";
 
@@ -26,7 +35,6 @@ const { handleQueue } = (await import("../../jobs/src/queue.ts" as string)) as {
   handleQueue: (batch: unknown, env: Env) => Promise<void>;
 };
 
-const sampleEnv = env as Env & { SINK: Fetcher; RENDER: Fetcher };
 const IP = "203.0.113.20";
 
 const clock = newClock();
@@ -56,7 +64,7 @@ const over: Record<string, unknown> = {
   LEADS_QUEUE: producer("techaust-local-leads"),
   BROWSER: {
     quickAction: (_kind: string, options: unknown) =>
-      sampleEnv.RENDER.fetch("http://render/", { method: "POST", body: JSON.stringify(options) }),
+      env.RENDER.fetch("http://render/", { method: "POST", body: JSON.stringify(options) }),
   },
 };
 const e = withEnv(env, over);
@@ -127,10 +135,13 @@ async function signedIn(clientId: string, contactId: string) {
   };
 }
 
-/** Moves to the next simulated moment. Staff stay signed in: a used session's idle end follows the clock, so it is set far ahead again. */
+/** Far past every simulated moment: staff sessions and step-ups never end during a run (the sessions are not exported). */
+const FAR = 4_000_000_000_000;
+
+/** Moves to the next simulated moment, with every staff member still signed in (each request pulls a session's idle end back to 12 hours). */
 async function on(when: number): Promise<void> {
   await goTo(clock, when);
-  await env.DB.prepare("UPDATE staff_sessions SET idle_expires_at = abs_expires_at").run();
+  await env.DB.prepare("UPDATE staff_sessions SET idle_expires_at = ?1, abs_expires_at = ?1").bind(FAR).run();
 }
 
 // ---- the steps ------------------------------------------------------------------------------------------------------------------------------
@@ -138,8 +149,8 @@ async function on(when: number): Promise<void> {
 async function company() {
   await on(at(13, 1, "10:00"));
   await env.DB.batch(seedStatements().map((s) => env.DB.prepare(s)));
-  const owner = await farSession("owner", STAFF.owner);
-  const member = await farSession("staff", STAFF.staff);
+  const owner = await sessionFor("owner", { ...STAFF.owner, stepUp: FAR });
+  const member = await sessionFor("staff", STAFF.staff);
 
   const group = await staff(owner, "/settings/groups/company");
   await staff(owner, "/settings/groups/company", {
@@ -333,11 +344,11 @@ const EMPTIED = new Set([
   "magic_link_tokens",
   "auth_attempts",
 ]);
-/** Columns that hold a future time by design, set from the faked clock (an expiry, a retention day). */
-const FUTURE = /(_expires_at|^expires_at)$/;
+/** Columns the product fills only from the Worker's clock with a time that may be after the run (an expiry, a reminder's day): never mapped. */
+const AHEAD = new Set(["expires_at", "due_at"]);
 
 const save = async (name: string, body: BodyInit) => {
-  const res = await sampleEnv.SINK.fetch(`http://sink/${name}`, { method: "PUT", body });
+  const res = await env.SINK.fetch(`http://sink/${name}`, { method: "PUT", body });
   if (!res.ok) throw new Error(`could not write ${name}: ${res.status}`);
 };
 
@@ -345,7 +356,7 @@ const save = async (name: string, body: BodyInit) => {
 function checkJson(where: string, text: string, realStart: number): void {
   if (!/^\s*[[{]/.test(text)) return;
   JSON.parse(text, (key, v) => {
-    if (typeof v === "number" && v >= realStart && v < 10 * realStart)
+    if (typeof v === "number" && v >= realStart)
       throw new Error(`${where} holds the database clock's time at "${key}"`);
     return v;
   });
@@ -358,10 +369,9 @@ async function exportAll(): Promise<void> {
   const literal = (where: string, column: string, v: unknown): string => {
     if (v === null) return "NULL";
     if (typeof v === "number") {
-      const t = simulated(v, clock.moves, until);
-      if (t >= realStart && t < 10 * realStart && !FUTURE.test(column))
-        throw new Error(`${where} still holds a time after the run started: ${v}`);
-      return String(t);
+      if (AHEAD.has(column)) return String(v);
+      if (v > until) throw new Error(`${where} holds a time after the run: ${v}`);
+      return String(simulated(v, clock.moves));
     }
     if (typeof v !== "string") throw new Error(`${where}: a value the export can't write`);
     checkJson(where, v, realStart);
@@ -394,7 +404,7 @@ async function exportAll(): Promise<void> {
   ] as const) {
     let cursor: string | undefined;
     do {
-      const page = await store.list({ cursor });
+      const page = await store.list(cursor ? { cursor } : {});
       for (const { key } of page.objects) {
         const object = (await store.get(key)) as R2ObjectBody;
         const contentType = object.httpMetadata?.contentType as string;

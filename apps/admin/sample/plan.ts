@@ -2,7 +2,7 @@
 // repository is public, so identities follow §6: a PAN that is never issued (`TESX?0000?`), `example.test` addresses, `+91 00000 000NN`, "SAMPLE BANK".
 
 export const COMPANY = {
-  legalName: "Sample Proprietor trading as TecHaust Technologies",
+  legalName: "Sample Proprietor",
   gstin: "19TESXT0000T1ZT",
   documentsEmail: "accounts@example.test",
   documentsPhone: "+91 00000 00001",

@@ -45,16 +45,10 @@ export function sync(clock: Clock): void {
 }
 
 /**
- * The simulated time of a stored value. A value inside the run (from its first move to `until`, the export's start) was written by the database clock and moves by
- * the last journal entry at or before it. Anything earlier is the faked clock's. Anything later is a future time the product set from the faked clock (an expiry).
+ * The simulated time of a stored value: one at or after the run's first move was written by the database clock, and moves by the last journal entry at or before
+ * it. Anything earlier came from the faked clock, whose last moment is the day before the run.
  */
-export function simulated(value: number, moves: readonly Move[], until: number): number {
-  const first = moves[0];
-  if (!first || value < first.real || value > until) return value;
-  let move = first;
-  for (const m of moves) {
-    if (m.real > value) break;
-    move = m;
-  }
-  return value + move.delta;
+export function simulated(value: number, moves: readonly Move[]): number {
+  const move = moves.findLast((m) => m.real <= value);
+  return move ? value + move.delta : value;
 }
