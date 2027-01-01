@@ -12,6 +12,9 @@
   // Version/Preview URLs skip Cloudflare Access, so they stay off at every level (docs/runbooks/access-staging.md;
   // CI guard: scripts/check-worker-config.mjs).
   "preview_urls": false,
+  // CPU cap per HTTP request and queue message (Workers Paid, 2027-01-01). Top level, inherited by every environment (CI guard:
+  // scripts/check-worker-config.mjs). Crons hourly or slower keep Cloudflare's own 15 minutes.
+  "limits": { "cpu_ms": 1000 },
   // Workers Logs: query strings are removed from logged URLs (owner decision 2026-10-21, all four Workers).
   "observability": { "enabled": true, "redact_query_string": true },
   // L9 (owner, 2026-10-31): minified like the admin and portal Workers (about a third smaller), with source maps uploaded so Workers
@@ -31,10 +34,10 @@
     "ADMIN_URL": "http://localhost:5173/",
     "EMAIL_ASSET_BASE": "http://localhost:4321/brand/",
     // PDFs (M4.4). PDF_RENDERER "stub" (local only; refused anywhere else) returns a fixed one-page PDF, because the Browser Run binding
-    // does not work locally. PDF_MIN_SPACING_MS: the Free plan allows one Quick Action request every 10 s. PORTAL_URL: where M4.5's
-    // client links point.
+    // does not work locally. PDF_MIN_SPACING_MS: 0, no wait between renders (Workers Paid allows 30 Quick Action requests a second,
+    // docs read 2027-01-01); src/pacer.ts and the 429 handling stay as the safety net. PORTAL_URL: where M4.5's client links point.
     "PDF_RENDERER": "stub",
-    "PDF_MIN_SPACING_MS": "10000",
+    "PDF_MIN_SPACING_MS": "0",
     "PORTAL_URL": "http://localhost:5174/",
     // M7.2 (run file C.4, F): this Worker's own public origin (the one-click unsubscribe URL `<PUBLIC_HOOKS_URL>u?t=…` must start with it), and the configuration
     // set of non-transactional email (the weekly digest; docs/05 §11.1). Production: https://hooks.techaust.com/ (P7).
@@ -108,7 +111,7 @@
     { "binding": "FILES", "bucket_name": "techaust-local-files" }
   ],
   // Queues (docs/05 §11): one unit of work per message, 5 tries (the email queue 10, with a 60 s to 1 h backoff in src/queue.ts: FX-1, A6 4), then the dead-letter queue. max_batch_size is 1 (the
-  // brief said 5): the Free plan's 10 ms CPU limit applies per invocation, so a batch of five messages could pass it. The web Worker produces to
+  // brief said 5): one message per invocation, so the CPU cap above applies to one unit of work. The web Worker produces to
   // the leads queue; this Worker consumes it and produces to the email queue. The dead-letter consumers have no further
   // queue behind them, so a failed alert is retried with long delays (src/queue.ts) and max_retries is the queue maximum
   // (100): a dead-lettered lead is never dropped after 3 tries. EMAIL_ASSET_BASE: where the email logos are hosted.
@@ -117,15 +120,15 @@
       { "binding": "EMAIL_QUEUE", "queue": "techaust-local-email" },
       // The clean-up enqueues onto the leads queue this Worker also consumes (M3.2; no new queue).
       { "binding": "LEADS_QUEUE", "queue": "techaust-local-leads" },
-      // The PDF queue (M4.4): snapshot, render and sweep messages. Browser Run allows one request every 10 s on the Free plan, so
-      // the consumer runs one message at a time and waits inside the message (src/pacer.ts).
+      // The PDF queue (M4.4): snapshot, render and sweep messages, up to 3 at once (every store is write-once and every row update
+      // guarded, so two messages for one document leave one PDF). The leads queue stays at 1: the retention budget relies on it.
       { "binding": "PDF_QUEUE", "queue": "techaust-local-pdf" }
     ],
     "consumers": [
       {
         "queue": "techaust-local-pdf",
         "max_batch_size": 1,
-        "max_concurrency": 1,
+        "max_concurrency": 3,
         "max_retries": 5,
         "dead_letter_queue": "techaust-local-pdf-dlq"
       },
@@ -153,10 +156,9 @@
       "name": "techaust-platform-jobs-staging",
       // Workers Traces on STAGING only (full audit A6 9, owner's yes 2026-10-30); production keeps its own block below, without traces.
       // Logs stay as before: on, invocation logs on, not sampled (the CPU benchmarks need every request, docs/13 2026-10-22).
-      // Traces: 10 % of invocations (head sampling). Free plan, Cloudflare docs read 2026-10-30: traces are kept 7 days; from
-      // 2026-12-01 logs and traces share the account's Observability allowance of 0.5 GB ingested a day, and ingestion stops for the
-      // rest of the day when it is used up. Same rate on all five staging Workers (scripts/check-worker-config.mjs); headroom in
-      // docs/runbooks/cpu-baseline.md ("Traces").
+      // Traces: 10 % of invocations (head sampling). Workers Paid, Cloudflare docs read 2027-01-01: kept 7 days; logs and traces share the
+      // account's 50 GB ingested and 10 GB-month stored per billing cycle, and more is billed. Same rate on every staging Worker
+      // (scripts/check-worker-config.mjs); headroom in docs/runbooks/cpu-baseline.md ("Traces").
       "observability": {
         "enabled": true,
         "redact_query_string": true,
@@ -180,7 +182,7 @@
         "ADMIN_URL": "https://techaust-platform-admin-staging.techaust-technologies-153.workers.dev/",
         "EMAIL_ASSET_BASE": "https://techaust-platform-web-staging.techaust-technologies-153.workers.dev/brand/",
         "PDF_RENDERER": "browser",
-        "PDF_MIN_SPACING_MS": "10000",
+        "PDF_MIN_SPACING_MS": "0",
         "PORTAL_URL": "https://techaust-platform-portal-staging.techaust-technologies-153.workers.dev/",
         "PUBLIC_HOOKS_URL": "https://techaust-platform-jobs-staging.techaust-technologies-153.workers.dev/",
         "SES_MARKETING_CONFIGURATION_SET": "techaust-marketing",
@@ -244,7 +246,7 @@
           {
             "queue": "techaust-staging-pdf",
             "max_batch_size": 1,
-            "max_concurrency": 1,
+            "max_concurrency": 3,
             "max_retries": 5,
             "dead_letter_queue": "techaust-staging-pdf-dlq"
           },
@@ -293,7 +295,7 @@
         "ADMIN_URL": "https://admin.techaust.com/",
         "EMAIL_ASSET_BASE": "https://techaust.com/brand/",
         "PDF_RENDERER": "browser",
-        "PDF_MIN_SPACING_MS": "10000",
+        "PDF_MIN_SPACING_MS": "0",
         "PORTAL_URL": "https://portal.techaust.com/",
         "PUBLIC_HOOKS_URL": "https://hooks.techaust.com/",
         "SES_MARKETING_CONFIGURATION_SET": "techaust-marketing",
@@ -355,7 +357,7 @@
           {
             "queue": "techaust-prod-pdf",
             "max_batch_size": 1,
-            "max_concurrency": 1,
+            "max_concurrency": 3,
             "max_retries": 5,
             "dead_letter_queue": "techaust-prod-pdf-dlq"
           },

@@ -377,6 +377,49 @@ describe("jobs Worker minify and source maps (L9, owner 2026-10-31)", () => {
   });
 });
 
+describe("every Worker's CPU cap (redesign P0-A, Workers Paid)", () => {
+  const configs = (guard.WORKER_CONFIGS as [string, string][]).map(
+    ([label, file]) =>
+      [
+        label,
+        guard.parseJsonc(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8")),
+        guard.CPU_LIMITS[label],
+      ] as const,
+  );
+
+  it("is 250 ms for the three public Workers and 1000 ms for the other four, as the real configs say", () => {
+    expect(guard.CPU_LIMITS).toEqual({
+      web: 250,
+      admin: 250,
+      portal: 250,
+      "admin api": 1000,
+      "admin invoices": 1000,
+      "admin finance": 1000,
+      jobs: 1000,
+    });
+    for (const [label, c, ms] of configs) expect(guard.cpuLimitProblems(c, ms), label).toEqual([]);
+  });
+
+  it.each(configs)(
+    "%s: fails a missing or different top-level cap, and an environment that overrides it",
+    (_l, c, ms) => {
+      const want = `limits must be exactly {"cpu_ms":${ms}}`;
+      const missing = structuredClone(c);
+      delete missing.limits;
+      expect(guard.cpuLimitProblems(missing, ms)).toEqual([`(top level): ${want}`]);
+      const bad = structuredClone(c);
+      bad.limits = { cpu_ms: ms, subrequests: 50 };
+      bad.env.staging.limits = { cpu_ms: ms + 1 };
+      bad.env.production.limits = null;
+      expect(guard.cpuLimitProblems(bad, ms)).toEqual([
+        `(top level): ${want}`,
+        `env.staging: ${want}`,
+        `env.production: ${want}`,
+      ]);
+    },
+  );
+});
+
 describe("website Worker minify and source maps (perf-10 finding 7)", () => {
   const web = guard.parseJsonc(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
 

@@ -7,6 +7,7 @@
 // services and entrypoints, Browser Run, crons, rate limits, `secrets.required`, vars keys), naming the production resources and hosts; no staging
 // name, staging database id, workers.dev or localhost in production; and no `routes`/`route` in any scope of any config (the lead attaches the
 // custom domains by hand, so a deploy never takes techaust.com from the old Worker).
+// Redesign P0-A (2027-01-01): every Worker's CPU cap (CPU_LIMITS), at the top level and never overridden.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -674,6 +675,34 @@ export const WORKER_CONFIGS = [
   ["jobs", "jobs/wrangler.jsonc"],
 ];
 
+/**
+ * Redesign P0-A (Workers Paid, 2027-01-01): each Worker's CPU cap in ms per invocation, by config label. Cloudflare fixes the limit when a version is
+ * uploaded, so a config without the cap would deploy with the plan's default (30 s).
+ */
+export const CPU_LIMITS = {
+  web: 250,
+  admin: 250,
+  portal: 250,
+  "admin api": 1000,
+  "admin invoices": 1000,
+  "admin finance": 1000,
+  jobs: 1000,
+};
+
+/** `limits` is exactly `{ cpu_ms: cpuMs }` at the top level (wrangler inherits it into every environment), and no environment sets another. Empty = passes. */
+export function cpuLimitProblems(config, cpuMs) {
+  const want = JSON.stringify({ cpu_ms: cpuMs });
+  const scopes = [
+    ["(top level)", config],
+    ...Object.entries(config.env ?? {})
+      .filter(([, env]) => env && "limits" in env)
+      .map(([name, env]) => [`env.${name}`, env]),
+  ];
+  return scopes
+    .filter(([, c]) => JSON.stringify(c.limits) !== want)
+    .map(([scope]) => `${scope}: limits must be exactly ${want}`);
+}
+
 /** Cloudflare's Turnstile test site keys (always pass, always fail, …): `1x`, `2x` or `3x` and twenty zeros. Never a production key. */
 const TURNSTILE_TEST_KEY = /^[123]x0{20}/;
 
@@ -908,6 +937,12 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.error(p);
     failed = true;
   }
+  for (const [label, file] of WORKER_CONFIGS) {
+    for (const p of cpuLimitProblems(read(file), CPU_LIMITS[label])) {
+      console.error(`apps/${file}: ${p}`);
+      failed = true;
+    }
+  }
   for (const p of jobsBuildProblems(read("jobs/wrangler.jsonc"))) {
     console.error(`apps/jobs: ${p}`);
     failed = true;
@@ -938,6 +973,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   }
   if (failed) process.exit(1);
   console.log(
-    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the website minified; the front's, the portal's and the website's rate limits in every scope)",
+    "worker config guard: ok (preview_urls is false everywhere; the admin API, finance and invoices Workers have no public URL; the entrypoint bindings point at their Workers; production mirrors staging with the production resources; no routes or custom domains; traces on staging only; jobs minified with source maps; the website minified; the front's, the portal's and the website's rate limits in every scope; every Worker's CPU cap)",
   );
 }

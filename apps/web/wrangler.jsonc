@@ -12,6 +12,9 @@
   // Version/Preview URLs skip Cloudflare Access, so they stay off at every level (docs/runbooks/access-staging.md;
   // CI guard: scripts/check-worker-config.mjs).
   "preview_urls": false,
+  // CPU cap per HTTP request and queue message (Workers Paid, 2027-01-01). Top level, inherited by every environment (CI guard:
+  // scripts/check-worker-config.mjs). Crons hourly or slower keep Cloudflare's own 15 minutes.
+  "limits": { "cpu_ms": 250 },
   // Workers Logs: query strings are removed from logged URLs (owner decision 2026-10-21, all four Workers).
   "observability": { "enabled": true, "redact_query_string": true },
   // perf-10 finding 7 (2026-12-12): minified like the admin, portal and jobs Workers, with source maps uploaded as for jobs (L9) so
@@ -47,10 +50,9 @@
       "name": "techaust-platform-web-staging",
       // Workers Traces on STAGING only (full audit A6 9, owner's yes 2026-10-30); production keeps its own block below, without traces.
       // Logs stay as before: on, invocation logs on, not sampled (the CPU benchmarks need every request, docs/13 2026-10-22).
-      // Traces: 10 % of invocations (head sampling). Free plan, Cloudflare docs read 2026-10-30: traces are kept 7 days; from
-      // 2026-12-01 logs and traces share the account's Observability allowance of 0.5 GB ingested a day, and ingestion stops for the
-      // rest of the day when it is used up. Same rate on all five staging Workers (scripts/check-worker-config.mjs); headroom in
-      // docs/runbooks/cpu-baseline.md ("Traces").
+      // Traces: 10 % of invocations (head sampling). Workers Paid, Cloudflare docs read 2027-01-01: kept 7 days; logs and traces share the
+      // account's 50 GB ingested and 10 GB-month stored per billing cycle, and more is billed. Same rate on every staging Worker
+      // (scripts/check-worker-config.mjs); headroom in docs/runbooks/cpu-baseline.md ("Traces").
       "observability": {
         "enabled": true,
         "redact_query_string": true,

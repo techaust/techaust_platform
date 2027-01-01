@@ -24,6 +24,9 @@
   },
   "workers_dev": true,
   "preview_urls": false,
+  "limits": {
+    "cpu_ms": 250
+  },
   "vars": {
     "ENVIRONMENT": "staging",
     "PAYMENTS_LIVE_ALLOWED": "false"
