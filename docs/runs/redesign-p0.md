@@ -12,7 +12,7 @@ Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign p
 |---|---|---|---|
 | 1 | Tag the live version (`v2026.12.25-1` on e641a125) | Lead | done 2027-01-01 |
 | 2 | **P0-A** (brief below): CPU caps, Workers Paid alerts, the PDF wait, the llms.txt line | builder → analyst → reviewer | done: #268, on staging 2027-01-01 20:55 IST (run 53158243317); the caps read back from Cloudflare |
-| 3 | **P0-B**: a manual start with a tag for `deploy-staging.yml`; rehearse both ways back on staging | builder → analyst → reviewer; lead rehearses | |
+| 3 | **P0-B**: a manual start with a tag for `deploy-staging.yml`; rehearse both ways back on staging | lead → analyst → reviewer; lead rehearses | done 2027-01-01: #271, both rehearsed |
 | 4 | Staging speed reading, then one production deploy | Owner's yes for each | |
 | 5 | Queue retention 14 days; spending alerts at $2, $10 and $25 | Owner's yes for each | |
 | 6 | The owner's first production sign-in, recovery test and Settings; whether Amazon SES has left its sandbox | Owner, with the lead's steps | |
@@ -191,3 +191,15 @@ Only between 12:00 and 03:00 IST (the old version would ring false Free plan bel
 - **Analyst (dfde6bbb): GO.** Five medium (runbook wording, the dropped config check, the catalogue publisher, the time of day, the rollback command), two low. All taken into the workflow, runbook or rehearsal.
 - **Reviewer (dfde6bbb): APPROVE.** Two medium (no caps on an old tag; the catalogue publisher), four low (tests that didn't pin the wiring, a waiting run replaced, the way back after 30 days, a part-way stop). All fixed.
 - **Follow-ups:** the catalogue publisher skips while a tag is on staging; `CF_API_TOKEN_STAGING` moves into a GitHub environment limited to `main` (part of the deploy lock, if the owner agrees to it).
+
+## Rehearsals: P0-B (staging, 2027-01-01, 22:15 to 22:24 IST)
+
+| | What | Result |
+|---|---|---|
+| 1 | Cloudflare rollback of `techaust-platform-web-staging` from e0d8cd90 to 5003e6e1 (uploaded after the upgrade) | Done in **6 seconds**; 100 % of traffic read back. The return to e0d8cd90 took 54 seconds |
+| 2 | Start by tag, `v2026.12.25-1` (run 53168384394) | **2 min 41 s**; every job checked out e641a125; "No migrations to apply"; seven new versions, no cap, PDF queue at 1; all four health checks passed |
+| 3 | Return to `main` (run 53167643697 re-run, attempt 2) | All four health checks passed; caps 250 and 1,000 back; PDF queue at 3, leads at 1; every queue and dead-letter queue empty |
+
+- **Also proved:** a full re-run uploads the same artifact names again without trouble (the analyst's open point).
+- **Not proved:** no page was opened by a person (staging is behind Access; the health checks sign in with their own token). Only the website was rolled back one Worker at a time; Cloudflare leaves queue settings and timers alone, so a jobs rollback would keep them. Production's rollback was not touched.
+- **Production** kept its versions of 2026-12-25 throughout.
