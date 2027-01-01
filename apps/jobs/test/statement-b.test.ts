@@ -222,6 +222,29 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     expect(await statementRow(row.id)).toEqual(saved);
   });
 
+  it("a copy that refuses after another copy stored the PDF leaves the row as it is and rings nothing", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient(); // no documents: this copy finds the statement empty
+    const row = await mkStatement(clientId, owner.id);
+    let first = true;
+    const DB = {
+      prepare: (sql: string) => realEnv.DB.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        const read = await realEnv.DB.batch(statements);
+        if (first)
+          await run(
+            "UPDATE statement_pdfs SET pdf_r2_key = 'k', pdf_sha256 = 's', rendered_at = 1 WHERE id = ?1",
+            row.id,
+          );
+        first = false;
+        return read;
+      },
+    };
+    expect(await processStatementPdf(mkEnv(browser(), { DB }), message(row.id), NOW, clock)).toBe("failed");
+    expect(await statementRow(row.id)).toMatchObject({ pdf_r2_key: "k", failed_at: null, fail_code: null });
+    expect(await bells("statement.failed", row.id)).toEqual([]);
+  });
+
   it("FX-4 (A5 7): a debit note names the invoice it is against, as a credit note does", async () => {
     const owner = await staff("owner");
     const clientId = await mkClient();

@@ -191,6 +191,10 @@ const BELL_FOR_REQUESTER = `INSERT OR IGNORE INTO notifications (id, user_id, ki
 export const READY_BELL_SQL = `${BELL_FOR_REQUESTER}
     AND EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.id = ?2 AND s.pdf_r2_key = ?6 AND s.failed_at IS NULL)`;
 
+/** Redesign P0-A (the queue runs 3): a copy of the message that refuses after another copy stored the PDF rings no "couldn't be made". */
+const FAILED_BELL_SQL = `${BELL_FOR_REQUESTER}
+    AND EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.id = ?2 AND s.failed_at IS NOT NULL)`;
+
 /** The row failed for good: `failed_at` and the code (only while it is still pending), and the bell once (unique per person, kind and statement). */
 async function fail(
   env: Env,
@@ -205,7 +209,7 @@ async function fail(
     ).bind(now, code, row.id),
     ...(ring
       ? [
-          env.DB.prepare(BELL_FOR_REQUESTER).bind(
+          env.DB.prepare(FAILED_BELL_SQL).bind(
             "statement.failed",
             row.id,
             STATEMENT_BELL_COPY.failed(row.client_code),
