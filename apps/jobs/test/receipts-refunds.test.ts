@@ -15,6 +15,7 @@ import {
   receiptRow,
 } from "../src/receipts.ts";
 import { processRefundDeadLetter, processRefundFamily } from "../src/refunds.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import {
   clientNameOf,
   fakes,
@@ -207,6 +208,30 @@ describe("review part 1, finding 4: the receipt sweep is bounded like M4.4's [L3
     fakes.pdf.length = 0;
     await processReceipt(env, { v: 1, kind: "receipt.sweep", asOf: asOf + 3 * day });
     expect(JSON.stringify(fakes.pdf)).not.toContain(old);
+  });
+});
+
+describe("two messages for one receipt at once (the queue runs 3) [JOB-PDF-01]", () => {
+  it("one stored PDF that the row names; a redelivery does nothing", async () => {
+    const owner = await staff("owner");
+    const id = await sealedReceipt(await mkClient(), owner.id, 30 * 60_000);
+    const env = makeEnv({
+      DOCS: realEnv.DOCS,
+      PDF_RENDERER: "browser",
+      PDF_MIN_SPACING_MS: "0",
+      BROWSER: browserAtOnce().binding,
+    });
+    const message = { v: 1, kind: "receipt.render", receiptId: id, hop: 0 };
+    const both = () => Promise.all([0, 1].map(() => processReceipt(env, message)));
+    expect(await both()).toEqual(["rendered", "rendered"]);
+    const row = () =>
+      realEnv.DB.prepare("SELECT pdf_r2_key, pdf_sha256 FROM documents WHERE id = ?1")
+        .bind(id)
+        .first<{ pdf_r2_key: string; pdf_sha256: string }>();
+    const saved = await row();
+    expect(saved?.pdf_sha256).toBe(await storedOnce(realEnv.DOCS, saved?.pdf_r2_key as string));
+    expect(await both()).toEqual(["skipped", "skipped"]);
+    expect(await row()).toEqual(saved);
   });
 });
 

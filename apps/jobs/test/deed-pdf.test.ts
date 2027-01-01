@@ -13,6 +13,7 @@ import { processDeedPdf, processDeedSigned } from "../src/deed-pdf.ts";
 import { processEmail } from "../src/email.ts";
 import type { Clock } from "../src/pacer.ts";
 import { handleQueue } from "../src/queue.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import {
   all,
   clientNameOf,
@@ -149,6 +150,17 @@ describe("pdf.deed [T11 L4]", () => {
     // A repeat (a redelivery, or the Owner's "render again" racing it) does nothing: no second render.
     expect(await processDeedPdf(mkEnv(b), msg(d.id), NOW, clock)).toBe("skipped");
     expect(b.pages).toHaveLength(1);
+  });
+
+  it("two messages for one deed at once (the queue runs 3): one stored PDF that the row names", async () => {
+    const d = await mkDeed();
+    const env = mkEnv(browserAtOnce());
+    const both = () => Promise.all([0, 1].map(() => processDeedPdf(env, msg(d.id), NOW, clock)));
+    expect(await both()).toEqual(["rendered", "rendered"]);
+    const row = await deedRow(d.id);
+    expect(row?.unsigned_sha256).toBe(await storedOnce(realEnv.DOCS, deedUnsignedKey(d.id, d.sha)));
+    expect(await both()).toEqual(["skipped", "skipped"]);
+    expect(await deedRow(d.id)).toEqual(row);
   });
 
   it("adopts an object already stored at the key (an earlier run whose row update was lost): no render", async () => {

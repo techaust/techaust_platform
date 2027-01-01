@@ -155,7 +155,7 @@ async function readPdf(res: Response, startedAt: number, now: () => number): Pro
     return classify(res.status, text, res.headers.get("retry-after"));
   }
   // A 2xx answer means the browser did the work, whatever came back: its time counts towards the day's browser time, also when the bytes
-  // are refused (FX-3 round 3, item 4), so the daily figure and the half-of-the-day bell see the retries a refusal causes.
+  // are refused (FX-3 round 3, item 4), so the daily figure sees the retries a refusal causes.
   const used = () => browserMsOf(res.headers, startedAt, now);
   const type = res.headers.get("content-type") ?? "";
   if (!/application\/pdf/i.test(type)) return err.notPdf("content type", used());

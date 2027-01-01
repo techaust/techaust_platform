@@ -13,6 +13,7 @@ import {
   processSnapshot,
   processSupplierCopy,
 } from "../src/pdf.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import { type SeededInvoice, seedIssuedInvoice } from "./pdf-invoice-seed.ts";
 import { seedIssuedNote } from "./pdf-note-seed.ts";
 
@@ -130,6 +131,27 @@ describe("the supplier copy of an invoice [Q11]", () => {
       ),
     ).toBe("adopted");
     expect(again.htmls).toEqual([]);
+  });
+
+  it("two messages at once (the queue runs 3), for the original and then for its copy: one stored file each, and the row names the original", async () => {
+    const s = await seedIssuedInvoice();
+    const made = makeEnv(browserAtOnce().binding);
+    await processSnapshot(made.env, { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" });
+    const both = <T>(run: () => Promise<T>) => Promise.all([run(), run()]);
+    const original = () =>
+      processRender(made.env, { v: 1, kind: "pdf.render", documentId: s.id, hop: 0 }, T0, fakeClock());
+    expect(await both(original)).toEqual(["rendered", "rendered"]);
+    const at = { type: "tax_invoice", fy: "2026-27", number: s.number, version: 1 };
+    const saved = await row(s.id);
+    expect(saved?.pdf_sha256).toBe(await storedOnce(realEnv.DOCS, pdfKeys(at).pdf));
+    const { env } = makeEnv(browserAtOnce().binding);
+    const copy = () =>
+      processSupplierCopy(env, { v: 1, kind: "pdf.supplier", documentId: s.id, hop: 0 }, T0, fakeClock());
+    expect(await both(copy)).toEqual(["rendered", "rendered"]);
+    const copySha = await storedOnce(realEnv.DOCS, supplierPdfKey(at));
+    expect(await both(copy)).toEqual(["adopted", "adopted"]);
+    expect(await storedOnce(realEnv.DOCS, supplierPdfKey(at))).toBe(copySha);
+    expect(await row(s.id)).toEqual(saved);
   });
 
   it("no email message is queued for it, and it counts in the render statistics", async () => {

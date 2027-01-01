@@ -32,15 +32,7 @@ import {
 import { type RenderEnv, renderPaced } from "./browser.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
-import {
-  BROWSER_ALERT_MS,
-  dayOf,
-  failed,
-  HALF_BELL_SQL,
-  putPdfOnce,
-  STAT_ADD_SQL,
-  sha256Bytes,
-} from "./pdf.ts";
+import { dayOf, failed, putPdfOnce, STAT_ADD_SQL, sha256Bytes } from "./pdf.ts";
 
 /** The address a statement's footer sends questions to when Settings has none (07-V §6.1: a fixed word, the billing address of docs/13 2026-10-07). */
 export const DEFAULT_BILLING_EMAIL = "billing@techaust.com";
@@ -351,11 +343,6 @@ export async function processStatementPdf(
         ? [
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
-            env.DB.prepare(HALF_BELL_SQL).bind(
-              date,
-              BROWSER_ALERT_MS,
-              "Half of today's PDF allowance is used.",
-            ),
           ]
         : []),
     ];

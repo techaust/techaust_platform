@@ -1,5 +1,6 @@
-// Browser Run pacing (M4.4, JOB-PDF-01): the Free plan allows one Quick Action request every 10 seconds. With `max_concurrency: 1`
-// the consumer waits inside the message, so two calls start at least `minSpacingMs` apart. Pure: the clock and the sleep are
+// Browser Run pacing (M4.4, JOB-PDF-01), off since redesign P0-A: every scope sets `PDF_MIN_SPACING_MS` to "0", because Workers Paid allows 30 Quick
+// Action requests a second (docs read 2027-01-01). Kept as the safety net: a spacing above 0 waits inside the message, so one consumer's calls start
+// at least `minSpacingMs` apart (each of the queue's concurrent consumers waits on its own). Pure: the clock and the sleep are
 // passed in, so a test runs it on a fake clock.
 
 export const DEFAULT_MIN_SPACING_MS = 10_000;

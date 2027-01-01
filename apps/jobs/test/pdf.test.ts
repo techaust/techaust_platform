@@ -9,7 +9,6 @@ import worker from "../src/index.ts";
 import type { Clock } from "../src/pacer.ts";
 import {
   BELL_COPY,
-  BROWSER_ALERT_MS,
   documentLabel,
   enqueueSweep,
   processPdf,
@@ -23,6 +22,7 @@ import {
 } from "../src/pdf.ts";
 import { PURGE_CRON } from "../src/purge.ts";
 import { handleQueue } from "../src/queue.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import { type Seeded, seedSent } from "./pdf-seed.ts";
 
 const T0 = Date.UTC(2026, 9, 26, 6, 0, 0);
@@ -333,6 +333,23 @@ describe("the render step", () => {
     ).toHaveLength(64);
   });
 
+  it("two messages for one document that both meet a 429 each send one delayed copy, and nothing is stored", async () => {
+    const s = await readyDoc();
+    const f = fakeClock();
+    const b = fakeBrowser(
+      f.clock,
+      () => new Response("slow", { status: 429, headers: { "retry-after": "12" } }),
+    );
+    const { env, queue } = makeEnv(b.binding);
+    expect(await Promise.all([0, 1].map(() => processRender(env, render(s.id), T0, f.clock)))).toEqual([
+      "delayed",
+      "delayed",
+    ]);
+    const copy = { body: render(s.id, 1), delaySeconds: 12 };
+    expect(queue.sent).toEqual([copy, copy]);
+    expect(await realEnv.DOCS.head(keysOf(s).pdf)).toBeNull();
+  });
+
   it("a rate limit sends a delayed copy (Retry-After, at least 10 s), counts a hop and acknowledges", async () => {
     const s = await readyDoc();
     const f = fakeClock();
@@ -373,7 +390,7 @@ describe("the render step", () => {
       {
         kind: "pdf.quota",
         entity_id: "2026-10-26",
-        title: "Today's PDF allowance is used up. Waiting PDFs are made tomorrow.",
+        title: "Cloudflare refused to make more PDFs for now. Waiting PDFs are tried again automatically.",
       },
     ]);
   });
@@ -447,35 +464,8 @@ describe("the render step", () => {
     expect(await processRender(env, render("no-such-id"), T0)).toBe("skipped");
   });
 
-  it("rings the half-day bell once, when the day's browser time first reaches 50 %", async () => {
-    const a = await readyDoc();
-    const b2 = await readyDoc();
-    const c = await readyDoc();
-    await realEnv.DB.prepare(
-      "INSERT INTO stats_daily (date, metric, dimension, value, updated_at) VALUES ('2026-10-26', 'pdf.browser_ms', '', ?1, 1)",
-    )
-      .bind(BROWSER_ALERT_MS - 3000)
-      .run();
-    const f = fakeClock();
-    const br = fakeBrowser(f.clock, () => pdfResponse(2000));
-    const { env } = makeEnv(br.binding);
-    await processRender(env, render(a.id), T0, f.clock);
-    expect(await all("SELECT 1 FROM notifications WHERE kind = 'pdf.browser_half'")).toHaveLength(0);
-    await processRender(env, render(b2.id), T0, f.clock);
-    expect(await all("SELECT entity_id, title FROM notifications WHERE kind = 'pdf.browser_half'")).toEqual([
-      { entity_id: "2026-10-26", title: "Half of today's PDF allowance is used." },
-    ]);
-    await processRender(env, render(c.id), T0, f.clock);
-    expect(await all("SELECT 1 FROM notifications WHERE kind = 'pdf.browser_half'")).toHaveLength(1);
-  });
-
-  it("FX-3 round 3, item 4: a refused answer (damaged, not a PDF) still counts its browser time, and can ring the half-day bell", async () => {
+  it("FX-3 round 3, item 4: a refused answer (damaged, not a PDF) still counts its browser time, and rings no bell", async () => {
     const day = Date.UTC(2026, 9, 28, 6, 0, 0);
-    await realEnv.DB.prepare(
-      "INSERT INTO stats_daily (date, metric, dimension, value, updated_at) VALUES ('2026-10-28', 'pdf.browser_ms', '', ?1, 1)",
-    )
-      .bind(BROWSER_ALERT_MS - 1000)
-      .run();
     const s = await readyDoc();
     const f = fakeClock(day);
     // the stub PDF with a Content-Length longer than its bytes: refused as damaged (length_mismatch), after 1,800 ms of browser time
@@ -501,10 +491,8 @@ describe("the render step", () => {
       await all(
         "SELECT metric, value FROM stats_daily WHERE date = '2026-10-28' AND metric LIKE 'pdf.%' ORDER BY metric",
       ),
-    ).toEqual([{ metric: "pdf.browser_ms", value: BROWSER_ALERT_MS - 1000 + 1800 + 700 }]);
-    expect(await all("SELECT entity_id FROM notifications WHERE kind = 'pdf.browser_half'")).toContainEqual({
-      entity_id: "2026-10-28",
-    });
+    ).toEqual([{ metric: "pdf.browser_ms", value: 1800 + 700 }]);
+    expect(await all("SELECT 1 FROM notifications")).toHaveLength(0);
     // nothing stored, nothing queued: the queue's retry renders again
     expect(await realEnv.DOCS.head(keysOf(s).pdf)).toBeNull();
     expect(queue.sent).toEqual([]);
@@ -734,6 +722,37 @@ describe("the queues", () => {
     return { batch, calls };
   };
 
+  it("two sets of messages for one document at once (the queue runs 3): one envelope, one stored PDF that the row names, both renders counted; a redelivery does nothing", async () => {
+    const s = await seedSent();
+    const render = { v: 1, kind: "pdf.render", documentId: s.id, hop: 0 } as const;
+    const b = browserAtOnce();
+    const { env, queue } = makeEnv(b.binding);
+    const atOnce = async (body: PdfMessage) => {
+      const two = [batchOf("techaust-local-pdf", body), batchOf("techaust-local-pdf", body)];
+      await Promise.all(two.map((m) => handleQueue(m.batch, env)));
+      for (const m of two) expect(m.calls).toMatchObject({ ack: 1, retry: 0 });
+    };
+    await atOnce({ v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" });
+    expect(queue.sent).toEqual([{ body: render }, { body: render }]);
+    await atOnce(render);
+    expect(b.pages).toHaveLength(2);
+    const sha256 = await storedOnce(realEnv.DOCS, keysOf(s).pdf);
+    const row = "SELECT pdf_r2_key, pdf_sha256 FROM documents WHERE id = ?";
+    expect(await one(row, s.id)).toEqual({ pdf_r2_key: keysOf(s).pdf, pdf_sha256: sha256 });
+    const stats = "SELECT metric, value FROM stats_daily WHERE metric LIKE 'pdf.%' ORDER BY metric";
+    const counted = [
+      { metric: "pdf.browser_ms", value: 2000 },
+      { metric: "pdf.renders", value: 2 },
+    ];
+    expect(await all(stats)).toEqual(counted);
+    await atOnce(render);
+    expect(b.pages).toHaveLength(2);
+    expect(await storedOnce(realEnv.DOCS, keysOf(s).pdf)).toBe(sha256);
+    expect(await one(row, s.id)).toEqual({ pdf_r2_key: keysOf(s).pdf, pdf_sha256: sha256 });
+    expect(await all(stats)).toEqual(counted);
+    expect(await all("SELECT 1 FROM notifications")).toHaveLength(0);
+  });
+
   it("routes a snapshot message of techaust-*-pdf to the snapshot step and acknowledges it", async () => {
     const s = await seedSent();
     const { env, queue } = makeEnv({});
@@ -793,11 +812,13 @@ describe("the queues", () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 30 s: twenty renders through the queue; at 5 s it timed out when every package ran at once (FX-3 round 3).
-describe("JOB-PDF-01 burst: 20 sends", { timeout: 30_000 }, () => {
+describe("JOB-PDF-01 burst: 20 sends with the pacer on (the safety net; off since Workers Paid)", {
+  timeout: 30_000,
+}, () => {
   it("never calls Browser Run more than once in 10 s, and dead-letters nothing", async () => {
     const f = fakeClock();
     const queue = fakeQueue();
-    // the fake behaves like the Free plan: a call less than 10 s after the previous one is a 429
+    // the fake behaves like Cloudflare's Free plan: a call less than 10 s after the previous one is a 429
     let last = -Infinity;
     let throttled = 0;
     const b = fakeBrowser(f.clock, (_n, at) => {
@@ -811,7 +832,7 @@ describe("JOB-PDF-01 burst: 20 sends", { timeout: 30_000 }, () => {
     const { env } = makeEnv(b.binding, queue, { PDF_MIN_SPACING_MS: "10000" });
     const sent: Seeded[] = [];
     for (let i = 0; i < 20; i++) sent.push(await seedSent());
-    // the consumer works one message at a time (max_concurrency 1): drain the queue in order
+    // one consumer: drain the queue in order
     for (const s of sent) {
       queue.sent.push({ body: { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" } });
     }

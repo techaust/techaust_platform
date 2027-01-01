@@ -31,6 +31,7 @@ import {
   STATEMENT_BELL_COPY,
   statementAgeing,
 } from "../src/statement-pdf.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import {
   all,
   db,
@@ -206,6 +207,19 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     );
     expect(stats?.value).toBeGreaterThanOrEqual(1);
     expect(logs.join("\n")).not.toContain(inv.numberDisplay);
+  });
+
+  it("two messages for one request at once (the queue runs 3): one stored PDF that the row names, one bell", async () => {
+    const { owner, clientId } = await seed();
+    const row = await mkStatement(clientId, owner.id);
+    const env = mkEnv(browserAtOnce());
+    const both = () => Promise.all([0, 1].map(() => processStatementPdf(env, message(row.id), NOW, clock)));
+    expect(await both()).toEqual(["rendered", "rendered"]);
+    const saved = await statementRow(row.id);
+    expect(saved?.pdf_sha256).toBe(await storedOnce(realEnv.DOCS, saved?.pdf_r2_key as string));
+    expect(await bells("statement.ready", row.id)).toHaveLength(1);
+    expect(await both()).toEqual(["skipped", "skipped"]);
+    expect(await statementRow(row.id)).toEqual(saved);
   });
 
   it("FX-4 (A5 7): a debit note names the invoice it is against, as a credit note does", async () => {
@@ -672,7 +686,7 @@ describe("the ageing summary by days overdue [ADM-CLI-04; portal-10 Q8 C]", () =
     expect(cells?.join("")).toBe("₹50,000.00₹15,000.00₹30,000.00₹20,000.00₹10,000.00");
   });
 
-  it("D1 budget: still three D1 calls (the ageing read rides the lines batch), 11 statements, no batch over 45; the read uses the client's index and reads only its open documents", async () => {
+  it("D1 budget: still three D1 calls (the ageing read rides the lines batch), 10 statements, no batch over 45; the read uses the client's index and reads only its open documents", async () => {
     const { owner, clientId } = await aged();
     const ageingRead = () => db.prepare(STATEMENT_AGEING_SQL).bind(clientId, "INR", TODAY).all();
     const alone = (await ageingRead()).meta.rows_read;
@@ -688,8 +702,8 @@ describe("the ageing summary by days overdue [ADM-CLI-04; portal-10 Q8 C]", () =
       ),
     ).toBe("rendered");
     const [inv] = takeInvocations().filter((i) => i.label === "queue pdf pdf.statement");
-    // the row and settings; the lines, balance, totals and ageing; the settle (row, bell, two stats, the half-allowance bell)
-    expect(inv).toMatchObject({ d1: 3, statements: 11, maxBatch: 5 });
+    // the row and settings; the lines, balance, totals and ageing; the settle (row, bell, two stats)
+    expect(inv).toMatchObject({ d1: 3, statements: 10, maxBatch: 4 });
     expect(budgetProblems(inv ? [inv] : [])).toEqual([]);
     const plan = (
       await db
