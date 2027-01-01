@@ -34,8 +34,9 @@ const portal = (await import("../../portal/worker/index.ts" as string)).default 
 const { handleQueue } = (await import("../../jobs/src/queue.ts" as string)) as {
   handleQueue: (batch: unknown, env: Env) => Promise<void>;
 };
-
-const IP = "203.0.113.20";
+const { deflateSync } = (await import("node:zlib" as string)) as {
+  deflateSync: (raw: Uint8Array) => Uint8Array;
+};
 
 const clock = newClock();
 const runDay = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -89,7 +90,7 @@ async function drain(): Promise<void> {
 }
 
 const HEADERS = {
-  "CF-Connecting-IP": IP,
+  "CF-Connecting-IP": "203.0.113.20",
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0.0.0",
 };
 
@@ -160,19 +161,7 @@ async function company() {
       value: { ...group.value, ...COMPANY, address: POSTAL_ADDRESS, principalPlace: POSTAL_ADDRESS },
     },
   });
-  const deflated = async (raw: Uint8Array) =>
-    new Uint8Array(
-      await new Response(
-        new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate")),
-      ).arrayBuffer(),
-    );
-  let raw = new Uint8Array();
-  drawSampleSignature((r) => {
-    raw = new Uint8Array(r);
-    return r;
-  });
-  const zipped = await deflated(raw);
-  await staff(owner, "/settings/signature", { method: "PUT", raw: drawSampleSignature(() => zipped) });
+  await staff(owner, "/settings/signature", { method: "PUT", raw: drawSampleSignature(deflateSync) });
   await staff(owner, "/settings/bank/INR", {
     method: "PUT",
     body: { ...BANK_INR, accountNoAgain: BANK_INR.accountNo },
