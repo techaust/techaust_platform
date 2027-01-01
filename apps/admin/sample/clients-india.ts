@@ -791,8 +791,8 @@ export async function* quenlora(p: People): Story {
     lines: [
       {
         description: "Gate register with vehicle photos and waiting time",
-        rateMinor: 3_60_000_00,
-        discount: { kind: "percent", value: 2_500 },
+        rateMinor: 3_00_000_00,
+        discount: { kind: "percent", value: 3_500 },
       },
     ],
     words: {
@@ -807,13 +807,25 @@ export async function* quenlora(p: People): Story {
         "Assumptions:\n- The gate has mobile signal\n\nNot included:\n- Boom barrier or number-plate cameras",
     },
   });
-  const { updatedAt } = await staff(p.sales, `/documents/${yard}`);
-  await staff(p.sales, `/documents/${yard}/approval-request`, {
-    body: {
-      expectedUpdatedAt: updatedAt,
-      reason: "They will sign this month if the first warehouse comes in under three lakh",
-    },
+  const ask = async (reason: string) => {
+    const { updatedAt } = await staff(p.sales, `/documents/${yard}`);
+    await staff(p.sales, `/documents/${yard}/approval-request`, {
+      body: { expectedUpdatedAt: updatedAt, reason },
+    });
+  };
+  await ask("They will sign this month for two lakh");
+  await decide(p, yard, "reject", "Too low for a first warehouse. Try 25 percent.");
+  yield ago(2, "17:20");
+  await editOffer(p.sales, yard, {
+    lines: [
+      {
+        description: "Gate register with vehicle photos and waiting time",
+        rateMinor: 3_00_000_00,
+        discount: { kind: "percent", value: 2_500 },
+      },
+    ],
   });
+  await ask("Vinay agrees to two and a quarter lakh, and to being shown to other warehouses");
 }
 
 /** Client 7: offers only. One ran out, one was declined, one was revised twice. */

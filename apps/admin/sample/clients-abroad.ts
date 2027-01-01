@@ -289,7 +289,7 @@ export async function* larkspindle(p: People): Story {
     on: [[platform, 95_000_00]],
     over: { currency: "USD", chargesMinor: 35_00, inrReceivedMinor: 84_12_250_00 },
   });
-  yield at(1, 3, "15:30");
+  yield ago(42, "15:30");
   const extension = await staff(p.owner, `/invoices/${platform}/realisation-extensions`, {
     body: { extendedTo: isoDay(ago(6, "12:00")), bankRef: "SAMPLEBANKEXT0901" },
   });
