@@ -14,11 +14,11 @@ _Replaced (never appended) at the end of every session._
 - **Model audit:** one run today, the lead, `claude-opus-5-6 / high`; nothing flagged.
 
 ## In progress
-Nothing. No agent is running.
+**Redesign, Phase 0** ([runs/redesign-p0](runs/redesign-p0.md)): the plan's Phases 0 and 1 were approved on 2027-01-01. The run file holds the steps and the first brief (P0-A, Workers Paid safety).
 
 ## Next
-1. **Plan the full redesign of the website, admin, portal, emails and PDFs, and replan for Workers Paid.** Planning only: interview the owner, write the plan, wait for approval. The owner's brief is on this PC: `.logs/redesign-2027/START-PROMPT.md`. Later steps in the same plan, each on the owner's yes on the day: resetting both databases, then a paid GitHub plan and a private repository.
-2. **Deploy production again for Workers Paid** (the owner's yes, then the approval in GitHub). It also takes #260 live. Best together with these changes: the daily limits and "Free plan" wording in `packages/core/src/usage.ts` and the admin's usage tile, the 10-minute PDF cap in `apps/jobs/src/pdf.ts`, and a CPU cap per Worker (`limits.cpu_ms`). Not started; the redesign plan may include it.
+1. **Redesign, Phase 0,** in the run file's order, then **Phase 1** (four directions; the owner chooses). Phases 2 to 7 need a second approval. The full plan is on this PC: `.logs/redesign-2027/PLAN.md`.
+2. **Deploy production again for Workers Paid,** after P0-A is on staging and read there (the owner's yes, then the approval in GitHub). It also takes #260 live.
 3. The first case study: write it once the owner answers the questions (asked again on 2027-01-01).
 4. Real-visitor page speed: **too few visits to conclude** on 2027-01-01. Since project-10 went live (2026-12-13): LCP p75 1.02 s, TTFB 0.54 s, CLS 0, from 4 sampled page views. Lab check the same day (slow 4G, 4x slower processor, medians): LCP 2.3 to 2.5 s on five pages, CLS 0; desktop about 1 s. Read it again at 50 or more samples. In GraphQL, filter by the site **tag**, not the token in `site.ts`.
 5. Staging CPU: the cold reading of the admin and portal screens is still to do (`bench-auth.yml`, suite `routes`; owner's yes). `alerts.daily` takes 9 to 10 ms on a fresh isolate, which matters only until item 2 is done.
@@ -27,7 +27,7 @@ Nothing. No agent is running.
 8. Carried: the owner's first production sign-in and Settings (production has no staff account yet), the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
-- **Redesign:** open a new session with the brief above; collect the exact feedback and a few designs you admire for the interview.
+- **Redesign, Phase 0:** the first production sign-in and Settings; whether Amazon SES has left its sandbox; Search Console and its export; baseline scores and timed jobs; which clients to ask.
 - **Cloudflare billing:** check that the GSTIN is on the account (Manage account, Billing); the lead's connection can't read billing.
 - **Cloudflare account:** whether the owner's two other websites share this account or get their own.
 - **Website:** the case-study answers; a call-booking link, if wanted; the Pricing page's payment-methods line while payments are on test keys; fewer price switches on Home.
