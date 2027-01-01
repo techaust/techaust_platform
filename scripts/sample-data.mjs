@@ -17,10 +17,8 @@ const MARKER = "SAMPLE.json";
 
 /** Why these arguments are refused, or "". */
 export function refusedArgs(argv) {
-  const production = refuseProductionArgs(argv, TOOL);
-  if (production) return production;
-  if (argv.some((a) => /^--staging(=|$)/i.test(a)))
-    return `${TOOL} only fills this computer's local database: the sample reaches staging later, as its own task. Nothing was changed.`;
+  if (refuseProductionArgs(argv, TOOL) || argv.some((a) => /^--staging(=|$)/i.test(a)))
+    return `${TOOL} only fills this computer's local database, never staging or production. Nothing was changed.`;
   if (argv.length > 1 || (argv.length === 1 && argv[0] !== "--back"))
     return `${TOOL} takes no option but --back. Nothing was changed.`;
   return "";
