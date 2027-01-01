@@ -16,8 +16,8 @@ Nothing.
 
 ## Next
 1. The first case study: eight questions went to the owner on 2026-12-25; write it once they are answered.
-2. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
-3. Take the staging cold CPU reading for project-10 and the package updates (`docs/runbooks/cpu-baseline.md`).
+2. Real-visitor page speed: read on 2027-01-01, **too few visits to conclude**. Since project-10 went live (2026-12-13): LCP p75 1.02 s, TTFB 0.54 s, CLS 0, but from 4 sampled page views (all under 1.4 s). Lab check the same day on the live site (slow 4G, 4x slower processor, medians): LCP 2.3 to 2.5 s on five pages, CLS 0; desktop about 1 s. Read it again when there are 50 or more samples.
+3. Staging CPU: background jobs read on 2027-01-01, no errors ([runbooks/cpu-baseline.md](runbooks/cpu-baseline.md)). Still to do: the cold reading of the admin and portal screens (`bench-auth.yml`, suite `routes`; owner's yes), and `alerts.daily`, which takes 9 to 10 ms on a fresh isolate against the 10 ms limit.
 4. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
 5. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 

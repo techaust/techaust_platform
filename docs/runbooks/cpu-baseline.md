@@ -162,6 +162,23 @@ The front fixture holds a made-up Owner's sign-in rows (a password HMAC, a salt,
 - **PDF renders** (`pdf.rendered`, Browser Run): 22, 12 and 10 ms CPU (11–12 s wall); `pdf.snapshot` 10 and 6.
 - **Follow-up:** the bigger warm-up task (12 "Next"), then a re-measure; the owner decides the Workers Paid plan before launch.
 
+### Reading after project-10 and the package updates (lead, 2027-01-01, Cloudflare analytics and Workers Logs, read-only): **no errors; the admin and portal screens still need a cold reading**
+CPU in ms from `workersInvocationsAdaptive`, from the production deploy of 2026-12-25 19:12 UTC to 2027-01-01 12:00 UTC (staging's last deploy came at about 19:58 UTC the same day). Every invocation ended `success`.
+
+| Worker | Production: requests, p50 / p99 / max | Staging: requests, p50 / p99 / max |
+|---|---|---|
+| jobs | 1,406: 1.4 / 5.2 / 8.1 | 1,377: 1.5 / 6.7 / **10.4** |
+| web | 175: 1.6 / 3.7 / 3.9 | 1: 1.1 |
+| admin front | 13: 3.1 / 4.5 / 4.5 | 4: 0.6 / 1.2 / 1.2 |
+| admin finance | 14: 2.0 / 4.1 / 4.1 | 15: 2.3 / 4.3 / 4.3 |
+| admin invoices | no row | 2: 2.5 / 5.9 / 5.9 |
+| admin API | no row | 1: 2.3 |
+| portal | 4: 0.5 / 0.6 / 0.6 | 1: 0.4 |
+
+- **From project-10's deploy (2026-12-13) to 2026-12-25:** jobs max 10.5 on production and 13.2 on staging; admin finance 7.7 and 7.3; web 8.2.
+- **The peak on staging:** in the 3 days of logs, `alerts.daily` (09:00 IST branch, run at 10:00 IST) took 10 ms on 2026-12-30 and 9 ms on 2026-12-31, the first time its isolate ran it (`f: 1`). The other jobs beside it took 0 to 2 ms.
+- **Not covered:** nobody opened the staging admin or portal after the updates, so `/auth/me`, `/auth/salt` and the heaviest GET and POST have no cold reading. The `routes` suite of `bench-auth.yml` gives it (owner's yes first: it runs on staging).
+
 ### Rate limiters on the I1 run (M7.5 L54, review 1 finding 8)
 The limiters fail open: when a Rate Limiting binding throws, `underLimit` (`packages/auth/src/rate-limit.ts`) logs one `{"level":"error","message":"rate limiter failed",…}` line and lets the request through, so a misconfigured limiter on staging would silently switch that limit off. Locally every request through `pnpm --filter @techaust/admin dev` (or the portal's) logs that line (seen by review 1, 2026-11-07): it comes from the rate-limit simulator in the miniflare that `@cloudflare/vite-plugin` 1.67.0 pins (miniflare 5.20261101.0-beta), which throws in Vite dev. It is a dev-only tooling issue, not app code: the Vitest pool (`@cloudflare/vitest-plugin`, miniflare 5.20261102.0-beta) answers normally and the tests' limits hold. So the local line proves nothing either way, and **I1 adds two checks on staging to its pass rule**: (1) Workers Logs for the run's window hold **zero** `rate limiter failed` lines on every staging Worker; (2) the load suite's burst gets **at least one 429** from a limited route (`suite: load`, `scripts/bench-routes.mjs`). Either missing fails I1 until the binding is fixed.
 
