@@ -1,7 +1,7 @@
-// M7.5 D1/G (Q4 A): the Free-plan usage tile's data, `GET /api/v1/dashboard/usage` (invoices Worker): Owner and Accountant only, the last 30 UTC days of the
+// M7.5 D1/G (Q4 A): the Cloudflare usage tile's data, `GET /api/v1/dashboard/usage` (invoices Worker): Owner and Accountant only, the last 30 UTC days of the
 // `cf.*` totals the jobs Worker recorded, the limits and the alert lines; a day the job could not read is absent, never zero.
 import { env } from "cloudflare:workers";
-import { FREE_DAILY_LIMITS, USAGE_THRESHOLDS, usageDayOf } from "@techaust/core/usage";
+import { DAILY_ALLOWANCE_SHARE, USAGE_THRESHOLDS, usageDayOf } from "@techaust/core/usage";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { UsageTile } from "./dashboard-usage.ts";
 import { ROUTES } from "./guard.ts";
@@ -53,7 +53,7 @@ describe("GET /api/v1/dashboard/usage (M7.5 D1/G)", () => {
   it("the totals of the last 30 UTC days by day, the limits and the lines; no split, no other metric, a missing value absent", async () => {
     const s = await sessionFor("accountant");
     const body = (await (await call("/dashboard/usage", { cookie: s.cookie })).json()) as UsageTile;
-    expect(body.limits).toEqual(FREE_DAILY_LIMITS);
+    expect(body.limits).toEqual(DAILY_ALLOWANCE_SHARE);
     expect(body.thresholds).toEqual([...USAGE_THRESHOLDS]);
     expect(body.days).toEqual([
       { date: day(31), values: { "cf.requests": 7_000 } },

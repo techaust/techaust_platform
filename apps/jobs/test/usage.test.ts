@@ -1,4 +1,4 @@
-// M7.5 D1 (Q4 A): `usage.daily` (one GraphQL fetch, one batch into `stats_daily`) and the 09:00 IST usage bells at 50 % and 80 % of a daily Free limit.
+// M7.5 D1 (Q4 A): `usage.daily` (one GraphQL fetch, one batch into `stats_daily`) and the 09:00 IST usage bells at 50 % and 80 % of a day's share of the month's allowance.
 // Failure paths: a GraphQL error, a timeout, a 5xx, partial data, no token, and no alert without data. Nothing here reaches Cloudflare: fetch is a fake
 // that builds workerd's own Request (so a refused option fails, #168).
 
@@ -33,9 +33,9 @@ const answer = (account: Record<string, unknown> | null, errors?: unknown[]) =>
   });
 const FULL = {
   w: [
-    { sum: { requests: 70_000 }, dimensions: { scriptName: "techaust-web", status: "success" } },
+    { sum: { requests: 250_000 }, dimensions: { scriptName: "techaust-web", status: "success" } },
     {
-      sum: { requests: 12_000 },
+      sum: { requests: 23_400 },
       dimensions: { scriptName: "techaust-platform-admin-staging", status: "success" },
     },
     {
@@ -43,7 +43,7 @@ const FULL = {
       dimensions: { scriptName: "techaust-platform-admin-staging", status: "exceededResources" },
     },
   ],
-  d: [{ sum: { rowsRead: 2_600_000, rowsWritten: 1_000 }, dimensions: { databaseId: "db-1" } }],
+  d: [{ sum: { rowsRead: 420_000_000, rowsWritten: 1_000 }, dimensions: { databaseId: "db-1" } }],
   q: [
     { sum: { billableOperations: 300 }, dimensions: { actionType: "WriteMessage" } },
     { sum: { billableOperations: 200 }, dimensions: { actionType: "ReadMessage" } },
@@ -119,10 +119,10 @@ describe("usage.daily (M7.5 D1)", () => {
     const rows = await rowsOf();
     const v = (metric: string, dimension = "") =>
       rows.find((r) => r.metric === metric && r.dimension === dimension)?.value;
-    expect(v("cf.requests")).toBe(82_003);
-    expect(v("cf.requests", "techaust-web")).toBe(70_000);
+    expect(v("cf.requests")).toBe(273_403);
+    expect(v("cf.requests", "techaust-web")).toBe(250_000);
     expect(v("cf.exceeded_resources")).toBe(3);
-    expect(v("cf.d1.rows_read")).toBe(2_600_000);
+    expect(v("cf.d1.rows_read")).toBe(420_000_000);
     expect(v("cf.d1.rows_written")).toBe(1_000);
     expect(v("cf.queue.operations")).toBe(500);
     expect(v("cf.queue.operations", "WriteMessage")).toBe(300);
@@ -151,7 +151,7 @@ describe("usage.daily (M7.5 D1)", () => {
     const rows = await rowsOf();
     expect(rows.find((r) => r.metric === "cf.requests" && r.dimension === "")?.value).toBe(5);
     // D1 kept its earlier reading.
-    expect(rows.find((r) => r.metric === "cf.d1.rows_read" && r.dimension === "")?.value).toBe(2_600_000);
+    expect(rows.find((r) => r.metric === "cf.d1.rows_read" && r.dimension === "")?.value).toBe(420_000_000);
   });
 
   it("a GraphQL error with no data, a 4xx and an answer that isn't JSON: logged and acknowledged, nothing written", async () => {
@@ -221,7 +221,7 @@ describe("usage.daily (M7.5 D1)", () => {
     expect(new Set(got.map((b) => b.entity_id))).toEqual(new Set(["token|2026-11-07"]));
     expect(got[0]?.title).toBe(usageTokenBellTitle(DAY));
     expect(got[0]?.title).toBe(
-      "Free plan usage for 2026-11-06 (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.",
+      "Cloudflare usage for 2026-11-06 (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.",
     );
     // a 401 and a 403 the same IST day: no second bell
     for (const status of [401, 403]) {
@@ -280,14 +280,14 @@ describe("the parser and the lines (core, M7.5 D1)", () => {
 
   it("the highest line crossed per metric, at exactly 50 % and 80 %", () => {
     expect(usageCrossings([])).toEqual([]);
-    expect(usageCrossings([{ metric: "cf.requests", value: 49_999 }])).toEqual([]);
-    expect(usageCrossings([{ metric: "cf.requests", value: 50_000 }])[0]?.threshold).toBe(50);
-    expect(usageCrossings([{ metric: "cf.requests", value: 80_000 }])[0]?.threshold).toBe(80);
-    expect(usageCrossings([{ metric: "cf.queue.operations", value: 9_000 }])[0]).toEqual({
+    expect(usageCrossings([{ metric: "cf.requests", value: 166_666 }])).toEqual([]);
+    expect(usageCrossings([{ metric: "cf.requests", value: 166_667 }])[0]?.threshold).toBe(50);
+    expect(usageCrossings([{ metric: "cf.requests", value: 266_667 }])[0]?.threshold).toBe(80);
+    expect(usageCrossings([{ metric: "cf.queue.operations", value: 30_000 }])[0]).toEqual({
       metric: "cf.queue.operations",
       threshold: 80,
-      value: 9_000,
-      limit: 10_000,
+      value: 30_000,
+      limit: 33_333,
     });
   });
 });
@@ -325,7 +325,7 @@ describe("usage bells at 09:00 IST (M7.5 D1)", () => {
         "SELECT count(*) AS n FROM staff_users WHERE role = 'owner' AND status = 'active'",
       ).first<{ n: number }>()
     )?.n;
-    // Requests 82,003 (80 %) and D1 rows read 2,600,000 (50 %); rows written and queue operations are under 50 %.
+    // Requests 273,403 (80 %) and D1 rows read 420,000,000 (50 %); rows written and queue operations are under 50 %.
     expect(await ringUsageBells(env, NOW)).toBe(2);
     const got = await bells();
     expect(owners).toBeGreaterThan(0);
@@ -334,7 +334,7 @@ describe("usage bells at 09:00 IST (M7.5 D1)", () => {
     expect(got.map((b) => b.entity_id)).toContain(`${DAY}|cf.requests|80`);
     expect(got.map((b) => b.entity_id)).toContain(`${DAY}|cf.d1.rows_read|50`);
     expect(got.find((b) => b.entity_id.includes("cf.requests"))?.title).toBe(
-      "Free plan: Worker requests at 80 % of the daily limit on 2026-11-06 (82,003 of 1,00,000)",
+      "Cloudflare: Worker requests at 80 % of a day's share of the month's allowance on 2026-11-06 (2,73,403 of 3,33,333)",
     );
     await ringUsageBells(env, NOW);
     expect((await bells()).length).toBe(got.length);

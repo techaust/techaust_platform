@@ -1,10 +1,10 @@
-// M7.5 D1 (Q4 A): the pure parts of the Free-plan usage job (packages/core/src/usage.ts): the day, the message, the query variables, the answer parser,
+// M7.5 D1 (Q4 A): the pure parts of the Cloudflare usage job (packages/core/src/usage.ts): the day, the message, the query variables, the answer parser,
 // the alert lines and the bell title. The jobs Worker's own tests cover the fetch, the batch and the bells (apps/jobs/test/usage.test.ts).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  DAILY_ALLOWANCE_SHARE,
   EXCEEDED_METRIC,
-  FREE_DAILY_LIMITS,
   isUsageKind,
   isUsageMessage,
   newestUsageDay,
@@ -36,7 +36,7 @@ describe("usage message and day", () => {
       day: "2026-11-06",
     });
     expect(usageTokenBellTitle("2026-11-06")).toBe(
-      "Free plan usage for 2026-11-06 (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.",
+      "Cloudflare usage for 2026-11-06 (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.",
     );
     expect(isUsageMessage({ v: 1, kind: "usage.daily", day: "2026-11-06" })).toBe(true);
     for (const bad of [
@@ -133,12 +133,25 @@ describe("parseUsage", () => {
 });
 
 describe("alert lines", () => {
+  it("a day's share is a thirtieth of the month's allowance, as whole numbers (Workers Paid, redesign P0-A)", () => {
+    const month = [10_000_000, 25_000_000_000, 50_000_000, 1_000_000];
+    expect(Object.values(DAILY_ALLOWANCE_SHARE)).toEqual(month.map((m) => Math.floor(m / 30)));
+    expect(DAILY_ALLOWANCE_SHARE).toEqual({
+      "cf.requests": 333_333,
+      "cf.d1.rows_read": 833_333_333,
+      "cf.d1.rows_written": 1_666_666,
+      "cf.queue.operations": 33_333,
+    });
+  });
+
   it("each metric's highest line, with integer maths at the edges", () => {
     for (const m of USAGE_METRICS) {
-      const limit = FREE_DAILY_LIMITS[m];
-      expect(usageCrossings([{ metric: m, value: limit / 2 - 1 }])).toEqual([]);
-      expect(usageCrossings([{ metric: m, value: limit / 2 }])[0]?.threshold).toBe(50);
-      expect(usageCrossings([{ metric: m, value: (limit * 4) / 5 }])[0]?.threshold).toBe(80);
+      const limit = DAILY_ALLOWANCE_SHARE[m];
+      const [half, high] = [Math.ceil(limit / 2), Math.ceil((limit * 4) / 5)];
+      expect(usageCrossings([{ metric: m, value: half - 1 }])).toEqual([]);
+      expect(usageCrossings([{ metric: m, value: half }])[0]?.threshold).toBe(50);
+      expect(usageCrossings([{ metric: m, value: high - 1 }])[0]?.threshold).toBe(50);
+      expect(usageCrossings([{ metric: m, value: high }])[0]?.threshold).toBe(80);
       expect(usageCrossings([{ metric: m, value: limit * 3 }])[0]?.threshold).toBe(80);
     }
     expect(usageCrossings([{ metric: EXCEEDED_METRIC, value: 99 }])).toEqual([]);
@@ -147,10 +160,12 @@ describe("alert lines", () => {
   it("the bell title names the metric, the line, the day and both figures", () => {
     expect(
       usageBellTitle(
-        { metric: "cf.d1.rows_written", threshold: 50, value: 51_000, limit: 100_000 },
+        { metric: "cf.d1.rows_written", threshold: 50, value: 850_000, limit: 1_666_666 },
         "2026-11-06",
       ),
-    ).toBe("Free plan: D1 rows written at 50 % of the daily limit on 2026-11-06 (51,000 of 1,00,000)");
+    ).toBe(
+      "Cloudflare: D1 rows written at 50 % of a day's share of the month's allowance on 2026-11-06 (8,50,000 of 16,66,666)",
+    );
   });
 
   it("the newest day among recorded rows", () => {

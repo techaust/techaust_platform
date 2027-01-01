@@ -72,7 +72,7 @@ export const USAGE_BELLS_SQL = `INSERT OR IGNORE INTO notifications (id, user_id
 const USAGE_LOOKBACK_DAYS = 3;
 
 /**
- * M7.5 D1 (Q4 A): a bell to each active owner when the newest recorded day's total reached 50 % or 80 % of a daily Free limit (the highest line only; one bell
+ * M7.5 D1 (Q4 A): a bell to each active owner when the newest recorded day's total reached 50 % or 80 % of a day's share of the month's allowance (the highest line only; one bell
  * per day, metric and line, ever). No recorded day, no bell (no alert without data). Returns the bells asked for.
  */
 export async function ringUsageBells(env: Env, now: number): Promise<number> {
