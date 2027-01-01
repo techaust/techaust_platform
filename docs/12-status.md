@@ -14,7 +14,7 @@ _Replaced (never appended) at the end of every session._
 - **Model audit:** one run today, the lead, `claude-opus-5-6 / high`; nothing flagged.
 
 ## In progress
-**Redesign, Phase 0** ([runs/redesign-p0](runs/redesign-p0.md)): the plan's Phases 0 and 1 were approved on 2027-01-01. The run file holds the steps and the first brief (P0-A, Workers Paid safety).
+**Redesign, Phase 0** ([runs/redesign-p0](runs/redesign-p0.md)): steps 1 to 3 are done (the live version tagged; the Workers Paid safety work and the start by tag on staging, #268 and #271; both ways back rehearsed). Next: the sample data (P0-C), then the staging speed reading and the production deploy.
 
 ## Next
 1. **Redesign, Phase 0,** in the run file's order, then **Phase 1** (four directions; the owner chooses). Phases 2 to 7 need a second approval. The full plan is on this PC: `.logs/redesign-2027/PLAN.md`.
