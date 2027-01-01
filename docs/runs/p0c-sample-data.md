@@ -244,3 +244,66 @@ Report the run time, peak memory, size on disk and the largest SQL statement.
 - Staging's `EMAIL_ALLOWED_RECIPIENTS` must stay set, or reminders to `example.test` would be tried.
 - The sample Owner counts as an active owner in the "last owner" rules.
 - The visible "Staging" mark: nothing in the admin or portal names the environment today, only `/api/v1/health`.
+
+## Builder report: Layer 1 (early check)
+
+2027-01-01, branch `fix/p0c-builder`. Skills: `cloudflare:workers-best-practices` (RPC through the real `WorkerEntrypoint` classes, bodies cloned as a queue would) and `cloudflare:wrangler` (the installed 4.177.0's `getPlatformProxy` with `remoteBindings: false`, and no remote mode anywhere).
+
+### What works
+- **The proof.** The portal app, the jobs `handleQueue` and the four RPC classes run inside the admin pool on one `env`, with `Date` faked. `new BillingJobs(ctx, e)` and its three siblings work as they are, so no RPC is wired by hand.
+- **Client 1's thread, all through routes and consumers:** proposal drafted, sent, viewed and accepted in the portal (January 2026, FY 2025-26), project, proforma paid by bank transfer and turned into its tax invoice, midpoint invoice recorded by Staff and confirmed by the Owner, delivery invoice (May 2026, FY 2026-27) paid by the client through the portal's "Pay now" and the Razorpay stub. 8 documents, 3 receipts among them, 15 emails, 18 stored files.
+- **Real PDFs**, one Chromium, no network. I read the proposal, a tax invoice (supplier copy) and a receipt.
+- **Export, time correction, load, files, swap, `--back`.** `drill-verify` reports no gap, no ledger difference, 308 of 308 triggers and 91 of 91 migrations.
+
+### Figures
+| | |
+|---|---|
+| Whole command | 43 to 46 s (measured twice with the sampler) |
+| Peak memory | 1,267 MB (node 720, workerd 329, Chromium 218); lowest free memory 1,969 MB |
+| On disk | state 5.5 MB, build folder 2.6 MB, `export.sql` about 0.44 MB |
+| Largest SQL statement | 4,538 bytes |
+| Cron probe (temporary code, not committed) | 223 days of three ticks a day after client 1's thread: about 44 s, no retry and no delayed message. 18 months would be about 2 minutes at this size and more with more data |
+
+### Files
+New: `apps/admin/vitest.sample.config.ts`, `apps/admin/sample/{clock,plan,generate}.ts`, `apps/admin/worker/sample-plan.test.ts`, `apps/web/test/sample-data.test.ts`, `scripts/sample-data.mjs`. Changed: `package.json` (the script entry), `apps/admin/tsconfig.worker.json`, `apps/admin/worker/test-env.d.ts`. No shipped source, migration, lockfile or workflow.
+
+### Commands
+| Command | Result |
+|---|---|
+| `pnpm sample:data`, over an own state | passed; the parked own state is byte for byte the same |
+| `pnpm sample:data` again, then `--back` | passed; the own state is back byte for byte |
+| `--back` a second time, `--staging`, `--production`, `--env staging`, `--remote`, `fill` | each exits 1 with one line |
+| A database-clock time put into a settings JSON on purpose (temporary) | the run failed naming the column; the current state was unchanged |
+| Portal and admin dev servers (port offset 100) on the sample | 6 portal and 8 admin reads answer 200; all 8 PDFs download in both, and each matches `pdf_sha256` |
+| `pnpm --filter @techaust/admin typecheck` | passed |
+| `pnpm --filter @techaust/web test` | 1,308 passed, 21 skipped |
+| `pnpm --filter @techaust/admin test` | **1 failed**, 5,818 passed, in 14.5 minutes. `invoice-notes.test.ts` ("nothing chosen, an amount too small to credit…") passed its 5 s limit while this PC was busy; the file alone passes, 42 of 42. I did not run the whole suite again |
+
+### Where the brief was wrong, and what I did
+1. **Not every time after the real start is a database-clock value.** Expiries and reminder days can rightly be later. Columns named `expires_at` and `due_at` are exported as they are; in any other column a time after the export began fails the run. Layer 2 will have to add a few columns by name (`leads.delete_after` is one).
+2. **The new state is built in `.wrangler/state-new`, not `.wrangler/sample-build/state`.** In an agent's worktree the longer path passes Windows' 260 characters, and workerd fails with only "internal error".
+3. **The crons tick on the IST hour:** 03:30, 06:00 and 09:00 IST, not 06:30 and 09:30.
+4. **Draft documents do not use the database clock.** `insertDocument` writes its own times, which is what makes the design work: issue and send take `max(now, updated_at + 1)` as the document's date.
+5. **`farSession` does not survive a day:** each request pulls the session's idle end back to 12 hours. Every clock move now sets it far ahead again.
+6. **The brief gives the issuer no GSTIN.** I made one by the section 6 rule: `19TESXT0000T1ZT`.
+
+### For the analyst and the lead to decide before Layer 2
+- **Leads.** Their `created_at` and `updated_at` come from the database clock, so during a run:
+  - `duplicate_of` is never set, because the rule wants `created_at` at or before the submission time. The plan asks for a few duplicates.
+  - editing a lead (`PATCH /leads/:id`) on a later day takes `updated_at + 1`, so the edit is exported with the lead's creation time, and nothing fails. Stage moves use the Worker's clock and are not affected.
+  - Options: leave both out of the plan, or allow one SQL update that moves a new lead's two times at once (`leads` is not on the forbidden list, but section 1 says nothing is updated in the live database).
+  - The same quiet error applies to a later edit of a client, contact, catalogue item or bank account, where it only touches `updated_at`.
+- **Daily crons ring a bell every night** ("The clean-up trial report is ready to review."): 222 unread Owner bells in the probe. The plan wants about 8 unread.
+
+### Not verified
+- The seals were not rebuilt on the corrected copy, and `CHECK_DB` does not exist yet (both are section 10, Layer 2). What holds today: no JSON in the database or in R2 contains a time after the start, and every PDF matches its hash.
+- The screens were not opened in a browser; the API was read through the dev servers.
+- The export's own refusals have no committed test; I proved one by hand (above).
+- `pnpm check` was not run; it is the task's final check.
+
+### Possible product findings (not touched)
+- The nightly "trial report is ready" bell repeats every night while the clean-up runs as a trial. From the code (`RUN_BELL_SQL`, one bell per Owner per run) production does the same; I did not check there.
+- Proposal PDF, "Assumptions and exclusions": a wider gap under the first line when the section's title takes two lines.
+
+### People invented, for the lead
+Nayan Ostrevar (Owner), Meera Talviken (Staff), Anindita Barovelle and Subhankar Tironde (client 1).
