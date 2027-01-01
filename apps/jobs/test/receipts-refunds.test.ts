@@ -605,6 +605,21 @@ describe("portal-10 D-C8: a refused or stopped receipt is marked, bell or no bel
     expect(await refusedAt(id)).toBe(t);
   });
 
+  it("a dead render of a receipt another copy of the message made (the queue runs 3) counts no failed day", async () => {
+    const owner = await staff("owner");
+    const id = await sealedReceipt(await mkClient(), owner.id, 30 * 60_000);
+    await realEnv.DB.prepare("UPDATE documents SET pdf_r2_key = 'k', pdf_sha256 = 'h' WHERE id = ?1")
+      .bind(id)
+      .run();
+    const dead = { v: 1, kind: "receipt.render", receiptId: id, hop: 0 };
+    for (const d of [0, 1, 2]) await processReceiptDeadLetter(makeEnv(), dead, Date.now() + d * 86_400_000);
+    for (const sql of [
+      "SELECT 1 FROM pdf_failures WHERE document_id = ?1",
+      "SELECT 1 FROM notifications WHERE entity_id = ?1",
+    ])
+      expect(await realEnv.DB.prepare(sql).bind(id).first(), sql).toBeNull();
+  });
+
   it("a dead render on the third IST day marks the receipt stopped with its bell; before the third, no mark", async () => {
     const owner = await staff("owner");
     const clientId = await mkClient();

@@ -14,8 +14,9 @@
 // own view; a voided invoice is rendered from its ISSUED snapshot, with no void stamp (LD7: nothing here reads `voided_at`). Its signature image is read from DOCS
 // by the key frozen in the envelope and embedded only when its SHA-256 is the frozen one; anything else is refused. A refused envelope or signature rings the
 // owners' bell once (kind `pdf.refused`), is acknowledged without a retry, and is left out of the sweep (a refusal never pins the daily sweep's 20 slots).
-// The queue runs up to 3 messages at once (redesign P0-A): two messages for one document are safe because every store is write-once (`putOnce`), every row update
-// is guarded on the value it sets, and the emails that follow are sent once by `email_log`.
+// The queue runs up to 3 messages at once (redesign P0-A). Two messages for one document write the SAME key, so one file is stored (`putOnce`) and every row
+// update is guarded on the value it sets; the emails that follow are sent once by `email_log`. A statement is the exception: its key is the hash of its content,
+// so two copies whose ledger changed in between store two files, and `statement-pdf.ts` names the second one in its own row for the purge.
 // Errors (the table of the brief): a rate limit sends a delayed copy and acknowledges (`hop` counts them, cap 30); a time-limit refusal does the
 // same until the next UTC midnight + 120 s and rings the owners' bell once a day; a bad render, an upstream error or a non-PDF is thrown,
 // so the queue retries with backoff (5 tries) and then the dead-letter queue rings the bell. An envelope that fails verification is never
@@ -24,6 +25,7 @@
 import { isInvoiceFlowType } from "@techaust/core/invoices";
 import { todayIst } from "@techaust/core/offers";
 import {
+  fyLabelOfToken,
   hasSupplierCopy,
   isPdfMessage,
   nextUtcMidnight,
@@ -191,10 +193,14 @@ export async function processSnapshot(env: Env, msg: PdfSnapshotMessage): Promis
   const d = bundle.document;
   const label = documentLabel(d.number_display);
   if (d.pdf_sha256 !== null) return skip("done");
+  // Before the client check, so a retry after a failed delete still clears what it stored.
+  // T7: an offer whose personal details were erased is never snapshotted, rendered or verified again: no object, no bell (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
+  if ((d.redacted_at ?? null) !== null) {
+    await deleteRedacted(env, d);
+    return skip("redacted");
+  }
   // An erased client takes nothing new: no envelope, no PDF, no bell (the standing rule for anonymised clients; Researched 2026-10-28, DPDP Act s.8(7) and s.12(3) (08-C RB-11)).
   if (await clientIsGone(env, d.client_id)) return skip("client_gone");
-  // T7: an offer whose personal details were erased is never snapshotted, rendered or verified again: no object, no bell (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
-  if ((d.redacted_at ?? null) !== null) return skip("redacted");
   if (isInvoiceFlowType(d.type)) return snapshotInvoice(env, msg, bundle, label);
   const made = await envelopeOfBundle(bundle);
   if (!made.ok) {
@@ -533,6 +539,21 @@ async function isRedacted(env: Env, documentId: string): Promise<boolean> {
   return (await env.DB.prepare(REDACTED_SQL).bind(documentId).first()) !== null;
 }
 
+/**
+ * T7: deletes the envelope and the PDF a redacted offer could still have stored, by the keys of its own type, year, number and version (no other document's).
+ * A step that stored one while the offer was being redacted deletes it itself; when that delete failed, the queue's retry ends here (R2's delete of a missing
+ * key is a no-op). Never an invoice: only offers are redacted.
+ */
+async function deleteRedacted(
+  env: Env,
+  row: { type: string; fy: string | null; number: number | null; version: number },
+): Promise<void> {
+  const fy = row.fy === null ? null : fyLabelOfToken(row.fy);
+  if ((row.type !== "proposal" && row.type !== "estimate") || fy === null || row.number === null) return;
+  const keys = pdfKeys({ type: row.type, fy, number: row.number, version: row.version });
+  await env.DOCS.delete([keys.snapshot, keys.pdf]);
+}
+
 function skip(why: string): SnapshotOutcome {
   logEvent("pdf.snapshot_skipped", { why });
   return "skipped";
@@ -633,6 +654,7 @@ export async function processRender(
   }
   // T7: an offer whose personal details were erased is never rendered and wakes no send (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
   if (row.redacted) {
+    await deleteRedacted(env, row);
     logEvent("pdf.render_skipped", { why: "redacted" });
     return "skipped";
   }
@@ -920,6 +942,14 @@ export async function processPdf(
  */
 export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.now()): Promise<void> {
   if (isPdfMessage(body) && body.kind === "pdf.certificate") {
+    // Another copy of the message made it (the queue runs 3): nothing to tell.
+    const made = await env.DB.prepare("SELECT 1 FROM acceptance_certificates WHERE acceptance_id = ?1")
+      .bind(body.acceptanceId)
+      .first();
+    if (made !== null) {
+      logEvent("pdf.dead_letter", { kind: body.kind, skipped: "done" });
+      return;
+    }
     // The acceptance is safe (its evidence row is written); only the certificate file is missing. The owners are told, the sweep tries again.
     // The bell is unique per (user, kind, entity), so the entity carries the IST day: a failure on a later day (the sweep's retry) rings again,
     // a redelivery on the same day does not.
@@ -935,7 +965,7 @@ export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.n
     ]);
   } else if (isPdfMessage(body) && (body.kind === "pdf.snapshot" || body.kind === "pdf.render")) {
     const row = await env.DB.prepare(
-      `SELECT type, number_display, version,
+      `SELECT type, number_display, version, pdf_sha256,
         EXISTS (SELECT 1 FROM clients c WHERE c.id = documents.client_id AND c.anonymised_at IS NOT NULL) AS client_gone,
         redacted_at IS NOT NULL AS redacted
         FROM documents WHERE id = ?1`,
@@ -945,9 +975,15 @@ export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.n
         type: string;
         number_display: string | null;
         version: number;
+        pdf_sha256: string | null;
         client_gone: number;
         redacted: number;
       }>();
+    // Another copy of the message made the PDF (the queue runs 3): no bell, no failed night.
+    if (row && row.pdf_sha256 !== null) {
+      logEvent("pdf.dead_letter", { kind: body.kind, skipped: "done" });
+      return;
+    }
     // No bell for an anonymised client: nothing is left to try again.
     if (row?.client_gone) {
       logEvent("pdf.dead_letter", { kind: body.kind, skipped: "client_gone" });

@@ -224,6 +224,18 @@ async function fail(
   return "failed";
 }
 
+/**
+ * Redesign P0-A (the queue runs 3): two copies of one message whose ledger changed in between store two files, because the key is the hash of the content, and
+ * the request's row names only one. The other is given its own failed row (nobody is shown it, so it is never served), which puts it under the purge's rule:
+ * deleted with its last row, after 30 days or at the next daily run once the client is anonymised. Nothing is deleted here, so a message that finds this file
+ * (the same data, the same IST day) and takes it for its own row can't lose it. Written from values in memory: the request's own row may be gone by now.
+ * `?1` client, `?2` currency, `?3` from, `?4` to, `?5` issuer, `?6` the person who asked, `?7` view hash, `?8` key, `?9` the PDF's hash, `?10` now.
+ */
+export const UNNAMED_FILE_SQL = `INSERT INTO statement_pdfs
+    (id, client_id, currency, from_date, to_date, issuer, requested_by, created_at, view_sha256, pdf_r2_key, pdf_sha256, rendered_at, failed_at, fail_code)
+  SELECT lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?10, ?7, ?8, ?9, ?10, ?10, 'superseded'
+  WHERE NOT EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.client_id = ?1 AND s.pdf_r2_key = ?8)`;
+
 /** Handles one `pdf.statement` message. `clock` is the pacer's (a test passes a fake). Throws for anything a retry can fix. */
 export async function processStatementPdf(
   env: Env,
@@ -345,6 +357,19 @@ export async function processStatementPdf(
       ),
       ...(usage
         ? [
+            // after the guarded UPDATE: when that one named the file, this writes nothing
+            env.DB.prepare(UNNAMED_FILE_SQL).bind(
+              row.client_id,
+              row.currency,
+              row.from_date,
+              row.to_date,
+              row.issuer,
+              row.requested_by,
+              viewSha,
+              key,
+              pdfSha,
+              now,
+            ),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
           ]

@@ -905,6 +905,20 @@ describe("the dead-letter bell [07-P §4]", () => {
     expect(titles).toEqual([{ title: failedBell(s) }]);
   });
 
+  it("another copy of the message made the PDF (the queue runs 3): no bell, no failed night, logged as done", async () => {
+    const s = await seedSent();
+    await realEnv.DB.prepare("UPDATE documents SET pdf_r2_key = 'k', pdf_sha256 = 'h' WHERE id = ?")
+      .bind(s.id)
+      .run();
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { env } = makeEnv({});
+    await processPdfDeadLetter(env, { v: 1, kind: "pdf.render", documentId: s.id, hop: 1 });
+    await processPdfDeadLetter(env, { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" });
+    expect(await all("SELECT 1 FROM notifications WHERE entity_id = ?", s.id)).toHaveLength(0);
+    expect(await all("SELECT 1 FROM pdf_failures WHERE document_id = ?", s.id)).toHaveLength(0);
+    expect(log.mock.calls.filter((c) => String(c[0]).includes('"skipped":"done"'))).toHaveLength(2);
+  });
+
   it("rings no bell for a document whose client is anonymised", async () => {
     const s = await seedSent();
     await realEnv.DB.prepare(GONE).bind(s.clientId).run();
