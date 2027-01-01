@@ -44,11 +44,9 @@ import { type RenderEnv, renderPaced } from "./browser.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
-  BROWSER_ALERT_MS,
   dayOf,
   FAILED_NIGHT_SQL,
   failed,
-  HALF_BELL_SQL,
   type PdfPage,
   putPdfOnce,
   REFUSED_MARK_SQL,
@@ -259,11 +257,6 @@ async function renderReceipt(
         ? [
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
-            env.DB.prepare(HALF_BELL_SQL).bind(
-              date,
-              BROWSER_ALERT_MS,
-              "Half of today's PDF allowance is used.",
-            ),
           ]
         : []),
     ]);
@@ -305,12 +298,13 @@ export async function processReceiptDeadLetter(env: Env, body: unknown, now = Da
     return;
   }
   const row = await env.DB.prepare(
-    "SELECT id, number_display FROM documents WHERE id = ?1 AND type = 'receipt'",
+    "SELECT id, number_display, pdf_sha256 FROM documents WHERE id = ?1 AND type = 'receipt'",
   )
     .bind(body.receiptId)
-    .first<{ id: string; number_display: string | null }>();
-  if (!row) {
-    logEvent("receipt.dead_letter", { kind: body.kind, skipped: "not_found" });
+    .first<{ id: string; number_display: string | null; pdf_sha256: string | null }>();
+  // "done": another copy of the message made the PDF (the queue runs 3), so no failed day is counted.
+  if (!row || row.pdf_sha256 !== null) {
+    logEvent("receipt.dead_letter", { kind: body.kind, skipped: row ? "done" : "not_found" });
     return;
   }
   await env.DB.batch([

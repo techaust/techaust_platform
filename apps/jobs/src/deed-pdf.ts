@@ -30,16 +30,7 @@ import { portalBase } from "./billing-shared.ts";
 import { type RenderEnv, renderPaced } from "./browser.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
-import {
-  BROWSER_ALERT_MS,
-  dayOf,
-  failed,
-  HALF_BELL_SQL,
-  type PdfPage,
-  putPdfOnce,
-  STAT_ADD_SQL,
-  sha256Bytes,
-} from "./pdf.ts";
+import { dayOf, failed, type PdfPage, putPdfOnce, STAT_ADD_SQL, sha256Bytes } from "./pdf.ts";
 import { sendChunked } from "./send-batch.ts";
 
 export const DEED_ROW_SQL = `SELECT d.id, d.status, d.client_id, d.project_id, d.number_display, d.snapshot, d.snapshot_sha256, d.unsigned_r2_key,
@@ -177,11 +168,6 @@ export async function processDeedPdf(
         ? [
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
-            env.DB.prepare(HALF_BELL_SQL).bind(
-              date,
-              BROWSER_ALERT_MS,
-              "Half of today's PDF allowance is used.",
-            ),
           ]
         : []),
     ]);

@@ -1,4 +1,4 @@
-// M7.5's screens (run file G; A1's M1.5 M2): the dashboard's Free-plan usage tile (Owner; the Accountant sees the same tile, Staff and Sales none: lib/usage.test.ts)
+// M7.5's screens (run file G; A1's M1.5 M2): the dashboard's Cloudflare usage tile (Owner; the Accountant sees the same tile, Staff and Sales none: lib/usage.test.ts)
 // at 390 and 1280 px in both themes, the in-app theme set against the OS theme, axe (WCAG 2.2 AA) and no sideways scroll; its loading, empty, stale and error
 // states (the API answer replaced in the browser); the strips as one keyboard stop each with the readout following the arrow keys, the table toggle; and the
 // dialog focus fallback: a step-up cancelled over a confirm dialog whose button is disabled while busy hands the focus to that dialog, never to <body>.
@@ -35,7 +35,7 @@ const SHOTS = process.env.M75_SHOTS ?? "";
 const DAY = 86_400_000;
 /**
  * The newest day the real job has read by now, and the 29 before it (L50: as the jobs Worker does it). `usage.daily` runs at 06:00 IST (00:30 UTC) and
- * reads the UTC day that has just ended, so from 00:30 UTC the newest is yesterday (UTC), before it the day before (Cloudflare's limits reset at 00:00 UTC).
+ * reads the UTC day that has just ended, so from 00:30 UTC the newest is yesterday (UTC), before it the day before (Cloudflare counts UTC days).
  */
 const READ_AT_MS = 30 * 60_000;
 const utcDay = (back: number) =>
@@ -47,17 +47,17 @@ function sample(back: number): Record<string, number> | null {
   const wave = (n: number, lo: number, hi: number) => lo + (((n * 7919) % 97) / 97) * (hi - lo);
   if (back === 0)
     return {
-      "cf.requests": 82_003,
-      "cf.d1.rows_read": 1_240_500,
-      "cf.d1.rows_written": 3_812,
-      "cf.queue.operations": 5_410,
+      "cf.requests": 273_400,
+      "cf.d1.rows_read": 206_750_000,
+      "cf.d1.rows_written": 63_500,
+      "cf.queue.operations": 18_030,
       "cf.exceeded_resources": 3,
     };
   const day: Record<string, number> = {
-    "cf.requests": Math.round(back === 9 ? 51_200 : wave(back, 3_800, 12_500)),
-    "cf.d1.rows_read": Math.round(back === 9 ? 2_150_000 : wave(back + 3, 280_000, 920_000)),
-    "cf.d1.rows_written": Math.round(wave(back + 5, 700, 2_600)),
-    "cf.queue.operations": Math.round(back === 9 ? 4_100 : wave(back + 7, 380, 1_900)),
+    "cf.requests": Math.round(back === 9 ? 170_700 : wave(back, 12_700, 41_700)),
+    "cf.d1.rows_read": Math.round(back === 9 ? 358_000_000 : wave(back + 3, 46_700_000, 153_000_000)),
+    "cf.d1.rows_written": Math.round(wave(back + 5, 11_700, 43_300)),
+    "cf.queue.operations": Math.round(back === 9 ? 13_700 : wave(back + 7, 1_270, 6_330)),
     "cf.exceeded_resources": back === 9 ? 1 : 0,
   };
   if (back === 5) {
@@ -98,7 +98,7 @@ async function noSideways(page: Page, at: string) {
   expect(scroll, `${at}: ${scroll} > ${client}`).toBeLessThanOrEqual(client ?? 0);
 }
 
-const tileOf = (page: Page) => page.getByRole("region", { name: "Free plan usage" });
+const tileOf = (page: Page) => page.getByRole("region", { name: "Cloudflare usage" });
 
 async function open(page: Page, width: number, theme: "light" | "dark") {
   await page.setViewportSize({ width, height: 900 });
@@ -124,17 +124,17 @@ for (const theme of ["light", "dark"] as const)
       await expect(tile.getByText("Worker requests", { exact: true })).toBeVisible();
       await expect(page.locator("[aria-busy='true']")).toHaveCount(0);
       // yesterday against each limit, in en-IN figures, with the status words beside the share
-      await expect(tile.getByText("82,003 of 1,00,000")).toBeVisible();
+      await expect(tile.getByText("2,73,400 of 3,33,333")).toBeVisible();
       await expect(tile.getByText("82 %", { exact: true })).toBeVisible();
       await expect(tile.getByText("80 % reached")).toBeVisible();
-      await expect(tile.getByText("5,410 of 10,000")).toBeVisible();
+      await expect(tile.getByText("18,030 of 33,333")).toBeVisible();
       await expect(tile.getByText("50 % reached")).toBeVisible();
-      await expect(tile.getByText("12,40,500 of 50,00,000")).toBeVisible();
+      await expect(tile.getByText("20,67,50,000 of 83,33,33,333")).toBeVisible();
       await expect(
-        tile.getByRole("img", { name: /^Worker requests over the last 30 days: highest 82,003/ }),
+        tile.getByRole("img", { name: /^Worker requests over the last 30 days: highest 2,73,400/ }),
       ).toBeVisible();
       await expect(tile.getByRole("img", { name: /28 of 30 days read\.$/ }).first()).toBeVisible();
-      await expect(tile.getByText("Requests stopped at a Free-plan limit")).toBeVisible();
+      await expect(tile.getByText("Requests stopped at a processing limit")).toBeVisible();
       if (SHOTS) {
         await page.screenshot({ path: `${SHOTS}/dashboard-${width}-${theme}.png`, fullPage: true });
         await tile.screenshot({ path: `${SHOTS}/tile-${width}-${theme}.png` });
@@ -151,7 +151,7 @@ for (const theme of ["light", "dark"] as const)
       );
       if (width === 1280)
         await expect(
-          tile.getByRole("table", { name: /Free plan usage over the last 30 days/ }),
+          tile.getByRole("table", { name: /Cloudflare usage over the last 30 days/ }),
         ).toBeVisible();
       // the table on a desktop, its cards on a phone: either way the day without D1 figures says so
       await expect(tile.getByText("Not read").filter({ visible: true }).first()).toBeVisible();
@@ -170,12 +170,12 @@ test("each strip is one keyboard stop: the arrow keys walk the days read, the re
   await strip.focus();
   await expect(strip).toBeFocused();
   const tip = tile.locator(".chart-tip").first();
-  await expect(tip).toContainText("82,003");
-  await expect(tip).toContainText("82 % of the limit");
+  await expect(tip).toContainText("2,73,400");
+  await expect(tip).toContainText("82 % of the day's share");
   await page.keyboard.press("ArrowLeft");
-  await expect(tip).not.toContainText("82,003");
+  await expect(tip).not.toContainText("2,73,400");
   await page.keyboard.press("End");
-  await expect(tip).toContainText("82,003");
+  await expect(tip).toContainText("2,73,400");
   if (SHOTS) await tile.screenshot({ path: `${SHOTS}/tile-readout-1280-light.png` });
   await page.keyboard.press("Escape");
   await expect(tile.locator(".chart-tip")).toHaveCount(0);
@@ -207,7 +207,7 @@ for (const [name, theme, width] of [
     await open(page, width, theme);
     const tile = tileOf(page);
     await expect(tile).toHaveAttribute("aria-busy", "true");
-    await expect(tile.getByRole("status")).toHaveText("Loading Free plan usage");
+    await expect(tile.getByRole("status")).toHaveText("Loading Cloudflare usage");
     if (SHOTS) await tile.screenshot({ path: `${SHOTS}/state-loading-${name}.png` });
     expect.soft(await axe(page), `loading ${name}`).toEqual([]);
     release();
@@ -232,10 +232,10 @@ for (const [name, theme, width] of [
       route.fulfill({
         json: {
           limits: {
-            "cf.requests": 100_000,
-            "cf.d1.rows_read": 5_000_000,
-            "cf.d1.rows_written": 100_000,
-            "cf.queue.operations": 10_000,
+            "cf.requests": 333_333,
+            "cf.d1.rows_read": 833_333_333,
+            "cf.d1.rows_written": 1_666_666,
+            "cf.queue.operations": 33_333,
           },
           thresholds: [50, 80],
           days: [
@@ -274,7 +274,7 @@ for (const [name, theme, width] of [
     expect.soft(await axe(page), `error ${name}`).toEqual([]);
     fail = false;
     await tile.getByRole("button", { name: "Try again" }).click();
-    await expect(tile.getByText("82,003 of 1,00,000")).toBeVisible();
+    await expect(tile.getByText("2,73,400 of 3,33,333")).toBeVisible();
   });
 
 test("M1.5 M2: a step-up cancelled over a confirm dialog whose button is busy hands the focus to that dialog, never to <body>", async ({

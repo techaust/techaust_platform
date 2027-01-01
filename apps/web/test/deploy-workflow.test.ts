@@ -771,7 +771,7 @@ describe("the config each deploy uses: no build step, nothing outside dist (L51,
     return root;
   }
 
-  it("today's flattened config (the fixture, taken from the 2026-11-07 staging build) passes", () => {
+  it("today's flattened config (the fixture, taken from the 2026-11-07 staging build; its `limits` from 2027-01-01) passes", () => {
     expect(d.redirectProblems("portal", portalTree())).toEqual([]);
     // the fixture's keys are all on the allow list, and the list has no `build`
     expect(Object.keys(FLATTENED).filter((k) => !d.FLATTENED_KEYS.includes(k))).toEqual([]);
@@ -824,6 +824,25 @@ describe("the config each deploy uses: no build step, nothing outside dist (L51,
       (c: Record<string, unknown>) => Object.assign(c, { assets: { directory: "../../.." } }),
       /assets\.directory is missing or outside dist/,
     ],
+    ...[
+      undefined,
+      null,
+      {},
+      250,
+      { cpu_ms: 0 },
+      { cpu_ms: -1 },
+      { cpu_ms: 1.5 },
+      { cpu_ms: "250" },
+      { cpu_ms: 1001 },
+      { cpu_ms: 250, subrequests: 1000 },
+    ].map(
+      (limits) =>
+        [
+          `limits ${JSON.stringify(limits)}`,
+          (c: Record<string, unknown>) => Object.assign(c, { limits }),
+          /limits must be only \{ cpu_ms: a whole number from 1 to 1000 \}/,
+        ] as const,
+    ),
   ])("refuses %s", (_name, edit, problem) => {
     expect(d.redirectProblems("portal", portalTree(edit)).join("\n")).toMatch(problem);
   });

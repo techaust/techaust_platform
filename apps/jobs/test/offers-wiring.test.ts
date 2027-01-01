@@ -29,6 +29,7 @@ import {
 } from "../src/pdf.ts";
 import { PURGE_CRON } from "../src/purge.ts";
 import { handleQueue } from "../src/queue.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import { seedSent } from "./pdf-seed.ts";
 
 const T0 = Date.UTC(2026, 9, 26, 6, 0, 0);
@@ -362,7 +363,7 @@ describe("offer.sweep [ADM-PROP-07, ADM-PROP-08]", () => {
 
 // ---- the certificate ----------------------------------------------------------------------------------------------------------
 
-describe("pdf.certificate: the same paced render, once [ADM-PROP-08, JOB-PDF-01]", () => {
+describe("pdf.certificate: the same render, once [ADM-PROP-08, JOB-PDF-01]", () => {
   const msg = (acceptanceId: string, hop = 0) =>
     ({ v: 1, kind: "pdf.certificate", acceptanceId, hop }) as const;
 
@@ -404,6 +405,19 @@ describe("pdf.certificate: the same paced render, once [ADM-PROP-08, JOB-PDF-01]
       { metric: "pdf.renders", value: 1 },
     ]);
     expect(email.sent).toEqual([{ body: { kind: "offer.accepted", acceptanceId: a.id } }]);
+  });
+
+  it("two messages for one acceptance at once (the queue runs 3): one stored certificate that its one row names", async () => {
+    const s = await sentWithSends(1);
+    const a = await accepted(s, s.ids[0]?.contact ?? "");
+    const { env } = makeEnv(browserAtOnce().binding);
+    const both = () => Promise.all([0, 1].map(() => processCertificate(env, msg(a.id), T0)));
+    expect(await both()).toEqual(["rendered", "rendered"]);
+    const rows = [{ r2_key: a.key, sha256: await storedOnce(realEnv.DOCS, a.key) }];
+    const sql = "SELECT r2_key, sha256 FROM acceptance_certificates WHERE acceptance_id = ?";
+    expect(await all(sql, a.id)).toEqual(rows);
+    expect(await both()).toEqual(["skipped", "skipped"]);
+    expect(await all(sql, a.id)).toEqual(rows);
   });
 
   it("is never rendered twice: a redelivery finds the row, queues the confirmation again (the email log keeps it to one), and never calls Browser Run", async () => {
@@ -464,7 +478,7 @@ describe("pdf.certificate: the same paced render, once [ADM-PROP-08, JOB-PDF-01]
     expect(email.sent).toEqual([]);
   });
 
-  it("a burst of 5 sends and 5 acceptances makes one Browser Run call per 10 s at most, and nothing is dead-lettered", async () => {
+  it("with the pacer on, a burst of 5 sends and 5 acceptances makes one Browser Run call per 10 s at most, and nothing is dead-lettered", async () => {
     const f = fakeClock();
     const b = fakeBrowser(f.clock, () => pdfResponse());
     const { env } = makeEnv(b.binding, { PDF_MIN_SPACING_MS: "10000" });
@@ -590,6 +604,23 @@ describe("the queues route the M4.5 messages before the generic paths", () => {
     const r = batchOf("techaust-local-email", { kind: "offer.accepted", acceptanceId: a.id });
     await handleQueue(r.batch, env);
     expect(r.calls).toMatchObject({ ack: 0, retry: 1, delay: 60 });
+  });
+
+  it("a certificate another copy of the message made (the queue runs 3): its dead letter rings nothing, logged as done, and queues the emails again", async () => {
+    await staffOwner();
+    const s = await sentWithSends(1);
+    const a = await accepted(s, s.ids[0]?.contact ?? "");
+    await run(
+      "INSERT INTO acceptance_certificates (acceptance_id, r2_key, sha256, rendered_at) VALUES (?1, ?2, 'x', ?3)",
+      a.id,
+      a.key,
+      T0,
+    );
+    const { env, email } = makeEnv({});
+    await processPdfDeadLetter(env, { v: 1, kind: "pdf.certificate", acceptanceId: a.id, hop: 0 });
+    expect(await all("SELECT 1 FROM notifications WHERE entity_id LIKE ? || ':%'", a.id)).toEqual([]);
+    expect(logs.join("\n")).toContain('"skipped":"done"');
+    expect(JSON.stringify(email.sent)).toContain(`"kind":"offer.accepted","acceptanceId":"${a.id}"`);
   });
 
   it("dead letters: offer.decided is acknowledged without an alert; a certificate rings the owners' bell; the sweep is logged", async () => {

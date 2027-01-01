@@ -2,8 +2,8 @@
 //   send route -> `pdf.snapshot` (admin `afterSend`, through waitUntil)
 //   snapshot  -> reads the sent rows in ONE batch, checks the seal with the send route's own functions (`envelopeOfBundle`), writes the
 //                R2 envelope (`docs/<type>/<fy>/<nnnn>-v<v>.json`, once, never overwritten), sets `snapshot_r2_key`, enqueues `pdf.render`.
-//   render    -> reads the envelope from R2 (never from the live rows), verifies every hash, renders the HTML, calls Browser Run (paced:
-//                one call every 10 s), writes the PDF (once), sets `pdf_r2_key` and `pdf_sha256` (set-once after the freeze), counts it.
+//   render    -> reads the envelope from R2 (never from the live rows), verifies every hash, renders the HTML, calls Browser Run (src/pacer.ts:
+//                no wait since Workers Paid), writes the PDF (once), sets `pdf_r2_key` and `pdf_sha256` (set-once after the freeze), counts it.
 //   sweep     -> the daily cron enqueues ONE `pdf.sweep`; it picks at most 20 sent documents without a PDF (`documents_pdf_pending`) and
 //                enqueues a `pdf.snapshot` for each, least recently tried first (`pdf_failures`, FX-1); a document whose PDF failed on 3 IST
 //                days is left out and the owners get one `pdf.refused` bell. The cron itself reads nothing.
@@ -14,7 +14,10 @@
 // own view; a voided invoice is rendered from its ISSUED snapshot, with no void stamp (LD7: nothing here reads `voided_at`). Its signature image is read from DOCS
 // by the key frozen in the envelope and embedded only when its SHA-256 is the frozen one; anything else is refused. A refused envelope or signature rings the
 // owners' bell once (kind `pdf.refused`), is acknowledged without a retry, and is left out of the sweep (a refusal never pins the daily sweep's 20 slots).
-// Errors (the table of the brief): a rate limit sends a delayed copy and acknowledges (`hop` counts them, cap 30); the daily quota does the
+// The queue runs up to 3 messages at once (redesign P0-A). Two messages for one document write the SAME key, so one file is stored (`putOnce`) and every row
+// update is guarded on the value it sets; the emails that follow are sent once by `email_log`. A statement is the exception: its key is the hash of its content,
+// so two copies whose ledger changed in between store two files, and `statement-pdf.ts` names the second one in its own row for the purge.
+// Errors (the table of the brief): a rate limit sends a delayed copy and acknowledges (`hop` counts them, cap 30); a time-limit refusal does the
 // same until the next UTC midnight + 120 s and rings the owners' bell once a day; a bad render, an upstream error or a non-PDF is thrown,
 // so the queue retries with backoff (5 tries) and then the dead-letter queue rings the bell. An envelope that fails verification is never
 // rendered: it rings the bell and is acknowledged (a retry cannot help). No personal data in a log line or a bell title: ids, numbers, kinds.
@@ -22,6 +25,7 @@
 import { isInvoiceFlowType } from "@techaust/core/invoices";
 import { todayIst } from "@techaust/core/offers";
 import {
+  fyLabelOfToken,
   hasSupplierCopy,
   isPdfMessage,
   nextUtcMidnight,
@@ -71,9 +75,6 @@ import { logEvent } from "./log.ts";
 import { processOfferSweep, queueAcceptedConfirmation, queueWaitingSends } from "./offers.ts";
 import { type Clock, realClock } from "./pacer.ts";
 
-/** The Free plan's Browser Run time: 10 minutes a day. The bell rings once at half of it. */
-export const BROWSER_DAILY_MS = 600_000;
-export const BROWSER_ALERT_MS = BROWSER_DAILY_MS / 2;
 /** A run of the sweep enqueues at most this many documents. */
 export const SWEEP_LIMIT = 20;
 /** A document is swept only once it is older than this (the send route's own enqueue gets the first chance). */
@@ -107,8 +108,8 @@ export const BELL_COPY = {
   /** FX-1 (A6 2): a document whose PDF failed on `SWEEP_MAX_FAILED_NIGHTS` nights; the nightly retry stops (kind `pdf.refused`). 07-Y item 26 (owner 2026-10-29). */
   stoppedNightly: (label: string) =>
     `The PDF of ${label} couldn't be made on 3 days, so the nightly retry has stopped. A developer needs to look at it.`,
-  half: "Half of today's PDF allowance is used.",
-  quota: "Today's PDF allowance is used up. Waiting PDFs are made tomorrow.",
+  /** Redesign P0-A (Workers Paid has no daily allowance): the refusal path stays as a safety net. */
+  quota: "Cloudflare refused to make more PDFs for now. Waiting PDFs are tried again automatically.",
 } as const;
 
 /** What a bell calls a document: its number, else "Untitled" (a sent version always has a number; this is the safety net). Never the title: a staff-typed title can hold a client name, and a bell outlives an anonymised client (07-Q, lead 2026-10-26). */
@@ -130,12 +131,6 @@ export const bell = (
   title: string,
   link: string,
 ): D1PreparedStatement => env.DB.prepare(BELL_SQL).bind(kind, entityType, entityId, title, link);
-
-/** The half-of-the-day bell, written only once the day's total has reached the threshold (`?1` date, `?2` threshold, `?3` title). */
-export const HALF_BELL_SQL = `INSERT OR IGNORE INTO notifications (id, user_id, kind, entity_type, entity_id, title, link)
-  SELECT 'n_' || lower(hex(randomblob(16))), u.id, 'pdf.browser_half', 'system', ?1, ?3, '/'
-  FROM staff_users u WHERE u.status = 'active' AND u.role = 'owner'
-    AND (SELECT value FROM stats_daily WHERE date = ?1 AND metric = 'pdf.browser_ms' AND dimension = '') >= ?2`;
 
 /** Adds to one counter of `stats_daily` (`?1` date, `?2` metric, `?3` amount, `?4` time). The dimension is always empty. */
 export const STAT_ADD_SQL = `INSERT INTO stats_daily (date, metric, dimension, value, updated_at) VALUES (?1, ?2, '', ?3, ?4)
@@ -197,11 +192,15 @@ export async function processSnapshot(env: Env, msg: PdfSnapshotMessage): Promis
   if (!bundle) return skip("not_found");
   const d = bundle.document;
   const label = documentLabel(d.number_display);
+  // Before every other check, so a retry after a failed delete still clears what it stored.
+  // T7: an offer whose personal details were erased is never snapshotted, rendered or verified again: no object, no bell (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
+  if ((d.redacted_at ?? null) !== null) {
+    await deleteRedacted(env, d);
+    return skip("redacted");
+  }
   if (d.pdf_sha256 !== null) return skip("done");
   // An erased client takes nothing new: no envelope, no PDF, no bell (the standing rule for anonymised clients; Researched 2026-10-28, DPDP Act s.8(7) and s.12(3) (08-C RB-11)).
   if (await clientIsGone(env, d.client_id)) return skip("client_gone");
-  // T7: an offer whose personal details were erased is never snapshotted, rendered or verified again: no object, no bell (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
-  if ((d.redacted_at ?? null) !== null) return skip("redacted");
   if (isInvoiceFlowType(d.type)) return snapshotInvoice(env, msg, bundle, label);
   const made = await envelopeOfBundle(bundle);
   if (!made.ok) {
@@ -474,7 +473,6 @@ async function renderInvoice(
     await env.DB.batch([
       stat(env, date, "pdf.renders", 1, now),
       stat(env, date, "pdf.browser_ms", result.browserMs, now),
-      env.DB.prepare(HALF_BELL_SQL).bind(date, BROWSER_ALERT_MS, BELL_COPY.half),
     ]);
   } else {
     await settle(env, row, keys.pdf, sha256, { renders: 1, browserMs: result.browserMs }, now);
@@ -539,6 +537,21 @@ const REDACTED_SQL = "SELECT 1 AS redacted FROM documents WHERE id = ?1 AND reda
 /** T7: whether the offer's personal details were erased (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)). Read only when a write matched nothing. */
 async function isRedacted(env: Env, documentId: string): Promise<boolean> {
   return (await env.DB.prepare(REDACTED_SQL).bind(documentId).first()) !== null;
+}
+
+/**
+ * T7: deletes the envelope and the PDF a redacted offer could still have stored, by the keys of its own type, year, number and version (no other document's).
+ * A step that stored one while the offer was being redacted deletes it itself; when that delete failed, the queue's retry ends here (R2's delete of a missing
+ * key is a no-op). Never an invoice: only offers are redacted.
+ */
+async function deleteRedacted(
+  env: Env,
+  row: { type: string; fy: string | null; number: number | null; version: number },
+): Promise<void> {
+  const fy = row.fy === null ? null : fyLabelOfToken(row.fy);
+  if ((row.type !== "proposal" && row.type !== "estimate") || fy === null || row.number === null) return;
+  const keys = pdfKeys({ type: row.type, fy, number: row.number, version: row.version });
+  await env.DOCS.delete([keys.snapshot, keys.pdf]);
 }
 
 function skip(why: string): SnapshotOutcome {
@@ -608,7 +621,6 @@ async function settle(
     statements.push(
       stat(env, date, "pdf.renders", usage.renders, now),
       stat(env, date, "pdf.browser_ms", usage.browserMs, now),
-      env.DB.prepare(HALF_BELL_SQL).bind(date, BROWSER_ALERT_MS, BELL_COPY.half),
     );
   }
   const [saved] = await env.DB.batch(statements);
@@ -642,6 +654,7 @@ export async function processRender(
   }
   // T7: an offer whose personal details were erased is never rendered and wakes no send (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
   if (row.redacted) {
+    await deleteRedacted(env, row);
     logEvent("pdf.render_skipped", { why: "redacted" });
     return "skipped";
   }
@@ -750,15 +763,12 @@ export async function failed(
     logEvent("pdf.delayed", { kind: result.kind, delay, hop: msg.hop + 1 });
     return "delayed";
   }
-  // A refused 2xx answer (damaged, not a PDF) used browser time all the same: counted, with the half-of-the-day bell, before the retry
-  // (FX-3 round 3, item 4). The time is the only figure kept; no render is counted.
+  // A refused 2xx answer (damaged, not a PDF) used browser time all the same: counted before the retry (FX-3 round 3, item 4). The time is the
+  // only figure kept; no render is counted.
   const used = "browserMs" in result ? (result.browserMs ?? 0) : 0;
   if (used > 0) {
     const date = dayOf(now);
-    await env.DB.batch([
-      stat(env, date, "pdf.browser_ms", used, now),
-      env.DB.prepare(HALF_BELL_SQL).bind(date, BROWSER_ALERT_MS, BELL_COPY.half),
-    ]);
+    await env.DB.batch([stat(env, date, "pdf.browser_ms", used, now)]);
   }
   logEvent("pdf.render_failed", { kind: result.kind });
   throw new Error(`pdf render failed: ${result.kind}`);
@@ -769,9 +779,8 @@ export async function failed(
 export type CertificateOutcome = "rendered" | "adopted" | "delayed" | "skipped";
 
 /**
- * Handles one `pdf.certificate` message (M4.5, ADM-PROP-08). The same paced render as a document (`renderPaced`, `failed`, `putOnce`), so a
- * burst of acceptances and sends never makes more than one Browser Run call per 10 s. The certificate is rendered ONCE: a head before the
- * render, `If-None-Match: *` on the put, `INSERT OR IGNORE` on the row (append-only). Then `onRendered` queues the confirmation emails.
+ * Handles one `pdf.certificate` message (M4.5, ADM-PROP-08). The same render as a document (`renderPaced`, `failed`, `putOnce`). The
+ * certificate is stored ONCE: a head before the render, `If-None-Match: *` on the put, `INSERT OR IGNORE` on the row (append-only). Then `onRendered` queues the confirmation emails.
  * The data is the evidence row read in one query, never the live document.
  */
 export async function processCertificate(
@@ -801,7 +810,6 @@ export async function processCertificate(
       statements.push(
         stat(env, date, "pdf.renders", 1, now),
         stat(env, date, "pdf.browser_ms", stats.browserMs, now),
-        env.DB.prepare(HALF_BELL_SQL).bind(date, BROWSER_ALERT_MS, BELL_COPY.half),
       );
     }
     return env.DB.batch(statements);
@@ -934,6 +942,16 @@ export async function processPdf(
  */
 export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.now()): Promise<void> {
   if (isPdfMessage(body) && body.kind === "pdf.certificate") {
+    // The certificate exists (another copy of the message made it: the queue runs 3), or only queueing its emails failed: no bell, and the emails
+    // are queued again (a repeat is harmless, as on a redelivery; no sweep looks at an acceptance that has its certificate).
+    const made = await env.DB.prepare("SELECT 1 FROM acceptance_certificates WHERE acceptance_id = ?1")
+      .bind(body.acceptanceId)
+      .first();
+    if (made !== null) {
+      await queueAcceptedConfirmation(env, body.acceptanceId);
+      logEvent("pdf.dead_letter", { kind: body.kind, skipped: "done" });
+      return;
+    }
     // The acceptance is safe (its evidence row is written); only the certificate file is missing. The owners are told, the sweep tries again.
     // The bell is unique per (user, kind, entity), so the entity carries the IST day: a failure on a later day (the sweep's retry) rings again,
     // a redelivery on the same day does not.
@@ -949,7 +967,7 @@ export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.n
     ]);
   } else if (isPdfMessage(body) && (body.kind === "pdf.snapshot" || body.kind === "pdf.render")) {
     const row = await env.DB.prepare(
-      `SELECT type, number_display, version,
+      `SELECT type, number_display, version, pdf_sha256,
         EXISTS (SELECT 1 FROM clients c WHERE c.id = documents.client_id AND c.anonymised_at IS NOT NULL) AS client_gone,
         redacted_at IS NOT NULL AS redacted
         FROM documents WHERE id = ?1`,
@@ -959,9 +977,15 @@ export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.n
         type: string;
         number_display: string | null;
         version: number;
+        pdf_sha256: string | null;
         client_gone: number;
         redacted: number;
       }>();
+    // Another copy of the message made the PDF (the queue runs 3): no bell, no failed night.
+    if (row && row.pdf_sha256 !== null) {
+      logEvent("pdf.dead_letter", { kind: body.kind, skipped: "done" });
+      return;
+    }
     // No bell for an anonymised client: nothing is left to try again.
     if (row?.client_gone) {
       logEvent("pdf.dead_letter", { kind: body.kind, skipped: "client_gone" });

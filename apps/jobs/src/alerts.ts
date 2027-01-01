@@ -72,7 +72,7 @@ export const USAGE_BELLS_SQL = `INSERT OR IGNORE INTO notifications (id, user_id
 const USAGE_LOOKBACK_DAYS = 3;
 
 /**
- * M7.5 D1 (Q4 A): a bell to each active owner when the newest recorded day's total reached 50 % or 80 % of a daily Free limit (the highest line only; one bell
+ * M7.5 D1 (Q4 A): a bell to each active owner when the newest recorded day's total reached 50 % or 80 % of a day's share of the month's allowance (the highest line only; one bell
  * per day, metric and line, ever). No recorded day, no bell (no alert without data). Returns the bells asked for.
  */
 export async function ringUsageBells(env: Env, now: number): Promise<number> {
@@ -235,7 +235,7 @@ export async function processAlertsDaily(
   if (writes.length > 0) await env.DB.batch(writes);
   if (decision && lut === "queued")
     await ringLutBell(env, { kind: "lut.check", asOf: todayIst(now) }, decision);
-  // M7.5 D1 (Q4 A): the Free-plan usage lines ride the first message only (one a day). L53 (review 1): a failure there is logged and never stops the
+  // M7.5 D1 (Q4 A): the Cloudflare usage lines ride the first message only (one a day). L53 (review 1): a failure there is logged and never stops the
   // paging below (the next page of the owners' alerts would be lost; the usage bells are retried by the 10:00 and 11:00 repeats).
   if (msg.first)
     try {

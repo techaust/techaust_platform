@@ -143,6 +143,80 @@ describe("a redacted offer and the PDF jobs", () => {
     expect(q.sent).toEqual([]);
   });
 
+  /** The store, its first delete refused (a transient R2 error). */
+  const failsOneDelete = (docs: R2Bucket = realEnv.DOCS) => {
+    let failed = false;
+    return new Proxy(docs, {
+      get(target, key) {
+        if (key === "delete" && !failed)
+          return async () => {
+            failed = true;
+            throw new Error("r2 down");
+          };
+        const v = Reflect.get(target, key);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+  };
+
+  it("redacted while it was being rendered, and the delete fails once: the retry deletes its envelope and PDF, and no other document's", async () => {
+    const snapshot = (documentId: string) =>
+      processSnapshot(makeEnv().env, { v: 1, kind: "pdf.snapshot", documentId, reason: "send" });
+    const s = await seedSent();
+    const other = await seedSent();
+    await snapshot(s.id);
+    await snapshot(other.id);
+    const version2 = pdfKeys({ type: "proposal", fy: "2026-27", number: s.number, version: 2 }).pdf;
+    const kept = [keysOf(other).snapshot, keysOf(other).pdf, version2];
+    await realEnv.DOCS.put(keysOf(other).pdf, stubPdf());
+    await realEnv.DOCS.put(version2, stubPdf());
+    const { env, q } = makeEnv(browser(async () => void (await redact(s.id))).binding, failsOneDelete());
+    const render = () =>
+      processRender(env, { v: 1, kind: "pdf.render", documentId: s.id, hop: 0 }, T0, clock);
+    await expect(render()).rejects.toThrow("r2 down");
+    expect(await realEnv.DOCS.head(keysOf(s).pdf)).not.toBeNull();
+    expect(await render()).toBe("skipped");
+    for (const key of Object.values(keysOf(s))) expect(await realEnv.DOCS.head(key), key).toBeNull();
+    for (const key of kept) expect(await realEnv.DOCS.head(key), key).not.toBeNull();
+    expect(q.sent).toEqual([]);
+  });
+
+  it("redacted while its envelope was being stored, and the delete fails once: the retry deletes it, also once the client is anonymised", async () => {
+    const s = await seedSent();
+    const docs = new Proxy(realEnv.DOCS, {
+      get(target, key) {
+        if (key === "put")
+          return async (...a: Parameters<R2Bucket["put"]>) => {
+            await redact(s.id);
+            return target.put(...a);
+          };
+        const v = Reflect.get(target, key);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const { env } = makeEnv({}, failsOneDelete(docs));
+    const snapshot = () =>
+      processSnapshot(env, { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" });
+    await expect(snapshot()).rejects.toThrow("r2 down");
+    expect(await realEnv.DOCS.head(keysOf(s).snapshot)).not.toBeNull();
+    await realEnv.DB.prepare("UPDATE clients SET anonymised_at = 1 WHERE id = ?").bind(s.clientId).run();
+    expect(await snapshot()).toBe("skipped");
+    expect(await realEnv.DOCS.head(keysOf(s).snapshot)).toBeNull();
+  });
+
+  it("redacted after its PDF was made, and a slow copy stored the envelope again: the retry still deletes it", async () => {
+    const s = await seedSent();
+    await realEnv.DB.prepare("UPDATE documents SET pdf_r2_key = 'k', pdf_sha256 = 'h' WHERE id = ?")
+      .bind(s.id)
+      .run();
+    await redact(s.id);
+    await realEnv.DOCS.put(keysOf(s).snapshot, "{}");
+    expect(
+      await processSnapshot(makeEnv().env, { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" }),
+    ).toBe("skipped");
+    expect(await realEnv.DOCS.head(keysOf(s).snapshot)).toBeNull();
+  });
+
   it("the sweep leaves it out", async () => {
     const s = await seedSent({ now: Date.now() - 3_600_000 });
     await redact(s.id);

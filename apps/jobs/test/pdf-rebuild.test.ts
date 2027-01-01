@@ -37,6 +37,7 @@ import {
 import { closeRequest, processRebuild, processRebuildDeadLetter, storedVerdict } from "../src/pdf-rebuild.ts";
 import { handleQueue } from "../src/queue.ts";
 import { processReceipt } from "../src/receipts.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import {
   fakes,
   logs,
@@ -196,6 +197,25 @@ describe("the done-test, jobs half [JOB-PDF-02]", () => {
       ).toMatchObject({ value: expect.any(Number) });
     });
   }
+});
+
+describe("two messages for one request at once (the queue runs 3)", () => {
+  it("one stored file that the one result names, one bell per owner; a redelivery does nothing", async () => {
+    const s = await renderedInvoice();
+    await realEnv.DOCS.delete(s.key);
+    const repairId = await request("invoice", s.id, s.key);
+    const env = mkEnv(browserAtOnce());
+    const both = () => Promise.all([0, 1].map(() => processRebuild(env, msg(repairId), NOW, clock)));
+    // the one that wrote the result says so; the other finds it written
+    expect((await both()).sort()).toEqual(["rebuilt", "skipped"]);
+    const newKey = repairKey(s.key, 1);
+    const result = await resultOf(repairId);
+    expect(result).toMatchObject({ outcome: "rebuilt", new_sha256: await storedOnce(realEnv.DOCS, newKey) });
+    expect((await bellsOf(repairId)).results).toHaveLength(1);
+    expect(await both()).toEqual(["done", "done"]);
+    expect(await resultOf(repairId)).toEqual(result);
+    expect(await storedOnce(realEnv.DOCS, newKey)).toBe(result?.new_sha256);
+  });
 });
 
 describe("every kind through its plan", () => {

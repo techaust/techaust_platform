@@ -1,5 +1,5 @@
-// The dashboard's Free-plan usage tile (M7.5 G, Q4 A; Owner and Accountant only, `usage.read`, docs/04 §9 row L40; the API refuses any other role).
-// Each daily Free limit is a row: the newest day's figure against its limit, its share in words (and a status pill with an icon at 50 %, 80 % and the limit,
+// The dashboard's Cloudflare usage tile (M7.5 G, Q4 A; Owner and Accountant only, `usage.read`, docs/04 §9 row L40; the API refuses any other role).
+// Each metric is a row: the newest day's figure against a day's share of the month's allowance, its share in words (and a status pill with an icon at 50 %, 80 % and the limit,
 // the alert lines the 09:00 bells use), and a 30-day strip on a fixed 0-to-limit scale, so the rows read as small multiples of headroom. Under them, the
 // requests Cloudflare stopped at a limit that day. The whole window is one table away (the strips' figures, every day). The tile loads on its own after the
 // page (it never holds the dashboard back) and has its own loading, empty (no reading yet: before the first nightly run, or no analytics token) and error
@@ -175,7 +175,8 @@ function Row({ row, view }: { row: UsageRow; view: UsageView }) {
           <span className="usage-row__pct tnum">{shareText(row.latest, row.limit)}</span>
         )}
         {level !== null && (
-          <StatusPill tone={level === "limit" ? "danger" : level === 80 ? "warning" : "info"} icon="flag">
+          // Never the danger tone: past a day's share nothing is refused (Workers Paid).
+          <StatusPill tone={level === 50 ? "info" : "warning"} icon="flag">
             {U.reached[level]}
           </StatusPill>
         )}

@@ -76,7 +76,7 @@
 1. **Nothing heavy per invocation.** HTTP, cron and queue handlers all have 10 ms of CPU. I/O wait doesn't count. Target p99 ≤ 7 ms (the Phase 6 gate).
 2. **Password hashing in the browser** (Argon2id); the server does one HMAC. TOTP, sessions and webhook checks are microseconds.
 3. **Static or cached first.** The website is static. The SPAs are static assets. `run_worker_first` lists only `/api/*` (after the daily cap those routes return 429, but static pages keep working).
-4. **One unit of work per queue message.** `max_batch_size` 1–5; `max_concurrency: 1` for PDFs; retries with backoff; dead-letter queues.
+4. **One unit of work per queue message.** `max_batch_size` 1–5; `max_concurrency: 3` for PDFs and 1 for leads; retries with backoff; dead-letter queues.
 5. **Cron only enqueues** (≤ 5 ms).
 6. **Render once.** PDFs are rendered on issue/send/accept, stored in R2 with a SHA-256 hash, and never re-rendered.
 7. **D1 thrift.** Index every filter column; keyset pagination (≤ 50 rows); select only needed columns; aggregate in SQL; session "last seen" written at most every 15 minutes; dashboard figures served from a `stats_daily` table refreshed by cron. Alert at 50 % of the daily read/write budget.
@@ -454,7 +454,7 @@ Updated 2026-10-26 with the M4.4 decisions (L1–L12, docs/13). Two queue messag
 
 ```text
 admin: send (one D1 batch freezes the version) ──▶ waitUntil(PDF_QUEUE.send({v:1, kind:"pdf.snapshot", documentId}))
-jobs consumer (max_batch_size 1, max_concurrency 1):
+jobs consumer (max_batch_size 1, max_concurrency 3):
   pdf.snapshot
     1. load the frozen rows in one D1 batch; verify content hash v2, snapshot header hash, computed hash, terms hash
     2. build the envelope {number, series, fy, sentAt, snapshotSha256, snapshot} (ordered JSON.stringify)
@@ -464,7 +464,7 @@ jobs consumer (max_batch_size 1, max_concurrency 1):
     1. if pdf_sha256 is set: done; if the PDF object already exists: adopt its checksum, no second render
     2. html = packages/pdf renderDocumentHtml(toPdfView(envelope))      // pure, no arithmetic
     3. env.BROWSER.quickAction("pdf", {html, pdfOptions, setJavaScriptEnabled: false, cacheTTL: 0})
-       · pacing inside the consumer: calls at least 10 s apart (Free plan: 1 Quick Action per 10 s)
+       · no wait between calls (Workers Paid: 30 Quick Actions a second); the pacer stays, off (PDF_MIN_SPACING_MS "0")
        · 429 rate: a delayed copy (Retry-After); 429 daily quota: a copy delayed to the next UTC midnight + 120 s
        · 422 / 5xx / not a PDF: retry with backoff; after 5 tries the DLQ bells the owner
     4. R2 put the PDF (sha256 checked, If-None-Match: *); UPDATE pdf_r2_key, pdf_sha256 WHERE pdf_sha256 IS NULL
@@ -633,7 +633,7 @@ Budget: about 3 operations per message, with 10k ops/day (≈ 3.3k messages). Ex
 - **Security log:** `access_log` in D1 (13 months).
 - **Errors (planned, not installed):** Sentry (errors only, `sendDefaultPii: false`, a `beforeSend` scrubber), one free seat (Owner). The owner's answer of 2026-12-12 (security-10 M4) comes first: Workers Logs alerts on errors.
 - **Uptime (planned):** a free uptime monitor on the four hosts' health paths (`techaust.com/api/health`, `admin.`/`portal.` `/api/v1/health`, `hooks.` `/healthz`; no D1 query), the owner's sign-up (security-10 M4).
-- **Budgets:** a daily job records Workers requests, D1 rows read/written and Browser Run ms in `stats_daily`. A dashboard tile shows usage against the free limits, with email alerts at 50 % and 80 %.
+- **Budgets:** a daily job records Workers requests, D1 rows read/written and Browser Run ms in `stats_daily`. A dashboard tile shows usage against a day's share of Workers Paid's monthly allowance, with alerts at 50 % and 80 %.
 
 ---
 

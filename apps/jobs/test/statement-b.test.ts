@@ -8,7 +8,7 @@ import { AGEING_BUCKETS, ageingBucket } from "@techaust/core/reports";
 import { STATEMENT_PDF_MAX_ENTRIES } from "@techaust/core/statement";
 import { recomputeStatement } from "@techaust/db/ledger";
 import { refundReverseStatement } from "@techaust/db/refunds";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { budgetProblems, invocation, takeInvocations } from "../../../packages/testing/src/budget.ts";
 import { stubPdf } from "../src/browser.ts";
 import worker from "../src/index.ts";
@@ -31,6 +31,7 @@ import {
   STATEMENT_BELL_COPY,
   statementAgeing,
 } from "../src/statement-pdf.ts";
+import { browserAtOnce, storedOnce } from "./at-once.ts";
 import {
   all,
   db,
@@ -206,6 +207,42 @@ describe("the statement PDF: read, view, content hash, render, store once", () =
     );
     expect(stats?.value).toBeGreaterThanOrEqual(1);
     expect(logs.join("\n")).not.toContain(inv.numberDisplay);
+  });
+
+  it("two messages for one request at once (the queue runs 3): one stored PDF that the row names, one bell", async () => {
+    const { owner, clientId } = await seed();
+    const row = await mkStatement(clientId, owner.id);
+    const env = mkEnv(browserAtOnce());
+    const both = () => Promise.all([0, 1].map(() => processStatementPdf(env, message(row.id), NOW, clock)));
+    expect(await both()).toEqual(["rendered", "rendered"]);
+    const saved = await statementRow(row.id);
+    expect(saved?.pdf_sha256).toBe(await storedOnce(realEnv.DOCS, saved?.pdf_r2_key as string));
+    expect(await bells("statement.ready", row.id)).toHaveLength(1);
+    expect(await both()).toEqual(["skipped", "skipped"]);
+    expect(await statementRow(row.id)).toEqual(saved);
+  });
+
+  it("a copy that refuses after another copy stored the PDF leaves the row as it is and rings nothing", async () => {
+    const owner = await staff("owner");
+    const clientId = await mkClient(); // no documents: this copy finds the statement empty
+    const row = await mkStatement(clientId, owner.id);
+    let first = true;
+    const DB = {
+      prepare: (sql: string) => realEnv.DB.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        const read = await realEnv.DB.batch(statements);
+        if (first)
+          await run(
+            "UPDATE statement_pdfs SET pdf_r2_key = 'k', pdf_sha256 = 's', rendered_at = 1 WHERE id = ?1",
+            row.id,
+          );
+        first = false;
+        return read;
+      },
+    };
+    expect(await processStatementPdf(mkEnv(browser(), { DB }), message(row.id), NOW, clock)).toBe("failed");
+    expect(await statementRow(row.id)).toMatchObject({ pdf_r2_key: "k", failed_at: null, fail_code: null });
+    expect(await bells("statement.failed", row.id)).toEqual([]);
   });
 
   it("FX-4 (A5 7): a debit note names the invoice it is against, as a credit note does", async () => {
@@ -688,7 +725,7 @@ describe("the ageing summary by days overdue [ADM-CLI-04; portal-10 Q8 C]", () =
       ),
     ).toBe("rendered");
     const [inv] = takeInvocations().filter((i) => i.label === "queue pdf pdf.statement");
-    // the row and settings; the lines, balance, totals and ageing; the settle (row, bell, two stats, the half-allowance bell)
+    // the row and settings; the lines, balance, totals and ageing; the settle (row, bell, the unnamed file's row, two stats)
     expect(inv).toMatchObject({ d1: 3, statements: 11, maxBatch: 5 });
     expect(budgetProblems(inv ? [inv] : [])).toEqual([]);
     const plan = (
@@ -899,6 +936,126 @@ describe("the queue routes pdf.statement", () => {
 });
 
 // ---- the purge ------------------------------------------------------------------------------------------------------------------------------------
+
+describe("a file no row would name (redesign P0-A: the queue runs 3)", () => {
+  const filesOf = async (clientId: string) =>
+    (await realEnv.DOCS.list({ prefix: `statements/${clientId}/` })).objects.map((o) => o.key).sort();
+  const rowsOf = (clientId: string) =>
+    all<{ id: string; pdf_r2_key: string; failed_at: number | null; fail_code: string | null }>(
+      "SELECT id, pdf_r2_key, failed_at, fail_code FROM statement_pdfs WHERE client_id = ?1 ORDER BY id",
+      clientId,
+    );
+  const purge = (asOf: number) =>
+    processStatementPurge(makeEnv({ DOCS: realEnv.DOCS }), { v: 1, kind: "statement.purge", asOf });
+
+  /** Two copies of one message: the second reads the ledger after an invoice was added, while the first is still rendering. */
+  async function overlapped() {
+    const { owner, clientId } = await seed();
+    const request = await mkStatement(clientId, owner.id);
+    const b = browserAtOnce();
+    const env = mkEnv(b);
+    const copy = () => processStatementPdf(env, message(request.id), NOW, clock);
+    const first = copy();
+    await vi.waitFor(() => expect(b.pages).toHaveLength(1));
+    await mkDoc(clientId, null, { issueDate: "2026-10-20", total: 50_000, balance: 50_000 });
+    await Promise.all([first, copy()]);
+    const rows = await rowsOf(clientId);
+    const named = rows.find((r) => r.id === request.id);
+    const spare = rows.find((r) => r.id !== request.id);
+    if (!named || !spare) throw new Error("expected the request's row and one more");
+    return { clientId, request, rows, named, spare };
+  }
+
+  it("the ledger changes between the two reads: two files, each named by a row, the second by a failed one; one bell; anonymising deletes both", async () => {
+    const { clientId, request, rows, named, spare } = await overlapped();
+    expect(rows).toHaveLength(2);
+    expect(named).toMatchObject({ failed_at: null, fail_code: null });
+    expect(spare).toMatchObject({ fail_code: "superseded" });
+    expect(spare.failed_at).not.toBeNull();
+    expect(await filesOf(clientId)).toEqual([named.pdf_r2_key, spare.pdf_r2_key].sort());
+    expect(named.pdf_r2_key).not.toBe(spare.pdf_r2_key);
+    expect(await bells("statement.ready", request.id)).toHaveLength(1);
+    expect(await bells("statement.ready", spare.id)).toEqual([]);
+    await run("UPDATE clients SET anonymised_at = 1 WHERE id = ?1", clientId);
+    await purge(NOW);
+    expect(await filesOf(clientId)).toEqual([]);
+    expect(await rowsOf(clientId)).toEqual([]);
+  });
+
+  it("another message with the same data takes the spare file for its own row: the purge of the spare's row leaves the file", async () => {
+    const { owner, clientId } = await seed();
+    const request = await mkStatement(clientId, owner.id);
+    // another copy settles the request's row, under another key, while this one renders
+    const binding = {
+      quickAction: async () => {
+        await run("UPDATE statement_pdfs SET pdf_r2_key = 'k', pdf_sha256 = 's' WHERE id = ?1", request.id);
+        return pdfResponse();
+      },
+    };
+    await processStatementPdf(mkEnv({ pages: [], binding }), message(request.id), NOW, clock);
+    const spare = (await rowsOf(clientId)).find((r) => r.id !== request.id);
+    const again = await mkStatement(clientId, owner.id);
+    expect(await processStatementPdf(mkEnv(), message(again.id), NOW, clock)).toBe("adopted");
+    const mine = (await statementRow(again.id))?.pdf_r2_key as string;
+    expect(mine).toBe(spare?.pdf_r2_key);
+    await run(
+      "UPDATE statement_pdfs SET created_at = ?1 WHERE id IN (?2, ?3)",
+      NOW - 40 * DAY,
+      request.id,
+      spare?.id,
+    );
+    await purge(NOW);
+    expect((await rowsOf(clientId)).map((r) => r.id)).toEqual([again.id]);
+    expect(await filesOf(clientId)).toEqual([mine]);
+  });
+
+  it("a stored file is adopted while another copy settles the request: the file is named all the same", async () => {
+    const { owner, clientId } = await seed();
+    const first = await mkStatement(clientId, owner.id);
+    await processStatementPdf(mkEnv(), message(first.id), NOW, clock);
+    await run("DELETE FROM statement_pdfs WHERE id = ?1", first.id); // stored, its row lost
+    const request = await mkStatement(clientId, owner.id);
+    const docs = new Proxy(realEnv.DOCS, {
+      get(target, key) {
+        if (key === "get")
+          return async (k: string) => {
+            await run(
+              "UPDATE statement_pdfs SET pdf_r2_key = 'k', pdf_sha256 = 's' WHERE id = ?1",
+              request.id,
+            );
+            return target.get(k);
+          };
+        const v = Reflect.get(target, key);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const env = { ...mkEnv(), DOCS: docs };
+    expect(await processStatementPdf(env, message(request.id), NOW, clock)).toBe("adopted");
+    const spare = (await rowsOf(clientId)).filter((r) => r.id !== request.id);
+    expect(spare).toHaveLength(1);
+    expect(await filesOf(clientId)).toEqual([spare[0]?.pdf_r2_key]);
+  });
+
+  it("the request failed, or its row is gone, while its page was being made: the file is named all the same", async () => {
+    for (const change of [
+      "UPDATE statement_pdfs SET failed_at = 1, fail_code = 'render' WHERE id = ?1",
+      "DELETE FROM statement_pdfs WHERE id = ?1",
+    ]) {
+      const { owner, clientId } = await seed();
+      const request = await mkStatement(clientId, owner.id);
+      const binding = {
+        quickAction: async () => {
+          await run(change, request.id);
+          return pdfResponse();
+        },
+      };
+      await processStatementPdf(mkEnv({ pages: [], binding }), message(request.id), NOW, clock);
+      const spare = (await rowsOf(clientId)).filter((r) => r.id !== request.id);
+      expect(spare, change).toHaveLength(1);
+      expect(await filesOf(clientId), change).toEqual([spare[0]?.pdf_r2_key]);
+    }
+  });
+});
 
 describe("the statement cache purge [Q57]", () => {
   const putObject = async (key: string) => realEnv.DOCS.put(key, new Uint8Array([37, 80, 68, 70, 45]));

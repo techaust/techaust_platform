@@ -1,6 +1,7 @@
-// M7.5 D1 (Q4 A, owner 2026-11-01): the account's daily use of the Cloudflare Free plan, read once a day from the GraphQL Analytics API by the jobs
+// M7.5 D1 (Q4 A, owner 2026-11-01): the account's daily use of Cloudflare, read once a day from the GraphQL Analytics API by the jobs
 // Worker (`usage.daily`, queued by the 06:00 IST hourly tick, 00:30 UTC; L50) and kept in `stats_daily` as `cf.*` metrics; the 09:00 IST owner alerts ring a bell at 50 % and
-// 80 % of a daily Free limit; the dashboard's usage tile (designer, later) reads the last 30 days. Pure, and no zod: the jobs Worker imports this file.
+// 80 % of a day's share of the month's allowance (Workers Paid, redesign P0-A); the dashboard's usage tile reads the last 30 days. Pure, and no zod: the
+// jobs Worker imports this file.
 //
 // Dataset and field names: Cloudflare docs read 2026-11-07 through Context7 (cloudflare-docs): `workersInvocationsAdaptive` (sum `requests`, dimensions
 // `scriptName`, `status`; `status` "exceededResources" is the CPU and 1027 outcome; the brief's "exceededCpu" is not a documented status, so this is the
@@ -9,22 +10,26 @@
 // datasets answer together in one query (aliases `w`, `d`, `q`), and the `limit` caps. Browser Run time is NOT in a documented GraphQL dataset
 // (not found 2026-11-07): it stays our own `pdf.browser_ms` metric (docs/runbooks/budget-audit.md).
 //
-// Days are UTC days: Cloudflare's daily Free limits reset at 00:00 UTC (budget-audit.md), unlike the other `stats_daily` rows (IST dates).
+// Days are UTC days, as Cloudflare's analytics count them, unlike the other `stats_daily` rows (IST dates).
 
-/** The daily Free limits the alerts and the tile measure against (docs/runbooks/budget-audit.md, read 2026-11-07). */
-export const FREE_DAILY_LIMITS = {
-  "cf.requests": 100_000,
-  "cf.d1.rows_read": 5_000_000,
-  "cf.d1.rows_written": 100_000,
-  "cf.queue.operations": 10_000,
+/**
+ * What the alerts and the tile measure a day against: a thirtieth, rounded down, of what Workers Paid includes each month (Cloudflare docs read
+ * 2027-01-01): 10 M requests, 25 B D1 rows read, 50 M rows written, 1 M queue operations. Use above it is billed, never refused.
+ * shortcut: a daily share, not month to date; replace when the tile moves to Settings (redesign Phase 5).
+ */
+export const DAILY_ALLOWANCE_SHARE = {
+  "cf.requests": 333_333,
+  "cf.d1.rows_read": 833_333_333,
+  "cf.d1.rows_written": 1_666_666,
+  "cf.queue.operations": 33_333,
 } as const;
-export type UsageMetric = keyof typeof FREE_DAILY_LIMITS;
-export const USAGE_METRICS = Object.keys(FREE_DAILY_LIMITS) as UsageMetric[];
+export type UsageMetric = keyof typeof DAILY_ALLOWANCE_SHARE;
+export const USAGE_METRICS = Object.keys(DAILY_ALLOWANCE_SHARE) as UsageMetric[];
 
-/** Recorded with the limits but measured against none: invocations that ended `exceededResources` (CPU over 10 ms, or error 1027). */
+/** Recorded with the others but measured against nothing: invocations that ended `exceededResources` (over the Worker's CPU cap or its memory). */
 export const EXCEEDED_METRIC = "cf.exceeded_resources";
 
-/** The alert lines (percent of a daily Free limit). */
+/** The alert lines (percent of the day's share). */
 export const USAGE_THRESHOLDS = [50, 80] as const;
 
 /** Days of history the tile reads. */
@@ -43,7 +48,7 @@ export const isUsageMessage = (body: unknown): body is UsageMessage =>
   ISO_DAY.test((body as { day: string }).day);
 
 /**
- * L50 (review 1): the IST hour of the hourly tick that queues `usage.daily`: 06:00 IST is 00:30 UTC, half an hour after Cloudflare's daily limits reset,
+ * L50 (review 1): the IST hour of the hourly tick that queues `usage.daily`: 06:00 IST is 00:30 UTC, half an hour after the UTC day ended,
  * so the UTC day it reads has just ended (the old 22:00 UTC run read a day that was already 22 hours old, and the tile looked stale most of the day).
  */
 export const USAGE_HOUR_IST = 6;
@@ -191,7 +196,7 @@ export function usageCrossings(totals: { metric: string; value: number }[]): Usa
   for (const metric of USAGE_METRICS) {
     const row = totals.find((t) => t.metric === metric);
     if (!row) continue;
-    const limit = FREE_DAILY_LIMITS[metric];
+    const limit = DAILY_ALLOWANCE_SHARE[metric];
     // Integer maths: value * 100 >= limit * threshold.
     const crossed = [...USAGE_THRESHOLDS].reverse().find((t) => row.value * 100 >= limit * t);
     if (crossed !== undefined) out.push({ metric, threshold: crossed, value: row.value, limit });
@@ -207,10 +212,13 @@ export const USAGE_METRIC_LABELS: Record<UsageMetric, string> = {
   "cf.queue.operations": "Queue operations",
 };
 
-/** The bell title (staff line, drafted for the lead): "Free plan: Worker requests at 80 % of the daily limit on 2026-11-06 (81,234 of 100,000)". */
+/**
+ * The bell title (staff line, 07-ZS): "Cloudflare: Worker requests at 80 % of a day's share of the month's allowance on 2026-11-06 (2,73,400 of
+ * 3,33,333)".
+ */
 export function usageBellTitle(c: UsageCrossing, day: string): string {
   const n = (v: number) => v.toLocaleString("en-IN");
-  return `Free plan: ${USAGE_METRIC_LABELS[c.metric]} at ${c.threshold} % of the daily limit on ${day} (${n(c.value)} of ${n(c.limit)})`;
+  return `Cloudflare: ${USAGE_METRIC_LABELS[c.metric]} at ${c.threshold} % of a day's share of the month's allowance on ${day} (${n(c.value)} of ${n(c.limit)})`;
 }
 
 /**
@@ -218,7 +226,7 @@ export function usageBellTitle(c: UsageCrossing, day: string): string {
  * 403), once per IST day. 07-ZS ZS16, drafted by the builder for the lead's approval under the delegation.
  */
 export const usageTokenBellTitle = (day: string): string =>
-  `Free plan usage for ${day} (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.`;
+  `Cloudflare usage for ${day} (UTC) wasn't read: the Cloudflare analytics token is missing or was refused. Make a new read-only token and set it again.`;
 
 /** The newest day among recorded totals (the alerts read the last few days and use the newest), or null. */
 export function newestUsageDay(rows: { date: string }[]): string | null {

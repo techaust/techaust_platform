@@ -172,7 +172,7 @@ A kill switch is a follow-up proposal (F7).
 ```
 pnpm --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" --filter @techaust/jobs exec wrangler deployments list --name techaust-platform-jobs-staging
 ```
-2. Roll back to the previous version. Without a version ID, wrangler picks "the latest stable Worker Version"; it asks for a message, then for confirmation:
+2. Roll back to the previous version. Without a version ID, wrangler picks "the latest stable Worker Version"; it asks for a message, then for confirmation. Never roll back to a version uploaded before 2027-01-01 15:38 IST: it keeps the 10 ms limit. Deploy the release tag again instead.
 ```
 pnpm --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" --filter @techaust/jobs exec wrangler rollback --name techaust-platform-jobs-staging -m "incident <ref>"
 ```

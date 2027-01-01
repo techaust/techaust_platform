@@ -8,6 +8,7 @@ import * as seo from "../../../scripts/web-seo-checks.mjs";
 import { legal } from "../src/content/legal";
 import { pageDates } from "../src/content/page-dates";
 import { liveServices } from "../src/content/services";
+import { workPage } from "../src/content/work-page";
 import { buildLlms, buildRobots, buildSitemap, pageUrl } from "../src/lib/search-files";
 import { type PostLike, sitePages } from "../src/lib/site-pages";
 
@@ -47,6 +48,22 @@ describe("sitePages (WEB-G-11, WEB-G-17)", () => {
 
   it("lists /blog only once a post is published (noindex until then; owner, 2026-12-12)", () => {
     expect(sitePages([]).map((p) => p.path)).not.toContain("/blog");
+  });
+
+  it("describes Work as the page itself does: no case studies promised until one is published (llms.txt)", () => {
+    const work = (cases: Parameters<typeof sitePages>[1]) => {
+      const all = sitePages([], cases, { ...pageDates, "/work/a-case": "2027-01-01" });
+      const line = buildLlms(all, "Summary", "TecHaust")
+        .split("\n")
+        .find((l) => l.includes("https://techaust.com/work)"));
+      return { description: all.find((p) => p.path === "/work")?.description, line };
+    };
+    const none = work([]);
+    expect(none.description).toBe(workPage.metaEmpty.description);
+    expect(none.line).toContain(workPage.metaEmpty.description);
+    const one = work([{ id: "a-case", data: { title: "A case", outcome: "An outcome" } }]);
+    expect(one.description).toBe(workPage.meta.description);
+    expect(one.line).toContain(workPage.meta.description);
   });
 
   it("never lists the 404, /thanks, a preview page, a draft or a flagged-off service", () => {

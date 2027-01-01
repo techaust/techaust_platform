@@ -51,5 +51,4 @@ As 07-O §1 and 06 §7.4: "Summary" · "Your goals" · "Scope" · "Deliverables"
 | `pdf_done` | "The PDF is already made." |
 | Signature, wrong type or size | "Use a PNG or JPEG image up to 256 KB." |
 | Bell, the PDF failed | "The PDF for {number} v{version} could not be made. Open it to try again." |
-| Bell, the PDF allowance is half used | "Half of today's PDF allowance is used." |
-| Bell, the allowance ran out | "Today's PDF allowance is used up. Waiting PDFs are made tomorrow." |
+| Bell, Cloudflare refused more PDFs (redesign P0-A, 2027-01-01; the half-allowance bell was removed) | "Cloudflare refused to make more PDFs for now. Waiting PDFs are tried again automatically." |

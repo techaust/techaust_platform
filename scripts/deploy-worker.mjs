@@ -115,6 +115,7 @@ export const FLATTENED_KEYS = Object.freeze([
   "jsx_fragment",
   "k2",
   "kv_namespaces",
+  "limits",
   "logfwdr",
   "main",
   "migrations",
@@ -154,6 +155,16 @@ export const FLATTENED_KEYS = Object.freeze([
  */
 export const EMPTY_ONLY_KEYS = Object.freeze(["federated_credentials", "oidc_tokens", "realtimekit"]);
 
+/** The highest CPU cap a flattened config may carry, in ms (each Worker's own value: scripts/check-worker-config.mjs `CPU_LIMITS`). */
+export const MAX_CPU_MS = 1000;
+
+/** `limits` is `{ cpu_ms: <positive integer ≤ MAX_CPU_MS> }` and nothing else; without it the Worker would deploy with the plan's default of 30 s. */
+const cpuCapped = (limits) =>
+  Object.keys(limits ?? {}).join() === "cpu_ms" &&
+  Number.isInteger(limits.cpu_ms) &&
+  limits.cpu_ms > 0 &&
+  limits.cpu_ms <= MAX_CPU_MS;
+
 /** The redirect file the Vite plugin writes; `wrangler deploy` with no `--config` follows it. */
 export const REDIRECT = ".wrangler/deploy/config.json";
 
@@ -171,7 +182,7 @@ const shown = (root, p) => relative(root, p).replaceAll("\\", "/");
 /**
  * L51: the problems of one flattened config `wrangler deploy` would use (`configFile` absolute, `distDir` the app's `dist`). Empty: deploy it. It must sit
  * inside `dist`, be a JSON object with no `build` and no key outside FLATTENED_KEYS, be `no_bundle` (wrangler uploads what the build made and bundles
- * nothing), and its `main` and `assets.directory` must stay inside `dist`.
+ * nothing), carry its CPU cap (`limits`), and its `main` and `assets.directory` must stay inside `dist`.
  */
 export function flattenedConfigProblems(configFile, distDir, scope = "staging") {
   const where = shown(dirname(distDir), configFile);
@@ -193,6 +204,8 @@ export function flattenedConfigProblems(configFile, distDir, scope = "staging") 
   const extra = Object.keys(config).filter((k) => k !== "build" && !allowed.has(k) && !emptyOnly(k));
   if (extra.length > 0) problems.push(`${where} has keys outside the allow list: ${extra.sort().join(", ")}`);
   if (config.no_bundle !== true) problems.push(`${where} is not no_bundle: wrangler would bundle it`);
+  if (!cpuCapped(config.limits))
+    problems.push(`${where}: limits must be only { cpu_ms: a whole number from 1 to ${MAX_CPU_MS} }`);
   const base = dirname(configFile);
   if (typeof config.main !== "string" || !inside(distDir, resolveFrom(base, config.main)))
     problems.push(`${where}: main is missing or outside dist`);

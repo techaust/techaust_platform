@@ -33,13 +33,11 @@ import { DEED_ROW_SQL, type DeedRow, deedPlan } from "./deed-pdf.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
 import {
-  BROWSER_ALERT_MS,
   bell,
   certificatePlan,
   dayOf,
   documentLabel,
   failed,
-  HALF_BELL_SQL,
   type HtmlOf,
   invoiceCheck,
   invoicePlan,
@@ -246,15 +244,7 @@ async function settleRebuilt(
   const [r] = await env.DB.batch([
     env.DB.prepare(RESULT_INSERT_SQL).bind(req.id, "rebuilt", null, stored.sha256, stored.bytes, now),
     ...(usage
-      ? [
-          stat(env, date, "pdf.renders", 1, now),
-          stat(env, date, "pdf.browser_ms", usage.browserMs, now),
-          env.DB.prepare(HALF_BELL_SQL).bind(
-            date,
-            BROWSER_ALERT_MS,
-            "Half of today's PDF allowance is used.",
-          ),
-        ]
+      ? [stat(env, date, "pdf.renders", 1, now), stat(env, date, "pdf.browser_ms", usage.browserMs, now)]
       : []),
   ]);
   if ((r?.meta.changes ?? 0) > 0) {

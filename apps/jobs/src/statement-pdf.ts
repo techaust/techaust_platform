@@ -32,15 +32,7 @@ import {
 import { type RenderEnv, renderPaced } from "./browser.ts";
 import { logEvent } from "./log.ts";
 import { type Clock, realClock } from "./pacer.ts";
-import {
-  BROWSER_ALERT_MS,
-  dayOf,
-  failed,
-  HALF_BELL_SQL,
-  putPdfOnce,
-  STAT_ADD_SQL,
-  sha256Bytes,
-} from "./pdf.ts";
+import { dayOf, failed, putPdfOnce, STAT_ADD_SQL, sha256Bytes } from "./pdf.ts";
 
 /** The address a statement's footer sends questions to when Settings has none (07-V §6.1: a fixed word, the billing address of docs/13 2026-10-07). */
 export const DEFAULT_BILLING_EMAIL = "billing@techaust.com";
@@ -199,6 +191,10 @@ const BELL_FOR_REQUESTER = `INSERT OR IGNORE INTO notifications (id, user_id, ki
 export const READY_BELL_SQL = `${BELL_FOR_REQUESTER}
     AND EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.id = ?2 AND s.pdf_r2_key = ?6 AND s.failed_at IS NULL)`;
 
+/** Redesign P0-A (the queue runs 3): a copy of the message that refuses after another copy stored the PDF rings no "couldn't be made". */
+const FAILED_BELL_SQL = `${BELL_FOR_REQUESTER}
+    AND EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.id = ?2 AND s.failed_at IS NOT NULL)`;
+
 /** The row failed for good: `failed_at` and the code (only while it is still pending), and the bell once (unique per person, kind and statement). */
 async function fail(
   env: Env,
@@ -213,7 +209,7 @@ async function fail(
     ).bind(now, code, row.id),
     ...(ring
       ? [
-          env.DB.prepare(BELL_FOR_REQUESTER).bind(
+          env.DB.prepare(FAILED_BELL_SQL).bind(
             "statement.failed",
             row.id,
             STATEMENT_BELL_COPY.failed(row.client_code),
@@ -227,6 +223,18 @@ async function fail(
   logEvent("pdf.statement_failed", { code });
   return "failed";
 }
+
+/**
+ * Redesign P0-A (the queue runs 3): two copies of one message whose ledger changed in between store two files, because the key is the hash of the content, and
+ * the request's row names only one. The other is given its own failed row (nobody is shown it, so it is never served), which puts it under the purge's rule:
+ * deleted with its last row, after 30 days or at the next daily run once the client is anonymised. Nothing is deleted here, so a message that finds this file
+ * (the same data, the same IST day) and takes it for its own row can't lose it. Written from values in memory: the request's own row may be gone by now.
+ * `?1` client, `?2` currency, `?3` from, `?4` to, `?5` issuer, `?6` the person who asked, `?7` view hash, `?8` key, `?9` the PDF's hash, `?10` now.
+ */
+export const UNNAMED_FILE_SQL = `INSERT INTO statement_pdfs
+    (id, client_id, currency, from_date, to_date, issuer, requested_by, created_at, view_sha256, pdf_r2_key, pdf_sha256, rendered_at, failed_at, fail_code)
+  SELECT lower(hex(randomblob(16))), ?1, ?2, ?3, ?4, ?5, ?6, ?10, ?7, ?8, ?9, ?10, ?10, 'superseded'
+  WHERE NOT EXISTS (SELECT 1 FROM statement_pdfs s WHERE s.client_id = ?1 AND s.pdf_r2_key = ?8)`;
 
 /** Handles one `pdf.statement` message. `clock` is the pacer's (a test passes a fake). Throws for anything a retry can fix. */
 export async function processStatementPdf(
@@ -347,15 +355,23 @@ export async function processStatementPdf(
         row.requested_by,
         key,
       ),
+      // after the guarded UPDATE: when that one named the file, this writes nothing
+      env.DB.prepare(UNNAMED_FILE_SQL).bind(
+        row.client_id,
+        row.currency,
+        row.from_date,
+        row.to_date,
+        row.issuer,
+        row.requested_by,
+        viewSha,
+        key,
+        pdfSha,
+        now,
+      ),
       ...(usage
         ? [
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
-            env.DB.prepare(HALF_BELL_SQL).bind(
-              date,
-              BROWSER_ALERT_MS,
-              "Half of today's PDF allowance is used.",
-            ),
           ]
         : []),
     ];

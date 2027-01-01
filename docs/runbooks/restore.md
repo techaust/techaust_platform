@@ -284,7 +284,7 @@ Anything made after the restore point exists outside D1: PDFs and envelopes in R
 | `receipt.issue` → `receipt.render` | a receipt | payment confirm; `receipt.sweep` |
 | `pdf.sweep`, `receipt.sweep` | find rows still without a PDF | daily and hourly crons |
 
-All of them render **only when the row has no PDF yet** and never overwrite a key. A row with a PDF hash whose object is missing is an incident (incident.md step 4). Browser Run allows 10 minutes a day and one request every 10 s on Free (Browser Run limits page, read 2026-11-07). A large re-render must be paced over days.
+All of them render **only when the row has no PDF yet** and never overwrite a key. A row with a PDF hash whose object is missing is an incident (incident.md step 4). On Workers Paid, Browser Run has no daily limit and allows 30 requests a second (limits page, read 2027-01-01), and the queue renders up to three at once, so a large re-render needs no pacing over days; its browser time counts towards the 10 hours included each month.
 
 ## 6. Code rollback
 See incident.md §2.8 for the commands, the order and the secrets warning. Data and migrations are not rolled back. A rollback is never a data fix.
