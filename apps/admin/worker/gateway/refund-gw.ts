@@ -20,15 +20,9 @@ import {
 } from "./config.ts";
 
 export type RefundGwFailure =
-  | "network"
-  | "refused"
-  | "not_found"
-  | "bad_answer"
-  | "live_not_allowed"
-  | "unconfigured";
+  "network" | "refused" | "not_found" | "bad_answer" | "live_not_allowed" | "unconfigured";
 export type RefundGwResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: RefundGwFailure; status?: number };
+  { ok: true; value: T } | { ok: false; code: RefundGwFailure; status?: number };
 
 export type RefundGw = {
   readonly provider: "razorpay" | "stripe" | "paypal";

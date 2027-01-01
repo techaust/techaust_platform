@@ -581,10 +581,7 @@ function AddAdviceDialog(props: { onClose: () => void; onDone: (id: string) => v
 // ---- one advice ------------------------------------------------------------------------------------------------------------------------------------------
 
 type Step =
-  | { kind: "view" }
-  | { kind: "file" }
-  | { kind: "link" }
-  | { kind: "remove"; payment: AdvicePayment };
+  { kind: "view" } | { kind: "file" } | { kind: "link" } | { kind: "remove"; payment: AdvicePayment };
 
 function AdviceDialog(props: { id: string; role: Role; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();

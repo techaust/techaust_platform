@@ -15,8 +15,7 @@ let cached: Entry | null = null;
 let minted = 0;
 
 export type TokenResult =
-  | { ok: true; token: string }
-  | { ok: false; code: "network" | "forbidden" | "bad_answer" | "unconfigured" };
+  { ok: true; token: string } | { ok: false; code: "network" | "forbidden" | "bad_answer" | "unconfigured" };
 
 /** Drops the cached token (a 401 from PayPal, or a test). */
 export function dropPayPalToken(): void {

@@ -29,8 +29,7 @@ export type InvoiceBundleRefusal =
   | "terms_hash";
 
 export type InvoiceBundleResult =
-  | { ok: true; envelope: InvoiceEnvelope }
-  | { ok: false; code: InvoiceBundleRefusal };
+  { ok: true; envelope: InvoiceEnvelope } | { ok: false; code: InvoiceBundleRefusal };
 
 /** The envelope of a loaded, issued invoice, or the reason it cannot be made. A void invoice is rendered from its issued snapshot: nothing here reads `voided_at` (LD7). */
 export async function invoiceEnvelopeOfBundle(b: DocumentBundle<TermsRow>): Promise<InvoiceBundleResult> {

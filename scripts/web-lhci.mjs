@@ -42,7 +42,7 @@ export function pointAssetsAt(wranglerJsonc, directory) {
  * Playwright's headless shell next to its full Chromium (same revision), which is the browser Lighthouse is run with.
  * Lighthouse 12.6.1 (the version @lhci/cli 0.15.1 pinned) could not read the page-load trace of Chrome for Testing 156's
  * full browser (error NO_NAVSTART on every run), but read the headless shell's of the same version. Kept with Lighthouse
- * 13.6.0 (@lhci/cli 0.16.1, security-10 M3, 2026-12-12): the shell is the lighter browser either way. Falls back to the
+ * 13.6.0 and 13.9.0 (@lhci/cli 0.16.1 and 0.18.0): the shell is the lighter browser either way. Falls back to the
  * full browser when the shell is not installed.
  */
 export function headlessShell(chromiumPath) {

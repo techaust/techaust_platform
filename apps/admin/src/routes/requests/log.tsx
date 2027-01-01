@@ -256,10 +256,7 @@ export function LogRequestDialog(props: {
 }
 
 type Found =
-  | { state: "idle" }
-  | { state: "busy" }
-  | { state: "ready"; items: Picked[] }
-  | { state: "failed" };
+  { state: "idle" } | { state: "busy" } | { state: "ready"; items: Picked[] } | { state: "failed" };
 
 /** The person or client a request is from, found with the admin's search (prefix matches on the email, the reference or the code). */
 function Finder(props: {

@@ -1153,8 +1153,7 @@ export type PayPalEvent = {
 };
 
 export type ParsedPayPalEvent =
-  | { readonly ok: true; readonly value: PayPalEvent }
-  | { readonly ok: false; readonly code: "invalid_event" };
+  { readonly ok: true; readonly value: PayPalEvent } | { readonly ok: false; readonly code: "invalid_event" };
 
 const INVALID: ParsedPayPalEvent = Object.freeze({ ok: false, code: "invalid_event" } as const);
 

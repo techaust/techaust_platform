@@ -489,10 +489,7 @@ export const pairs = (rs: readonly RouteDef[]) => rs.map((r) => `${r.method} ${r
 // ---- Turnstile and the email queue (M2.4b) -------------------------------------------------------------------
 
 export type SiteverifyAnswer =
-  | Record<string, unknown>
-  | "network-error"
-  | "not-json"
-  | { httpStatus: number };
+  Record<string, unknown> | "network-error" | "not-json" | { httpStatus: number };
 
 export type Siteverify = {
   /** What the stub answers. A successful answer is single-use per token (a second use is `timeout-or-duplicate`). */

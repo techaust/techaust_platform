@@ -56,8 +56,7 @@ export const PROVIDER_ERROR_CODES = [
 export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number];
 /** Every provider method answers with this, never by throwing (a contract the helper below checks). */
 export type ProviderResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly code: ProviderErrorCode };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: ProviderErrorCode };
 
 export type CheckoutRequest = {
   /** The `checkout_sessions` row's id (a UUIDv7, M6.2 L3): the provider's reference for the checkout (Razorpay's `reference_id`, unique per link). */
@@ -197,8 +196,7 @@ export type RefundAnswer = {
 };
 /** M6.5 (L37): a refund looked up by the gateway's id, or by our id (`byOurId`) when the answer to the create call was lost. */
 export type RefundLookup =
-  | { readonly refundRef: string }
-  | { readonly byOurId: string; readonly paymentRef: string };
+  { readonly refundRef: string } | { readonly byOurId: string; readonly paymentRef: string };
 export const refundStateOf = (a: RefundAnswer): RefundState => a.state ?? "pending";
 
 /** The interface every payment provider implements (ADM-PAY-01). `mode` is null for the manual provider, which has no keys. */

@@ -61,8 +61,7 @@ export const VALID_INVOICE_RECIPIENTS_SQL = VALID_RECIPIENTS_SQL.replace(
 );
 
 export type RecipientCheck =
-  | { ok: true; ids: string[] }
-  | { ok: false; error: ApiError; status: 400 | 409; invalid?: string[] };
+  { ok: true; ids: string[] } | { ok: false; error: ApiError; status: 400 | 409; invalid?: string[] };
 
 /** The shape checks that need no database: 1 to 5, distinct. The database check (`validRecipients`) follows. */
 export function checkRecipientIds(ids: readonly string[]): RecipientCheck {

@@ -100,11 +100,7 @@ export const hasStraightApostrophe = (text: string): boolean => has(STRAIGHT_APO
  * a snapshot field can become, so a publish the admin accepts never fails the staging deploy (FX-2 review, finding 1).
  */
 export type PublicTextRule =
-  | "ampersand"
-  | "banned_phrase"
-  | "typed_amount"
-  | "straight_apostrophe"
-  | "unrendered";
+  "ampersand" | "banned_phrase" | "typed_amount" | "straight_apostrophe" | "unrendered";
 export type PublicTextIssue = { rule: PublicTextRule; phrase?: string };
 
 /** Every rule `text` breaks, in rule order; a banned phrase is named by its id (never the surrounding text). */
