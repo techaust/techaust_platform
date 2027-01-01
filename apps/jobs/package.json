@@ -18,13 +18,13 @@
     "@techaust/db": "workspace:*",
     "@techaust/email": "workspace:*",
     "@techaust/pdf": "workspace:*",
-    "hono": "4.13.27"
+    "hono": "4.13.28"
   },
   "devDependencies": {
     "@techaust/config": "workspace:*",
     "@cloudflare/vitest-plugin": "1.5.0",
     "typescript": "6.0.3",
     "vitest": "4.1.11",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   }
 }

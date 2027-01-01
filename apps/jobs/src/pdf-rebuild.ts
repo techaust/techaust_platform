@@ -65,14 +65,7 @@ export const REBUILD_BELL = {
 } as const;
 
 export type RebuildOutcome =
-  | "rebuilt"
-  | "adopted"
-  | "intact"
-  | "refused"
-  | "failed"
-  | "skipped"
-  | "delayed"
-  | "done";
+  "rebuilt" | "adopted" | "intact" | "refused" | "failed" | "skipped" | "delayed" | "done";
 
 const hex = (b: ArrayBuffer) =>
   Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -108,8 +101,7 @@ export async function storedVerdict(
 
 /** What a plan gives: the page, or why not (a refusal of the sealed record, a gate that skips, the envelope missing). */
 type PlanOutcome =
-  | { ok: true; page: () => PdfPage }
-  | { ok: false; code: string; as: "refused" | "skipped" | "failed" };
+  { ok: true; page: () => PdfPage } | { ok: false; code: string; as: "refused" | "skipped" | "failed" };
 
 type Subject =
   | { found: false; code: "not_found" | "client_gone" | "redacted" }

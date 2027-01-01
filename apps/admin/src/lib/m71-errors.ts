@@ -35,9 +35,7 @@ export function m71ErrorText(e: unknown, opts: { onRow?: boolean } = {}): string
  * named row of the table (`row`) when it is listed. Anything else is the form's line (`form`). The text is worded by its code, never the server's English.
  */
 export type RecordRefusal =
-  | { at: "invoice"; text: string }
-  | { at: "row"; id: string; text: string }
-  | { at: "form"; text: string };
+  { at: "invoice"; text: string } | { at: "row"; id: string; text: string } | { at: "form"; text: string };
 export function recordRefusalOf(e: unknown, o: { tds: boolean; rows: readonly string[] }): RecordRefusal {
   const named = e instanceof RequestError ? e.extra.details?.documentId : undefined;
   if (typeof named === "string") {

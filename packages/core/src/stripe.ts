@@ -196,8 +196,7 @@ export type StripeEvent = {
 };
 
 export type ParsedStripeEvent =
-  | { readonly ok: true; readonly value: StripeEvent }
-  | { readonly ok: false; readonly code: "invalid_event" };
+  { readonly ok: true; readonly value: StripeEvent } | { readonly ok: false; readonly code: "invalid_event" };
 
 const INVALID: ParsedStripeEvent = Object.freeze({ ok: false, code: "invalid_event" } as const);
 

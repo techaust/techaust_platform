@@ -5,8 +5,7 @@
 import { type RefCallback, useCallback, useEffect, useState } from "react";
 
 export type ScrollRegionProps =
-  | { tabIndex: 0; role: "region"; "aria-label": string; "data-scrolls": "" }
-  | Record<string, never>;
+  { tabIndex: 0; role: "region"; "aria-label": string; "data-scrolls": "" } | Record<string, never>;
 
 /** True when the box is wider inside than out (1 px of slack for sub-pixel rounding). */
 export const overflowsSideways = (el: { scrollWidth: number; clientWidth: number }): boolean =>

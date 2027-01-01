@@ -452,10 +452,7 @@ export type NewDeviceData = {
   role?: string;
 };
 export type TwoFaChange =
-  | "recovery_code_used"
-  | "recovery_codes_regenerated"
-  | "reset_by_owner"
-  | "password_changed";
+  "recovery_code_used" | "recovery_codes_regenerated" | "reset_by_owner" | "password_changed";
 export type TwoFaChangeData = {
   name: string;
   first_name: string;

@@ -31,14 +31,7 @@ import { logEvent } from "./log.ts";
 
 export type ReminderScanResult = { listed: number; continued: boolean; outsideWindow: boolean };
 export type ReminderSendResult =
-  | "sent"
-  | "missing"
-  | "invalid"
-  | "already"
-  | "outside_window"
-  | "skipped"
-  | "refused"
-  | "no_recipient";
+  "sent" | "missing" | "invalid" | "already" | "outside_window" | "skipped" | "refused" | "no_recipient";
 
 // ---- reminder.scan -------------------------------------------------------------------------------------------------------------
 

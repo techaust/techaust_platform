@@ -159,8 +159,7 @@ export function uniqueIssues(issues: readonly TaxIssue[]): TaxIssue[] {
 }
 
 export type Discount =
-  | { readonly kind: "fixed"; readonly minor: number }
-  | { readonly kind: "percent"; readonly bp: number };
+  { readonly kind: "fixed"; readonly minor: number } | { readonly kind: "percent"; readonly bp: number };
 
 /** One input line. `gstRateBp` missing means the default rate from the settings. */
 export type LineInput = {

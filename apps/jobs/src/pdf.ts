@@ -581,8 +581,7 @@ export type RenderOutcome = "rendered" | "adopted" | "delayed" | "skipped" | "re
  * already done, so an `onRendered` that failed once is completed by the retry.
  */
 export type RenderedEvent =
-  | { kind: "document"; documentId: string }
-  | { kind: "certificate"; acceptanceId: string };
+  { kind: "document"; documentId: string } | { kind: "certificate"; acceptanceId: string };
 export async function onRendered(env: Env, event: RenderedEvent): Promise<void> {
   if (event.kind === "document") await queueWaitingSends(env, event.documentId);
   else await queueAcceptedConfirmation(env, event.acceptanceId);

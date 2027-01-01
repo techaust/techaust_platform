@@ -98,14 +98,7 @@ export const SEND_COPY = {
  */
 /** M7.2 (G5): an email the receiving server bounced, or its reader marked as spam, reads as such (S12), no longer as "Failed". */
 export type SendState =
-  | "waiting"
-  | "queued"
-  | "sent"
-  | "delivered"
-  | "bounced"
-  | "complained"
-  | "failed"
-  | "cancelled";
+  "waiting" | "queued" | "sent" | "delivered" | "bounced" | "complained" | "failed" | "cancelled";
 export function sendState(s: {
   cancelledAt: number | null;
   emailStatus: string | null;

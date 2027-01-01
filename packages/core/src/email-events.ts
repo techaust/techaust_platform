@@ -73,8 +73,7 @@ export type SesEventProblem =
   | "recipients";
 
 export type ParsedSesEvent =
-  | { ok: true; value: SesEvent }
-  | { ok: false; error: "invalid_event"; reason: SesEventProblem };
+  { ok: true; value: SesEvent } | { ok: false; error: "invalid_event"; reason: SesEventProblem };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
