@@ -4,7 +4,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { it, vi } from "vitest";
-import { bramholt } from "./clients-abroad.ts";
+import { bramholt, larkspindle, osterwyn, zahrivane } from "./clients-abroad.ts";
 import {
   kolmira,
   nodirpaar,
@@ -38,6 +38,9 @@ it("generates the sample data", async () => {
       quenlora(people),
       tervanta(people),
       bramholt(people),
+      larkspindle(people),
+      osterwyn(people),
+      zahrivane(people),
       pellucine(people),
       readBells(people),
     ],

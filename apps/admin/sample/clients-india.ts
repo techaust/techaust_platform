@@ -590,29 +590,28 @@ export async function* tarkapore(p: People): Story {
     "SELECT id, amount_minor FROM payments WHERE client_id = ? AND provider = 'razorpay'",
     client.id,
   );
-  const giveBack = async () =>
+  const giveBack = async (from: Record<string, unknown>) =>
     staff(p.owner, `/payments/${paid?.id}/refunds`, {
-      body: {
-        id: uuidv7(),
-        amountMinor: paid?.amount_minor,
-        from: "document",
-        documentId: booking,
-        creditNoteId: undone,
-        reasonCode: "credit_note",
-        expectedUpdatedAt: await stampOf(booking),
-      },
+      body: { id: uuidv7(), amountMinor: paid?.amount_minor, reasonCode: "credit_note", ...from },
     });
   refundsFail(true);
-  await giveBack();
+  await giveBack({
+    from: "document",
+    documentId: booking,
+    creditNoteId: undone,
+    expectedUpdatedAt: await stampOf(booking),
+  });
   refundsFail(false);
+  // A refund that failed leaves the money with us as the client's credit, so the second try takes it from there.
   yield at(9, 24, "12:30");
-  await giveBack();
+  await giveBack({ from: "credit" });
 
   yield ago(8, "14:15");
   const reminders = await draftOffer(p.sales, client, {
     type: "estimate",
     title: "Appointment reminders",
     service: "S11",
+    defaultLine: "Setup",
     lines: [{ description: "Reminder the evening before, with a reply to cancel", rateMinor: 60_000_00 }],
   });
   await sendOffer(p.owner, reminders, client.contacts);
@@ -733,7 +732,8 @@ export async function* quenlora(p: People): Story {
   yield billOn(2, "17:00") - 9 * DAY_MS;
   await (await readOffer(client, support)).accept(contact.name);
   yield billOn(2, "11:00") - 5 * DAY_MS;
-  const made = await staff(p.staff, `/documents/${support}/convert`, {
+  // The Owner sets the terms and the switch, or the invoices are never issued by themselves.
+  const made = await staff(p.owner, `/documents/${support}/convert`, {
     body: {
       to: "care_plan",
       startDate: isoDay(billOn(2, "12:00")),

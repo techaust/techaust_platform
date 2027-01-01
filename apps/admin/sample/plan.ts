@@ -85,6 +85,8 @@ export type OfferPlan = {
   };
   schedule?: [label: string, trigger: string, percent: number, detail?: string][];
   validityDays?: number;
+  /** An export with IGST paid, instead of under the LUT. */
+  exportMode?: "igst_paid";
 };
 
 const INDIA = { country: "IN", currency: "INR", type: "business" } as const;

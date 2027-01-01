@@ -205,6 +205,7 @@ export async function editOffer(who: TestSession, id: string, plan: Partial<Offe
   body.fields = {
     ...(plan.title ? { title: plan.title } : {}),
     ...(plan.validityDays ? { validityDays: plan.validityDays } : {}),
+    ...(plan.exportMode ? { exportMode: plan.exportMode } : {}),
   };
   await staff(who, `/documents/${id}`, { method: "PATCH", body });
 }
@@ -454,7 +455,14 @@ export async function check(
 export async function invoiceAdvance(
   p: People,
   proformaId: string,
-  o: { reference: string; mode?: string; paymentId?: string; fx?: J; receivedOn?: string },
+  o: {
+    reference: string;
+    mode?: string;
+    paymentId?: string;
+    fx?: J;
+    receivedOn?: string;
+    route?: "lut" | "igst";
+  },
 ): Promise<string> {
   const made = await staff(p.owner, `/invoices/${proformaId}/advance-invoice`, {
     body: {
@@ -487,22 +495,33 @@ let refundFails = false;
 export const refundsFail = (fail: boolean): void => {
   refundFails = fail;
 };
+type Change = (url: URL, body: J) => void;
+const changes: Change[] = [
+  (url, body) => {
+    const [, kind, id, action] =
+      /^\/v1\/(payments|payment_links)\/([^/]+)(?:\/(\w+))?$/.exec(url.pathname) ?? [];
+    if (kind === "payments" && !action) {
+      // 2 % and the 18 % GST on it, in paise (Razorpay's `fee` includes the `tax`)
+      const fee = Math.round(body.amount / 50);
+      body.tax = Math.round((fee * 18) / 100);
+      body.fee = fee + body.tax;
+    }
+    if (action === "refund" && refundFails) body.status = "failed";
+    if (kind === "payment_links" && ranOut.has(id as string))
+      Object.assign(body, { status: "expired", amount_paid: 0, payments: null });
+  },
+];
+/** Changes what the local simulators of the gateways answer. */
+export const changeAnswers = (change: Change): void => {
+  changes.push(change);
+};
 setStubTransport(async (input, init) => {
   const answer = await stubFetch(input, init);
-  const { pathname, hostname } = new URL(input instanceof Request ? input.url : input);
-  if (hostname !== "api.razorpay.com" || !answer.ok) return answer;
+  if (!answer.ok) return answer;
+  const url = new URL(input instanceof Request ? input.url : input);
   const body = (await answer.json()) as J;
-  const [, kind, id, action] = /^\/v1\/(payments|payment_links)\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
-  if (kind === "payments" && !action) {
-    // 2 % and the 18 % GST on it, in paise (Razorpay's `fee` includes the `tax`)
-    const fee = Math.round(body.amount / 50);
-    body.tax = Math.round((fee * 18) / 100);
-    body.fee = fee + body.tax;
-  }
-  if (action === "refund" && refundFails) body.status = "failed";
-  if (kind === "payment_links" && ranOut.has(id as string))
-    Object.assign(body, { status: "expired", amount_paid: 0, payments: null });
-  return Response.json(body);
+  for (const change of changes) change(url, body);
+  return Response.json(body, { status: answer.status });
 });
 
 /** A payment link nobody used: Razorpay says it has expired. */
