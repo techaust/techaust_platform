@@ -204,6 +204,19 @@ describe("a redacted offer and the PDF jobs", () => {
     expect(await realEnv.DOCS.head(keysOf(s).snapshot)).toBeNull();
   });
 
+  it("redacted after its PDF was made, and a slow copy stored the envelope again: the retry still deletes it", async () => {
+    const s = await seedSent();
+    await realEnv.DB.prepare("UPDATE documents SET pdf_r2_key = 'k', pdf_sha256 = 'h' WHERE id = ?")
+      .bind(s.id)
+      .run();
+    await redact(s.id);
+    await realEnv.DOCS.put(keysOf(s).snapshot, "{}");
+    expect(
+      await processSnapshot(makeEnv().env, { v: 1, kind: "pdf.snapshot", documentId: s.id, reason: "send" }),
+    ).toBe("skipped");
+    expect(await realEnv.DOCS.head(keysOf(s).snapshot)).toBeNull();
+  });
+
   it("the sweep leaves it out", async () => {
     const s = await seedSent({ now: Date.now() - 3_600_000 });
     await redact(s.id);

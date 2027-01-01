@@ -633,7 +633,7 @@ Budget: about 3 operations per message, with 10k ops/day (≈ 3.3k messages). Ex
 - **Security log:** `access_log` in D1 (13 months).
 - **Errors (planned, not installed):** Sentry (errors only, `sendDefaultPii: false`, a `beforeSend` scrubber), one free seat (Owner). The owner's answer of 2026-12-12 (security-10 M4) comes first: Workers Logs alerts on errors.
 - **Uptime (planned):** a free uptime monitor on the four hosts' health paths (`techaust.com/api/health`, `admin.`/`portal.` `/api/v1/health`, `hooks.` `/healthz`; no D1 query), the owner's sign-up (security-10 M4).
-- **Budgets:** a daily job records Workers requests, D1 rows read/written and Browser Run ms in `stats_daily`. A dashboard tile shows usage against the free limits, with email alerts at 50 % and 80 %.
+- **Budgets:** a daily job records Workers requests, D1 rows read/written and Browser Run ms in `stats_daily`. A dashboard tile shows usage against a day's share of Workers Paid's monthly allowance, with alerts at 50 % and 80 %.
 
 ---
 

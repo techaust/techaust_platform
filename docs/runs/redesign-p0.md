@@ -2,7 +2,7 @@
 
 Status: open
 Tier: B (Workers, queues, deploy guards); the sample data and the staging reset are Tier A and get their own run files
-Usage: (one entry per agent run)
+Usage: every run claude-opus-5-6/high. P0-A: builder (cloudflare:workers-best-practices, wrangler; first run and the fixes), analyst early check (the same two), reviewer 1 and re-check (code-review at high, workers-best-practices). 5-hour window 7 % before the build
 
 Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign plan, with the simple booking form. Phases 2 to 7 wait for a second approval after the direction is chosen. The plan itself stays on the owner's PC (`.logs/redesign-2027/PLAN.md`).
 
@@ -11,7 +11,7 @@ Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign p
 | # | Step | Who | State |
 |---|---|---|---|
 | 1 | Tag the live version (`v2026.12.25-1` on e641a125) | Lead | done 2027-01-01 |
-| 2 | **P0-A** (brief below): CPU caps, Workers Paid alerts, the PDF wait, the llms.txt line | builder → analyst → reviewer | |
+| 2 | **P0-A** (brief below): CPU caps, Workers Paid alerts, the PDF wait, the llms.txt line | builder → analyst → reviewer | reviewed; on staging with its PR |
 | 3 | **P0-B**: a manual start with a tag for `deploy-staging.yml`; rehearse both ways back on staging | builder → analyst → reviewer; lead rehearses | |
 | 4 | Staging speed reading, then one production deploy | Owner's yes for each | |
 | 5 | Queue retention 14 days; spending alerts at $2, $10 and $25 | Owner's yes for each | |
@@ -161,3 +161,17 @@ When two copies of one message store two files, the batch that settles the reque
 - One narrow gap is older than this task and stays: a statement file is stored, D1 then fails, and the retry finds a changed ledger or a request another copy has settled. That first file is named by no row. Closing it would mean naming the key before the file is stored.
 - The "Day's share used" pill was not seen in a browser: the spec's sample figures stop at 82 %. Its words and tone are unit-tested.
 - `docs/05-architecture.md` line 636 still says "free limits" for the usage tile; it wasn't in the list.
+
+## Review: P0-A
+
+- **Early check (analyst, 5f6baaae): GO.** Two medium (a false dead-letter bell; rollback steps that would bring back 10 ms), four low. Fixed, except two lows accepted: a render's browser time lost when R2 refuses the write, and a theoretical second usage bell on the day of the change.
+- **Review 1 (reviewer, 5f6baaae): APPROVE.** Two medium (an orphan statement PDF; "Limit reached" isn't true on Workers Paid), four low. All fixed.
+- **Re-check (fresh reviewer, 29445969): APPROVE.** One medium, three low, fixed by the lead: the certificate's dead letter queues the acceptance emails again; the redaction clean-up runs before the "done" return; a file adopted while another copy settles is named too; the staging rollback line. Each code fix has a test that fails without it.
+
+## Integration notes: P0-A
+
+- Follow-ups:
+  - **A stored statement file with no row** (older than this task): the file is stored, D1 then fails, and the retry finds other data. It would outlive an anonymise. Close it by deleting the `statements/<clientId>/` prefix when a client is anonymised (Tier A, its own task).
+  - **P0-B:** an old tag must deploy with its own checked-out scripts (`deploy-worker.mjs` now refuses a build without `limits`), and a manual start must run `check-worker-config.mjs` first.
+  - "Free plan" in comments of files this task didn't touch; `docs/runbooks/budget-audit.md` as a whole.
+- **To watch on staging:** the first real PDFs at three at a time.

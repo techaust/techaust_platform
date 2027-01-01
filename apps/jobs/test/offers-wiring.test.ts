@@ -606,7 +606,7 @@ describe("the queues route the M4.5 messages before the generic paths", () => {
     expect(r.calls).toMatchObject({ ack: 0, retry: 1, delay: 60 });
   });
 
-  it("a certificate another copy of the message made (the queue runs 3): its dead letter rings nothing, logged as done", async () => {
+  it("a certificate another copy of the message made (the queue runs 3): its dead letter rings nothing, logged as done, and queues the emails again", async () => {
     await staffOwner();
     const s = await sentWithSends(1);
     const a = await accepted(s, s.ids[0]?.contact ?? "");
@@ -616,10 +616,11 @@ describe("the queues route the M4.5 messages before the generic paths", () => {
       a.key,
       T0,
     );
-    const { env } = makeEnv({});
+    const { env, email } = makeEnv({});
     await processPdfDeadLetter(env, { v: 1, kind: "pdf.certificate", acceptanceId: a.id, hop: 0 });
     expect(await all("SELECT 1 FROM notifications WHERE entity_id LIKE ? || ':%'", a.id)).toEqual([]);
     expect(logs.join("\n")).toContain('"skipped":"done"');
+    expect(JSON.stringify(email.sent)).toContain(`"kind":"offer.accepted","acceptanceId":"${a.id}"`);
   });
 
   it("dead letters: offer.decided is acknowledged without an alert; a certificate rings the owners' bell; the sweep is logged", async () => {

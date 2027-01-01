@@ -1009,6 +1009,33 @@ describe("a file no row would name (redesign P0-A: the queue runs 3)", () => {
     expect(await filesOf(clientId)).toEqual([mine]);
   });
 
+  it("a stored file is adopted while another copy settles the request: the file is named all the same", async () => {
+    const { owner, clientId } = await seed();
+    const first = await mkStatement(clientId, owner.id);
+    await processStatementPdf(mkEnv(), message(first.id), NOW, clock);
+    await run("DELETE FROM statement_pdfs WHERE id = ?1", first.id); // stored, its row lost
+    const request = await mkStatement(clientId, owner.id);
+    const docs = new Proxy(realEnv.DOCS, {
+      get(target, key) {
+        if (key === "get")
+          return async (k: string) => {
+            await run(
+              "UPDATE statement_pdfs SET pdf_r2_key = 'k', pdf_sha256 = 's' WHERE id = ?1",
+              request.id,
+            );
+            return target.get(k);
+          };
+        const v = Reflect.get(target, key);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const env = { ...mkEnv(), DOCS: docs };
+    expect(await processStatementPdf(env, message(request.id), NOW, clock)).toBe("adopted");
+    const spare = (await rowsOf(clientId)).filter((r) => r.id !== request.id);
+    expect(spare).toHaveLength(1);
+    expect(await filesOf(clientId)).toEqual([spare[0]?.pdf_r2_key]);
+  });
+
   it("the request failed, or its row is gone, while its page was being made: the file is named all the same", async () => {
     for (const change of [
       "UPDATE statement_pdfs SET failed_at = 1, fail_code = 'render' WHERE id = ?1",

@@ -192,13 +192,13 @@ export async function processSnapshot(env: Env, msg: PdfSnapshotMessage): Promis
   if (!bundle) return skip("not_found");
   const d = bundle.document;
   const label = documentLabel(d.number_display);
-  if (d.pdf_sha256 !== null) return skip("done");
-  // Before the client check, so a retry after a failed delete still clears what it stored.
+  // Before every other check, so a retry after a failed delete still clears what it stored.
   // T7: an offer whose personal details were erased is never snapshotted, rendered or verified again: no object, no bell (Settled by the lead on the safest reading, 2026-10-30 (08-C RB-37)).
   if ((d.redacted_at ?? null) !== null) {
     await deleteRedacted(env, d);
     return skip("redacted");
   }
+  if (d.pdf_sha256 !== null) return skip("done");
   // An erased client takes nothing new: no envelope, no PDF, no bell (the standing rule for anonymised clients; Researched 2026-10-28, DPDP Act s.8(7) and s.12(3) (08-C RB-11)).
   if (await clientIsGone(env, d.client_id)) return skip("client_gone");
   if (isInvoiceFlowType(d.type)) return snapshotInvoice(env, msg, bundle, label);
@@ -942,11 +942,13 @@ export async function processPdf(
  */
 export async function processPdfDeadLetter(env: Env, body: unknown, now = Date.now()): Promise<void> {
   if (isPdfMessage(body) && body.kind === "pdf.certificate") {
-    // Another copy of the message made it (the queue runs 3): nothing to tell.
+    // The certificate exists (another copy of the message made it: the queue runs 3), or only queueing its emails failed: no bell, and the emails
+    // are queued again (a repeat is harmless, as on a redelivery; no sweep looks at an acceptance that has its certificate).
     const made = await env.DB.prepare("SELECT 1 FROM acceptance_certificates WHERE acceptance_id = ?1")
       .bind(body.acceptanceId)
       .first();
     if (made !== null) {
+      await queueAcceptedConfirmation(env, body.acceptanceId);
       logEvent("pdf.dead_letter", { kind: body.kind, skipped: "done" });
       return;
     }

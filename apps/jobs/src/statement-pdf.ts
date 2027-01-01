@@ -355,21 +355,21 @@ export async function processStatementPdf(
         row.requested_by,
         key,
       ),
+      // after the guarded UPDATE: when that one named the file, this writes nothing
+      env.DB.prepare(UNNAMED_FILE_SQL).bind(
+        row.client_id,
+        row.currency,
+        row.from_date,
+        row.to_date,
+        row.issuer,
+        row.requested_by,
+        viewSha,
+        key,
+        pdfSha,
+        now,
+      ),
       ...(usage
         ? [
-            // after the guarded UPDATE: when that one named the file, this writes nothing
-            env.DB.prepare(UNNAMED_FILE_SQL).bind(
-              row.client_id,
-              row.currency,
-              row.from_date,
-              row.to_date,
-              row.issuer,
-              row.requested_by,
-              viewSha,
-              key,
-              pdfSha,
-              now,
-            ),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.renders", 1, now),
             env.DB.prepare(STAT_ADD_SQL).bind(date, "pdf.browser_ms", usage.browserMs, now),
           ]
