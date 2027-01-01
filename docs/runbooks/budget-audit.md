@@ -1,5 +1,7 @@
 # Runbook: Free plan budget audit (M7.5 J; the evidence for the owner's $5 decision)
 
+**History: the limits below are the Free plan's, as read on 2026-11-07. Workers Paid is active since 2027-01-01 ([13](../13-decisions.md)).**
+
 _Draft by analyst R, 2026-11-07._ The lead reads every source **read-only**: the Cloudflare dashboard, or the Cloudflare MCP server (as in M7.5 Step 0, which read `workersInvocationsAdaptive`). **Daily limits reset at 00:00 UTC** (Workers requests and D1, per the Workers limits and D1 pricing pages read 2026-11-07; Browser Run "until the next UTC day").
 
 **Per account, not per Worker or database (audit B6 L11):** the daily D1 rows read and written, the requests per day and the queue operations are account-wide limits. After launch, staging (benchmarks, e2e runs, the nightly jobs) and production share them, and the live `techaust-web` shares the requests until it is deleted at L8. The production projection adds staging's own daily use.
@@ -14,7 +16,7 @@ _Draft by analyst R, 2026-11-07._ The lead reads every source **read-only**: the
 | D1 queries and subrequests per invocation | 50 D1 queries (a `db.batch()` counts as one, docs read 2026-11-07); 50 subrequests (fetch, R2, D1, queue sends, service and RPC calls) | house rule (L16): ≤ 45 statements in one batch (T7), and D1 calls + subrequests ≤ 45 per invocation | the shared counting env in the admin, portal and jobs tests (M7.5 L18, `afterEach`); `.logs/route-inventory.json` `d1` per row | Static |
 | D1 storage | 500 MB per database, 5 GB per account (J; the D1 pricing page read 2026-11-07 gives 5 GB total) | growth per year | `wrangler d1 info DB --env staging` (size); `d1StorageAdaptiveGroups` | Projection |
 | Queue operations per day | 10,000; one operation per 64 KB written, read or deleted | < 5,000 | `queueMessageOperationsAdaptiveGroups` `billableOperations` by `queueID`, `actionType`; backlog `queuesBacklogAdaptiveGroups` | What happens over the Free allowance: not stated on the pricing page |
-| Browser Run | 10 min a day, 3 browsers, 1 request per 10 s | < 50 % | Dashboard › **Browser Run**; our own `stats_daily` metric `pdf.browser_ms` (UTC day, from `X-Browser-Ms-Used`) | The half-day bell already exists |
+| Browser Run | 10 min a day, 3 browsers, 1 request per 10 s | < 50 % | Dashboard › **Browser Run**; our own `stats_daily` metric `pdf.browser_ms` (UTC day, from `X-Browser-Ms-Used`) | The half-day bell was removed on 2027-01-01 (Workers Paid has no daily browser limit) |
 | R2 | 10 GB-month, 1M Class A, 10M Class B a month (J) | < 50 % | R2 › bucket › **Metrics**; `r2OperationsAdaptiveGroups` (`actionType`, `bucketName`), `r2StorageAdaptiveGroups` (`payloadSize`, `objectCount`) | The A/B split by `actionType`: unverified mapping |
 | Logs and traces | 200,000 log events a day until 2026-11-30; from 2026-12-01 Cloudflare Observability pricing (0.5 GB a day, cpu-baseline.md, read 2026-10-30) | traces < 25 % | Workers & Pages › **Observability** | Ingestion stops for the day when used up |
 | Bundle and startup | 64 MiB uncompressed, no compressed limit (Workers limits page, **read 2026-11-07; J's "3 MB compressed" is out of date**); startup 1 s | our ceilings; ≤ 200 ms | `scripts/worker-budget.mjs` in the build | Static |

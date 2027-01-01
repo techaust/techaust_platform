@@ -421,7 +421,7 @@ Every service page uses one template, with sections in this order ([03 §3A.3](0
 | JOB-HOOK-01 | M | `POST /razorpay` (`X-Razorpay-Signature` HMAC-SHA256 of the raw body), `POST /stripe` (`Stripe-Signature`, 5-min tolerance), `POST /paypal` (verify-signature), `POST /ses` (SNS signature verified, or a shared-secret path + SNS signature) | Invalid signature → 400 and an alert after 5 in 1 h. Constant-time comparisons. Tests with recorded sandbox payloads. |
 | JOB-HOOK-02 | M | **Idempotency**: an event-ID unique table; duplicates → 200 with no side effects | Test. |
 | JOB-HOOK-03 | M | Respond 2xx fast; heavy work (receipt PDF, emails) is queued | Hook CPU ≤ 5 ms p99. |
-| JOB-Q-01 | M | Queues: `leads`, `pdf`, `email`, `events` (+ dead-letter queues). Consumers take batches of 1–5 (one unit of work per message; the PDF consumer runs with `max_concurrency` 1), max 5 retries with backoff, then DLQ + an admin alert | Tests per consumer. DLQ items are visible in the admin under "Needs review". |
+| JOB-Q-01 | M | Queues: `leads`, `pdf`, `email`, `events` (+ dead-letter queues). Consumers take batches of 1–5 (one unit of work per message; the PDF consumer runs with `max_concurrency` 3), max 5 retries with backoff, then DLQ + an admin alert | Tests per consumer. DLQ items are visible in the admin under "Needs review". |
 | JOB-PDF-01 | M | PDF rendering via Browser Run: on proposal send, acceptance, invoice/credit-note/receipt issue, statement request. Paced to the free-tier limits; results cached in R2 with a hash; never re-rendered for frozen documents | A burst of 20 PDFs completes without errors (paced). The stored PDF hash matches the DB. |
 | JOB-CRON-01 | M | Daily 03:30 IST: mark overdue invoices, expire proposals, enqueue reminders (sending window 09:00–19:00 IST), retention clean-up, session clean-up | Each cron handler only enqueues (≤ 5 ms CPU). |
 | JOB-CRON-02 | M | Daily 06:00 IST: care-plan billing for plans whose billing day = today | Idempotent per plan per period. |
@@ -503,7 +503,7 @@ Every service page uses one template, with sections in this order ([03 §3A.3](0
 | Send a receipt again to 1 to 5 contacts who can see finance (`invoices.send`; M7.2, ADM-PAY-09) | 📤 | 📤 | — | — |
 | Refunds | ✅ (step-up) | — | — | 👁 |
 | Reports | ✅ | Projects, time, care plans | Pipeline only | ✅ finance + exports |
-| Free-plan usage tile and its alerts: yesterday's account usage against each Cloudflare Free limit (`usage.read`; M7.5 Q4 A, L40) | ✅ | — | — | 👁 |
+| Cloudflare usage tile and its alerts: yesterday's account usage against a day's share of each Workers Paid monthly allowance (`usage.read`; M7.5 Q4 A, L40) | ✅ | — | — | 👁 |
 | GST/CA exports | ✅ (step-up) | — | — | ✅ (step-up) |
 | Audit log | ✅ | — | — | 👁 finance events |
 | Approvals queue | ✅ | own requests | own requests | — |
