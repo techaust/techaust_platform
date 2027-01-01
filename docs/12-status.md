@@ -3,27 +3,35 @@
 _Replaced (never appended) at the end of every session._
 
 ## Date
-**2026-12-25, end of the day (IST): the Jaipur office, the team list and the new headshots are live, and so are the waiting package updates.** Run file: [runs/jaipur-office](runs/jaipur-office.md). Production runs `main` e641a125 (run 51803031822, about 00:45 IST on 2026-12-26).
+**2027-01-01, end of the day (IST): the New Year post is ready, Workers Paid is active, the waiting package updates are on `main` and staging, and a full redesign is to be planned in a new session.** Production still runs `main` e641a125 (run 51803031822); nothing was deployed to it today.
 
 ## Done
-- **Jaipur office, team and headshots (#251):** Balurghat is "Headquarters" and Jaipur "Branch office" on About, Contact and the footer; Anuj Soni, COO and Head of Jaipur, in the team list; the founder's new headshot; reworded team and bio lines; a business card for Anuj. Live since 2026-12-25 with the package updates of 2026-12-22 (#241, #243); checked on techaust.com.
-- **The waiting Renovate updates (#252, owner: "update everything"):** wrangler 4.176.0, the Cloudflare Vite plugin 1.72.3, React 19.3.1, React Router 8.5.5, Astro 7.5.2, the fonts, ws and three GitHub Actions. Passed on staging, then live in a second deploy; checked after it: every health address, the main pages, both photos and the fonts, and the admin and portal sign-in pages.
-- **Opus 5.6 confirmed:** every run of 2026-12-25 was `claude-opus-5-6 / high` (`node tools/model-audit.mjs`).
-- **Nightly backups:** the eight latest runs, 2026-12-23 to 2026-12-25, succeeded.
+- **New Year 2027 post:** fireworks with gold and green numerals, in five sizes with captions, on this PC in `.logs/new-year-2027/ready-to-post/` (not in the repository). The owner posts it.
+- **Page speed and CPU read** (results in "Next" and [runbooks/cpu-baseline.md](runbooks/cpu-baseline.md)): no Worker errors since the updates of 2026-12-25.
+- **Package updates (#260, owner: "update everything"):** ws 8.23.4 (two high advisories that blocked CI), wrangler 4.177.0, the Cloudflare Vite plugin 1.72.4, hono 4.13.28, @hono/standard-validator 0.4.3, astro 7.5.3, @vitejs/plugin-react 6.4.0, Biome 2.6.12, Playwright 1.66.1, Lighthouse CI 0.18.0 and fast-check 4.11.1. They replace ten Renovate PRs. Staging deployed and healthy at 16:42 IST (run 53130013015, all seven Workers). Not on production yet.
+- **Workers Paid:** the owner upgraded; active since 15:38 IST, confirmed through the API. The staging Workers were deployed after that (#260), so they have the paid limit; the seven production Workers keep the 10 ms CPU limit until they are deployed again.
+- **Health:** the website, admin, portal and hooks answered 200 after the upgrade. The eight latest backup runs, 2026-12-30 to 2027-01-01, succeeded.
+- **Model audit:** one run today, the lead, `claude-opus-5-6 / high`; nothing flagged.
 
 ## In progress
-Nothing.
+Nothing. No agent is running.
 
 ## Next
-1. The first case study: eight questions went to the owner on 2026-12-25; write it once they are answered.
-2. Re-measure real-user page speed in Cloudflare Web Analytics (due since about 2026-12-20; before: LCP p75 3.16 s, TTFB 0.61 s, CLS 0).
-3. Take the staging cold CPU reading for project-10 and the package updates (`docs/runbooks/cpu-baseline.md`).
-4. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
-5. Carried: the owner's first production sign-in and Settings, the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
+1. **Plan the full redesign of the website, admin, portal, emails and PDFs, and replan for Workers Paid.** Planning only: interview the owner, write the plan, wait for approval. The owner's brief is on this PC: `.logs/redesign-2027/START-PROMPT.md`. Later steps in the same plan, each on the owner's yes on the day: resetting both databases, then a paid GitHub plan and a private repository.
+2. **Deploy production again for Workers Paid** (the owner's yes, then the approval in GitHub). It also takes #260 live. Best together with these changes: the daily limits and "Free plan" wording in `packages/core/src/usage.ts` and the admin's usage tile, the 10-minute PDF cap in `apps/jobs/src/pdf.ts`, and a CPU cap per Worker (`limits.cpu_ms`). Not started; the redesign plan may include it.
+3. The first case study: write it once the owner answers the questions (asked again on 2027-01-01).
+4. Real-visitor page speed: **too few visits to conclude** on 2027-01-01. Since project-10 went live (2026-12-13): LCP p75 1.02 s, TTFB 0.54 s, CLS 0, from 4 sampled page views. Lab check the same day (slow 4G, 4x slower processor, medians): LCP 2.3 to 2.5 s on five pages, CLS 0; desktop about 1 s. Read it again at 50 or more samples. In GraphQL, filter by the site **tag**, not the token in `site.ts`.
+5. Staging CPU: the cold reading of the admin and portal screens is still to do (`bench-auth.yml`, suite `routes`; owner's yes). `alerts.daily` takes 9 to 10 ms on a fresh isolate, which matters only until item 2 is done.
+6. Two Renovate PRs opened on 2027-01-01 after #260: #261 (fontverter 2.1.0) and #262 (subset-font 2.10.0). Both are font tools, so check that the generated fonts and logos don't change; each needs the lead's review and the owner's yes.
+7. Work through the follow-ups below by priority. The largest: core's classic zod in the SPA chunks, the IST "today" helpers (admin-10 Q1), and the refund-id format check (admin-10 S-L1).
+8. Carried: the owner's first production sign-in and Settings (production has no staff account yet), the contact-form test from a phone, the gateway TEST webhooks; L9 (live payments) when the owner says so.
 
 ## Waits on the owner
+- **Redesign:** open a new session with the brief above; collect the exact feedback and a few designs you admire for the interview.
+- **Cloudflare billing:** check that the GSTIN is on the account (Manage account, Billing); the lead's connection can't read billing.
+- **Cloudflare account:** whether the owner's two other websites share this account or get their own.
 - **Website:** the case-study answers; a call-booking link, if wanted; the Pricing page's payment-methods line while payments are on test keys; fewer price switches on Home.
-- **Cloud sessions:** paste `scripts/cloud-setup.sh` into the cloud environment again before the next one (pnpm is now 12.10.1; [runbooks/cloud-sessions.md](runbooks/cloud-sessions.md) Part 2, step 6).
+- **Cloud sessions:** paste `scripts/cloud-setup.sh` into the cloud environment again before the next one (pnpm is now 12.10.1 and Playwright 1.66.1; [runbooks/cloud-sessions.md](runbooks/cloud-sessions.md) Part 2, step 6).
 - **Business card:** order one printed sample before a full run.
 - **Model menu:** pick **Opus 5.6**, high, for every conversation (cloud sessions too).
 - **Zoho Mail:** a 2048-bit DKIM key (the lead writes the steps on request).
@@ -31,7 +39,6 @@ Nothing.
   - the weekly limit: the usage reading now shows "Weekly · all models" (62 % on 2026-12-22, resets 2026-12-24 12:30 IST), while docs/14 §5 counts only the 5-hour window. Should it count, and from what percentage?
   - an uptime monitor and Workers Logs alerts;
   - S3 Object Lock for the backups;
-  - two Renovate PRs opened on 2026-12-25 after #252, both development tools: #253 (Biome 2.6.11) and #254 (Lighthouse CI 0.18.0);
   - the workflow changes proposed in the project-10 run files.
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 
