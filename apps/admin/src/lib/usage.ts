@@ -1,8 +1,8 @@
 // The dashboard's Cloudflare usage tile (M7.5 G, Q4 A; Owner and Accountant, `usage.read`, docs/04 §9 row L40): the words and the pure rules behind it.
 // The figures are the API's (`GET /api/v1/dashboard/usage`, apps/admin/worker/dashboard-usage.ts), counted by the jobs Worker's `usage.daily` (06:00 IST, L50) from
 // Cloudflare's analytics. Days are UTC days, as Cloudflare counts them. A day the job couldn't read is absent: a gap, never a zero.
-// The limits (each a day's share of the month's allowance), the metric names and the 50 % and 80 % lines come from core (`@techaust/core/usage`), the same ones the 09:00 bells use, so the tile and the
-// bell never disagree about a crossing. Staff lines: 07-ZS.
+// The limits (each a day's share of the month's allowance), the metric names and the 50 % and 80 % lines come from core (`@techaust/core/usage`), the same
+// ones the 09:00 bells use, so the tile and the bell never disagree about a crossing. Staff lines: 07-ZS.
 import {
   DAILY_ALLOWANCE_SHARE,
   EXCEEDED_METRIC,
@@ -32,10 +32,10 @@ export const USAGE_COPY = {
   ofLimit: (value: string, limit: string) => `${value} of ${limit}`,
   /** ZS5: a metric the reading missed that day. */
   notRead: "Not read",
-  /** ZS6: the share of the limit; a figure above zero that rounds down to 0 says so. */
+  /** ZS6: how much of the day's share was used; a figure above zero that rounds down to 0 says so. */
   share: (pct: number, value: number) => (value > 0 && pct < 1 ? "Under 1 %" : `${pct} %`),
   /** ZS7: the status words beside a share (with the reserved status colours and an icon; never colour alone). */
-  reached: { 50: "50 % reached", 80: "80 % reached", limit: "Limit reached" },
+  reached: { 50: "50 % reached", 80: "80 % reached", limit: "Day's share used" },
   /** ZS8: the marks on each strip. */
   mark: (t: number) => `${t} %`,
   /** ZS9: invocations Cloudflare stopped for CPU time or memory (`exceededResources`), counted with no limit. */
@@ -50,10 +50,10 @@ export const USAGE_COPY = {
   retry: "Try again",
   /** ZS13: each strip's name (the readout and the table give every day). */
   stripLabel: (metric: string, high: string, day: string, share: string, read: number) =>
-    `${metric} over the last 30 days: highest ${high} on ${day} (${share} of the limit); ${read} of 30 days read.`,
+    `${metric} over the last 30 days: highest ${high} on ${day} (${share} of the day's share); ${read} of 30 days read.`,
   stripNone: (metric: string) => `${metric} over the last 30 days: no day read.`,
   /** ZS14: the readout's line under the day. */
-  ofTheLimit: (share: string) => `${share} of the limit`,
+  ofTheLimit: (share: string) => `${share} of the day's share`,
   /** ZS15: the table of the 30 days. */
   showTable: "Show the 30 days as a table",
   hideTable: "Hide the table",

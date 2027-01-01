@@ -158,7 +158,7 @@ describe("share and status", () => {
     }
     expect(USAGE_COPY.reached[50]).toBe("50 % reached");
     expect(USAGE_COPY.reached[80]).toBe("80 % reached");
-    expect(USAGE_COPY.reached.limit).toBe("Limit reached");
+    expect(USAGE_COPY.reached.limit).toBe("Day's share used");
   });
 });
 
@@ -186,7 +186,7 @@ describe("words and numbers", () => {
     );
     if (!v) throw new Error("expected a view");
     expect(stripLabel(v.rows[0] as (typeof v.rows)[number])).toBe(
-      "Worker requests over the last 30 days: highest 2,73,400 on 06 Nov 2026 (82 % of the limit); 2 of 30 days read.",
+      "Worker requests over the last 30 days: highest 2,73,400 on 06 Nov 2026 (82 % of the day's share); 2 of 30 days read.",
     );
     expect(stripLabel(v.rows[3] as (typeof v.rows)[number])).toBe(
       "Queue operations over the last 30 days: no day read.",
@@ -196,7 +196,10 @@ describe("words and numbers", () => {
   it("the words of Workers Paid: no Free plan and no daily limit (redesign P0-A)", () => {
     expect(USAGE_COPY.title).toBe("Cloudflare usage");
     expect(USAGE_COPY.stopped).toBe("Requests stopped at a processing limit");
+    expect(USAGE_COPY.ofTheLimit("82 %")).toBe("82 % of the day's share");
     expect(JSON.stringify(USAGE_COPY)).not.toMatch(/free.plan|daily limit/i);
+    // nothing is refused past a day's share, so the pill is never the danger tone
+    expect(tileSource).toContain('tone={level === 50 ? "info" : "warning"}');
   });
 
   it("07-ZS: no ampersand, no arrow character, sentence case", () => {

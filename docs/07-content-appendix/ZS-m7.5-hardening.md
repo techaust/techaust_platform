@@ -2,7 +2,7 @@
 
 Status: **staff lines only, the lead's under the owner's delegation** (run file [m7.5-hardening](../runs/m7.5-hardening.md) section H; M7.5 has no client line). The bell title is approved (L41). The tile's lines ZS1–ZS15 (the designer's drafts) are approved by the lead under the same delegation (L49, 2026-11-07). English (India/UK spelling), "and" never "&", no banned phrases (07 §1.3), sentence case. Numbers in Indian grouping (`toLocaleString("en-IN")`); dates as the admin writes them ("06 Nov 2026"); days are UTC days, as Cloudflare counts them.
 
-**Changed 2027-01-01 (redesign P0-A, Workers Paid):** the figures are measured against a thirtieth of each monthly included amount, and the bell, ZS1, ZS2, ZS9, ZS11, ZS15 and ZS16 say so; the lines below are the current ones.
+**Changed 2027-01-01 (redesign P0-A, Workers Paid):** the figures are measured against a thirtieth of each monthly included amount, and the bell, ZS1, ZS2, ZS6, ZS7, ZS9, ZS11 and ZS13 to ZS16 say so; the lines below are the current ones.
 
 Where they live: the tile's words in `apps/admin/src/lib/usage.ts` (`USAGE_COPY`); the metric names and the bell title in `packages/core/src/usage.ts` (`USAGE_METRIC_LABELS`, `usageBellTitle`).
 
@@ -16,15 +16,15 @@ Where they live: the tile's words in `apps/admin/src/lib/usage.ts` (`USAGE_COPY`
 - **ZS3** under the title, when the newest reading is older (with a clock icon, in the text colour): "No reading since {date} (UTC). The figures are from that day."
 - **ZS4** a row's figure: "{figure} of {limit}", e.g. "2,73,403 of 3,33,333"
 - **ZS5** a metric that day's reading missed (row figure and table cell): "Not read"
-- **ZS6** the share of the limit: "{n} %"; a figure above zero under 1 %: "Under 1 %"
-- **ZS7** status words beside the share (status colours with a flag icon): "50 % reached" · "80 % reached" · "Limit reached"
+- **ZS6** how much of the day's share was used: "{n} %"; a figure above zero under 1 %: "Under 1 %"
+- **ZS7** status words beside the share (status colours with a flag icon): "50 % reached" · "80 % reached" · "Day's share used" (the last in the warning colour too: nothing is refused past a day's share)
 - **ZS8** the marks on each 30-day strip: "50 %" · "80 %"
 - **ZS9** the line under the rows (invocations Cloudflare stopped for CPU time or memory that day): "Requests stopped at a processing limit"
 - **ZS10** empty (before the first reading, or no analytics token): "No readings yet. Figures arrive each morning once the Cloudflare analytics token is set and the first morning reading has run." ("nightly" changed to "first morning" by the lead, L56, since the reading runs at 06:00 IST)
 - **ZS11** loading (screen readers): "Loading Cloudflare usage"
 - **ZS12** error: "The usage figures didn't load. Try again in a moment." · button "Try again" (the app's existing word)
-- **ZS13** each strip's name (screen readers): "{metric} over the last 30 days: highest {figure} on {date} ({share} of the limit); {n} of 30 days read." · with no day read: "{metric} over the last 30 days: no day read."
-- **ZS14** the readout under the day: "{share} of the limit"
+- **ZS13** each strip's name (screen readers): "{metric} over the last 30 days: highest {figure} on {date} ({share} of the day's share); {n} of 30 days read." · with no day read: "{metric} over the last 30 days: no day read."
+- **ZS14** the readout under the day: "{share} of the day's share"
 - **ZS15** the table: toggle "Show the 30 days as a table" / "Hide the table"; caption (screen readers) "Cloudflare usage over the last 30 days, newest first"; columns "Day (UTC)", the four metric names, "Stopped at a limit"
 
 ## The token bell (drafted by the builder, review 1 L55; approved by the lead, L56)

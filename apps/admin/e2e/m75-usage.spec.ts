@@ -171,7 +171,7 @@ test("each strip is one keyboard stop: the arrow keys walk the days read, the re
   await expect(strip).toBeFocused();
   const tip = tile.locator(".chart-tip").first();
   await expect(tip).toContainText("2,73,400");
-  await expect(tip).toContainText("82 % of the limit");
+  await expect(tip).toContainText("82 % of the day's share");
   await page.keyboard.press("ArrowLeft");
   await expect(tip).not.toContainText("2,73,400");
   await page.keyboard.press("End");
