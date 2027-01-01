@@ -143,7 +143,7 @@ Every run, the lead's and every agent's, loads **every skill that fits its task*
 
 | Task | Skills to load |
 |---|---|
-| Any screen, page, component, email template, PDF layout, social or brand image (designer) | `frontend-design:frontend-design`; `dataviz` for any chart, stat tile or dashboard |
+| Any screen, page, component, email template, PDF layout, social or brand image (designer) | `frontend-design:frontend-design`; `dataviz` for any chart, stat tile or dashboard; for the redesign, also the tool [10 §13](10-tooling.md) names for that job |
 | Worker code, Hono routes, D1/Drizzle, queues, cron, bindings, `wrangler.jsonc` (builder; analyst for Tier A) | `cloudflare:workers-best-practices`, `cloudflare:wrangler` |
 | CPU budgets, cold starts, benchmarks (builder, analyst, lead) | `cloudflare:workers-profiling` |
 | Website performance, headers, caching, Lighthouse, SEO (M2.x) | `cloudflare:web-perf` |
