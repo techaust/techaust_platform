@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import { uuidv7 } from "@techaust/core/ids";
 import { generateLeadRef } from "@techaust/core/lead-ref";
-import { stubIdsOf } from "../worker/gateway/config.ts";
+import { setStubTransport, stubFetch, stubIdsOf } from "../worker/gateway/config.ts";
 import { eventRow } from "../worker/test-gateway.ts";
 import { one, sessionFor, type TestSession } from "../worker/test-helpers.ts";
 import { issueBodyOf, type J } from "../worker/test-invoices.ts";
@@ -348,6 +348,20 @@ export async function issueAndSend(p: People, client: Client, id: string): Promi
   await email(p, id, client.contacts.slice(-1));
 }
 
+/** The Owner's answer to what waits on a document (a discount, or an issue: approving it issues the document). */
+export async function decide(
+  p: People,
+  documentId: string,
+  decision: "approve" | "reject",
+  note?: string,
+): Promise<void> {
+  const row = await one<{ id: string }>(
+    "SELECT id FROM approvals WHERE document_id = ? AND status = 'pending'",
+    documentId,
+  );
+  await staff(p.owner, `/approvals/${row?.id}/decide`, { body: { decision, ...(note ? { note } : {}) } });
+}
+
 export const stampOf = async (id: string) =>
   (await one<{ updated_at: number }>("SELECT updated_at FROM documents WHERE id = ?", id))
     ?.updated_at as number;
@@ -466,6 +480,42 @@ export const openCheckout = async (documentId: string): Promise<Checkout> => {
 /** The gateway's webhook event, stored and queued as the jobs hook does; the local simulator then answers that it was paid. */
 export const gatewayEvent = (eventId: string) => queued("leads", { kind: "gateway.event", eventId });
 
+// Razorpay's simulator, answering three things as Razorpay would: its fee with GST on each payment, a refund it could not make, and a link nobody paid in time.
+const ranOut = new Set<string>();
+let refundFails = false;
+/** Whether Razorpay refuses the next refunds. */
+export const refundsFail = (fail: boolean): void => {
+  refundFails = fail;
+};
+setStubTransport(async (input, init) => {
+  const answer = await stubFetch(input, init);
+  const { pathname, hostname } = new URL(input instanceof Request ? input.url : input);
+  if (hostname !== "api.razorpay.com" || !answer.ok) return answer;
+  const body = (await answer.json()) as J;
+  const [, kind, id, action] = /^\/v1\/(payments|payment_links)\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
+  if (kind === "payments" && !action) {
+    // 2 % and the 18 % GST on it, in paise (Razorpay's `fee` includes the `tax`)
+    const fee = Math.round(body.amount / 50);
+    body.tax = Math.round((fee * 18) / 100);
+    body.fee = fee + body.tax;
+  }
+  if (action === "refund" && refundFails) body.status = "failed";
+  if (kind === "payment_links" && ranOut.has(id as string))
+    Object.assign(body, { status: "expired", amount_paid: 0, payments: null });
+  return Response.json(body);
+});
+
+/** A payment link nobody used: Razorpay says it has expired. */
+export async function linkRanOut(checkoutId: string): Promise<void> {
+  const row = await one<Checkout>(
+    "SELECT id, amount_minor, provider_link_id FROM checkout_sessions WHERE id = ?",
+    checkoutId,
+  );
+  const linkId = row?.provider_link_id as string;
+  ranOut.add(linkId);
+  await gatewayEvent(await eventRow(linkId, null, "payment_link.expired"));
+}
+
 /** The client opens an invoice or proforma in the portal and pays it in rupees online. */
 export async function payOnline(client: Client, documentId: string, contact = client.contacts.length - 1) {
   const portal = await signedIn(client.id, client.contacts[contact] as string);
@@ -475,4 +525,122 @@ export async function payOnline(client: Client, documentId: string, contact = cl
   const { linkId, paymentId } = stubIdsOf(checkout.id, checkout.amount_minor);
   await gatewayEvent(await eventRow(linkId, paymentId));
   return paymentId;
+}
+
+/** Uses the client's held credit on an invoice. */
+export const spendCredit = async (p: People, client: Client, documentId: string, amountMinor: number) =>
+  staff(p.owner, `/clients/${client.id}/credit/apply`, {
+    body: { documentId, amountMinor, expectedUpdatedAt: await stampOf(documentId) },
+  });
+
+/** The client tells us in the portal that it has paid a document: the notice's id. */
+export async function sayPaid(client: Client, documentId: string, reference: string, note?: string) {
+  const portal = await signedIn(client.id, client.contacts.at(-1) as string);
+  await portal(`/invoices/${documentId}/paid-notice`, {
+    amountMinor: await dueOf(documentId),
+    paidOn: isoDay(Date.now()),
+    reference,
+    ...(note ? { note } : {}),
+  });
+  const row = await one<{ id: string }>(
+    "SELECT id FROM payment_notices WHERE document_id = ? ORDER BY created_at DESC",
+    documentId,
+  );
+  return row?.id as string;
+}
+
+// ---- deeds --------------------------------------------------------------------------------------------------------------------------------------
+
+/** The open deed the product drafted once a project was completed and paid in full. */
+export async function deedOf(projectId: string): Promise<string> {
+  const row = await one<{ id: string }>(
+    "SELECT id FROM deeds WHERE project_id = ? AND status <> 'cancelled'",
+    projectId,
+  );
+  if (!row) throw new Error(`no deed for project ${projectId}`);
+  return row.id;
+}
+const deedStamp = async (id: string) =>
+  (await one<{ updated_at: number }>("SELECT updated_at FROM deeds WHERE id = ?", id))?.updated_at as number;
+
+export type Schedules = Record<
+  "deliverables" | "location" | "deliveredDates" | "tools" | "thirdParty",
+  string
+>;
+export const fillDeed = async (p: People, id: string, schedules: Schedules) =>
+  staff(p.owner, `/deeds/${id}/schedules`, {
+    method: "PUT",
+    body: { expectedUpdatedAt: await deedStamp(id), ...schedules },
+  });
+export async function finaliseDeed(p: People, id: string, schedules: Schedules): Promise<void> {
+  await fillDeed(p, id, schedules);
+  await staff(p.owner, `/deeds/${id}/finalise`, { body: { expectedUpdatedAt: await deedStamp(id) } });
+}
+export const cancelDeed = async (p: People, id: string, reason: string) =>
+  staff(p.owner, `/deeds/${id}/cancel`, { body: { expectedUpdatedAt: await deedStamp(id), reason } });
+/** The signed copy, uploaded with what the eSign provider shows: the time and its transaction. */
+export async function signDeed(p: People, id: string, title: string): Promise<void> {
+  const copy = await paper(title, ["Signed copy for the sample.", "No real person signed this page."]);
+  const signedAt = new Date(Date.now() + 330 * 60_000 - 60 * 60_000).toISOString().slice(0, 19);
+  await upload(p.owner, "PUT", `/deeds/${id}/signed`, "signed-deed.pdf", copy, {
+    "X-Expected-Updated-At": String(await deedStamp(id)),
+    "X-Esign-At": encodeURIComponent(signedAt),
+    "X-Esign-Txn": encodeURIComponent("SAMPLE-ESIGN-0001"),
+  });
+}
+
+// ---- care plans, time, notes -----------------------------------------------------------------------------------------------------------
+
+export type CarePlan = {
+  tier: "essential" | "growth" | "scale" | "dev_subscription";
+  priceMinor: number;
+  includedMinutes: number;
+  overageRateMinor: number;
+  startDate: string;
+  billingDay: number;
+};
+export const startCare = async (p: People, client: Client, plan: CarePlan): Promise<string> =>
+  (await staff(p.staff, "/care-plans", { body: { clientId: client.id, ...plan, rollover: "none" } })).id;
+
+export async function setCare(p: People, id: string, to: "paused" | "active" | "cancelled"): Promise<void> {
+  const row = await one<{ updated_at: number }>("SELECT updated_at FROM care_plans WHERE id = ?", id);
+  await staff(p.owner, `/care-plans/${id}/status`, { body: { to, expectedUpdatedAt: row?.updated_at } });
+}
+
+/** The draft the morning's care scan made for a client. */
+export async function careDraft(client: Client): Promise<string> {
+  const row = await one<{ id: string }>(
+    "SELECT d.id FROM documents d JOIN care_invoices c ON c.document_id = d.id WHERE d.client_id = ? AND d.status = 'draft' ORDER BY d.created_at DESC",
+    client.id,
+  );
+  if (!row) throw new Error(`no care draft for client ${client.id} on ${new Date().toISOString()}`);
+  return row.id;
+}
+
+/** A member's own time of the day. */
+export const logTime = (
+  who: TestSession,
+  on: { projectId: string } | { carePlanId: string },
+  minutes: number,
+  note?: string,
+  billable = true,
+) =>
+  staff(who, "/time", {
+    body: { workDate: isoDay(Date.now()), minutes, ...on, billable, ...(note ? { note } : {}) },
+  });
+
+export const addNote = (who: TestSession, path: string, bodyMd: string, shared = false) =>
+  staff(who, `${path}/notes`, { body: { bodyMd, visibility: shared ? "shared" : "internal" } });
+
+/** A file in the vault, shared with the client or not. */
+export async function addFile(who: TestSession, path: string, name: string, lines: string[], shared = false) {
+  const made = await upload(
+    who,
+    "POST",
+    `${path}/files`,
+    name,
+    await paper(name.replace(/\.pdf$/, ""), lines),
+  );
+  if (shared)
+    await staff(who, `/files/${made.id ?? made.file?.id}`, { method: "PATCH", body: { shared: true } });
 }

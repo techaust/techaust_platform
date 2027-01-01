@@ -5,7 +5,16 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { it, vi } from "vitest";
 import { bramholt } from "./clients-abroad.ts";
-import { kolmira } from "./clients-india.ts";
+import {
+  kolmira,
+  nodirpaar,
+  ornavella,
+  pellucine,
+  quenlora,
+  tarkapore,
+  tervanta,
+  vastrelle,
+} from "./clients-india.ts";
 import { runStories } from "./clock.ts";
 import { exportAll } from "./export.ts";
 import { openOffice, readBells } from "./office.ts";
@@ -17,7 +26,23 @@ it("generates the sample data", async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
   await moveTo(at(18, 1, "10:00"));
   const people = await openOffice();
-  await runStories([crons(at(18, 2, "00:00")), readBells(people), kolmira(people), bramholt(people)], moveTo);
+  // At the same time, the one listed first goes first. Clients become clients in this order too, so their codes are C0001 to C0012.
+  await runStories(
+    [
+      crons(at(18, 2, "00:00")),
+      kolmira(people),
+      vastrelle(people),
+      ornavella(people),
+      tarkapore(people),
+      nodirpaar(people),
+      quenlora(people),
+      tervanta(people),
+      bramholt(people),
+      pellucine(people),
+      readBells(people),
+    ],
+    moveTo,
+  );
   await moveTo(END);
   await exportAll();
   vi.useRealTimers();

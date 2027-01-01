@@ -28,6 +28,15 @@ export const END = endOf(runDay);
 /** The IST day of a moment, as the forms send it. */
 export const isoDay = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
 
+/**
+ * Care plans bill on one day of the month, chosen so the newest bill is three days old (a little more when that day is after the 28th): not yet due, the one
+ * before it is 1 to 30 days overdue, and the one before that 31 to 60, on any run day.
+ */
+const newestBill = isoDay(ago(3, "12:00"));
+export const BILLING_DAY = Math.min(28, Number(newestBill.slice(8)));
+/** The bill `back` bills before the newest one. */
+export const billOn = (back: number, time: string) => monthsBefore(newestBill)(back, BILLING_DAY, time);
+
 // ---- the queues ------------------------------------------------------------------------------------------------------------------------------
 
 const waiting: { queue: string; body: unknown; due: number }[] = [];
