@@ -11,11 +11,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { swapBack, swapIn } from "../../../scripts/sample-data.mjs";
+import { localEnv, swapBack, swapIn } from "../../../scripts/sample-data.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const script = join(root, "scripts/sample-data.mjs");
@@ -43,6 +44,34 @@ describe("the guard", () => {
     expect(r.stderr).toMatch(why);
     expect(r.stdout).toBe("");
     expect(listing()).toEqual(before);
+  });
+
+  it("one run at a time: a second one stops before it touches anything", async () => {
+    const before = listing();
+    const held = createServer();
+    await new Promise<void>((done) =>
+      held.listen({ port: 47_611, host: "127.0.0.1", exclusive: true }, done),
+    );
+    try {
+      const r = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 20_000 });
+      expect([r.status, r.stderr]).toEqual([1, expect.stringMatching(/already running/)]);
+      expect(listing()).toEqual(before);
+    } finally {
+      held.close();
+    }
+  });
+
+  it("passes on no Cloudflare variable: a shell left on staging changes nothing", () => {
+    const env = {
+      PATH: "p",
+      CLOUDFLARE_ENV: "staging",
+      cloudflare_env: "staging",
+      CLOUDFLARE_API_TOKEN: "t",
+    };
+    expect(localEnv(env)).toEqual({ PATH: "p" });
+    const source = readFileSync(script, "utf8");
+    expect(source).toMatch(/const env = localEnv\(process\.env\);/);
+    expect(source).toMatch(/execFileSync\(process\.execPath, args, \{ cwd, env,/);
   });
 
   it("has no remote mode in its source", () => {
@@ -108,7 +137,8 @@ describe("the swap", () => {
     own();
     put("state-own", "older own data", false);
     built("sample");
-    expect(() => swapIn(dir)).toThrow(/never deletes either/);
+    expect(() => swapIn(dir)).toThrow(/never deletes either[\s\S]*move the second out/);
+    expect(() => swapBack(dir)).toThrow(/To get the second back, move the first out/);
     expect([held("state"), held("state-own")]).toEqual(["my own data", "older own data"]);
   });
 
@@ -134,8 +164,32 @@ describe("the swap", () => {
 
   it("goes back only from a sample", () => {
     own();
-    own("state-own");
     expect(() => swapBack(dir)).toThrow(/not the sample/);
-    expect([held("state"), held("state-own")]).toEqual(["my own data", "my own data"]);
+    expect(held("state")).toBe("my own data");
+  });
+
+  it("after a run that stopped between its two renames, the own data comes back and the parked sample stays", () => {
+    own("state-own");
+    put("state-sample", "an older sample", true);
+    swapBack(dir);
+    expect([held("state"), held("state-own"), held("state-sample")]).toEqual([
+      "my own data",
+      null,
+      "an older sample",
+    ]);
+  });
+
+  it("when the undo fails too, it says where the data is", () => {
+    own();
+    built("sample");
+    let n = 0;
+    const stuck = (from: string, to: string) => {
+      if (++n > 1) throw Object.assign(new Error("busy"), { code: "EPERM" });
+      renameSync(from, to);
+    };
+    expect(() => swapIn(dir, stuck)).toThrow(/Nothing is lost: what was in .*state is now in .*state-own/);
+    expect([held("state"), held("state-own")]).toEqual([null, "my own data"]);
+    swapBack(dir);
+    expect(held("state")).toBe("my own data");
   });
 });

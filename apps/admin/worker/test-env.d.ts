@@ -9,6 +9,7 @@ declare namespace Cloudflare {
     /** `pnpm sample:data` only (vitest.sample.config.ts): writes a build file, and prints HTML to PDF. */
     SINK: Fetcher;
     RENDER: Fetcher;
+    SAMPLE_RUN_DAY: string;
   }
 }
 

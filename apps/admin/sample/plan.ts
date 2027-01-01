@@ -1,5 +1,6 @@
-// The invented business of `pnpm sample:data` (docs/runs/p0c-sample-data.md §5 and §6). Pure data: every name, number and address here is made up. The
-// repository is public, so identities follow §6: a PAN that is never issued (`TESX?0000?`), `example.test` addresses, `+91 00000 000NN`, "SAMPLE BANK".
+// The invented business of `pnpm sample:data` (docs/runs/p0c-sample-data.md §5 and §6): who is in it, and the counts a run is checked against. Pure data: every
+// name, number and address here is made up. The repository is public, so identities follow §6: a PAN that is never issued (`TESX?0000?`), `example.test`
+// addresses, `+91 00000 000NN`, the numbers other countries keep for fiction, and "SAMPLE BANK". The stories are in clients-*.ts and office.ts.
 
 export const COMPANY = {
   legalName: "Sample Proprietor",
@@ -15,66 +16,351 @@ export const BANK_INR = {
   bankName: "SAMPLE BANK",
   branch: "Balurghat Sample Road",
 };
+export const BANK_USD = {
+  accountName: "TecHaust Technologies",
+  accountNo: "SAMPLE0000000002",
+  swift: "SAMPINBBXXX",
+  bankName: "SAMPLE BANK",
+  branch: "Kolkata Sample Road",
+  bankAddress: "1 Strand Sample Road, Kolkata 700001",
+  purposeCode: "P0802",
+};
+/** One LUT a financial year; `0000` stands where the month and year of a real reference are. */
+export const lutArn = (fy: string) => `AD190000${fy}001`;
 
 export const STAFF = {
   owner: { name: "Nayan Ostrevar", email: "nayan.ostrevar@example.test" },
   staff: { name: "Meera Talviken", email: "meera.talviken@example.test" },
+  accountant: { name: "Farhan Quindale", email: "farhan.quindale@example.test" },
+  sales: { name: "Leena Morvick", email: "leena.morvick@example.test" },
 } as const;
 
-export const KOLMIRA = {
-  client: {
+type Person = { name: string; email: string; title: string; phone?: string };
+export type ClientPlan = {
+  legalName: string;
+  displayName: string;
+  type: "business" | "individual";
+  country: string;
+  gstStatus: "registered" | "unregistered" | "overseas";
+  gstin?: string;
+  stateCode?: string;
+  currency: "INR" | "USD";
+  billingAddress: Record<string, string>;
+  contact: Person;
+  accounts?: Person;
+};
+export type Enquiry = {
+  name: string;
+  email: string;
+  phone?: string;
+  company?: string;
+  country: string;
+  service: string;
+  message: string;
+  budget: string;
+  timeline: string;
+  tools?: string[];
+};
+export type OfferPlan = {
+  type?: "proposal" | "estimate";
+  title: string;
+  service: string;
+  /** A named line of the catalogue entry (a care tier). */
+  defaultLine?: string;
+  lines?: {
+    description: string;
+    detail?: string;
+    qty?: number;
+    unit?: string;
+    rateMinor: number;
+    discount?: { kind: "percent" | "fixed"; value: number };
+  }[];
+  /** The sections a person writes; the rest come from the template and the catalogue. */
+  words?: {
+    problem_goals?: string;
+    timeline?: string;
+    team?: string;
+    deliverables?: string;
+    assumptions_exclusions?: string;
+  };
+  schedule?: [label: string, trigger: string, percent: number, detail?: string][];
+  validityDays?: number;
+};
+
+const INDIA = { country: "IN", currency: "INR", type: "business" } as const;
+const ABROAD = { currency: "USD", type: "business", gstStatus: "overseas" } as const;
+const mail = (who: string) => `${who}@example.test`;
+const phone = (n: number) => `+91 00000 000${n}`;
+
+/** In the order they become clients: C0001 to C0012. */
+export const CLIENTS = {
+  kolmira: {
+    ...INDIA,
     legalName: "Kolmira Handlooms Private Limited",
     displayName: "Kolmira Handlooms",
-    type: "business",
-    country: "IN",
     gstStatus: "registered",
     gstin: "19TESXK0000A1Z5",
     stateCode: "19",
-    currency: "INR",
+    billingAddress: {
+      line1: "14 Weavers Sample Road",
+      city: "Shantipur",
+      state: "West Bengal",
+      stateCode: "19",
+      postalCode: "741404",
+      country: "IN",
+    },
     contact: {
       name: "Anindita Barovelle",
-      email: "anindita.barovelle@example.test",
-      phone: "+91 00000 00011",
+      email: mail("anindita.barovelle"),
       title: "Director",
-      isPrimary: true,
-      portalAccess: true,
-      canSeeFinance: true,
+      phone: phone(11),
+    },
+    accounts: {
+      name: "Subhankar Tironde",
+      email: mail("subhankar.tironde"),
+      title: "Accounts manager",
+      phone: phone(12),
     },
   },
-  accounts: {
-    name: "Subhankar Tironde",
-    email: "subhankar.tironde@example.test",
-    phone: "+91 00000 00012",
-    title: "Accounts manager",
-    isBilling: true,
-    portalAccess: true,
-    canSeeFinance: true,
+  vastrelle: {
+    ...INDIA,
+    legalName: "Vastrelle Home Furnishings LLP",
+    displayName: "Vastrelle Home Furnishings",
+    gstStatus: "registered",
+    gstin: "08TESXV0000B1ZV",
+    stateCode: "08",
+    billingAddress: {
+      line1: "Plot 6, Block Print Sample Road",
+      city: "Jodhpur",
+      state: "Rajasthan",
+      stateCode: "08",
+      postalCode: "342003",
+      country: "IN",
+    },
+    contact: {
+      name: "Hemlata Rajvanor",
+      email: mail("hemlata.rajvanor"),
+      title: "Partner",
+      phone: phone(21),
+    },
+    accounts: {
+      name: "Kishan Bhorelli",
+      email: mail("kishan.bhorelli"),
+      title: "Finance manager",
+      phone: phone(22),
+    },
   },
-  billingAddress: {
-    line1: "14 Weavers Sample Road",
-    city: "Shantipur",
-    state: "West Bengal",
+  ornavella: {
+    ...INDIA,
+    legalName: "Shri Jagdambika Ornavella Precision Engineering and Allied Fabrication Works Private Limited",
+    displayName:
+      "Shri Jagdambika Ornavella Precision Engineering and Allied Fabrication Works Private Limited",
+    gstStatus: "registered",
+    gstin: "27TESXJ0000C1Z5",
+    stateCode: "27",
+    billingAddress: {
+      line1: "Gat No. 118, Machine Shop Sample Road",
+      line2: "Industrial Area, Phase II, behind the weighbridge",
+      city: "Pune",
+      state: "Maharashtra",
+      stateCode: "27",
+      postalCode: "411026",
+      country: "IN",
+    },
+    contact: {
+      name: "Bhalchandra Wadrekkar",
+      email: mail("bhalchandra.wadrekkar"),
+      title: "Head of operations and plant engineering",
+      phone: phone(31),
+    },
+    accounts: {
+      name: "Sunita Kolvarane",
+      email: mail("sunita.kolvarane"),
+      title: "Accounts payable",
+      phone: phone(32),
+    },
+  },
+  tarkapore: {
+    ...INDIA,
+    type: "individual",
+    legalName: "Dr Ishanvi Tarkapore",
+    displayName: "Dr Ishanvi Tarkapore",
+    gstStatus: "unregistered",
     stateCode: "19",
-    postalCode: "741404",
-    country: "IN",
-  },
-  proposal: {
-    title: "Dealer order portal",
-    service: "S5",
-    /** The sections a person writes (the rest come from the template and the catalogue). */
-    written: {
-      problem_goals:
-        "Dealers send saree and fabric orders by phone and message, and the office types them into a stock sheet each evening. Orders are missed in the festive season and nobody can see what is left on the loom.\n\n- Dealers place and track their own orders\n- The office sees one order list and one stock figure\n- The monthly dealer statement comes from the same records",
-      timeline:
-        "- Weeks 1 and 2: order flow and screens agreed\n- Weeks 3 to 7: dealer login, catalogue, orders and stock\n- Weeks 8 and 9: dealer statement, testing with five dealers\n- Week 10: launch and handover",
-      team: "- Project lead\n- Designer\n- Developer\n- Tester",
-      deliverables:
-        "- Dealer login with order history\n- Fabric and saree catalogue with live stock from the office sheet\n- Order list for the office, with printing\n- Monthly dealer statement\n- Source code and a handover session",
-      assumptions_exclusions:
-        "Assumptions:\n- Kolmira provides product photographs and the dealer list by week 2\n- One language, English\n\nNot included:\n- A mobile app\n- Accounting software changes",
+    billingAddress: {
+      line1: "Flat 3B, 52 Lake Sample Road",
+      city: "Kolkata",
+      state: "West Bengal",
+      stateCode: "19",
+      postalCode: "700029",
+      country: "IN",
+    },
+    contact: {
+      name: "Ishanvi Tarkapore",
+      email: mail("ishanvi.tarkapore"),
+      title: "Dentist",
+      phone: phone(41),
     },
   },
-} as const;
+  nodirpaar: {
+    ...INDIA,
+    legalName: "Nodirpaar Sweets and Catering",
+    displayName: "নদীরপাড় মিষ্টান্ন",
+    gstStatus: "unregistered",
+    stateCode: "19",
+    billingAddress: {
+      line1: "8 Ghat Sample Road",
+      city: "Krishnanagar",
+      state: "West Bengal",
+      stateCode: "19",
+      postalCode: "741101",
+      country: "IN",
+    },
+    contact: { name: "মৌসুমী পালধিয়া", email: mail("mousumi.paldhiya"), title: "Owner", phone: phone(51) },
+  },
+  quenlora: {
+    ...INDIA,
+    legalName: "Quenlora Logistics Private Limited",
+    displayName: "Quenlora Logistics",
+    gstStatus: "registered",
+    gstin: "29TESXQ0000D1ZS",
+    stateCode: "29",
+    billingAddress: {
+      line1: "Warehouse 4, Ring Sample Road",
+      city: "Bengaluru",
+      state: "Karnataka",
+      stateCode: "29",
+      postalCode: "560058",
+      country: "IN",
+    },
+    contact: {
+      name: "Vinay Hosmerra",
+      email: mail("vinay.hosmerra"),
+      title: "Operations head",
+      phone: phone(61),
+    },
+    accounts: {
+      name: "Deepthi Kalmadura",
+      email: mail("deepthi.kalmadura"),
+      title: "Accountant",
+      phone: phone(62),
+    },
+  },
+  tervanta: {
+    ...INDIA,
+    legalName: "Tervanta Clinics Private Limited",
+    displayName: "Tervanta Clinics",
+    gstStatus: "registered",
+    gstin: "07TESXT0000E1ZT",
+    stateCode: "07",
+    billingAddress: {
+      line1: "2nd Floor, 19 Clinic Sample Road",
+      city: "New Delhi",
+      state: "Delhi",
+      stateCode: "07",
+      postalCode: "110024",
+      country: "IN",
+    },
+    contact: {
+      name: "Nikhil Sabrandal",
+      email: mail("nikhil.sabrandal"),
+      title: "Chief executive",
+      phone: phone(71),
+    },
+  },
+  bramholt: {
+    ...ABROAD,
+    country: "GB",
+    legalName: "Bramholt and Fenwicke Ltd",
+    displayName: "Bramholt and Fenwicke",
+    billingAddress: { line1: "27 Foundry Sample Road", city: "Leeds", postalCode: "LS10 1ZZ", country: "GB" },
+    contact: {
+      name: "Harriet Fenwolde",
+      email: mail("harriet.fenwolde"),
+      title: "Managing director",
+      phone: "+44 1632 960181",
+    },
+    accounts: {
+      name: "Oliver Brambeck",
+      email: mail("oliver.brambeck"),
+      title: "Financial controller",
+      phone: "+44 1632 960182",
+    },
+  },
+  larkspindle: {
+    ...ABROAD,
+    country: "US",
+    legalName: "Larkspindle Robotics Inc.",
+    displayName: "Larkspindle Robotics",
+    billingAddress: {
+      line1: "4100 Assembly Sample Road, Suite 210",
+      city: "Austin",
+      state: "Texas",
+      postalCode: "78758",
+      country: "US",
+    },
+    contact: {
+      name: "Marcus Ellindorf",
+      email: mail("marcus.ellindorf"),
+      title: "VP Engineering",
+      phone: "+1 512 555-0141",
+    },
+    accounts: {
+      name: "Priscilla Vanterhoof",
+      email: mail("priscilla.vanterhoof"),
+      title: "Accounts payable lead",
+      phone: "+1 512 555-0142",
+    },
+  },
+  osterwyn: {
+    ...ABROAD,
+    country: "AU",
+    legalName: "Osterwyn Maritime Pty Ltd",
+    displayName: "Osterwyn Maritime",
+    billingAddress: {
+      line1: "Berth 3, 11 Slipway Sample Road",
+      city: "Fremantle",
+      state: "Western Australia",
+      postalCode: "6160",
+      country: "AU",
+    },
+    contact: { name: "Bronwyn Osterlane", email: mail("bronwyn.osterlane"), title: "Fleet manager" },
+  },
+  zahrivane: {
+    ...ABROAD,
+    country: "AE",
+    legalName: "Zahrivane Trading FZE",
+    displayName: "Zahrivane Trading",
+    billingAddress: { line1: "Office 712, Free Zone Sample Road", city: "Sharjah", country: "AE" },
+    contact: { name: "Khalid Zahrimane", email: mail("khalid.zahrimane"), title: "General manager" },
+    accounts: { name: "Fatima Dersouqan", email: mail("fatima.dersouqan"), title: "Finance" },
+  },
+  pellucine: {
+    ...INDIA,
+    legalName: "Pellucine Studio",
+    displayName: "Pellucine Studio",
+    gstStatus: "unregistered",
+    stateCode: "30",
+    billingAddress: {
+      line1: "5 Azulejo Sample Road",
+      city: "Panaji",
+      state: "Goa",
+      stateCode: "30",
+      postalCode: "403001",
+      country: "IN",
+    },
+    contact: {
+      name: "Pallavi Naikodern",
+      email: mail("pallavi.naikodern"),
+      title: "Founder",
+      phone: phone(91),
+    },
+  },
+} as const satisfies Record<string, ClientPlan>;
 
-/** The contacts the command suggests for a portal sign-in. */
-export const PORTAL_SIGN_INS = [{ email: KOLMIRA.client.contact.email, client: "C0001" }];
+/** The contacts the command suggests for a portal sign-in: a full account, dollars, and a nearly empty one. */
+export const PORTAL_SIGN_INS = [
+  { email: CLIENTS.kolmira.contact.email, client: "C0001" },
+  { email: CLIENTS.larkspindle.accounts.email, client: "C0009" },
+  { email: CLIENTS.pellucine.contact.email, client: "C0012" },
+];

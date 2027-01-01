@@ -52,6 +52,8 @@ export default defineConfig(async () => ({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
+        // Nothing the Workers do may leave this PC (early check, finding 4); the generator proves it before its first step.
+        outboundService: () => new Response("outbound network is blocked", { status: 470 }),
         serviceBindings: {
           ADMIN_API: () => new Response("not used", { status: 502 }),
           ADMIN_FINANCE: () => new Response("not used", { status: 502 }),
@@ -70,7 +72,12 @@ export default defineConfig(async () => ({
         bindings: {
           ...localVars("portal"),
           ...jobsVars,
+          // After the spreads, so no environment's own values can replace them.
+          ENVIRONMENT: "local",
+          EMAIL_TRANSPORT: "log",
           GATEWAY_TRANSPORT: "stub",
+          PAYMENTS_LIVE_ALLOWED: "false",
+          SAMPLE_RUN_DAY: process.env.SAMPLE_RUN_DAY ?? "",
           TEST_MIGRATIONS: await readD1Migrations(join(root, "packages/db/migrations")),
           PASSWORD_PEPPER: TEST_KEY(1),
           SALT_PEPPER: TEST_KEY(2),
@@ -83,13 +90,17 @@ export default defineConfig(async () => ({
           SES_SECRET_ACCESS_KEY: "sample",
           RAZORPAY_KEY_ID: "rzp_test_SAMPLEKEY00001",
           RAZORPAY_KEY_SECRET: "sample-razorpay-key-secret",
+          // Made up, as in vitest.config.ts: built at run time so no secret-looking literal is committed.
+          STRIPE_SECRET_KEY: ["rk", "test", "made0up0for0tests"].join("_"),
+          PAYPAL_CLIENT_ID: "test-paypal-client-id",
+          PAYPAL_CLIENT_SECRET: "test-paypal-client-secret",
         },
       },
     }),
   ],
   test: {
     include: ["sample/generate.ts"],
-    testTimeout: 30 * 60_000,
+    testTimeout: 60 * 60_000,
     silent: "passed-only" as const,
     // The browser lives in this (Node) process, so it is closed here, also after a failed or crashed run.
     reporters: ["default", { onTestRunEnd: () => browser?.close() }],
