@@ -35,12 +35,12 @@ const WORK: Work[] = [
   {
     client: "kolmira",
     name: "Exhibition stall price cards",
-    since: 210,
-    moves: [
-      [205, "active"],
-      [150, "completed"],
+    since: 104,
+    moves: [[102, "active"]],
+    milestones: [
+      ["Cards for the winter fair", 38_000_00, -9, true],
+      ["Cards in English and Bengali", 21_000_00, 16],
     ],
-    milestones: [["Cards printed from the catalogue", 38_000_00, -152]],
     time: [
       "Card layout with weave, count and price",
       "Printer margins sorted out at the stall",
@@ -50,12 +50,12 @@ const WORK: Work[] = [
   {
     client: "vastrelle",
     name: "Returns register for export cushions",
-    since: 160,
-    moves: [
-      [158, "active"],
-      [70, "completed"],
+    since: 82,
+    moves: [[79, "active"]],
+    milestones: [
+      ["Register in use at the packing table", 62_000_00, -6],
+      ["Monthly figures by buyer", 30_000_00, 20],
     ],
-    milestones: [["Register in use", 62_000_00, -74]],
     time: [
       "Reasons for return agreed: shade, stitch, size",
       "Photo upload from the packing table",
@@ -65,12 +65,12 @@ const WORK: Work[] = [
   {
     client: "nodirpaar",
     name: "Box labels with best-before dates",
-    since: 130,
-    moves: [
-      [128, "active"],
-      [90, "completed"],
+    since: 73,
+    moves: [[70, "active"]],
+    milestones: [
+      ["Labels printing at the counter", 24_000_00, -11, true],
+      ["Labels for the wedding boxes", 18_000_00, 15],
     ],
-    milestones: [["Labels printing at the counter", 24_000_00, -93]],
     time: [
       "Shelf life set for each sweet",
       "Label tried on the warm-box tape",
@@ -222,6 +222,12 @@ const WORK: Work[] = [
       ["Roster for one clinic", 1_10_000_00, -150],
       ["Leave and swaps", 90_000_00, -96],
     ],
+    time: [
+      "Night duty rules taken from the matron",
+      "Shift letters matched to the wage sheet",
+      "Roster tried with one ward",
+      "Two nurses with the same name told apart",
+    ],
   },
   {
     client: "nodirpaar",
@@ -232,6 +238,11 @@ const WORK: Work[] = [
       [101, "on_hold"],
     ],
     milestones: [["Billing counter", 48_000_00, -98]],
+    time: [
+      "Weighing scale reading brought into the bill",
+      "Counter tried during the evening rush",
+      "Day-end total checked against the cash box",
+    ],
   },
   {
     client: "osterwyn",
@@ -244,6 +255,11 @@ const WORK: Work[] = [
     milestones: [
       ["Meter photos read nightly", 4_100_00, -80],
       ["Fuel by boat and month", 1_600_00, -50],
+    ],
+    time: [
+      "Meter photos sorted by boat",
+      "Misread digits listed for the dock master",
+      "Tank levels compared with the tide table",
     ],
   },
   {

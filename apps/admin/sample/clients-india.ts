@@ -7,6 +7,7 @@ import {
   billMilestone,
   careDraft,
   check,
+  complete,
   decide,
   deedOf,
   draftInvoice,
@@ -125,7 +126,7 @@ export async function* kolmira(p: People): Story {
   yield at(14, 22, "11:15");
   await payOnline(client, delivery);
   yield at(14, 26, "17:00");
-  await staff(p.staff, `/projects/${project.id}/status`, { body: { to: "completed" } });
+  await complete(p, project);
 
   const proposals = `/projects/${project.id}`;
   await addNote(
@@ -364,6 +365,8 @@ export async function* vastrelle(p: People): Story {
     "Block-print order tracker, accounts link",
   );
   await issueAndSend(p, client, link);
+  yield at(13, 12, "16:40");
+  await complete(p, project);
   yield at(13, 24, "14:30");
   await staff(p.owner, `/payments/${deducted}/tds-certificate`, {
     body: { certificateNo: "SAMPLE16A0201", certificateOn: isoDay(at(13, 20, "12:00")) },
@@ -514,9 +517,10 @@ export async function* ornavella(p: People): Story {
   yield at(17, 13, "20:30");
   await (await readOffer(client, proposal)).accept(contact.name);
   yield at(17, 14, "10:40");
-  const project = await startProject(p, proposal, [["All six sheds live", isoDay(at(16, 9, "12:00"))]]);
+  const project = await startProject(p, proposal, [["All six sheds live", isoDay(at(13, 8, "12:00"))]]);
 
-  yield at(16, 9, "12:30");
+  // Nearly four months after the yes, as the plan said.
+  yield at(13, 5, "12:30");
   const sheds = await billMilestone(
     p,
     client,
@@ -524,7 +528,9 @@ export async function* ornavella(p: People): Story {
     "Job card and machine status platform, all six sheds live",
   );
   await issueAndSend(p, client, sheds);
-  yield at(16, 24, "15:55");
+  yield at(13, 9, "17:20");
+  await complete(p, project);
+  yield at(13, 19, "15:55");
   await record(p.owner, client, {
     amountMinor: 20_00_000_00,
     mode: "rtgs",
@@ -533,9 +539,9 @@ export async function* ornavella(p: People): Story {
   });
   await recordTds(p.owner, client, sheds, 12_47_068_00);
   for (const [n, amountMinor, when] of [
-    [2, 15_00_000_00, at(15, 20, "12:15")],
-    [3, 15_00_000_00, at(14, 11, "16:35")],
-    [4, 10_00_000_00, at(13, 5, "14:25")],
+    [2, 15_00_000_00, at(12, 8, "12:15")],
+    [3, 15_00_000_00, at(12, 27, "16:35")],
+    [4, 10_00_000_00, at(11, 11, "14:25")],
   ] as const) {
     yield when;
     await record(p.owner, client, {
@@ -561,7 +567,7 @@ export async function* ornavella(p: People): Story {
     body: { expectedUpdatedAt: await stampOf(wrong), reason: "Raised on the wrong company of the group" },
   });
 
-  yield at(8, 12, "13:00");
+  yield at(7, 12, "13:00");
   const gear = await draftInvoice(p.staff, client, "S14", [
     { description: "Gear hobbing line added to the planning board", rateMinor: 3_40_000_00 },
     { description: "Operator training, two shifts", qty: 2, unit: "fixed", rateMinor: 18_000_00 },
@@ -572,7 +578,7 @@ export async function* ornavella(p: People): Story {
       reason: "Work signed off by the shed supervisor on Monday",
     },
   });
-  yield at(8, 12, "16:30");
+  yield at(7, 12, "16:30");
   await decide(p, gear, "approve");
   await email(p, gear, client.contacts.slice(-1));
   yield at(7, 15, "11:40");

@@ -17,6 +17,7 @@ import {
   sync,
 } from "../sample/clock.ts";
 import * as plan from "../sample/plan.ts";
+import { weight } from "../sample/weight.ts";
 
 describe("the clock mapping", () => {
   const moves = [
@@ -182,8 +183,56 @@ describe("the made-up identities", () => {
   });
 });
 
+describe("the enquiries of plan.ts", () => {
+  it("every one has an address that can't be real, and no text has an ampersand", () => {
+    expect(plan.ENQUIRIES).toHaveLength(51);
+    for (const row of plan.ENQUIRIES) {
+      const [, , , name, company, ...rest] = row;
+      expect(plan.enquirerEmail(name, company)).toMatch(/^[a-z.]+@example\.test$/);
+      expect([name, company, ...rest].join(" ")).not.toMatch(/[&@]|https?:|\+\d/);
+    }
+  });
+});
+
+describe("the weight of an answer, which tells a full screen from an empty one", () => {
+  it("a fixed list weighs the same with nothing in it, so only what is inside makes the difference", () => {
+    const months = (invoiced: object[]) => ({
+      fy: "2627",
+      months: [
+        { month: "2026-04", invoiced },
+        { month: "2026-05", invoiced: [] },
+      ],
+    });
+    const search = (items: object[]) => ({
+      groups: [
+        { type: "client", items },
+        { type: "document", items: [] },
+      ],
+    });
+    expect(weight(months([]))).toBe(2);
+    expect(weight(months([{ currency: "INR" }]))).toBe(3);
+    expect(weight(search([{ id: "a" }, { id: "b" }]))).toBe(weight(search([])) + 2);
+    expect([weight({}), weight([]), weight(null), weight("text"), weight(7)]).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
 describe("the plan's counts", () => {
   const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+  it("the 51 enquiries and the nine in the client stories make the leads' counts", () => {
+    const tally: Record<string, number> = {};
+    for (const [, stage] of plan.ENQUIRIES) {
+      const key = stage.split(":")[0] as string;
+      tally[key] = (tally[key] ?? 0) + 1;
+    }
+    // seven of the nine were won, one has its proposal, one is new this month
+    expect(tally).toEqual({
+      ...plan.EXPECTED.leads,
+      won: plan.EXPECTED.leads.won - 7,
+      proposal_sent: plan.EXPECTED.leads.proposal_sent - 1,
+      qualified: plan.EXPECTED.leads.qualified - 1,
+    });
+  });
 
   it("12 clients, 60 leads, 25 projects, 80 documents, by type as in the brief", () => {
     const { leads, leadSources, projects, documents } = plan.EXPECTED;

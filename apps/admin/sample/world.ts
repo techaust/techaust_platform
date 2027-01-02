@@ -40,7 +40,7 @@ export const longDay = (ms: number) =>
 
 /**
  * Care plans bill on one day of the month, chosen so the newest bill is three days old (a little more when that day is after the 28th): not yet due, the one
- * before it is 1 to 30 days overdue, and the one before that 31 to 60, on any run day.
+ * before it is 1 to 30 days overdue, and the one before that 31 to 60.
  */
 const newestBill = isoDay(ago(3, "12:00"));
 export const BILLING_DAY = Math.min(28, Number(newestBill.slice(8)));

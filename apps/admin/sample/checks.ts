@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { newToken, PORTAL_COOKIE, tokenHash } from "@techaust/auth";
 import { issueFyOf } from "@techaust/core/invoices";
 import { receiptSealOf } from "@techaust/core/receipts";
+import { seedStatements } from "@techaust/db";
 import { bundleOf, loadStatements, type TermsRow } from "@techaust/db/documents";
 import {
   envelopeOfBundle,
@@ -16,6 +17,7 @@ import type { J } from "../worker/test-invoices.ts";
 import type { Export } from "./export.ts";
 import { CLIENTS, EXPECTED } from "./plan.ts";
 import { clientOf } from "./steps.ts";
+import { weight } from "./weight.ts";
 import { ago, at, END, e, FAR, isoDay, portalCall, undelivered } from "./world.ts";
 
 const db = env.CHECK_DB;
@@ -236,56 +238,65 @@ async function words(data: string[]): Promise<void> {
   }
 }
 
-/** The longest list anywhere in an answer: a screen with something to show has one. */
-const longest = (v: unknown): number =>
-  Array.isArray(v)
-    ? Math.max(v.length, ...v.map(longest))
-    : v !== null && typeof v === "object"
-      ? Math.max(0, ...Object.values(v).map(longest))
-      : 0;
-
-async function screens(): Promise<void> {
-  const on = withEnv(e, { DB: db });
+/** A signed-in Owner's reads of one database. */
+async function adminOn(target: D1Database, ownerId: string) {
   const token = newToken();
-  const now = Date.now();
-  const [owner] = await read<{ id: string }>("SELECT id FROM staff_users WHERE role = 'owner'");
-  await db
+  await target
     .prepare(
       "INSERT INTO staff_sessions (id, user_id, last_seen_at, idle_expires_at, abs_expires_at, step_up_until) VALUES (?1, ?2, ?3, ?4, ?4, ?4)",
     )
-    .bind(await tokenHash(token), owner?.id, now, FAR)
+    .bind(await tokenHash(token), ownerId, Date.now(), FAR)
     .run();
-  const admin = async (path: string): Promise<J> => {
+  const on = withEnv(e, { DB: target });
+  return async (path: string): Promise<J> => {
     const res = await call(path, { cookie: `__Host-ta_admin=${token}` }, on);
     if (res.status !== 200) problems.push(`${path}: ${res.status} ${await res.text()}`);
     return res.status === 200 ? ((await res.json()) as J) : {};
   };
+}
+
+/** The same product with nobody's business in it: the tables, the seed and one Owner. */
+async function emptyOffice({ schema, triggers }: Export, owner: J): Promise<void> {
+  const empty = env.EMPTY_DB;
+  const run = (statements: string[]) => empty.batch(statements.map((s) => empty.prepare(s)));
+  await run(schema);
+  await run(seedStatements());
+  await run(triggers);
+  const columns = Object.keys(owner);
+  await empty
+    .prepare(
+      `INSERT INTO staff_users (${columns.join(", ")}) VALUES (${columns.map((_, i) => `?${i + 1}`).join(", ")})`,
+    )
+    .bind(...Object.values(owner))
+    .run();
+}
+
+async function screens(made: Export): Promise<void> {
+  const on = withEnv(e, { DB: db });
+  const now = Date.now();
+  const [owner] = await read("SELECT * FROM staff_users WHERE role = 'owner'");
+  await emptyOffice(made, owner as J);
+  const admin = await adminOn(db, owner?.id);
+  const nobody = await adminOn(env.EMPTY_DB, owner?.id);
   // The financial year of six weeks before the end, which has something in it also just after 1 April.
   const fy = issueFyOf(ago(45, "12:00"));
   const fyEnd = `20${fy.slice(2)}-03-31`;
   const month = isoDay(END).slice(0, 7);
-  const [kolmira] = await read<{ id: string }>("SELECT id FROM clients WHERE code = 'C0001'");
-  const id = kolmira?.id;
-  const [deedProject] = await read<{ id: string }>(
-    "SELECT project_id AS id FROM deeds WHERE status = 'signed'",
-  );
-  const [exported] = await read<{ id: string }>("SELECT document_id AS id FROM realisation_reductions");
+  const exported = async (reduced: boolean) =>
+    (
+      await read<{ id: string }>(
+        `SELECT id FROM documents WHERE type = 'export_invoice' AND frozen_at IS NOT NULL AND id ${reduced ? "IN" : "NOT IN"} (SELECT document_id FROM realisation_reductions)`,
+      )
+    )[0]?.id;
+  const projectOf = async (where: string) =>
+    (await read<{ id: string }>(`SELECT id FROM projects WHERE ${where}`))[0]?.id;
+
+  // Every list and report shows more than it does in an empty office, where the same fixed months, stages and groups are listed.
   for (const path of [
     "/leads",
     "/leads/board",
     "/clients",
-    `/clients/${id}`,
-    `/clients/${id}/finance`,
-    `/clients/${id}/activity`,
-    `/clients/${id}/projects`,
-    `/clients/${id}/care-plans`,
-    `/clients/${id}/documents`,
-    `/clients/${id}/invoices`,
-    `/clients/${id}/statement?currency=INR&from=${isoDay(ago(365, "12:00"))}&to=${isoDay(END)}`,
     "/projects",
-    `/projects/${deedProject?.id}`,
-    `/projects/${deedProject?.id}/notes`,
-    `/projects/${deedProject?.id}/files`,
     "/care-plans",
     "/time",
     "/documents",
@@ -297,7 +308,6 @@ async function screens(): Promise<void> {
     "/payments/advices",
     "/payments/without-advice?provider=manual",
     "/refunds",
-    `/invoices/${exported?.id}/realisation-reductions`,
     "/reconciliation/settlements",
     "/reconciliation/unmatched",
     "/client-requests",
@@ -316,10 +326,47 @@ async function screens(): Promise<void> {
     `/reports/pipeline?from=${isoDay(ago(300, "12:00"))}&to=${isoDay(END)}`,
     `/reports/care-hours?month=${month}`,
   ])
-    expect(longest(await admin(path)) > 0, `${path} has nothing to show`);
-  const dashboard = await admin("/dashboard");
-  const usage = await admin("/dashboard/usage");
-  tiles(dashboard, usage);
+    expect(weight(await admin(path)) > weight(await nobody(path)), `${path} has nothing to show`);
+
+  // A record's own pages show more than those of a bare one: the client who is new this month, a project just entered, an export with no reduction.
+  const pairs: [full: string, bare: string][] = [
+    ...[
+      "",
+      "/finance",
+      "/activity",
+      "/projects",
+      "/care-plans",
+      "/documents",
+      "/invoices",
+      `/statement?currency=INR&from=${isoDay(ago(365, "12:00"))}&to=${isoDay(END)}`,
+    ].map((page): [string, string] => [
+      `/clients/${clientOf(CLIENTS.kolmira).id}${page}`,
+      `/clients/${clientOf(CLIENTS.pellucine).id}${page}`,
+    ]),
+    ...(await Promise.all(
+      ["", "/notes", "/files"].map(
+        async (page): Promise<[string, string]> => [
+          `/projects/${await projectOf("id = (SELECT project_id FROM deeds WHERE status = 'signed')")}${page}`,
+          `/projects/${await projectOf("status = 'planned' ORDER BY created_at DESC")}${page}`,
+        ],
+      ),
+    )),
+    [
+      `/invoices/${await exported(true)}/realisation-reductions`,
+      `/invoices/${await exported(false)}/realisation-reductions`,
+    ],
+  ];
+  for (const [full, bare] of pairs)
+    expect(weight(await admin(full)) > weight(await admin(bare)), `${full} has nothing to show`);
+
+  const today = tiles(await admin("/dashboard"), await admin("/dashboard/usage"));
+  const blank = tiles(await nobody("/dashboard"), await nobody("/dashboard/usage"));
+  const newYear = issueFyOf(END) !== issueFyOf(ago(45, "12:00"));
+  for (const [name, value] of Object.entries(today)) {
+    // thin in the first weeks of a financial year, as "this month" is in a month's first days
+    if (newYear && name.endsWith("this year")) continue;
+    expect(value > (blank[name] as number), `Today: ${name} is empty`);
+  }
 
   // The portal, for a full account, a long name, dollars, and a new client.
   const visit = async (key: keyof typeof CLIENTS) => {
@@ -334,21 +381,25 @@ async function screens(): Promise<void> {
     return (path: string) => portalCall(`${PORTAL_COOKIE}=${mine}`, path, undefined, on);
   };
   const pages = ["/home", "/offers", "/invoices", "/receipts", "/projects", "/notes", "/files", "/profile"];
+  const weigh = async (key: keyof typeof CLIENTS) => {
+    const open = await visit(key);
+    const found: Record<string, number> = {};
+    for (const path of pages) {
+      const res = await open(path);
+      expect(res.status === 200, `portal ${key} ${path}: ${res.status}`);
+      found[path] = weight(await res.json());
+    }
+    return found;
+  };
+  const fresh = await weigh("pellucine");
   for (const [key, empty] of [
     ["kolmira", ["/notes"]],
     ["ornavella", ["/notes"]],
     ["bramholt", []],
-    ["pellucine", pages],
-  ] as [keyof typeof CLIENTS, string[]][]) {
-    const open = await visit(key);
-    for (const path of pages) {
-      const res = await open(path);
-      const text = await res.text();
-      expect(res.status === 200, `portal ${key} ${path}: ${res.status}`);
-      if (!empty.includes(path) && longest(JSON.parse(text)) === 0)
-        problems.push(`portal ${key} ${path} has nothing to show`);
-    }
-  }
+  ] as [keyof typeof CLIENTS, string[]][])
+    for (const [path, found] of Object.entries(await weigh(key)))
+      if (!empty.includes(path))
+        expect(found > (fresh[path] as number), `portal ${key} ${path} has nothing to show`);
   const open = await visit("kolmira");
   const [theirs] = await read<{ id: string }>(
     "SELECT id FROM documents WHERE client_id = ?1 AND type = 'tax_invoice' AND status <> 'draft'",
@@ -362,25 +413,24 @@ async function screens(): Promise<void> {
   expect((await open(`/invoices/${theirs?.id}`)).status === 404, "client 1 can open client 2's invoice");
 }
 
-/** Each tile of Today, by name. */
-function tiles(dashboard: J, usage: J): void {
+/** What each tile of Today shows, by name. */
+function tiles(dashboard: J, usage: J): Record<string, number> {
   const t = dashboard.tiles ?? {};
   const f = t.finance ?? {};
-  const newYear = issueFyOf(END) !== issueFyOf(ago(45, "12:00"));
-  for (const [name, value] of Object.entries({
-    "open leads": t.leads?.open,
-    "leads of the last 7 days": t.leads?.newLast7Days,
-    "overdue follow-ups": t.leads?.overdue?.count,
-    pipeline: longest(t.pipelineValue),
-    // thin in the first weeks of a financial year, as "this month" is in a month's first days
-    "invoiced this year": newYear || longest(f.invoiced?.fy),
-    outstanding: longest(f.outstanding),
-    ageing: longest(f.overdue?.ageing),
-    proformas: longest(f.proformasAwaiting),
-    "collected this year": newYear || longest(f.collected?.fy),
-    usage: longest(usage),
-  }))
-    expect(Number(value) > 0, `Today: ${name} is empty`);
+  return {
+    "open leads": t.leads?.open ?? 0,
+    "leads of the last 7 days": t.leads?.newLast7Days ?? 0,
+    "overdue follow-ups": t.leads?.overdue?.count ?? 0,
+    pipeline: weight(t.pipelineValue),
+    "invoiced this year": weight(f.invoiced?.fy),
+    outstanding: weight(f.outstanding),
+    ageing: weight(f.overdue?.ageing),
+    proformas: weight(f.proformasAwaiting),
+    "exports past their last day":
+      (f.exports?.counts?.gstOverdue ?? 0) + (f.exports?.counts?.femaOverdue ?? 0),
+    "collected this year": weight(f.collected?.fy),
+    usage: weight(usage),
+  };
 }
 
 export async function checkSample(made: Export): Promise<void> {
@@ -392,7 +442,7 @@ export async function checkSample(made: Export): Promise<void> {
     seals,
     () => files(made.objects),
     () => words(made.data),
-    screens,
+    () => screens(made),
   ])
     await check().catch((e) => problems.push(`${check.name}: ${e.message}`));
   if (problems.length > 0)

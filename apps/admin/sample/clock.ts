@@ -11,7 +11,10 @@ export type Clock = { moves: Move[] };
 const IST_MS = 330 * 60_000;
 export const DAY_MS = 86_400_000;
 
-/** A time of day on `day` of the month `monthsBack` months before the run day's month (IST), so month and FY rules hold on any run day. */
+/**
+ * A time of day on `day` of the month `monthsBack` months before the run day's month (IST), so the schedule keeps its place in the months
+ * and financial years whatever the run day is. A whole run has passed for run days of 2 January, 3 April and 15 November; no other day is proved.
+ */
 export const monthsBefore =
   (runDay: string) =>
   (monthsBack: number, day: number, time: string): number => {

@@ -287,6 +287,9 @@ export async function startProject(
   return { id: project.id, milestones, draftId: made.draftId };
 }
 
+export const complete = (p: People, project: Project) =>
+  staff(p.staff, `/projects/${project.id}/status`, { body: { to: "completed" } });
+
 // ---- invoices ---------------------------------------------------------------------------------------------------------------------------------
 
 export type Line = { description: string; detail?: string; qty?: number; unit?: string; rateMinor: number };

@@ -11,6 +11,7 @@ import {
   type Client,
   cancelDeed,
   changeAnswers,
+  complete,
   deedOf,
   draftInvoice,
   draftNote,
@@ -149,7 +150,7 @@ export async function* bramholt(p: People): Story {
       over: { currency: "USD", inrReceivedMinor },
     });
   yield at(12, 22, "12:00");
-  await staff(p.staff, `/projects/${project.id}/status`, { body: { to: "completed" } });
+  await complete(p, project);
   const deed = await deedOf(project.id);
 
   yield at(11, 5, "11:30");
@@ -282,7 +283,8 @@ export async function* larkspindle(p: People): Story {
   yield at(16, 4, "11:20");
   const project = await startProject(p, proposal, [["First fleet live", isoDay(at(14, 28, "12:00"))]]);
 
-  yield at(16, 8, "13:40");
+  // Billed when the first fleet went live. Its money is due to India within nine months, and the bank gave it longer, which has passed too.
+  yield at(14, 28, "13:40");
   const platform = await billMilestone(
     p,
     client,
@@ -293,10 +295,12 @@ export async function* larkspindle(p: People): Story {
     },
   );
   await issueAndSend(p, client, platform);
+  yield at(13, 2, "18:00");
+  await complete(p, project);
   for (const [n, amountMinor, inrReceivedMinor, when] of [
-    [1, 40_000_00, 35_22_400_00, at(15, 22, "16:20")],
-    [2, 30_000_00, 26_51_700_00, at(14, 18, "16:20")],
-    [3, 25_000_00, 22_15_900_00, at(12, 9, "16:20")],
+    [1, 40_000_00, 35_22_400_00, at(13, 16, "16:20")],
+    [2, 30_000_00, 26_51_700_00, at(12, 9, "16:20")],
+    [3, 25_000_00, 22_15_900_00, at(11, 12, "16:20")],
   ] as const) {
     yield when;
     await record(p.owner, client, {
@@ -307,9 +311,9 @@ export async function* larkspindle(p: People): Story {
       over: { currency: "USD", chargesMinor: 35_00, inrReceivedMinor },
     });
   }
-  yield ago(42, "15:30");
+  yield at(5, 18, "15:30");
   const extension = await staff(p.owner, `/invoices/${platform}/realisation-extensions`, {
-    body: { extendedTo: isoDay(ago(6, "12:00")), bankRef: "SAMPLEBANKEXT0901" },
+    body: { extendedTo: isoDay(ago(20, "12:00")), bankRef: "SAMPLEBANKEXT0901" },
   });
   await upload(
     p.owner,
@@ -430,7 +434,7 @@ export async function* osterwyn(p: People): Story {
   yield at(10, 24, "14:40");
   await invoiceAdvance(p, proforma, { reference: "SAMPLESWIFT0001001", mode: "swift", fx: fx("87.9050") });
   yield at(9, 18, "16:30");
-  await staff(p.staff, `/projects/${project.id}/status`, { body: { to: "completed" } });
+  await complete(p, project);
   yield at(8, 3, "12:20");
   await cancelDeed(
     p,
@@ -611,6 +615,10 @@ export async function* zahrivane(p: People): Story {
     reasonText: "Photo storage was quoted twice",
   });
   await issue(p, late);
+  // Why the link's project is still open.
+  await staff(p.staff, `/projects/${project.id}/milestones`, {
+    body: { title: "Second warehouse on the same link", dueDate: isoDay(ago(-25, "12:00")) },
+  });
 }
 
 /** A card payment on a dollar proforma waits for the day's rate: the Owner confirms it by issuing the tax invoice for it. */
