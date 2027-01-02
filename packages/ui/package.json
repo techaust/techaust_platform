@@ -34,7 +34,7 @@
     "@techaust/config": "workspace:*",
     "@types/node": "24.19.5",
     "fontkitten": "1.0.3",
-    "fontverter": "2.0.0",
+    "fontverter": "2.1.0",
     "harfbuzzjs": "1.6.4",
     "sharp": "0.35.6",
     "subset-font": "2.9.0",
