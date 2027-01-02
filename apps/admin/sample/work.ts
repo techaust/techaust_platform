@@ -453,6 +453,14 @@ async function* papers(p: People): Story {
         ]),
     ],
     [
+      17,
+      async () =>
+        addFile(p.staff, await projectPath("Crew certificate reminders"), "Certificate list.pdf", [
+          "Skipper, engineer, first aid and radio, for eleven boats.",
+          "Two radio certificates run out in the autumn.",
+        ]),
+    ],
+    [
       15,
       async () =>
         addNote(

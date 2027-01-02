@@ -88,6 +88,7 @@ async function counts(): Promise<void> {
     "SELECT status AS k, count(*) AS n FROM review_items GROUP BY 1",
     EXPECTED.review,
   );
+  await counted("vault", "SELECT 'files' AS k, count(*) AS n FROM files", { files: EXPECTED.files });
   const lost = await read<{ n: number }>(
     "SELECT count(*) AS n FROM leads WHERE stage = 'lost' GROUP BY lost_reason HAVING n >= 2",
   );

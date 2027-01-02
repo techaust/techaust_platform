@@ -370,7 +370,7 @@ export const PORTAL_SIGN_INS = [
 
 /** What a run must come out with (§5): the contract the generator checks itself against. */
 export const EXPECTED = {
-  clients: 12,
+  files: 10,
   leads: { new: 12, qualified: 14, proposal_sent: 8, won: 11, lost: 15 },
   leadSources: { web: 45, manual: 15 },
   projects: { planned: 4, active: 10, on_hold: 3, completed: 6, cancelled: 2 },
