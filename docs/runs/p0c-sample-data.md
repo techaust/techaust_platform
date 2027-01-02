@@ -432,6 +432,7 @@ New: `apps/admin/sample/{clock,world,steps,plan,office,leads,work,clients-india,
 | Run | Result |
 |---|---|
 | Generation with `SAMPLE_RUN_DAY=2026-11-15` | passed |
+| Generation with `SAMPLE_RUN_DAY=2026-04-03`, again on the corrected schedule | passed |
 | A generation whose "full" screens were read from the empty office (temporary edit) | failed on all 77 screen checks, and on nothing else |
 | `pnpm sample:data` | passed in 363 s, peak 1,559 MB; left in place, without the reviewer's extra member |
 | Today on the running admin | 1 past GST, client 9's invoice, $53,750 outstanding |
@@ -440,4 +441,4 @@ New: `apps/admin/sample/{clock,world,steps,plan,office,leads,work,clients-india,
 
 Client 3 still has the oldest overdue rupee invoice; client 9's dollar invoice is two weeks older.
 
-**Not run again:** the full suites, `--back`, and the run ending on 2 April 2026 (its schedule changed a little with findings 1, 3 and 4).
+**Not run again:** the full suites and `--back`; nothing they cover changed.
