@@ -617,7 +617,11 @@ export async function* zahrivane(p: People): Story {
   await issue(p, late);
   // Why the link's project is still open.
   await staff(p.staff, `/projects/${project.id}/milestones`, {
-    body: { title: "Second warehouse on the same link", dueDate: isoDay(ago(-25, "12:00")) },
+    body: {
+      title: "Second warehouse on the same link",
+      amountMinor: 2_400_00,
+      dueDate: isoDay(ago(-25, "12:00")),
+    },
   });
 }
 
