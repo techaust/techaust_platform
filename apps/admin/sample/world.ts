@@ -97,6 +97,9 @@ export async function queued(queue: "leads" | "email" | "pdf", body: unknown): P
   await drain();
 }
 
+/** The messages nobody has been handed yet: only ones whose own time is after the run's end may be left. */
+export const undelivered = () => waiting.map(({ queue, body, due }) => ({ queue, body, due }));
+
 // ---- time --------------------------------------------------------------------------------------------------------------------------------------
 
 /** Far past every simulated moment: staff sessions and step-ups never end during a run (the sessions are not exported). */
@@ -174,17 +177,25 @@ export async function signedIn(clientId: string, contactId: string) {
     .run();
   return async (path: string, body?: unknown): Promise<J> => {
     sync(clock);
-    const init = {
+    return finished(`portal ${path}`, await portalCall(`${PORTAL_COOKIE}=${token}`, path, body));
+  };
+}
+
+/** One request to the portal's API. */
+export const portalCall = (cookie: string, path: string, body?: unknown, on: Env = e): Promise<Response> =>
+  sendTo(
+    portal,
+    `https://portal.example/api/v1${path}`,
+    {
       method: body === undefined ? "GET" : "POST",
       headers: {
         ...HEADERS,
         "CF-Connecting-IP": "203.0.113.84",
-        Cookie: `${PORTAL_COOKIE}=${token}`,
+        Cookie: cookie,
         Origin: "https://portal.example",
         "Content-Type": "application/json",
       },
       body: body === undefined ? null : JSON.stringify(body),
-    };
-    return finished(`portal ${path}`, await sendTo(portal, `https://portal.example/api/v1${path}`, init, e));
-  };
-}
+    },
+    on,
+  );

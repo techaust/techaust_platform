@@ -63,41 +63,57 @@ export async function upload(
 
 // ---- enquiries and clients ----------------------------------------------------------------------------------------------------------------
 
-/** The website's quote form as its Worker hands it on: the lead's id. */
-export async function enquire(q: Enquiry): Promise<string> {
+/** A website form as its Worker hands it on: the lead's id. */
+async function fromWebsite(kind: "quote" | "contact", email: string, payload: J): Promise<string> {
   const ref = generateLeadRef();
-  const indian = q.country === "IN";
   await queued("leads", {
-    kind: "quote",
+    kind,
     ref,
-    ipHash: await sha256(new TextEncoder().encode(q.email)),
-    formVersion: "quote-1",
+    ipHash: await sha256(new TextEncoder().encode(email)),
+    formVersion: `${kind}-1`,
     noticeVersion: "0.3",
-    sourcePage: "/quote",
+    sourcePage: `/${kind}`,
     utm: {},
     submittedAt: Date.now(),
-    payload: {
-      service: q.service,
-      goals: q.message,
-      tools: q.tools ?? [],
-      currency: indian ? "INR" : "USD",
-      budget: q.budget,
-      timeline: q.timeline,
-      name: q.name,
-      email: q.email,
-      company: q.company,
-      country: q.country,
-      ...(q.phone ? { phone: q.phone } : {}),
-      marketing: false,
-    },
+    payload: { ...payload, email, marketing: false },
   });
   const lead = await one<{ id: string }>("SELECT id FROM leads WHERE ref = ?", ref);
-  if (!lead) throw new Error(`the enquiry of ${q.email} made no lead`);
+  if (!lead) throw new Error(`the enquiry of ${email} made no lead`);
   return lead.id;
 }
 
+/** The quote form. */
+export const enquire = ({ email, message, title: _title, ...q }: Enquiry & { title?: string }) =>
+  fromWebsite("quote", email, {
+    ...q,
+    goals: message,
+    tools: q.tools ?? [],
+    currency: q.country === "IN" ? "INR" : "USD",
+  });
+
+/** The contact form. */
+export const contactUs = ({
+  email,
+  name,
+  company,
+  message,
+}: Pick<Enquiry, "email" | "name" | "company" | "message">) =>
+  fromWebsite("contact", email, { name, message, ...(company ? { company } : {}) });
+
 /** `proposal`: the draft a converted enquiry brings along. `contacts`: the first is the one who signs, the last the one who pays. */
 export type Client = { id: string; contacts: string[]; proposal: string };
+
+const clients = new Map<ClientPlan, Client>();
+/** The client made from a plan, for the stories that aren't its own. */
+export function clientOf(plan: ClientPlan): Client {
+  const client = clients.get(plan);
+  if (!client) throw new Error(`${plan.displayName} is not a client yet on ${new Date().toISOString()}`);
+  return client;
+}
+const remember = (plan: ClientPlan, client: Client): Client => {
+  clients.set(plan, client);
+  return client;
+};
 
 const PORTAL = { portalAccess: true, canSeeFinance: true };
 
@@ -124,11 +140,11 @@ export async function becomeClient(p: People, leadId: string, plan: ClientPlan):
     method: "PATCH",
     body: { expectedUpdatedAt: first.updatedAt, title: contact.title, ...PORTAL },
   });
-  return {
+  return remember(plan, {
     id: made.clientId,
     contacts: await completeClient(p, made.clientId, first.id, plan),
     proposal: made.proposalId,
-  };
+  });
 }
 
 /** A client added by hand. */
@@ -137,11 +153,11 @@ export async function addClient(p: People, plan: ClientPlan): Promise<Client> {
   const made = await staff(p.staff, "/clients", {
     body: { ...facts, contact: { ...contact, ...PORTAL, isPrimary: true, isBilling: !accounts } },
   });
-  return {
+  return remember(plan, {
     id: made.id,
     contacts: await completeClient(p, made.id, made.contactId, plan),
     proposal: "",
-  };
+  });
 }
 
 // ---- proposals and estimates --------------------------------------------------------------------------------------------------------------
@@ -490,6 +506,8 @@ export const gatewayEvent = (eventId: string) => queued("leads", { kind: "gatewa
 
 // Razorpay's simulator, answering three things as Razorpay would: its fee with GST on each payment, a refund it could not make, and a link nobody paid in time.
 const ranOut = new Set<string>();
+/** The links somebody paid. The simulator alone calls every link paid as soon as anyone asks, so the hourly check would pay a link left open. */
+export const paidLinks = new Set<string>();
 let refundFails = false;
 /** Whether Razorpay refuses the next refunds. */
 export const refundsFail = (fail: boolean): void => {
@@ -507,8 +525,12 @@ const changes: Change[] = [
       body.fee = fee + body.tax;
     }
     if (action === "refund" && refundFails) body.status = "failed";
-    if (kind === "payment_links" && ranOut.has(id as string))
-      Object.assign(body, { status: "expired", amount_paid: 0, payments: null });
+    if (kind === "payment_links" && !action && !paidLinks.has(id as string))
+      Object.assign(body, {
+        status: ranOut.has(id as string) ? "expired" : "created",
+        amount_paid: 0,
+        payments: null,
+      });
   },
 ];
 /** Changes what the local simulators of the gateways answer. */
@@ -517,11 +539,11 @@ export const changeAnswers = (change: Change): void => {
 };
 setStubTransport(async (input, init) => {
   const answer = await stubFetch(input, init);
-  if (!answer.ok) return answer;
   const url = new URL(input instanceof Request ? input.url : input);
-  const body = (await answer.json()) as J;
+  // What the simulator doesn't know (a 404) is an empty body here, for a change to fill.
+  const body = answer.ok ? ((await answer.clone().json()) as J) : {};
   for (const change of changes) change(url, body);
-  return Response.json(body, { status: answer.status });
+  return answer.ok || Object.keys(body).length > 0 ? Response.json(body) : answer;
 });
 
 /** A payment link nobody used: Razorpay says it has expired. */
@@ -542,8 +564,8 @@ export async function payOnline(client: Client, documentId: string, contact = cl
   await portal(`/invoices/${documentId}/pay`, { amountMinor: open.document.balanceMinor });
   const checkout = await openCheckout(documentId);
   const { linkId, paymentId } = stubIdsOf(checkout.id, checkout.amount_minor);
+  paidLinks.add(linkId);
   await gatewayEvent(await eventRow(linkId, paymentId));
-  return paymentId;
 }
 
 /** Uses the client's held credit on an invoice. */

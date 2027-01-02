@@ -366,3 +366,34 @@ export const PORTAL_SIGN_INS = [
   { email: CLIENTS.larkspindle.accounts.email, client: "C0009" },
   { email: CLIENTS.pellucine.contact.email, client: "C0012" },
 ];
+
+/** What a run must come out with (§5): the contract the generator checks itself against. */
+export const EXPECTED = {
+  clients: 12,
+  leads: { new: 12, qualified: 14, proposal_sent: 8, won: 11, lost: 15 },
+  leadSources: { web: 45, manual: 15 },
+  projects: { planned: 4, active: 10, on_hold: 3, completed: 6, cancelled: 2 },
+  documents: {
+    proposal: { draft: 2, sent: 2, viewed: 3, accepted: 7, rejected: 1, expired: 1, revised: 2 },
+    estimate: { draft: 1, sent: 1, viewed: 1, accepted: 2, rejected: 1, expired: 1, revised: 1 },
+    proforma: { draft: 1, issued: 2, converted: 4, void: 1 },
+    tax_invoice: {
+      draft: 2,
+      issued: 7,
+      partially_paid: 3,
+      paid: 10,
+      partially_credited: 1,
+      credited: 1,
+      void: 1,
+    },
+    export_invoice: { draft: 1, issued: 4, partially_paid: 1, paid: 5, partially_credited: 1 },
+    credit_note: { draft: 1, issued: 4 },
+    debit_note: { draft: 1, issued: 1, partially_paid: 1, paid: 1 },
+  },
+  deeds: { draft: 1, final: 1, signed: 1, cancelled: 1 },
+  refunds: { succeeded: 2, failed: 1 },
+  notices: { recorded: 2, open: 1 },
+  requests: { open: 2, closed: 3 },
+  review: { open: 3, resolved: 2 },
+  emails: { sent: 0, bounced: 1, failed: 1 },
+} as const;

@@ -45,7 +45,10 @@ function checkText(where: string, text: string, realStart: number, until: number
   });
 }
 
-export async function exportAll(): Promise<void> {
+export type Export = { schema: string[]; data: string[]; triggers: string[]; objects: string[] };
+
+/** Writes everything but the manifest, and hands back what it wrote for the checks. */
+export async function exportAll(): Promise<Export> {
   const until = await dbNow();
   const realStart = clock.moves[0]?.real as number;
   const literal = (where: string, column: string, v: unknown): string => {
@@ -66,11 +69,14 @@ export async function exportAll(): Promise<void> {
     return `'${v.replaceAll("'", "''")}'`;
   };
 
-  const schema = await rows<{ type: string; name: string; sql: string }>(
+  const master = await rows<{ type: string; name: string; sql: string }>(
     "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY rowid",
   );
-  const of = (type: string) => schema.filter((o) => o.type === type);
-  const out = of("table").map((o) => `${o.sql};`);
+  const of = (type: string) => master.filter((o) => o.type === type);
+  const sql = (type: string) => of(type).map((o) => `${o.sql};`);
+  const schema = [...sql("table"), ...sql("index"), ...sql("view")];
+  const triggers = sql("trigger");
+  const data: string[] = [];
   let largest = 0;
   for (const { name } of of("table")) {
     if (EMPTIED.has(name)) continue;
@@ -86,11 +92,10 @@ export async function exportAll(): Promise<void> {
       const values = columns.map((c) => literal(`${name}.${c}`, c, row[c]));
       const insert = `INSERT INTO "${name}" (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${values.join(", ")});`;
       largest = Math.max(largest, new TextEncoder().encode(insert).byteLength);
-      out.push(insert);
+      data.push(insert);
     }
   }
-  for (const type of ["index", "view", "trigger"]) out.push(...of(type).map((o) => `${o.sql};`));
-  await save("export.sql", `${out.join("\n")}\n`);
+  await save("export.sql", `${[...schema, ...data, ...triggers].join("\n")}\n`);
 
   const objects: { bucket: string; key: string; contentType: string; file: string }[] = [];
   for (const [bucket, store] of [
@@ -114,14 +119,16 @@ export async function exportAll(): Promise<void> {
     } while (cursor);
   }
 
+  manifest = { objects, largestStatement: largest };
+  return { schema, data, triggers, objects: objects.map((o) => `${o.bucket}/${o.key}`) };
+}
+
+let manifest: Record<string, unknown> = {};
+/** Written last, once every check has passed: without it scripts/sample-data.mjs takes nothing from the build folder. */
+export async function finish(): Promise<void> {
   const documents = await rows("SELECT type, status, count(*) AS n FROM documents GROUP BY type, status");
-  // The manifest is written last: without it scripts/sample-data.mjs takes nothing from the build folder.
   await save(
     "manifest.json",
-    JSON.stringify(
-      { runDay, documents, portal: PORTAL_SIGN_INS, largestStatement: largest, objects },
-      null,
-      2,
-    ),
+    JSON.stringify({ runDay, documents, portal: PORTAL_SIGN_INS, ...manifest }, null, 2),
   );
 }

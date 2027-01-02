@@ -4,6 +4,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { it, vi } from "vitest";
+import { checkSample } from "./checks.ts";
 import { bramholt, larkspindle, osterwyn, zahrivane } from "./clients-abroad.ts";
 import {
   kolmira,
@@ -16,8 +17,10 @@ import {
   vastrelle,
 } from "./clients-india.ts";
 import { runStories } from "./clock.ts";
-import { exportAll } from "./export.ts";
+import { exportAll, finish } from "./export.ts";
+import { enquiries } from "./leads.ts";
 import { openOffice, readBells } from "./office.ts";
+import { recordUsage, work } from "./work.ts";
 import { at, crons, END, moveTo } from "./world.ts";
 
 it("generates the sample data", async () => {
@@ -42,11 +45,15 @@ it("generates the sample data", async () => {
       osterwyn(people),
       zahrivane(people),
       pellucine(people),
+      ...enquiries(people),
+      ...work(people),
       readBells(people),
     ],
     moveTo,
   );
   await moveTo(END);
-  await exportAll();
+  await recordUsage();
+  await checkSample(await exportAll());
+  await finish();
   vi.useRealTimers();
 });

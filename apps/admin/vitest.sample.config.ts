@@ -55,7 +55,7 @@ export default defineConfig(async () => ({
       miniflare: {
         compatibilityDate: config("admin").compatibility_date as string,
         compatibilityFlags: config("admin").compatibility_flags,
-        d1Databases: ["DB"],
+        d1Databases: ["DB", "CHECK_DB"],
         r2Buckets: ["DOCS", "FILES"],
         // Nothing the Workers do may leave this PC (early check, finding 4); the generator proves it before its first step.
         outboundService: () => new Response("outbound network is blocked", { status: 470 }),

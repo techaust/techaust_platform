@@ -9,7 +9,9 @@ declare namespace Cloudflare {
     /** `pnpm sample:data` only (vitest.sample.config.ts): writes a build file, and prints HTML to PDF. */
     SINK: Fetcher;
     RENDER: Fetcher;
+    /** The run day of a proof by hand, or ""; and the second database, where the finished sample is checked. */
     SAMPLE_RUN_DAY: string;
+    CHECK_DB: D1Database;
   }
 }
 
