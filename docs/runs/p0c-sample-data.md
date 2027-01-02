@@ -414,3 +414,30 @@ One or more of each kind: proposal, estimate, acceptance certificate (also in Be
 
 ### Files
 New: `apps/admin/sample/{clock,world,steps,plan,office,leads,work,clients-india,clients-india-small,clients-abroad,checks,export,generate}.ts`, `apps/admin/vitest.sample.config.ts`, `apps/admin/worker/sample-plan.test.ts`, `apps/web/test/sample-data.test.ts`, `scripts/sample-data.mjs`. Changed: `package.json` (one script), `apps/admin/tsconfig.worker.json`, `apps/admin/worker/test-env.d.ts`, `docs/runbooks/environments.md`. No shipped source, migration, lockfile or workflow.
+
+## Fixes after the review
+
+2027-01-02, branch `fix/p0c-builder`. All five findings are fixed.
+
+| # | Fix |
+|---|---|
+| 1 | Client 3's planning-board invoice is now drafted and approved seven months back, so its draft credit note stays inside the deadline on a November run day. `clock.ts` names the run days proved: 2 January, 3 April and 15 November. |
+| 2 | Each admin read is now compared with the same read in an empty office: a third database with the tables, the seed and one Owner. A client, project or export page is compared with a bare one's, and a portal page with the new client's. A page passes only if it shows more, so a fixed list of months or groups proves nothing. Every screen check changed, not only the three named. |
+| 3 | Client 9's extension ends 20 days before the run and was recorded in the month its first date fell due. Today now shows one export past its last day, under "Past GST" (an export under the LUT shows its GST stage first). That tile is one of the checks. |
+| 4 | Projects 2, 3 and 4 end once their last delivery is billed. Client 3's platform is billed nearly four months after acceptance, and client 9's first fleet on its milestone day. Three small projects are active now in place of completed; the spice desk link has a next milestone that explains why it is open. The counts are as planned. |
+| 5 | Two enquirers are renamed: Sekhar Pondrivalu and Yasmin Qaribelle. The 51 enquiries moved to `plan.ts`, where the identity test reads them (address, ampersand, links, phone numbers) and a second test checks their stages against the plan. |
+
+**Proof**
+
+| Run | Result |
+|---|---|
+| Generation with `SAMPLE_RUN_DAY=2026-11-15` | passed |
+| A generation whose "full" screens were read from the empty office (temporary edit) | failed on all 77 screen checks, and on nothing else |
+| `pnpm sample:data` | passed in 363 s, peak 1,559 MB; left in place, without the reviewer's extra member |
+| Today on the running admin | 1 past GST, client 9's invoice, $53,750 outstanding |
+| `sample-plan.test.ts`, `sample-data.test.ts` | 21 and 19 passed |
+| `pnpm check` | passed |
+
+Client 3 still has the oldest overdue rupee invoice; client 9's dollar invoice is two weeks older.
+
+**Not run again:** the full suites, `--back`, and the run ending on 2 April 2026 (its schedule changed a little with findings 1, 3 and 4).
