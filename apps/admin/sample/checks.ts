@@ -110,10 +110,12 @@ async function counts(): Promise<void> {
 /** Nothing the queues took and only logged (early check, finding 7). */
 async function quietFailures(): Promise<void> {
   expect((await read("SELECT * FROM pdf_failures")).length === 0, "a PDF failed");
-  const events = await read(
-    "SELECT provider, event_type, status FROM webhook_events WHERE status <> 'processed'",
+  // `needs_review` is the answer for the card from India and the payment on a link that isn't ours.
+  await counted(
+    "webhook events not processed:",
+    "SELECT status AS k, count(*) AS n FROM webhook_events WHERE status <> 'processed' GROUP BY 1",
+    { needs_review: 2 },
   );
-  expect(events.length === 0, `webhook events not processed: ${JSON.stringify(events)}`);
   await counted(
     "emails not sent:",
     "SELECT status AS k, count(*) AS n FROM email_log WHERE status <> 'sent' GROUP BY 1",
@@ -257,7 +259,9 @@ async function screens(): Promise<void> {
     if (res.status !== 200) problems.push(`${path}: ${res.status} ${await res.text()}`);
     return res.status === 200 ? ((await res.json()) as J) : {};
   };
-  const fy = issueFyOf(END);
+  // The financial year of six weeks before the end, which has something in it also just after 1 April.
+  const fy = issueFyOf(ago(45, "12:00"));
+  const fyEnd = `20${fy.slice(2)}-03-31`;
   const month = isoDay(END).slice(0, 7);
   const [kolmira] = await read<{ id: string }>("SELECT id FROM clients WHERE code = 'C0001'");
   const id = kolmira?.id;
@@ -290,7 +294,7 @@ async function screens(): Promise<void> {
     "/payments/review",
     "/payments/notices",
     "/payments/advices",
-    "/payments/without-advice?provider=stripe",
+    "/payments/without-advice?provider=manual",
     "/refunds",
     `/invoices/${exported?.id}/realisation-reductions`,
     "/reconciliation/settlements",
@@ -300,11 +304,11 @@ async function screens(): Promise<void> {
     "/emails",
     "/audit",
     "/search?q=kolmira",
-    `/reports/registers?from=${isoDay(ago(300, "12:00"))}&to=${isoDay(END)}`,
+    `/reports/registers?from=20${fy.slice(0, 2)}-04-01&to=${isoDay(END) < fyEnd ? isoDay(END) : fyEnd}`,
     `/reports/edf?month=${isoDay(ago(38, "12:00")).slice(0, 7)}`,
     "/reports/realisation",
     `/reports/payments?fy=${fy}`,
-    `/reports/refunds?from=${isoDay(ago(300, "12:00"))}&to=${isoDay(END)}`,
+    `/reports/refunds?fy=${issueFyOf(at(6, 18, "12:00"))}`,
     `/reports/revenue?fy=${fy}`,
     `/reports/revenue/clients?fy=${fy}&currency=INR`,
     "/reports/ageing",
@@ -361,16 +365,18 @@ async function screens(): Promise<void> {
 function tiles(dashboard: J, usage: J): void {
   const t = dashboard.tiles ?? {};
   const f = t.finance ?? {};
+  const newYear = issueFyOf(END) !== issueFyOf(ago(45, "12:00"));
   for (const [name, value] of Object.entries({
     "open leads": t.leads?.open,
     "leads of the last 7 days": t.leads?.newLast7Days,
     "overdue follow-ups": t.leads?.overdue?.count,
     pipeline: longest(t.pipelineValue),
-    "invoiced this year": longest(f.invoiced?.fy),
+    // thin in the first weeks of a financial year, as "this month" is in a month's first days
+    "invoiced this year": newYear || longest(f.invoiced?.fy),
     outstanding: longest(f.outstanding),
     ageing: longest(f.overdue?.ageing),
     proformas: longest(f.proformasAwaiting),
-    "collected this year": longest(f.collected?.fy),
+    "collected this year": newYear || longest(f.collected?.fy),
     usage: longest(usage),
   }))
     expect(Number(value) > 0, `Today: ${name} is empty`);

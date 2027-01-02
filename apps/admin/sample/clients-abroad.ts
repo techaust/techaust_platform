@@ -33,10 +33,11 @@ import {
   record,
   sendOffer,
   stampOf,
+  startCare,
   startProject,
   upload,
 } from "./steps.ts";
-import { ago, at, isoDay, signedIn, staff } from "./world.ts";
+import { ago, at, BILLING_DAY, billOn, isoDay, signedIn, staff } from "./world.ts";
 
 /** The client pays a dollar document by card on Stripe's page: the webhook's event, then the simulator's answer. */
 async function payByCard(client: Client, documentId: string): Promise<void> {
@@ -187,6 +188,7 @@ export async function* bramholt(p: People): Story {
   yield ago(14, "14:30");
   const archive = await draftOffer(p.sales, client, {
     title: "Alloy certificate archive",
+    validityDays: 30,
     service: "S9",
     lines: [
       {
@@ -317,12 +319,21 @@ export async function* larkspindle(p: People): Story {
   );
   await issueAndSend(p, client, alerts);
   yield ago(21, "17:10");
-  const rota = await draftNote(p, "debit", alerts, {
+  await draftNote(p, "debit", alerts, {
     lines: [{ line: 1, taxableMinor: 650_00 }],
     reasonCode: "other",
     reasonText: "Public holidays for three more states on the rota",
   });
-  await editInvoice(p.staff, rota, {});
+  // Its first bill comes as a draft by itself, and waits for the day's exchange rate.
+  yield ago(10, "18:30");
+  await startCare(p, client, {
+    tier: "dev_subscription",
+    priceMinor: 4_500_00,
+    includedMinutes: 2_400,
+    overageRateMinor: 95_00,
+    startDate: isoDay(billOn(0, "12:00")),
+    billingDay: BILLING_DAY,
+  });
   yield ago(6, "18:00");
   const second = await draftOffer(p.sales, client, {
     title: "Customer portal for fleet owners",

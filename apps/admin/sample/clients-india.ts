@@ -170,6 +170,7 @@ export async function* kolmira(p: People): Story {
   });
 
   // The Growth care plan: seven bills, the last two not paid yet.
+  let second = "";
   yield billOn(6, "10:00") - 2 * DAY_MS;
   const care = await startCare(p, client, {
     tier: "growth",
@@ -194,6 +195,33 @@ export async function* kolmira(p: People): Story {
     if (back > 0) {
       yield billOn(back, "16:10") + 2 * DAY_MS;
       await logTime(p.staff, { carePlanId: care }, 150, visits[back - 1]);
+    }
+    if (back === 1) {
+      // Newer than the bill before it, so it is still open today.
+      yield ago(8, "12:45");
+      second = await draftOffer(p.staff, client, {
+        title: "Dealer app for the weavers' villages",
+        service: "S7",
+        lines: [
+          {
+            description: "Phone app for weavers: work given, work returned, payment due",
+            rateMinor: 4_20_000_00,
+          },
+        ],
+        validityDays: 30,
+        words: {
+          problem_goals:
+            "Two hundred weavers work at home. What each one has on the loom is known to the village agent, and the office hears of a delay when the saree doesn't arrive.\n\n- The agent records yarn given and sarees returned\n- The office sees which orders will be late\n- A weaver can check what is owed to her",
+          timeline:
+            "- Month 1: two villages, paper and phone side by side\n- Month 2: app for the agents, in Bengali\n- Month 3: all nine villages",
+          team: "- Project lead\n- Mobile developer\n- Designer\n- Tester who reads Bengali",
+          deliverables:
+            "- Phone app for agents that works without signal\n- Loom list in the dealer portal\n- Payment slip for each weaver",
+          assumptions_exclusions:
+            "Assumptions:\n- Agents use their own phones\n\nNot included:\n- Payments to weavers from the app\n- Phones",
+        },
+      });
+      await sendOffer(p.owner, second, client.contacts.slice(0, 1));
     }
     if (back < 2) continue;
     yield billOn(back, "12:15") + (3 + (back % 3)) * DAY_MS;
@@ -224,6 +252,7 @@ export async function* kolmira(p: People): Story {
   }
 
   const director = await signedIn(client.id, client.contacts[0] as string);
+  await director(`/offers/${second}`);
   await director("/requests", {
     kind: "contact_change",
     details: "Please add our new dispatch manager as a contact. He should see projects but not invoices.",
@@ -388,6 +417,7 @@ export async function* vastrelle(p: People): Story {
   yield ago(15, "15:20");
   const loom = await draftOffer(p.sales, client, {
     title: "Fabric roll labels and scanning",
+    validityDays: 30,
     service: "S14",
     lines: [
       {
@@ -480,13 +510,6 @@ export async function* ornavella(p: People): Story {
   });
   await recordTds(p.owner, client, sheds, 12_47_068_00);
   yield at(15, 20, "12:10");
-  const gauge = await draftNote(p, "credit", sheds, {
-    mode: "lines",
-    lines: [{ line: 0, taxableMinor: 2_50_000_00 }],
-    reasonCode: "price_correction",
-    reasonText: "Shed 6 has 12 machines, not the 15 in the price",
-  });
-  await issueAndSend(p, client, gauge);
   await addNote(
     p.owner,
     `/clients/${client.id}`,
@@ -563,6 +586,12 @@ export async function* ornavella(p: People): Story {
       expectedUpdatedAt: await stampOf(shift),
       reason: "Delivered on Tuesday; they would like the invoice this month",
     },
+  });
+  await draftNote(p, "credit", sheds, {
+    mode: "lines",
+    lines: [{ line: 0, taxableMinor: 2_50_000_00 }],
+    reasonCode: "price_correction",
+    reasonText: "Shed 6 has 12 machines, not the 15 in the price",
   });
 }
 
@@ -701,6 +730,7 @@ export async function* nodirpaar(p: People): Story {
   yield ago(12, "15:45");
   const { id: smaller } = await staff(p.sales, `/documents/${delivery}/revise`, { body: {} });
   await editOffer(p.sales, smaller, {
+    validityDays: 30,
     lines: [
       { description: "Delivery slots with a driver's list, one van", rateMinor: 52_000_00, unit: "workflow" },
     ],
@@ -783,6 +813,17 @@ export async function* quenlora(p: People): Story {
   yield billOn(0, "10:55");
   await issueAndSend(p, client, await careDraft(client));
 
+  yield ago(2, "15:10");
+  const missed = await one<{ id: string }>(
+    "SELECT id FROM documents WHERE client_id = ? AND type = 'tax_invoice' ORDER BY number",
+    client.id,
+  );
+  await sayPaid(
+    client,
+    missed?.id as string,
+    "SAMPLENEFT0000605",
+    "We missed this bill earlier. Sent today with the year-end payments.",
+  );
   yield ago(2, "15:30");
   await logTime(p.staff, { carePlanId: care }, 405, "Year-end trip archive checked against the fuel bills");
   const yard = await draftOffer(p.sales, client, {
@@ -905,7 +946,7 @@ export async function* tervanta(p: People): Story {
   });
   await sendOffer(p.owner, consent, client.contacts);
 
-  yield ago(40, "12:10");
+  yield ago(35, "12:10");
   const first = await draftOffer(p.sales, client, {
     title: "Answer desk, one clinic first",
     service: "S12",
@@ -917,7 +958,7 @@ export async function* tervanta(p: People): Story {
     },
   });
   await sendOffer(p.owner, first, client.contacts);
-  yield ago(27, "14:40");
+  yield ago(22, "14:40");
   const { id: second } = await staff(p.sales, `/documents/${first}/revise`, { body: {} });
   await editOffer(p.sales, second, {
     lines: [
@@ -926,7 +967,7 @@ export async function* tervanta(p: People): Story {
     ],
   });
   await sendOffer(p.owner, second, client.contacts);
-  yield ago(11, "11:35");
+  yield ago(9, "11:35");
   const { id: third } = await staff(p.sales, `/documents/${second}/revise`, { body: {} });
   await editOffer(p.sales, third, {
     lines: [
@@ -935,7 +976,7 @@ export async function* tervanta(p: People): Story {
     ],
   });
   await sendOffer(p.owner, third, client.contacts);
-  yield ago(9, "19:45");
+  yield ago(6, "19:45");
   await readOffer(client, third);
 }
 
