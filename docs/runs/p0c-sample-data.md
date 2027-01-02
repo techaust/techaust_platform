@@ -2,7 +2,7 @@
 
 Status: open
 Tier: A (money, tax, ledgers, client scoping)
-Usage: analyst claude-opus-5-6/high (brief draft; cloudflare:workers-best-practices, cloudflare:wrangler): 5-h 29 % at its start
+Usage: every run claude-opus-5-6/high. Analyst (brief draft; early check), builder (Layer 1; Layers 2 and 3; the review's fixes; resumed three times after Wi-Fi drops): cloudflare:workers-best-practices, cloudflare:wrangler. Reviewer: code-review at high, security-review, cloudflare:workers-best-practices. Weekly 9 → 18 % over the whole task (other work on the account included). The model audit flags the builder's resumed run as "no skill loaded": it loaded both on its first run
 
 Step 10 of [redesign-p0](redesign-p0.md), approved by the owner with Phases 0 and 1 on 2027-01-01. Drafted by the analyst, checked and finished by the lead.
 
@@ -439,6 +439,36 @@ New: `apps/admin/sample/{clock,world,steps,plan,office,leads,work,clients-india,
 | `sample-plan.test.ts`, `sample-data.test.ts` | 21 and 19 passed |
 | `pnpm check` | passed |
 
-Client 3 still has the oldest overdue rupee invoice; client 9's dollar invoice is two weeks older.
+Client 3 still has the oldest overdue rupee invoice; client 9's dollar invoice is about a week older.
 
 **Not run again:** the full suites and `--back`; nothing they cover changed.
+
+## Review (reviewer, bc2412b8): APPROVE
+
+No critical or high finding. One medium (no sample could be made from 3 to 30 November), four low (screen checks that couldn't fail; client 9's export not overdue; stories that didn't hold together; two enquirers with real-sounding surnames). All fixed above, so no re-check was needed.
+
+- **Recomputed by hand with separate SQL:** an intra-state tax invoice, a dollar export invoice and a credit note; every frozen document's lines, tax and total; every balance; 32 receipts for 32 confirmed payments; no gap in any number series.
+- **Own data and reach:** safe at every stop in the swap; no path to staging, production, a gateway or the internet.
+- **Screens:** admin and portal at 1440 and 390 px, both themes, no console error or sideways scroll; the data is believable and varied. For the dollar pay step use client 9's newest open invoice (client 8's shows "Processing").
+
+**The product findings, checked in the code** (none belongs to this task; listed in [12](../12-status.md)):
+
+| Finding | Verdict |
+|---|---|
+| An offer's validity and schedule sentences are filled once (`document-draft.ts:168,170`) and go stale when the field changes (`document-save.ts:208`) | Fault, medium |
+| Nothing ever sets a milestone to "Paid", though the portal has the word (`projects.ts:697`, `packages/db/src/issue.ts:562,950`) | Fault, medium |
+| A dollar payment confirmed through "tax invoice for a payment received" has no field for its rupee amount (`invoice-advance.ts:105`), and the column is frozen afterwards; one such payment hides the year's "Total in INR" in Revenue | Fault, medium |
+| A credit note on a fully paid invoice says it "reduces the amount due" (`packages/pdf/src/layout/copy.ts:182`) | Approved wording (07-T §1), wrong in this case; needs a second line |
+| The portal says "We haven't had confirmation from Stripe yet" while we check a payment Stripe has confirmed (`apps/portal/src/copy-zm.ts:21`) | Wording, low |
+| The nightly "clean-up trial report" bell repeats while an earlier one is unread (`RUN_BELL_SQL`) | Fault, low |
+| The enquiry's words copied into Scope; the deed's fixed owner name | Decided behaviour (m4.3 run file item 6; 07-ZE line 17) |
+
+## Integration notes
+
+- Searches by the lead on 2027-01-01 and 02 found no business with the client names or five of the enquiry names; the other enquiry names weren't searched, and no company register was checked.
+- **Not run on the final commit:** the full admin and web suites and `--back`; CI runs the suites. The sample tests and `pnpm check` passed on it.
+- **Memory:** free memory on this 8 GB PC fell to 135 MB during a run. Close the browser first.
+
+## Handover
+
+P0-C is done once its PR has merged. Next in [redesign-p0](redesign-p0.md): step 4, the staging speed reading, then one production deploy, each on the owner's yes that day.

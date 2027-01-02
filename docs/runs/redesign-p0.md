@@ -19,7 +19,7 @@ Approved by the owner on 2027-01-01 (chat): **Phases 0 and 1** of the redesign p
 | 7 | Search Console: the property, the sitemap, an export as a baseline | Owner, with the lead's steps | |
 | 8 | Baseline scores and timed jobs | Owner | |
 | 9 | Messages to clients; photo shot list | Lead drafts, owner sends | |
-| 10 | **P0-C**: realistic sample data for the local database (Tier A) | analyst → builder → analyst → reviewer | in progress: [p0c-sample-data](p0c-sample-data.md) |
+| 10 | **P0-C**: realistic sample data for the local database (Tier A) | analyst → builder → analyst → reviewer | done 2027-01-02: [p0c-sample-data](p0c-sample-data.md) |
 | 11 | The 26 open code-scanning alerts, each fixed or dismissed with a reason | reviewer, then builder | |
 | 12 | The design tools' rules in one table; the product brief for Phase 1 | Lead | the table is [10 §13](../10-tooling.md); the product brief is open |
 

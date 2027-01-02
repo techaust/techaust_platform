@@ -8,7 +8,7 @@ The live site is the old Worker **`techaust-web`**. **Never deploy to, rename or
 `pnpm sample:data` fills **this PC's local copy** with about 18 months of an invented business: 12 clients, 60 leads, 25 projects, 80 documents with real PDFs, and their payments. It never touches staging or production, and it has no option for them. Every client, person and number is made up; bank details say SAMPLE BANK and addresses end in `example.test`.
 
 1. Close the apps if they are running (the window where `pnpm dev` runs: press Ctrl+C).
-2. In PowerShell, make the sample. It takes about ten minutes and uses up to 2 GB of memory, so close other heavy programs first:
+2. In PowerShell, make the sample. It takes about ten minutes and uses up to 2 GB of memory, so close your browser and other heavy programs first:
    ```powershell
    pnpm.cmd --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" sample:data
    ```
