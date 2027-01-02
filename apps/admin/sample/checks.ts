@@ -16,7 +16,7 @@ import type { J } from "../worker/test-invoices.ts";
 import type { Export } from "./export.ts";
 import { CLIENTS, EXPECTED } from "./plan.ts";
 import { clientOf } from "./steps.ts";
-import { ago, END, e, FAR, isoDay, portalCall, undelivered } from "./world.ts";
+import { ago, at, END, e, FAR, isoDay, portalCall, undelivered } from "./world.ts";
 
 const db = env.CHECK_DB;
 const problems: string[] = [];

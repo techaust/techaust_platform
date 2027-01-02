@@ -587,11 +587,11 @@ export async function* ornavella(p: People): Story {
       reason: "Delivered on Tuesday; they would like the invoice this month",
     },
   });
-  await draftNote(p, "credit", sheds, {
+  await draftNote(p, "credit", gear, {
     mode: "lines",
-    lines: [{ line: 0, taxableMinor: 2_50_000_00 }],
+    lines: [{ line: 0, taxableMinor: 40_000_00 }],
     reasonCode: "price_correction",
-    reasonText: "Shed 6 has 12 machines, not the 15 in the price",
+    reasonText: "The hobbing line has four machines, not the five in the price",
   });
 }
 
