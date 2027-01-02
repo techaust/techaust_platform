@@ -159,3 +159,32 @@ Three npm packages, exact pins, dev-only in `apps/web`: they run on the develope
 - **AWS connection stays off:** on this PC it is signed in to another business's AWS account (an IAM user of that business, not TecHaust's account). `aws-core` 1.4.0 starts it with a new command (`uvx --from git+https://github.com/aws/mcp-proxy-for-aws@3f655f0 … mcp-proxy-for-aws …`), so the old `mcp-proxy-for-aws-cli==1.7.0` block no longer matched and it had started: the block now names the new command, and `plugin:aws-core:aws-mcp` is back in the local `disabledMcpServers`. A new `aws-core` version needs the command updated again. It comes on once the owner signs it in to the TecHaust account (`aws login` with a TecHaust profile). The AWS skills still work.
 - **Skills map:** `artifact-design` removed from [14 §9](14-models-and-usage.md); no such skill exists in this setup (pages for the owner use the app's built-in artifact tools).
 - **Cloudflare's GitHub app** ("Cloudflare Workers and Pages") reinstalled on the `techaust` account for `techaust_platform` only; no Worker is linked to Workers Builds, so deploys stay in GitHub Actions. The two unused old-site build tokens were deleted.
+
+## 13. Design tools for the redesign (2027-01-01; approved by the owner with Phases 0 and 1)
+
+Every tool below is already installed. Each has one job, and it applies to the redesign only ([runs/redesign-p0](runs/redesign-p0.md)).
+
+| Tool | Its one job |
+|---|---|
+| **impeccable** | Leads: the product brief, the written direction, critique, audit, polish |
+| **hallmark** | Makes one direction and the website page layouts. Its "looks made, not generated" checks judge only work it didn't make |
+| **frontend-design** | Makes the other directions, and guides the building of screens |
+| **unslop** | A last look for signs of AI-made design. It reports and changes nothing |
+| design-system, design-handoff | Names, versions and states; the written hand-over to the build |
+| design-critique, accessibility-review | Method for those two reviewers. The second is written for WCAG 2.1; we hold to 2.2 AA |
+| ux-copy, humanizer, marketing:brand-review | Screen wording; natural prose; brand voice and unproven claims |
+| user-research, research-synthesis | The questions; turning answers into findings |
+| dataviz | Every chart, number tile and meter, with colour checks in both themes |
+| web-perf, the SEO and Search Console skills | Speed; the Google checklist |
+| astryx | A checklist of states we may have forgotten. Nothing from it is installed or copied |
+
+**When two rules clash,** the order is: the owner's words; then law, accessibility and honesty; then the approved direction; then impeccable; then the rest.
+
+| Clash | Ruling |
+|---|---|
+| hallmark allows about 80 words a screen | It applies to Home and service openings, not to pricing, legal or work screens |
+| unslop accepts 11 px text and 32 px menu rows | No. Text stays at 12 px or more and targets at 44 px |
+| hallmark bans arrows on links | The arrow on links that leave the site stays |
+| hallmark and impeccable pick a ready-made theme | Off. Each direction is written out in full first |
+| Stock photos, paid image tools, credit stamps | Off |
+| The tools write files into the project | They write to `.logs/` only |

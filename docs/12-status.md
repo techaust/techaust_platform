@@ -14,7 +14,7 @@ _Replaced (never appended) at the end of every session._
 - **Model audit:** one run today, the lead, `claude-opus-5-6 / high`; nothing flagged.
 
 ## In progress
-**Redesign, Phase 0** ([runs/redesign-p0](runs/redesign-p0.md)): steps 1 to 3 are done (the live version tagged; the Workers Paid safety work and the start by tag on staging, #268 and #271; both ways back rehearsed). Next: the sample data (P0-C), then the staging speed reading and the production deploy.
+**Redesign, Phase 0** ([runs/redesign-p0](runs/redesign-p0.md)): steps 1 to 3 and 10 are done (the live version tagged; the Workers Paid safety work and the start by tag on staging, #268 and #271; both ways back rehearsed; realistic local sample data, `pnpm sample:data`, [runs/p0c-sample-data](runs/p0c-sample-data.md)). The design tools' rules are in [10 §13](10-tooling.md). Next: the staging speed reading and the production deploy (step 4), each on the owner's yes.
 
 ## Next
 1. **Redesign, Phase 0,** in the run file's order, then **Phase 1** (four directions; the owner chooses). Phases 2 to 7 need a second approval. The full plan is on this PC: `.logs/redesign-2027/PLAN.md`.
@@ -43,6 +43,13 @@ _Replaced (never appended) at the end of every session._
 - **Dated duties:** the FY 2026-27 LUT before the next export invoice; the HSTS preload request once DMARC has held at quarantine.
 
 ## Open follow-ups
+- **2027-01-02, new (product faults found while making the sample data; details and code places in [runs/p0c-sample-data](runs/p0c-sample-data.md) "Review"), one task:**
+  - an offer's validity and schedule sentences go stale when the field is edited, so an offer can contradict itself (**until it's fixed, reread the text before sending an edited offer**);
+  - a paid milestone never shows "Paid";
+  - a dollar payment confirmed by issuing its tax invoice has no field for the rupee amount, which hides the year's "Total in INR" in Revenue;
+  - a credit note on a fully paid invoice says it "reduces the amount due" (needs a second approved line);
+  - the portal's "We haven't had confirmation from Stripe yet" while a confirmed card payment is being checked;
+  - the nightly "clean-up trial report" bell repeats while an earlier one is unread.
 - **2026-12-22, new:** db's care-plan grid test (`billing-sql.test.ts`, "agrees with core careDue") can pass its 5-second limit on this PC under load; give it a longer timeout.
 - **2026-12-22, new:** on this PC a local admin or portal build stops at its own guard, because Cloudflare's Vite plugin copies the local `.dev.vars` into `dist`. Until it's fixed: build in a clean worktree, or delete the copies before web's `spa-headers` test.
 - **2026-12-13, new (project-10):**

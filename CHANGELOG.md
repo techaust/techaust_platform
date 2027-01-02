@@ -2,6 +2,8 @@
 
 One line per merged pull request, newest first; dates in IST.
 
+- 2027-01-02 [#274](https://github.com/techaust/techaust_platform/pull/274) feat(sample): `pnpm sample:data`, about 18 months of an invented business for the local database, made by the real routes with a simulated clock; one job per design tool for the redesign
+- 2027-01-01 [#273](https://github.com/techaust/techaust_platform/pull/273) docs(record): both ways back rehearsed on staging
 - 2027-01-01 [#271](https://github.com/techaust/techaust_platform/pull/271) ci(staging): a start by release tag, the second way back
 - 2027-01-01 [#268](https://github.com/techaust/techaust_platform/pull/268) feat(platform): Workers Paid safety: a CPU cap per Worker, PDFs without the 10-second wait (three at a time), usage alerts against the monthly allowance, no case-study claim in llms.txt
 - 2027-01-01 [#265](https://github.com/techaust/techaust_platform/pull/265) docs(record): redesign Phases 0 and 1 approved; Phase 0 run file

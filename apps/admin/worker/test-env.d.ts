@@ -6,6 +6,14 @@ declare namespace Cloudflare {
     TEST_CLOCK_AT: string;
     /** M7.4 (L23): the API Worker's one secret (a made-up value in vitest.config.ts). */
     ERASURE_HASH_KEY: string;
+    /** `pnpm sample:data` only (vitest.sample.config.ts): writes a build file, and prints HTML to PDF. */
+    SINK: Fetcher;
+    RENDER: Fetcher;
+    /** The run day of a proof by hand, or ""; the database where the finished sample is checked, and one with nothing in it to compare. */
+    SAMPLE_RUN_DAY: string;
+    CHECK_DB: D1Database;
+    EMPTY_DB: D1Database;
+    SES_EVENTS_TOKEN: string;
   }
 }
 
