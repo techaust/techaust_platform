@@ -334,7 +334,83 @@ Also: check every allowed port offset for a running dev server; the clean-up of 
 
 **Product follow-up, not this task:** from the code, the nightly bell rings every active Owner each night while the clean-up is on trial, even with an earlier one unread (`RUN_BELL_SQL`, `apps/jobs/src/retention.ts`). Skip it while one is unread.
 
-## Builder: where I am (Layers 2 and 3; replaced by the report)
+## Builder report: Layers 2 and 3
 
-- 2027-01-02, 16:05: one run with all 12 clients, 60 leads, 25 projects and every cron day passes every check of section 10 (about 5 minutes). The pool no longer reads `.dev.vars`. The runbook section is written.
-- Next: two full runs of the command in a row, `--back`, the run that ends on 2 April 2026, the suites of section 11, the report.
+2027-01-02, branch `fix/p0c-builder`. Skills: `cloudflare:workers-best-practices`, `cloudflare:wrangler` (loaded for Layer 1, same session).
+
+### The early check's findings
+All nine are fixed, and the "Also" list with them. Each has a test where it can regress: story order, the millisecond boundary, the id's own time, the four corrected tables, `CLOUDFLARE_` variables, the lock, both crash cases and a failed undo.
+- `outboundService` works in this version of the plugin. Before its first step the run fetches an outside address and stops unless that is refused.
+- Finding 6, one change: a JSON time **after** the export is allowed, because lead follow-ups are planned ahead. A time between the run's start and the export still fails.
+- **`.dev.vars`:** the pool did read `apps/admin/.dev.vars`. I never opened the file. The config now has no `wrangler.configPath`, so the file is not read at all; the log line is gone.
+
+### The two proofs
+1. Two overlapping clients (1 and 8) with daily crons: passed, and the id check found nothing. The run that counts has all 12 clients, every other story and three ticks a day for 18 months together.
+2. `CLOUDFLARE_ENV=staging` in the shell, on that two-client run: the same documents, payments, emails, settings, bells, audit actions and reminders as without it, and no staging address in any row.
+
+### Counts against the plan
+Every line below is checked by the run itself, and a difference fails it.
+
+| | Plan | Made |
+|---|---|---|
+| Clients, leads, projects, documents | 12, 60, 25, 80 | the same, with every type and status of section 5 |
+| Lead stages; web and manual | 12, 14, 8, 11, 15; 45 and 15 | the same |
+| Deeds, refunds, vault files | 4, 3, 10 | the same |
+| Payment notices, requests, review items | 3, 5, 3 open and 1 resolved | 3, 5, 3 open and **2** resolved |
+| Payments | about 45, about 35 confirmed | **40**, 35 confirmed (3 of them TDS), 3 pending, 1 rejected, 1 withdrawn |
+| Receipts | one per confirmed payment | the same |
+
+**Differences, each with its reason**
+- **Milestones show three states, not four.** Nothing in the product marks a milestone "paid" (see the product findings).
+- The second resolved review item is the refund that failed; the Owner closes it once the second try works.
+- One PayPal checkout ends `failed`, which the plan did not list. It is the "Needs review" item of client 10.
+- Client 3's large invoice reads ₹1,24,70,678.81, not .50: an invoice from a milestone is split back from a total in whole rupees.
+- Client 3's fourth credit note became the draft one. Its first invoice is past the credit-note deadline, so the draft is on a later invoice.
+- The unread Owner bells were 10 when I last counted, not about 8.
+- The failed email and the usage figures are rows written by SQL, as section 4 allows. The bounce goes through the real `/ses` hook.
+
+### Figures
+
+| | |
+|---|---|
+| Whole command | 472, 632 and 535 s |
+| Peak memory | 1,845 MB. The lowest free memory on the PC was 156 MB, in the third run |
+| On disk | state 46 MB, build folder 36 MB, `export.sql` 5.1 MB, 242 stored files |
+| Largest SQL statement | 5,269 bytes |
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `pnpm sample:data`, three times; the last two in a row on the same code | passed |
+| `--back`, then a last run | LAST_RESULT |
+| The run ending on 2 April 2026 (`SAMPLE_RUN_DAY=2026-04-03`), then `drill-verify` | passed; numbers run without a gap in both financial years |
+| Portal and admin dev servers on the sample | all reads 200; 12 PDFs match their hash in the admin; client 1's portal session gets a 404 for the 9 that are not its own |
+| `pnpm --filter @techaust/admin typecheck` | passed |
+| `pnpm --filter @techaust/web test` | 1,312 passed, 21 skipped |
+| `pnpm check` | CHECK_RESULT |
+| `pnpm --filter @techaust/admin test` | ADMIN_RESULT |
+
+### PDFs I read
+One or more of each kind: proposal, estimate, acceptance certificate (also in Bengali), proforma, tax invoice, export invoice under the LUT and with IGST, credit note, debit note, receipt, deed. Names, Bengali text, long names, large amounts and page breaks are in order. Reading them led to three corrections in the sample: each proposal now has its own scope in place of the client's enquiry, and its schedule and validity sentences match what it offers.
+
+### Not verified
+- No screen was opened in a browser; I read the APIs and the PDFs.
+- I did not read all 242 files, only the ones above.
+- The April database was not opened in the apps.
+
+### Possible product findings (not touched)
+1. **An offer can contradict itself.** The validity sentence and the "Payment schedule" line are filled once, when the draft is made. Change the validity or the schedule and the old sentence stays: I saw a PDF with "Valid until" 30 days away and the text "valid for 15 days", and one saying "Paid in full upfront" above a 60/40 table. Nothing warns.
+2. **A converted enquiry puts the client's own message into the proposal's Scope,** word for word. It is easy to send by mistake.
+3. **A paid milestone stays "Invoiced".** I found no code that sets `paid`.
+4. **The deed always names the owner,** whatever Settings › Company says, so a sample deed carries his real name beside "Sample Proprietor" elsewhere. It is the approved text of 07-ZE; the lead may want to know before the sample is shown to others.
+5. **A credit note on a paid invoice** says it "reduces the amount due", though nothing was due.
+6. The nightly "trial report" bell, already listed as a follow-up.
+
+### Invented people, for the lead
+- **Staff:** Nayan Ostrevar, Meera Talviken, Farhan Quindale, Leena Morvick.
+- **Clients:** Anindita Barovelle, Subhankar Tironde, Hemlata Rajvanor, Kishan Bhorelli, Bhalchandra Wadrekkar, Sunita Kolvarane, Ishanvi Tarkapore, মৌসুমী পালধিয়া (Mousumi Paldhiya), Vinay Hosmerra, Deepthi Kalmadura, Nikhil Sabrandal, Harriet Fenwolde, Oliver Brambeck, Marcus Ellindorf, Priscilla Vanterhoof, Bronwyn Osterlane, Khalid Zahrimane, Fatima Dersouqan, Pallavi Naikodern.
+- **Enquiries:** the other names and their businesses are one table in `apps/admin/sample/leads.ts`. I made them up and did not search for them; the brief's rule was "adds none" for client names, and these are leads.
+
+### Files
+New: `apps/admin/sample/{clock,world,steps,plan,office,leads,work,clients-india,clients-india-small,clients-abroad,checks,export,generate}.ts`, `apps/admin/vitest.sample.config.ts`, `apps/admin/worker/sample-plan.test.ts`, `apps/web/test/sample-data.test.ts`, `scripts/sample-data.mjs`. Changed: `package.json` (one script), `apps/admin/tsconfig.worker.json`, `apps/admin/worker/test-env.d.ts`, `docs/runbooks/environments.md`. No shipped source, migration, lockfile or workflow.
