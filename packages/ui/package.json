@@ -32,7 +32,7 @@
     "@fontsource/noto-sans-bengali": "5.3.1",
     "@fontsource/noto-sans-devanagari": "5.3.2",
     "@techaust/config": "workspace:*",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "fontkitten": "1.0.3",
     "fontverter": "2.0.0",
     "harfbuzzjs": "1.6.4",
