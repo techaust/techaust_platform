@@ -3,6 +3,34 @@
 Cloudflare account: **Techaust Technologies** (`153cd8b23edd2bc9dec570ffaf467c2f`), owner `admin@techaust.com`. _Last updated 2026-11-07 (P7 ops: the production section, its deploy workflow, rollback, backups and catalogue snapshot); 2026-11-07 (M7.5 audit B6 L7: the FILES bindings, the cron messages, the health-check order, jobs' required secrets, the unused events queue); 2026-11-03 (the fourth admin Worker, `techaust-platform-admin-invoices`: its row and bindings, the seven-step deploy order, the four-Worker health check and the staging rollback order; before that 2026-10-30, audit workflow changes: the explicit deploy order, the build apart from the token, the health checks, Workers Traces on staging; FX-1, 2026-10-29: R2, Browser Run, the jobs crons, `ADMIN_JOBS`, five Workers). Taken from the committed `wrangler*.jsonc` files, the workflows and the record, not read from the dashboard._
 The live site is the old Worker **`techaust-web`**. **Never deploy to, rename or delete it** until Phase 7 L8, where it is deleted (with the owner's go-ahead at the time) just before techaust.com is attached to the new `web` Worker (owner, 2026-11-03: no fallback kept).
 
+## Sample data on this PC
+
+`pnpm sample:data` fills **this PC's local copy** with about 18 months of an invented business: 12 clients, 60 leads, 25 projects, 80 documents with real PDFs, and their payments. It never touches staging or production, and it has no option for them. Every client, person and number is made up; bank details say SAMPLE BANK and addresses end in `example.test`.
+
+1. Close the apps if they are running (the window where `pnpm dev` runs: press Ctrl+C).
+2. In PowerShell, make the sample. It takes about ten minutes and uses about 1.5 GB of memory:
+   ```powershell
+   pnpm.cmd --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" sample:data
+   ```
+   The last lines say "The sample is in the local database". If anything goes wrong before that, your local data is as it was.
+3. Start the apps:
+   ```powershell
+   pnpm.cmd --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" dev
+   ```
+4. In a second PowerShell window, make yourself a sign-in for the admin, and open the link it prints:
+   ```powershell
+   pnpm.cmd --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" invite --email you@example.test --role owner
+   ```
+5. For the portal, run one of the `portal:link` lines that step 2 printed: C0001 has everything, C0009 is in dollars, C0012 is nearly empty.
+
+**Your own local data** is kept in `.wrangler\state-own` meanwhile. To get it back, close the apps and run:
+```powershell
+pnpm.cmd --dir "D:\Business\1. Parent Project\TecHaust Technologies\Application\techaust_platform" sample:data --back
+```
+
+- The dates follow the day you run it, so the figures for "this month" are thin in a month's first days. Run it again later: it replaces the earlier sample and never your own data.
+- The admin and portal browser tests expect your own local data, not the sample: go `--back` before you run them.
+
 ## Staging (created 2026-10-06, P5.6, approved by the owner)
 
 | Resource | Name | ID / note | Used from |

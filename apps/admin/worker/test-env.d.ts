@@ -12,6 +12,7 @@ declare namespace Cloudflare {
     /** The run day of a proof by hand, or ""; and the second database, where the finished sample is checked. */
     SAMPLE_RUN_DAY: string;
     CHECK_DB: D1Database;
+    SES_EVENTS_TOKEN: string;
   }
 }
 

@@ -89,6 +89,7 @@ export default defineConfig(async () => ({
           PORTAL_KEY_PEPPER: TEST_KEY(5),
           TURNSTILE_SECRET: "sample-turnstile-secret",
           ERASURE_HASH_KEY: ["sample", "erasure", "hash", "key", "0".repeat(24)].join("-"),
+          SES_EVENTS_TOKEN: ["ses", "events", "token", "for", "the", "sample"].join("-"),
           SES_ACCESS_KEY_ID: "sample",
           SES_SECRET_ACCESS_KEY: "sample",
           RAZORPAY_KEY_ID: "rzp_test_SAMPLEKEY00001",

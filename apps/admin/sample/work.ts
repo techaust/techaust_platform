@@ -18,7 +18,7 @@ import {
   setCare,
   startCare,
 } from "./steps.ts";
-import { ago, at, BILLING_DAY, isoDay, signedIn, staff } from "./world.ts";
+import { ago, at, BILLING_DAY, hook, isoDay, signedIn, staff } from "./world.ts";
 
 type Work = {
   client: keyof typeof CLIENTS;
@@ -490,7 +490,6 @@ async function* requests(p: People): Story {
     "Oliver is our financial controller, not finance manager. Please correct it on his record.",
   );
   yield ago(96, "11:45");
-  await staff(p.owner, `/client-requests/${title}/step`, { body: { step: "identity_checked" } });
   await staff(p.owner, `/client-requests/${title}/close`, {
     body: { outcome: "done", note: "Title corrected the same day" },
   });
@@ -626,6 +625,41 @@ async function* moneyDesk(p: People): Story {
   await gatewayEvent(await eventRow(`plink_A249900R${stranger}`, `pay_A249900R${stranger}`));
 }
 
+/** One email that came back (the mail service's own event), and one that could not be handed over at all, which no route can make here: a row. */
+async function* mailTrouble(): Story {
+  yield ago(96, "20:10");
+  const to = "trent.wollandry@example.test";
+  const sent = await one<{ ses_message_id: string }>(
+    "SELECT ses_message_id FROM email_log WHERE to_email = ? AND status = 'sent'",
+    to,
+  );
+  await hook(
+    "/ses",
+    { "x-techaust-ses-token": env.SES_EVENTS_TOKEN },
+    {
+      id: uuidv7(),
+      source: "aws.ses",
+      "detail-type": "Email Bounced",
+      time: new Date().toISOString(),
+      detail: {
+        eventType: "Bounce",
+        mail: { messageId: sent?.ses_message_id, tags: { env: ["local"] } },
+        bounce: {
+          bounceType: "Permanent",
+          bounceSubType: "General",
+          bouncedRecipients: [{ emailAddress: to }],
+        },
+      },
+    },
+  );
+  yield ago(26, "10:15");
+  await env.DB.prepare(
+    "INSERT INTO email_log (id, to_email, template, status, error, created_at, updated_at) VALUES (?1, 'sunita.kolvarane@example.test', 'reminder.sent', 'failed', 'dead-lettered', ?2, ?2)",
+  )
+    .bind(uuidv7(), Date.now())
+    .run();
+}
+
 /** A care plan that was called off before its first bill. */
 async function* calledOff(p: People): Story {
   yield ago(10, "15:20");
@@ -681,5 +715,6 @@ export const work = (p: People): Story[] => [
   papers(p),
   requests(p),
   moneyDesk(p),
+  mailTrouble(),
   calledOff(p),
 ];

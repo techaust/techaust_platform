@@ -17,6 +17,7 @@ const portal = (await import("../../portal/worker/index.ts" as string)).default 
 const jobs = (await import("../../jobs/src/index.ts" as string)).default as {
   queue: (batch: unknown, env: Env) => Promise<void>;
   scheduled: (tick: unknown, env: Env, ctx: unknown) => Promise<void>;
+  fetch: (request: Request, env: Env, ctx: unknown) => Promise<Response>;
 };
 
 export const clock = newClock();
@@ -99,6 +100,19 @@ export async function queued(queue: "leads" | "email" | "pdf", body: unknown): P
 
 /** The messages nobody has been handed yet: only ones whose own time is after the run's end may be left. */
 export const undelivered = () => waiting.map(({ queue, body, due }) => ({ queue, body, due }));
+
+/** An event from outside, straight to the jobs Worker's own hook. */
+export async function hook(path: string, headers: Record<string, string>, body: unknown): Promise<void> {
+  sync(clock);
+  const request = new Request(`https://hooks.example${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+  const res = await jobs.fetch(request, e, ctx);
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+  await drain();
+}
 
 // ---- time --------------------------------------------------------------------------------------------------------------------------------------
 
