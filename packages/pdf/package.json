@@ -25,7 +25,7 @@
     "@cantoo/pdf-lib": "2.11.1",
     "@playwright/test": "1.66.1",
     "@techaust/config": "workspace:*",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "typescript": "6.0.3",
     "vitest": "4.1.11"
   }
