@@ -134,14 +134,18 @@ export async function* bramholt(p: People): Story {
   );
   await issueAndSend(p, client, opened);
   yield at(12, 20, "16:00");
-  const amountMinor = await dueOf(opened);
-  await record(p.owner, client, {
-    amountMinor,
-    mode: "swift",
-    reference: "SAMPLESWIFT0000801",
-    on: [[opened, amountMinor]],
-    over: { currency: "USD", inrReceivedMinor: 3_61_500_00 },
-  });
+  const wires: [number, number, string][] = [
+    [2_500_00, 2_18_300_00, "SAMPLESWIFT0000801"],
+    [(await dueOf(opened)) - 2_500_00, 1_43_200_00, "SAMPLESWIFT0000802"],
+  ];
+  for (const [amountMinor, inrReceivedMinor, reference] of wires)
+    await record(p.owner, client, {
+      amountMinor,
+      mode: "swift",
+      reference,
+      on: [[opened, amountMinor]],
+      over: { currency: "USD", inrReceivedMinor },
+    });
   yield at(12, 22, "12:00");
   await staff(p.staff, `/projects/${project.id}/status`, { body: { to: "completed" } });
   const deed = await deedOf(project.id);
@@ -283,14 +287,20 @@ export async function* larkspindle(p: People): Story {
     },
   );
   await issueAndSend(p, client, platform);
-  yield at(14, 18, "16:20");
-  await record(p.owner, client, {
-    amountMinor: 95_000_00,
-    mode: "swift",
-    reference: "SAMPLESWIFT0000901",
-    on: [[platform, 95_000_00]],
-    over: { currency: "USD", chargesMinor: 35_00, inrReceivedMinor: 84_12_250_00 },
-  });
+  for (const [n, amountMinor, inrReceivedMinor, when] of [
+    [1, 40_000_00, 35_22_400_00, at(15, 22, "16:20")],
+    [2, 30_000_00, 26_51_700_00, at(14, 18, "16:20")],
+    [3, 25_000_00, 22_15_900_00, at(12, 9, "16:20")],
+  ] as const) {
+    yield when;
+    await record(p.owner, client, {
+      amountMinor,
+      mode: "swift",
+      reference: `SAMPLESWIFT000090${n}`,
+      on: [[platform, amountMinor]],
+      over: { currency: "USD", chargesMinor: 35_00, inrReceivedMinor },
+    });
+  }
   yield ago(42, "15:30");
   const extension = await staff(p.owner, `/invoices/${platform}/realisation-extensions`, {
     body: { extendedTo: isoDay(ago(6, "12:00")), bankRef: "SAMPLEBANKEXT0901" },

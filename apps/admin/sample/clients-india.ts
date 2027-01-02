@@ -102,15 +102,22 @@ export async function* kolmira(p: People): Story {
   const midpoint = await billMilestone(p, client, project.milestones[1]?.id, "Dealer order portal, midpoint");
   await issueAndSend(p, client, midpoint);
   yield at(15, 17, "15:10");
-  const amountMinor = await dueOf(midpoint);
-  const payment = await record(p.staff, client, {
-    amountMinor,
+  const part = await record(p.staff, client, {
+    amountMinor: 50_000_00,
     mode: "rtgs",
     reference: "SAMPLERTGS0000102",
-    on: [[midpoint, amountMinor]],
+    on: [[midpoint, 50_000_00]],
   });
   yield at(15, 17, "18:30");
-  await check(p, payment, "confirm");
+  await check(p, part, "confirm");
+  yield at(15, 23, "12:20");
+  const rest = await dueOf(midpoint);
+  await record(p.owner, client, {
+    amountMinor: rest,
+    mode: "imps",
+    reference: "SAMPLEIMPS0000104",
+    on: [[midpoint, rest]],
+  });
 
   yield at(14, 20, "12:00");
   const delivery = await billMilestone(
@@ -243,12 +250,17 @@ export async function* kolmira(p: People): Story {
       });
       yield billOn(back, "17:30") + 6 * DAY_MS;
       await check(p, waiting, "confirm");
-    } else
-      await record(p.owner, client, {
-        amountMinor: await dueOf(bill),
-        reference: `SAMPLENEFT000010${back}`,
-        on: [[bill, await dueOf(bill)]],
-      });
+    } else {
+      // Now and then the bill is paid in two goes.
+      const parts = back % 3 === 0 ? [15_000_00, (await dueOf(bill)) - 15_000_00] : [await dueOf(bill)];
+      for (const [n, amountMinor] of parts.entries())
+        await record(p.owner, client, {
+          amountMinor,
+          ...(n > 0 ? { mode: "upi" } : {}),
+          reference: `SAMPLECARE00001${back}${n}`,
+          on: [[bill, amountMinor]],
+        });
+    }
   }
 
   const director = await signedIn(client.id, client.contacts[0] as string);
@@ -330,11 +342,19 @@ export async function* vastrelle(p: People): Story {
   await issueAndSend(p, client, tracker);
   yield at(15, 14, "16:45");
   const tds = 18_000_00;
+  const half = ((await dueOf(tracker)) - tds) / 2;
   await record(p.owner, client, {
-    amountMinor: (await dueOf(tracker)) - tds,
+    amountMinor: half,
     mode: "rtgs",
     reference: "SAMPLERTGS0000201",
-    on: [[tracker, (await dueOf(tracker)) - tds]],
+    on: [[tracker, half]],
+  });
+  yield at(15, 21, "13:15");
+  await record(p.owner, client, {
+    amountMinor: half,
+    mode: "neft",
+    reference: "SAMPLENEFT0000204",
+    on: [[tracker, half]],
   });
   const deducted = await recordTds(p.owner, client, tracker, tds);
   yield at(13, 8, "13:10");
@@ -503,13 +523,25 @@ export async function* ornavella(p: People): Story {
   await issueAndSend(p, client, sheds);
   yield at(16, 24, "15:55");
   await record(p.owner, client, {
-    amountMinor: 60_00_000_00,
+    amountMinor: 20_00_000_00,
     mode: "rtgs",
     reference: "SAMPLERTGS2025MACHINESHED000000000000000UTRLONGREFERENCE01",
-    on: [[sheds, 60_00_000_00]],
+    on: [[sheds, 20_00_000_00]],
   });
   await recordTds(p.owner, client, sheds, 12_47_068_00);
-  yield at(15, 20, "12:10");
+  for (const [n, amountMinor, when] of [
+    [2, 15_00_000_00, at(15, 20, "12:15")],
+    [3, 15_00_000_00, at(14, 11, "16:35")],
+    [4, 10_00_000_00, at(13, 5, "14:25")],
+  ] as const) {
+    yield when;
+    await record(p.owner, client, {
+      amountMinor,
+      mode: "rtgs",
+      reference: `SAMPLERTGS000030${n}`,
+      on: [[sheds, amountMinor]],
+    });
+  }
   await addNote(
     p.owner,
     `/clients/${client.id}`,
@@ -802,9 +834,16 @@ export async function* quenlora(p: People): Story {
     client.id,
   );
   await record(p.owner, client, {
-    amountMinor: 20_000_00,
+    amountMinor: 12_000_00,
     reference: "SAMPLENEFT0000602",
-    on: [[second?.id as string, 20_000_00]],
+    on: [[second?.id as string, 12_000_00]],
+  });
+  yield billOn(1, "12:10") + 12 * DAY_MS;
+  await record(p.owner, client, {
+    amountMinor: 8_000_00,
+    mode: "imps",
+    reference: "SAMPLEIMPS0000603",
+    on: [[second?.id as string, 8_000_00]],
   });
   yield* month(1, [
     [14, 150, "Weighbridge slip photo attached to each trip"],
