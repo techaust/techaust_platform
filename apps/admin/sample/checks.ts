@@ -120,7 +120,7 @@ async function quietFailures(): Promise<void> {
   await counted(
     "emails not sent:",
     "SELECT status AS k, count(*) AS n FROM email_log WHERE status <> 'sent' GROUP BY 1",
-    { bounced: EXPECTED.emails.bounced, failed: EXPECTED.emails.failed },
+    EXPECTED.emails,
   );
   const open = await read(
     "SELECT id FROM checkout_sessions WHERE status NOT IN ('paid', 'expired', 'cancelled', 'failed')",

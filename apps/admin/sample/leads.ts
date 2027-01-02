@@ -72,7 +72,6 @@ const ROWS: Row[] = [
   [3, "new", "web", "Genevieve Oakhollow", "Oakhollow Montessori", "US", "S12", "5k-15k", "1-3-months", "I asked about the binder last week. Our second school would like to join, so the budget has gone up."],
   [2, "new", "web", "Iqbal Rezwanpur", "Rezwanpur Jute Works", "IN", "S9", "3l-7l", "1-3-months", "Bale weights are called out and written on a slate. We lose about one bale in every lorry load."],
 ];
-export const ENQUIRIES = ROWS.length;
 
 const emailOf = (name: string, company: string) =>
   /^[\x20-\x7e]+$/.test(name)

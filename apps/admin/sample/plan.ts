@@ -396,5 +396,5 @@ export const EXPECTED = {
   notices: { recorded: 2, open: 1 },
   requests: { open: 2, closed: 3 },
   review: { open: 3, resolved: 2 },
-  emails: { sent: 0, bounced: 1, failed: 1 },
+  emails: { bounced: 1, failed: 1 },
 } as const;

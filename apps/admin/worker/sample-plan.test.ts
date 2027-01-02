@@ -173,7 +173,25 @@ describe("the made-up identities", () => {
         expect(t).toMatch(/^(\+91 00000 000\d\d|\+1 \d{3} 555-01\d\d|\+44 1632 960\d{3})$/);
       expect(t).not.toContain("&");
     }
-    expect(plan.BANK_INR.accountNo).toMatch(/^SAMPLE\d+$/);
-    expect([plan.BANK_INR.ifsc, plan.BANK_INR.bankName]).toEqual(["SAMP0000001", "SAMPLE BANK"]);
+    for (const bank of [plan.BANK_INR, plan.BANK_USD]) {
+      expect(bank.accountNo).toMatch(/^SAMPLE\d+$/);
+      expect(bank.bankName).toBe("SAMPLE BANK");
+    }
+    expect([plan.BANK_INR.ifsc, plan.BANK_USD.swift]).toEqual(["SAMP0000001", "SAMPINBBXXX"]);
+    expect(plan.lutArn("2627")).toMatch(/^AD190000/);
+  });
+});
+
+describe("the plan's counts", () => {
+  const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+  it("12 clients, 60 leads, 25 projects, 80 documents, by type as in the brief", () => {
+    const { leads, leadSources, projects, documents } = plan.EXPECTED;
+    expect([Object.keys(plan.CLIENTS).length, sum(leads), sum(leadSources), sum(projects)]).toEqual([
+      12, 60, 60, 25,
+    ]);
+    const types = Object.values(documents).map(sum);
+    expect(types).toEqual([18, 8, 8, 25, 12, 5, 4]);
+    expect(types.reduce((a, b) => a + b)).toBe(80);
   });
 });

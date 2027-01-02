@@ -6,16 +6,8 @@ import { env } from "cloudflare:workers";
 import { it, vi } from "vitest";
 import { checkSample } from "./checks.ts";
 import { bramholt, larkspindle, osterwyn, zahrivane } from "./clients-abroad.ts";
-import {
-  kolmira,
-  nodirpaar,
-  ornavella,
-  pellucine,
-  quenlora,
-  tarkapore,
-  tervanta,
-  vastrelle,
-} from "./clients-india.ts";
+import { kolmira, ornavella, vastrelle } from "./clients-india.ts";
+import { nodirpaar, pellucine, quenlora, tarkapore, tervanta } from "./clients-india-small.ts";
 import { runStories } from "./clock.ts";
 import { exportAll, finish } from "./export.ts";
 import { enquiries } from "./leads.ts";
