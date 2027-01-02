@@ -42,7 +42,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@cloudflare/vite-plugin": "1.72.4",
-    "@cloudflare/vitest-plugin": "1.5.0",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@playwright/test": "1.66.1",
     "@techaust/config": "workspace:*",
     "@techaust/pdf": "workspace:*",
@@ -51,7 +51,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "typescript": "6.0.3",
     "vite": "8.3.7",
-    "vitest": "4.1.11",
+    "vitest": "4.1.12",
     "wrangler": "4.177.0"
   }
 }

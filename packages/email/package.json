@@ -17,7 +17,7 @@
     "@techaust/config": "workspace:*",
     "@types/node": "24.19.5",
     "typescript": "6.0.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@techaust/core": "workspace:*",
