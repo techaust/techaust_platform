@@ -456,7 +456,7 @@ async function* papers(p: People): Story {
       15,
       async () =>
         addNote(
-          p.sales,
+          p.staff,
           clientPath("pellucine"),
           "Pallavi sells to hotels, not homes. She will send forty product photos after the New Year.",
         ),
@@ -464,7 +464,7 @@ async function* papers(p: People): Story {
     [
       14,
       async () =>
-        addFile(p.sales, clientPath("nodirpaar"), "Menu and prices.pdf", [
+        addFile(p.staff, clientPath("nodirpaar"), "Menu and prices.pdf", [
           "Sweets by weight, and boxes of six, twelve and twenty-four.",
           "Prices change after the winter jaggery arrives.",
         ]),

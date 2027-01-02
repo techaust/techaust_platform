@@ -170,12 +170,22 @@ async function seals(): Promise<void> {
     expect((await hex(new TextEncoder().encode(d.snapshot))) === d.snapshot_sha256, `deed ${d.id}: its seal`);
 }
 
+/** Every column of every table of ours (D1 keeps its own `_cf_` tables to itself). */
+async function allColumns(): Promise<{ t: string; c: string }[]> {
+  const tables = await read<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+  );
+  const columns = [];
+  for (const { name: t } of tables)
+    for (const { name: c } of await read<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`))
+      columns.push({ t, c });
+  return columns;
+}
+
 /** Every stored file a row names is there, and is the file whose hash the row holds. */
 async function files(objects: string[]): Promise<void> {
   const there = new Set(objects);
-  const columns = await read<{ t: string; c: string }>(
-    "SELECT m.name AS t, p.name AS c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND (p.name = 'r2_key' OR p.name LIKE '%\\_r2\\_key' ESCAPE '\\')",
-  );
+  const columns = (await allColumns()).filter(({ c }) => /(^|_)r2_key$/.test(c));
   for (const { t, c } of columns)
     for (const row of await read(`SELECT * FROM "${t}" WHERE "${c}" IS NOT NULL`)) {
       const bucket = t === "files" ? "FILES" : "DOCS";
@@ -195,14 +205,10 @@ async function files(objects: string[]): Promise<void> {
 
 /** Rows in their own order of time, and nothing that could belong to a real person or read badly to a client. */
 async function words(data: string[]): Promise<void> {
-  const columns = await read<{ t: string; c: string }>(
-    "SELECT m.name AS t, p.name AS c FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'updated_at'",
-  );
-  for (const { t } of columns) {
-    const has = (await read<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`)).some(
-      (x) => x.name === "created_at",
-    );
-    if (!has) continue;
+  const columns = await allColumns();
+  const has = (t: string, c: string) => columns.some((x) => x.t === t && x.c === c);
+  for (const t of new Set(columns.map((x) => x.t))) {
+    if (!has(t, "created_at") || !has(t, "updated_at")) continue;
     const [odd] = await read<{ n: number }>(`SELECT count(*) AS n FROM "${t}" WHERE created_at > updated_at`);
     expect(odd?.n === 0, `${t}: ${odd?.n} rows were changed before they were made`);
   }
@@ -372,12 +378,16 @@ function tiles(dashboard: J, usage: J): void {
 
 export async function checkSample(made: Export): Promise<void> {
   await load(made);
-  await counts();
-  await quietFailures();
-  await seals();
-  await files(made.objects);
-  await words(made.data);
-  await screens();
+  // Each check runs whatever the one before it found, so one run names everything that is wrong.
+  for (const check of [
+    counts,
+    quietFailures,
+    seals,
+    () => files(made.objects),
+    () => words(made.data),
+    screens,
+  ])
+    await check().catch((e) => problems.push(`${check.name}: ${e.message}`));
   if (problems.length > 0)
     throw new Error(`the sample is not what it should be:\n- ${problems.join("\n- ")}`);
 }

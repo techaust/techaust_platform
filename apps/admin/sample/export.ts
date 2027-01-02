@@ -39,7 +39,8 @@ function checkText(where: string, text: string, realStart: number, until: number
   if (holdsTime(text, realStart, until)) throw new Error(`${where} holds a date and time of the run itself`);
   if (!/^\s*[[{]/.test(text)) return;
   JSON.parse(text, (key, v) => {
-    if (typeof v === "number" && v >= realStart)
+    // a later time is a plan (a follow-up next week): the database clock can't have written it
+    if (typeof v === "number" && v >= realStart && v <= until)
       throw new Error(`${where} holds the database clock's time at "${key}"`);
     return v;
   });
