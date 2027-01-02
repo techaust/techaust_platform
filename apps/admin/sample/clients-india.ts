@@ -1007,9 +1007,10 @@ export async function* tervanta(p: People): Story {
     service: "S12",
     lines: [{ description: "Answer desk for the Lajpat clinic", rateMinor: 2_60_000_00 }],
     words: {
+      ...words,
       scope:
         "The question screen at one clinic for a month, then a review together before any other clinic.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
-      ...words,
+
       timeline:
         "- Weeks 1 and 2: papers for one clinic\n- Weeks 3 and 4: trial\n- Week 5: review with the doctors",
     },
