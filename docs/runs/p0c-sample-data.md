@@ -373,7 +373,7 @@ Every line below is checked by the run itself, and a difference fails it.
 
 | | |
 |---|---|
-| Whole command | 472, 632 and 535 s |
+| Whole command | 472, 632, 535 and 504 s |
 | Peak memory | 1,845 MB. The lowest free memory on the PC was 156 MB, in the third run |
 | On disk | state 46 MB, build folder 36 MB, `export.sql` 5.1 MB, 242 stored files |
 | Largest SQL statement | 5,269 bytes |
@@ -382,14 +382,14 @@ Every line below is checked by the run itself, and a difference fails it.
 
 | Command | Result |
 |---|---|
-| `pnpm sample:data`, three times; the last two in a row on the same code | passed |
-| `--back`, then a last run | LAST_RESULT |
+| `pnpm sample:data`, three times; the second and third in a row on the same code | passed |
+| `--back`, then a last run | passed; the own state came back byte for byte, and the last sample is **left in place** in this worktree |
 | The run ending on 2 April 2026 (`SAMPLE_RUN_DAY=2026-04-03`), then `drill-verify` | passed; numbers run without a gap in both financial years |
 | Portal and admin dev servers on the sample | all reads 200; 12 PDFs match their hash in the admin; client 1's portal session gets a 404 for the 9 that are not its own |
 | `pnpm --filter @techaust/admin typecheck` | passed |
 | `pnpm --filter @techaust/web test` | 1,312 passed, 21 skipped |
-| `pnpm check` | CHECK_RESULT |
-| `pnpm --filter @techaust/admin test` | ADMIN_RESULT |
+| `pnpm check` | passed |
+| `pnpm --filter @techaust/admin test` | 5,827 passed, none failed, in 14 minutes |
 
 ### PDFs I read
 One or more of each kind: proposal, estimate, acceptance certificate (also in Bengali), proforma, tax invoice, export invoice under the LUT and with IGST, credit note, debit note, receipt, deed. Names, Bengali text, long names, large amounts and page breaks are in order. Reading them led to three corrections in the sample: each proposal now has its own scope in place of the client's enquiry, and its schedule and validity sentences match what it offers.
