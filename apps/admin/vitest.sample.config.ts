@@ -11,8 +11,8 @@ const TEST_KEY = (n: number) => btoa(String.fromCharCode(...new Uint8Array(32).f
 const root = join(import.meta.dirname, "../..");
 const build = join(root, ".wrangler/sample-build");
 
-const localVars = (app: string) =>
-  unstable_readConfig({ config: join(root, `apps/${app}/wrangler.jsonc`) }).vars;
+const config = (app: string) => unstable_readConfig({ config: join(root, `apps/${app}/wrangler.jsonc`) });
+const localVars = (app: string) => config(app).vars;
 // Unset, so the jobs Worker renders through `BROWSER` (below) instead of its "Local stub" page.
 const { PDF_RENDERER: _stub, ...jobsVars } = localVars("jobs");
 
@@ -50,14 +50,16 @@ async function render(request: Request): Promise<Response> {
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      // No `wrangler.configPath`: with it the pool also reads apps/admin/.dev.vars, and nothing of this PC's own may reach the sample. What the code needs from
+      // the configs is named here instead.
       miniflare: {
+        compatibilityDate: config("admin").compatibility_date as string,
+        compatibilityFlags: config("admin").compatibility_flags,
+        d1Databases: ["DB"],
+        r2Buckets: ["DOCS", "FILES"],
         // Nothing the Workers do may leave this PC (early check, finding 4); the generator proves it before its first step.
         outboundService: () => new Response("outbound network is blocked", { status: 470 }),
         serviceBindings: {
-          ADMIN_API: () => new Response("not used", { status: 502 }),
-          ADMIN_FINANCE: () => new Response("not used", { status: 502 }),
-          ADMIN_INVOICES: () => new Response("not used", { status: 502 }),
           // biome-ignore lint/suspicious/noExplicitAny: Miniflare's own Request and Response types differ from Node's
           SINK: sink as any,
           // biome-ignore lint/suspicious/noExplicitAny: as above
@@ -70,6 +72,7 @@ export default defineConfig(async () => ({
           ]),
         ),
         bindings: {
+          ...localVars("admin"),
           ...localVars("portal"),
           ...jobsVars,
           // After the spreads, so no environment's own values can replace them.
