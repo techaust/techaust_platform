@@ -78,6 +78,7 @@ export type OfferPlan = {
   /** The sections a person writes; the rest come from the template and the catalogue. */
   words?: {
     problem_goals?: string;
+    scope?: string;
     timeline?: string;
     team?: string;
     deliverables?: string;

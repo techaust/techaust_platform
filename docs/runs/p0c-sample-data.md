@@ -336,5 +336,5 @@ Also: check every allowed port offset for a running dev server; the clean-up of 
 
 ## Builder: where I am (Layers 2 and 3; replaced by the report)
 
-- 2027-01-02, 15:05: the early check's fixes are in and both proofs passed (two overlapping clients with daily crons; `CLOUDFLARE_ENV=staging` gave the same documents, payments, emails, settings, bells and audit rows). All 12 client stories are written; clients 1 to 3 and 8 to 11 have run clean, 4 to 7 and 12 nearly.
-- Next: the pool must not read `.dev.vars`; one run with all clients; leads, projects, time, files, reconciliation; the checks of section 10; Layer 3.
+- 2027-01-02, 16:05: one run with all 12 clients, 60 leads, 25 projects and every cron day passes every check of section 10 (about 5 minutes). The pool no longer reads `.dev.vars`. The runbook section is written.
+- Next: two full runs of the command in a row, `--back`, the run that ends on 2 April 2026, the suites of section 11, the report.

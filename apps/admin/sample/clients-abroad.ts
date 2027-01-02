@@ -37,7 +37,7 @@ import {
   startProject,
   upload,
 } from "./steps.ts";
-import { ago, at, BILLING_DAY, billOn, isoDay, signedIn, staff } from "./world.ts";
+import { ago, at, BILLING_DAY, billOn, isoDay, longDay, signedIn, staff } from "./world.ts";
 
 /** The client pays a dollar document by card on Stripe's page: the webhook's event, then the simulator's answer. */
 async function payByCard(client: Client, documentId: string): Promise<void> {
@@ -78,6 +78,8 @@ export async function* bramholt(p: People): Story {
       { description: "Price book import and monthly refresh", rateMinor: 1_800_00, unit: "fixed" },
     ],
     words: {
+      scope:
+        "A page where your customers upload drawings, a first estimate from weight and alloy, and a queue where the pattern shop approves it.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Each enquiry needs a pattern maker to read the drawing, work out the weight and look up the alloy price. Two people do this, and a busy week means a three-day wait.\n\n- A customer uploads a drawing and gets a first estimate the same day\n- The pattern maker corrects the estimate, not the arithmetic\n- Lost quotes are recorded with a reason",
       timeline:
@@ -179,7 +181,7 @@ export async function* bramholt(p: People): Story {
   await finaliseDeed(p, deed, {
     deliverables: "Casting quote desk: source code, pricing rules and the approval queue",
     location: "Repository transferred to the foundry's own account",
-    deliveredDates: isoDay(at(12, 14, "12:00")),
+    deliveredDates: longDay(at(12, 14, "12:00")),
     tools: "Our drawing-weight calculator, licensed and not assigned",
     thirdParty: "Open-source libraries listed in the repository's licence file",
   });
@@ -201,6 +203,8 @@ export async function* bramholt(p: People): Story {
       },
     ],
     words: {
+      scope:
+        "Reading, naming and filing mill certificates against heat numbers, and a search page for the sales desk.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Each heat of metal arrives with a certificate on paper. When a customer asks for one from last year, somebody searches four filing cabinets.\n\n- A scanned certificate files itself under its heat number\n- A customer's request is answered from the desk",
       timeline:
@@ -259,6 +263,8 @@ export async function* larkspindle(p: People): Story {
     ],
     schedule: [["First fleet live", "delivery", 100]],
     words: {
+      scope:
+        "A web app with the history of every arm, visits and parts, and an intake API your robots can post to.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "An engineer arriving at a warehouse doesn't know what the last visit changed. The same part is swapped twice, and a fault the robot already reported waits for a phone call.\n\n- One history for each arm, from build to retirement\n- A fault opens a visit with the likely part\n- Customers see their own fleet",
       timeline:
@@ -350,6 +356,8 @@ export async function* larkspindle(p: People): Story {
     service: "S5",
     lines: [{ description: "Fleet view, visit requests and monthly uptime report", rateMinor: 38_000_00 }],
     words: {
+      scope:
+        "A portal where each fleet owner sees its own arms, asks for visits and takes its monthly report.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Warehouse owners ask for uptime figures every quarter and get a spreadsheet made by hand.\n\n- Each owner sees uptime for its own arms\n- A visit is requested from the same page",
       timeline:
@@ -397,6 +405,8 @@ export async function* osterwyn(p: People): Story {
     lines: [{ description: "Logbook photos read into engine hours and incidents", rateMinor: 8_900_00 }],
     schedule: [["On acceptance", "on_accept", 100]],
     words: {
+      scope:
+        "Reading photographed logbook pages into engine hours and incidents, a checking screen, and the insurer's monthly form.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Each skipper fills a paper logbook. At month end someone types eleven of them into a form for the insurer, and the handwriting wins some of the time.\n\n- A photo of the page becomes a row of figures\n- Anything hard to read goes to a person\n- The insurer's form fills itself",
       timeline:
@@ -432,7 +442,7 @@ export async function* osterwyn(p: People): Story {
   await fillDeed(p, await deedOf(project.id), {
     deliverables: "Logbook reader: source code and checking screens, without the insurer's form",
     location: "Repository access given to the fleet office",
-    deliveredDates: isoDay(at(9, 18, "12:00")),
+    deliveredDates: longDay(at(9, 18, "12:00")),
     tools: "None",
     thirdParty: "",
   });
@@ -496,6 +506,8 @@ export async function* zahrivane(p: People): Story {
     schedule: [["On acceptance", "on_accept", 100]],
     exportMode: "igst_paid",
     words: {
+      scope:
+        "A two-way link between your stock and sales systems for sales, returns and transfers, with a daily list of mismatches.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "A sale leaves the sales system at once and the stock system at the end of the week. In between, the same sacks are sold twice.\n\n- A sale takes its stock within five minutes\n- A mismatch is listed the same day, with both figures",
       timeline:

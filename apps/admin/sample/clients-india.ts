@@ -43,7 +43,7 @@ import {
   startCare,
   startProject,
 } from "./steps.ts";
-import { ago, at, BILLING_DAY, billOn, isoDay, signedIn, staff } from "./world.ts";
+import { ago, at, BILLING_DAY, billOn, isoDay, longDay, signedIn, staff } from "./world.ts";
 
 /** Client 1, the full happy path: proposal, project, three invoices, a signed deed, then a Growth care plan. */
 export async function* kolmira(p: People): Story {
@@ -68,6 +68,8 @@ export async function* kolmira(p: People): Story {
   await editOffer(p.staff, proposal, {
     title: "Dealer order portal",
     words: {
+      scope:
+        "A portal where your dealers sign in, see the cloth on hand, place orders and follow them. The office works from the same list.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Dealers send saree and fabric orders by phone and message, and the office types them into a stock sheet each evening. Orders are missed in the festive season and nobody can see what is left on the loom.\n\n- Dealers place and track their own orders\n- The office sees one order list and one stock figure\n- The monthly dealer statement comes from the same records",
       timeline:
@@ -143,7 +145,7 @@ export async function* kolmira(p: People): Story {
   await finaliseDeed(p, deed, {
     deliverables: "Dealer order portal: source code, screen designs and the dealer guide",
     location: "Code repository handed over to Kolmira on the day of launch",
-    deliveredDates: isoDay(at(14, 20, "12:00")),
+    deliveredDates: longDay(at(14, 20, "12:00")),
     tools: "None",
     thirdParty: "Open-source libraries listed in the repository's licence file",
   });
@@ -217,6 +219,8 @@ export async function* kolmira(p: People): Story {
         ],
         validityDays: 30,
         words: {
+          scope:
+            "A phone app for the nine village agents, and a loom list for the office inside the dealer portal.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
           problem_goals:
             "Two hundred weavers work at home. What each one has on the loom is known to the village agent, and the office hears of a delay when the saree doesn't arrive.\n\n- The agent records yarn given and sarees returned\n- The office sees which orders will be late\n- A weaver can check what is owed to her",
           timeline:
@@ -310,6 +314,8 @@ export async function* vastrelle(p: People): Story {
       ["Accounts link live", "delivery", 40],
     ],
     words: {
+      scope:
+        "One order list for the print, wash and stitch sheds, and a nightly link that sends finished orders to your accounts package.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "An order passes through three sheds, and each shed writes in its own register. When a shop asks where its curtains are, someone walks the yard to find out.\n\n- One list of orders with the stage each is at\n- Each shed updates its own stage from a shared tablet\n- Finished orders reach the accounts package without retyping",
       timeline:
@@ -447,6 +453,8 @@ export async function* vastrelle(p: People): Story {
       },
     ],
     words: {
+      scope:
+        "Labels for cut rolls, a scanner screen for the cutting table, and a count sheet for the store.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Cut rolls go back on the shelf without a note of what is left. The store buys cloth it already has.\n\n- Every roll has a label with its length\n- A scan after cutting updates the length",
       timeline:
@@ -495,6 +503,8 @@ export async function* ornavella(p: People): Story {
     schedule: [["All six sheds live", "delivery", 100]],
     validityDays: 30,
     words: {
+      scope:
+        "Planning, operator, downtime and maintenance screens for 90 machines in six sheds, with a report at the end of each shift.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Ninety machines run on paper job cards. A breakdown on the night shift reaches the planner at nine the next morning, and by then the next operation is already late.\n\n- The planner sees every job and machine as it is now\n- An operator reports a stop in two taps\n- The shift report writes itself",
       timeline:
@@ -876,6 +886,8 @@ export async function* quenlora(p: People): Story {
       },
     ],
     words: {
+      scope:
+        "A gate screen for the guard at one warehouse, photos of each vehicle, and a report of waiting time.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Trucks wait at the gate while the guard writes their details by hand. Nobody knows how long each one waited.\n\n- The guard picks the truck from today's trips\n- Waiting time is measured, not argued about",
       timeline:
@@ -926,6 +938,8 @@ export async function* tervanta(p: People): Story {
   const client = await becomeClient(p, lead, CLIENTS.tervanta);
 
   const words = {
+    scope:
+      "A question screen for reception at five clinics, answering from your own policy papers.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
     problem_goals:
       "Reception asks head office the same questions about packages, insurers and refunds. Each call takes both people away from a patient.\n\n- Reception finds the answer with its source page\n- Head office sees which questions have no answer yet",
     timeline:
@@ -951,6 +965,8 @@ export async function* tervanta(p: People): Story {
     service: "S5",
     lines: [{ description: "Queue screen and token printer link", rateMinor: 3_45_000_00 }],
     words: {
+      scope:
+        "A token screen for the waiting room and a call button for the doctor, in the clinics you choose.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       problem_goals:
         "Patients crowd the desk to ask whose turn it is.\n\n- A screen shows the next five tokens\n- The doctor calls the next patient from the room",
       timeline: "- Weeks 1 and 2: token flow\n- Weeks 3 to 6: screens\n- Week 7: first clinic",
@@ -991,6 +1007,8 @@ export async function* tervanta(p: People): Story {
     service: "S12",
     lines: [{ description: "Answer desk for the Lajpat clinic", rateMinor: 2_60_000_00 }],
     words: {
+      scope:
+        "The question screen at one clinic for a month, then a review together before any other clinic.\n\nThe price covers what is written here. If you want something new, we quote it before doing it, and you decide.",
       ...words,
       timeline:
         "- Weeks 1 and 2: papers for one clinic\n- Weeks 3 and 4: trial\n- Week 5: review with the doctors",

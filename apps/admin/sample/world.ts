@@ -29,6 +29,15 @@ export const END = endOf(runDay);
 /** The IST day of a moment, as the forms send it. */
 export const isoDay = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
 
+/** A day as people write it: "14 January 2026". */
+export const longDay = (ms: number) =>
+  new Date(ms).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+
 /**
  * Care plans bill on one day of the month, chosen so the newest bill is three days old (a little more when that day is after the 28th): not yet due, the one
  * before it is 1 to 30 days overdue, and the one before that 31 to 60, on any run day.

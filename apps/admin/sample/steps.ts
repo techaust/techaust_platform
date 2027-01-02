@@ -188,17 +188,25 @@ export async function draftOffer(who: TestSession, client: Client, plan: OfferPl
 /** Writes a draft offer: its title, words, lines, schedule and validity, as far as the plan gives them. */
 export async function editOffer(who: TestSession, id: string, plan: Partial<OfferPlan>): Promise<void> {
   const draft = await staff(who, `/documents/${id}`);
-  const words = (plan.words ?? {}) as Record<string, string>;
+  const words: Record<string, string> = { ...plan.words };
   const [first] = draft.lines;
   const body: J = { expectedUpdatedAt: draft.updatedAt };
-  if (plan.words)
-    body.sections = draft.sections.map((x: J) => ({
-      id: x.id,
-      kind: x.kind,
-      title: x.title,
-      hidden: words[x.kind] === undefined && x.hidden,
-      bodyMd: words[x.kind] ?? x.bodyMd,
-    }));
+  // The draft's texts were filled from the catalogue once. Whoever changes the schedule or the validity rewrites the sentence that names it, as here.
+  if (plan.schedule)
+    words.estimate = `Payment schedule: ${plan.schedule.map(([label, , pct]) => `${pct} %: ${label}`).join("; ")}`;
+  const text = (x: J): string | null => {
+    const written = words[x.kind] ?? x.bodyMd;
+    return plan.validityDays
+      ? written?.replace(/valid for \d+ days/, `valid for ${plan.validityDays} days`)
+      : written;
+  };
+  body.sections = draft.sections.map((x: J) => ({
+    id: x.id,
+    kind: x.kind,
+    title: x.title,
+    hidden: words[x.kind] === undefined && x.hidden,
+    bodyMd: text(x),
+  }));
   if (plan.lines)
     body.lines = plan.lines.map((l, i) => ({
       ...(i === 0 ? { id: first.id, catalogueItemId: first.catalogueItemId } : {}),
